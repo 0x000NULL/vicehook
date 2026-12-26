@@ -720,89 +720,6 @@ __declspec(noinline) uint8_t fakePauseSave(uint32_t kind) { return (kind ? g_pau
 
 // holdPauseSave on a stand-in for the game's function: Save (kind 0) is refused while held, Load (kind 1) never is, and the
 // hold's time stands still while no tick runs, as in the pause menu.
-// N48: pauseMenuClose, against stand-ins for the game's list of screens, its close and the fields the refusals read
-uint32_t g_n48Open[8] = {};  // the screens that are open, by hash
-int g_n48Lists = 0, g_n48Closes = 0, g_n48InFn = 0, g_n48Said = 0;
-uint32_t g_n48App = 0;
-uint8_t g_n48Force = 9;
-bool g_n48FaultClose = false;
-bool fakeAppOpen(uint32_t app) {
-    g_n48Lists++;
-    for (uint32_t a : g_n48Open)
-        if (a && a == app) return true;
-    return false;
-}
-void fakeCloseApp(uint32_t app, uint8_t force) {
-    if (g_n48FaultClose) RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
-    g_n48Closes++, g_n48App = app, g_n48Force = force;
-    if (g_n48InFn) g_n48InFn = 2;  // sent while the row's function still ran
-}
-void n48Ask(int, void*) { g_n48InFn = 1, g_n48Said = pauseMenuClose(), g_n48InFn = g_n48InFn == 2 ? 2 : 0; }
-void n48AskFault(int, void*) { g_n48Said = pauseMenuClose(), RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr); }
-void n48Quiet(int, void*) {}
-void pauseCloseTests() {
-    expect(pauseMenuClose() == -1 && g_n48Closes == 0, "N48: refused when the engine patterns are not found");
-    static uint32_t loading = 0;
-    static uint8_t script = 0, screen = 0, request = 0;
-    static int saveJob = 0, loadJob = 0;
-    const struct { EnginePattern p; void* at; } with[] = {
-        {P_UI_APP_OPEN, reinterpret_cast<void*>(&fakeAppOpen)}, {P_UI_CLOSE_APP, reinterpret_cast<void*>(&fakeCloseApp)},
-        {P_LOADING_SCREEN, &loading}, {P_PAUSED_SCRIPT, &script}, {P_PAUSED_SCREEN, &screen}, {P_PAUSE_REQUEST, &request},
-        {P_PAUSE_SAVE_JOB, &saveJob}, {P_PAUSE_LOAD_JOB, &loadJob}};
-    const uint8_t* was[std::size(with)];
-    auto set = [](EnginePattern e, const void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(const_cast<void*>(at)); };
-    for (size_t i = 0; i < std::size(with); i++) was[i] = pattern(with[i].p).at, set(with[i].p, with[i].at);
-
-    expect(getHookFeature("pauseMenuClose") == 1, "N48: the feature is there with all its patterns");
-    expect(pauseMenuClose() == 0 && g_n48Lists == 0, "N48: nothing pauses the game: the menu is not open, and the list is not searched");
-    request = 1;
-    expect(pauseMenuClose() == 0 && g_n48Lists == 1 && g_n48Closes == 0, "N48: paused, but no pause menu: 0 and no close");
-    g_n48Open[0] = 0x01C46AD2;
-    int got = 0;
-    std::thread([&] { got = pauseMenuClose(); }).join();
-    expect(got == 1 && g_n48Closes == 1 && g_n48App == 0x01C46AD2 && g_n48Force == 0, "N48: from another thread the close goes out at once, without force");
-
-    g_n48Closes = g_n48Lists = 0;
-    loading = 1;
-    expect(pauseMenuClose() == -1 && g_n48Lists == 0, "N48: refused while the game loads, and the list is not searched");
-    loading = 0, saveJob = 1;
-    expect(pauseMenuClose() == -1 && g_n48Lists == 0, "N48: refused while a save runs");
-    saveJob = 0, loadJob = 1;
-    expect(pauseMenuClose() == -1 && g_n48Lists == 0, "N48: refused while a load runs");
-    loadJob = 0;
-    bool all = true;
-    for (uint32_t app : {0xB16658E1u, 0x8646B488u, 0x72417E17u, 0xD18A333Eu, 0x40F57733u}) g_n48Open[1] = app, all &= pauseMenuClose() == -1;
-    expect(all && g_n48Closes == 0, "N48: refused with the save list, map, Settings, Help or Progress on top");
-
-    int focus = 9;
-    expect(!pauseRowPickForTest(&n48Ask, nullptr, &focus) && g_n48Said == -1 && focus == 0 && g_n48Closes == 0, "N48: a refusal in a row's function changes nothing");
-    g_n48Open[1] = 0;
-    expect(pauseRowPickForTest(&n48Ask, nullptr, &focus) && g_n48Said == 1 && g_n48Closes == 1 && g_n48InFn == 0, "N48: from a row's function the close goes out after it returned, once");
-    expect(focus == -1, "N48: no row has the focus after it");
-    expect(!pauseRowPickForTest(&n48Quiet, nullptr, &focus) && g_n48Closes == 1 && focus == 0, "N48: the next pick, which asks for nothing, closes nothing");
-    g_n48Said = 0;
-    expect(!pauseRowPickForTest(&n48AskFault, nullptr, &focus) && g_n48Said == 1 && g_n48Closes == 1, "N48: a function that faults after asking closes nothing");
-    expect(!pauseRowPickForTest(&n48Quiet, nullptr, &focus) && g_n48Closes == 1, "N48: and its request does not reach the next pick");
-    // Asked on another thread while a row's function runs: sent at once, and nothing is noted for the row
-    expect(!pauseRowPickForTest([](int, void*) { std::thread([] { pauseMenuClose(); }).join(); }, nullptr, &focus) && g_n48Closes == 2,
-           "N48: a thread that asks while a row's function runs has its own close");
-    // The menu goes now, and the row still has its focus: an A must not run the function
-    static int runs = 0;
-    const VhPauseRowFn count = [](int, void*) { runs++; };
-    g_n48Open[0] = 0;
-    expect(!pauseRowPickForTest(count, nullptr, &focus) && runs == 0, "N48: an A while the menu closes does not run the row's function");
-    g_n48Open[0] = 0x01C46AD2;
-    expect(!pauseRowPickForTest(count, nullptr, &focus) && runs == 1, "N48: with the menu still open, the close not taken, the pick works");
-
-    set(P_UI_CLOSE_APP, nullptr);
-    expect(pauseMenuClose() == -1 && getHookFeature("pauseMenuClose") == 0, "N48: without the close's pattern it is off");
-    set(P_UI_CLOSE_APP, reinterpret_cast<void*>(&fakeCloseApp));
-    g_n48FaultClose = true;  // last: a fault turns it off for good
-    expect(pauseMenuClose() == -1, "N48: a fault in the game's close is caught");
-    g_n48FaultClose = false;
-    expect(pauseMenuClose() == -1 && g_n48Closes == 2, "N48: and it is not called again");
-    for (size_t i = 0; i < std::size(with); i++) set(with[i].p, was[i]);
-}
 void pauseSaveTests() {
     OnScriptThread here;
     uint8_t (*volatile pick)(uint32_t) = &fakePauseSave;
@@ -3652,7 +3569,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
                                           0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
                                           0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
-                                          0x28BBCF0, 0x78CB770, 0x78CB6E0, 0x23555D0,
+                                          0x28BBCF0, 0x78CB770,
                                           0xA922F30, 0xAB83EC0, 0x32E4E20, 0x32E4A80, 0xA4B9C40, 0xA9E90E0, 0x1831070};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
@@ -5134,6 +5051,8 @@ void fakeMakeScene(NativeContext* c) { c->ret[0] = c->args[0] == 0x1234 ? reinte
 extern "C" unsigned long _tls_index;     // this program's own TLS slot
 thread_local uint8_t t_gameBlock[0x3000];  // zero but while animSceneTests runs
 
+uint32_t gameIdAt(uint32_t ownerOff);  // src/vehparts.cpp
+
 void gameBlockTests(uint8_t* block) {
     const int own = static_cast<int>(_tls_index), before = gameSlotForTest(-1);
     // The lookup reads 128 slots, more than this program has, and what lies past the end of the list can look like a game block.
@@ -5172,8 +5091,9 @@ void gameBlockTests(uint8_t* block) {
         }
         return same ? static_cast<double>(g_regionQueries.load() - from) / (20.0 * n) : -1.0;
     };
-    double hit = 0, miss = 0, bare = 0;
+    double hit = 0, miss = 0, bare = 0, thread = 0;
     const double bareAsks = cost(query, 500, &bare), hitAsks = cost(lookup, 500, &hit);
+    const double threadAsks = cost([](void*) { return vhThreadBlock(); }, 500, &thread);  // what each native call does
     uint64_t context = 0;
     memcpy(&context, block + 0x1478, 8), memset(block + 0x1478, 0, 8);
     expect(!vhGameBlock(), "vhGameBlock: null while no block has a script context");
@@ -5181,8 +5101,29 @@ void gameBlockTests(uint8_t* block) {
     const double missAsks = cost(lookup, 5, &miss);  // in the second after that search
     memcpy(block + 0x1478, &context, 8);
     char what[260];
-    snprintf(what, sizeof(what), "vhGameBlock: one memory query a call, and one search a second when no block has a context (%.2f, %.2f us; without the check %.2f us; with no context %.2f, %.2f us)", hitAsks, hit, bare, missAsks, miss);
-    expect(bareAsks == 1 && hitAsks == 1 && missAsks < 10 && vhGameBlock() == block, what);
+    snprintf(what, sizeof(what), "vhGameBlock: no memory query a call, and one search a second when no block has a context (%.2f, %.3f us; one query takes %.2f us; with no context %.2f, %.2f us)", hitAsks, hit, bare, missAsks, miss);
+    expect(bareAsks == 1 && hitAsks == 0 && missAsks < 10 && vhGameBlock() == block, what);
+    snprintf(what, sizeof(what), "vhThreadBlock: no memory query a call (%.2f, %.3f us)", threadAsks, thread);
+    expect(threadAsks == 0, what);
+    // a slot whose entry in the list can't be read: a reserved page above the list
+    void* page = nullptr;
+    const uint64_t above = (reinterpret_cast<uint64_t>(only) + 0x1FFFF) & ~0xFFFFull;
+    for (uint64_t at = above; !page && at < above + (1ull << 33); at += 0x10000) page = VirtualAlloc(reinterpret_cast<void*>(at), 0x1000, MEM_RESERVE, PAGE_NOACCESS);
+    if (page) gameSlotForTest(static_cast<int>((reinterpret_cast<uint64_t>(page) - reinterpret_cast<uint64_t>(only)) / 8));
+    const bool refused = page && !vhThreadBlock();
+    expect(refused && vhGameBlock() == block && gameSlotForTest(own) == own, "vhThreadBlock: null for a slot that can't be read, and vhGameBlock finds the right one again");
+    const int spare = own ? 0 : 1;  // a slot whose block itself can't be read, then one that has no block
+    only[spare] = page, gameSlotForTest(spare);
+    const bool noId = page && gameIdAt(0x10) == 0xFFFFFFFF;
+    only[spare] = nullptr;
+    const bool noBlock = gameIdAt(0x10) == 0xFFFFFFFF;
+    const uint32_t id = 0x1234;
+    uint32_t was = 0;
+    memcpy(&was, block + 0x10, 4), memcpy(block + 0x10, &id, 4), gameSlotForTest(own);
+    const bool read = gameIdAt(0x10) == id;
+    memcpy(block + 0x10, &was, 4);
+    expect(noId && noBlock && read, "natives' lock: the thread's id is read from its block, and is -1 when the block can't be read or isn't there");
+    if (page) VirtualFree(page, 0, MEM_RELEASE);
     gameSlotForTest(own ? 0 : 1);  // the wrong slot, and a search that finds none
     memset(block + 0x1478, 0, 8);
     const bool none = !vhGameBlock();
@@ -5378,7 +5319,6 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    pauseCloseTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
@@ -5472,7 +5412,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 154 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 152 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -6283,7 +6223,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "154 of 154 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
            // ped_register had such a load in its bytes, so it matched here and not in the running game.
             const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
@@ -6323,7 +6263,7 @@ int wmain(int argc, wchar_t** argv) {
                    "gs loads changed as a layer does it: the old ped_register pattern is gone");
             expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
             getPatterns(pats, sizeof(pats));
-            expect(strcmp(pats, "154 of 154 engine patterns resolved") == 0, "the loads are put back");
+            expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0, "the loads are put back");
         }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both

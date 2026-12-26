@@ -7,335 +7,335 @@ use crate::invoke;
 
 pub mod AICOVERPOINT {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ENTER_COVER(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: u64, p14: u64, p15: u64) { unsafe { invoke::<()>(0x5192505EB68D5FDD, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15]) } }
 }
 
 pub mod AITRANSPORT {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_TRANSPORT_CONFIG_FLAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x33E332430C7D36D3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_ENTERING_TRANSPORT(p0: Entity, p1: Entity, p2: bool) -> bool { unsafe { invoke::<bool>(0xF403FF699E619C67, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_EXITING_TRANSPORT(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x9FEA8FB799F9C643, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_OFF_TRANSPORT_SEAT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xBCFAC802777927C5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRANSPORT_CONFIG_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xD9CCAFF54577E7DE, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ENTER_TRANSPORT(p0: u64) { unsafe { invoke::<()>(0x77D63490511C522F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_EXIT_TRANSPORT(p0: u64) { unsafe { invoke::<()>(0xB77087C73D8C5A47, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_ALL_SEAT_PREFERENCE_SLOTS(p0: Entity) { unsafe { invoke::<()>(0x6DD87725A9C60415, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_IN_TRANSPORT_SEAT(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xE5C12AEA0013B4F5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_ON_TRANSPORT_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x1231FF17EA610A49, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_TRANSPORT_SEAT_OCCUPIED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xC2F89CE1D1D1F9FD, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_USE_TRANSPORT_SEAT_PREFERENCE(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x8D7698A948F860B3, &[&p0, &p1, &p2, &p3, &p4]) } }
 }
 
 pub mod ANIMSCENE {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_ENTITY_PLAYING_ANIM_SCENE(p0: Entity, p1: i32, p2: Entity) -> bool { unsafe { invoke::<bool>(0x44F20B4EC549384F, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_BREAKOUT_ARCHETYPE(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x9AA2150E664D5D1C, &[&p0, &p1]) } }
 }
 
 pub mod ATTRIBUTE {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ATTRIBUTE_RANK(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0xD6FBF21F5B371DC1, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ATTRIBUTE_BASE_RANK(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xA2B82B1AA25ED1FD, &[&p0, &p1, &p2]) } }
 }
 
 pub mod AUDIO {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ACTIVATE_AUDIO_SLOWMO_MODE(p0: i32) { unsafe { invoke::<()>(0x45D148872FEFFA2D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_ENTITY_TO_AUDIO_MIX_GROUP(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x6601767FEAC68C54, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_PED_TO_CONVERSATION(p0: i32, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xBBC6A9186A260B43, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn AUDIO_IS_MUSIC_PLAYING() -> bool { unsafe { invoke::<bool>(0xB01105C17BA003C5, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CANCEL_ALL_POLICE_REPORTS() { unsafe { invoke::<()>(0x898F4E904B06F050, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CANCEL_MUSIC_EVENT(p0: i32) -> bool { unsafe { invoke::<bool>(0x07A9CA3BC0D587C8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_CONVERSATION_HISTORY() { unsafe { invoke::<()>(0xE34E91B0CC2AE07F, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CLEAR_CUSTOM_RADIO_TRACK_LIST(p0: i32) { unsafe { invoke::<()>(0x6EDC1C472F721353, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn CREATE_NEW_SCRIPTED_CONVERSATION(p0: i32) -> bool { unsafe { invoke::<bool>(0xA8D551A92D36E5F4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DEACTIVATE_AUDIO_SLOWMO_MODE(p0: i32) { unsafe { invoke::<()>(0x4CD9D3A92239CA2A, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn DISABLE_PED_PAIN_AUDIO(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x6BF04F17565BE3E1, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DOES_CONTEXT_EXIST_FOR_THIS_PED(p0: Entity, p1: u32, p2: bool) -> bool { unsafe { invoke::<bool>(0x686575CC36EAAA0C, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_PLAYER_VEH_HAVE_RADIO() -> bool { unsafe { invoke::<bool>(0x0045375EEF69681D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ENABLE_STALL_WARNING_SOUNDS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9808304D3EA6F829, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_AMBIENT_VOICE_NAME_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xAB0564C417F0A05F, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn GET_CURRENT_SCRIPTED_CONVERSATION_LINE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x76F3D6A5B7FCA811, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MUSIC_PLAYTIME() -> i32 { unsafe { invoke::<i32>(0x3BEBAF84185F2DC2, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NUM_UNLOCKED_RADIO_STATIONS() -> i32 { unsafe { invoke::<i32>(0xAF1FE2180E9DF134, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PLAYER_RADIO_STATION_GENRE() -> i32 { unsafe { invoke::<i32>(0x0329D4DB2FC4C2D5, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PLAYER_RADIO_STATION_INDEX() -> i32 { unsafe { invoke::<i32>(0x3F95236C1750883B, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_RADIO_STATION_NAME(p0: i32) -> i32 { unsafe { invoke::<i32>(0xFB9357464D7135EA, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_AMBIENT_SPEECH_DISABLED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x95D3C0006CD3D2F6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_AMBIENT_SPEECH_PLAYING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x66F840526F8D374B, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_ANY_POSITIONAL_SPEECH_PLAYING() -> bool { unsafe { invoke::<bool>(0x09AEDBC5D4EFE526, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ANY_SPEECH_PLAYING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA05C61368D6F8DCA, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_AUDIO_SCENE_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x5BFCB7262F8CF3E0, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_MISSION_NEWS_STORY_UNLOCKED(p0: i32) -> bool { unsafe { invoke::<bool>(0xA4B4E78B991B640A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_CURRENT_CONVERSATION(p0: i32, p1: Entity, p2: bool) -> bool { unsafe { invoke::<bool>(0xE70BFDF3FB616C80, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_RADIO_RETUNING() -> bool { unsafe { invoke::<bool>(0xB5DEB19A5EAE58C6, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCRIPTED_CONVERSATION_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x858898C820F2AB41, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCRIPTED_CONVERSATION_PLAYING(p0: i32) -> bool { unsafe { invoke::<bool>(0xD099E30AE1338986, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCRIPTED_SPEECH_PLAYING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x338F7B0B33655E72, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PAUSE_SCRIPTED_CONVERSATION(p0: i32, p1: bool, p2: bool, p3: bool, p4: bool) { unsafe { invoke::<()>(0x9328D4ED7ACF5288, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn PLAY_AMBIENT_SPEECH_FROM_POSITION_NATIVE(p0: Vector3, p1: u64) -> bool { unsafe { invoke::<bool>(0x12CC81BA129BFFE8, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn PLAY_PAIN(p0: Entity, p1: i32, p2: f32, p3: bool, p4: bool) { unsafe { invoke::<()>(0xFC75A31343651E99, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn PLAY_PED_AMBIENT_SPEECH_NATIVE(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xD72BDB9D71FB0122, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn RELEASE_SCRIPT_AUDIO_BANK() { unsafe { invoke::<()>(0x1AED1E50F066E3A8, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x3BE0D15FE714B730, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn RESTART_SCRIPTED_CONVERSATION(p0: i32) { unsafe { invoke::<()>(0xE7E736536514D7A2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_AMBIENT_ZONE_STATE(p0: i32, p1: bool, p2: bool) { unsafe { invoke::<()>(0xAFF7A1B9425F81A6, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_FOR_NULL_CONV_PED(p0: i32, p1: u32, p2: Entity) { unsafe { invoke::<()>(0x0CC9F90A76D49547, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_HORN_ENABLED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF7A6B2F189297C3E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_IS_SCRIPTED_SPEECH_DISABLED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x1CEEAF1D4D21C514, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_POSITION_FOR_NULL_CONV_PED(p0: i32, p1: i32, p2: Vector3) { unsafe { invoke::<()>(0x0D0F4AF9CC1C3939, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_SIREN_BYPASS_MP_DRIVER_CHECK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x04D0F85B323D4C0B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_SIREN_WITH_NO_DRIVER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4691430DE010F97C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_CONVERSATIONS_PERSIST(p0: bool, p1: bool, p2: bool) { unsafe { invoke::<()>(0x13832A0BA744C884, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEH_HAS_NORMAL_RADIO(p0: Entity) { unsafe { invoke::<()>(0xF407B85AD006F6F0, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SKIP_RADIO_FORWARD() { unsafe { invoke::<()>(0x71D163DA92244226, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE(p0: i32) { unsafe { invoke::<()>(0x859E14FF699C0194, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn STOP_CURRENT_PLAYING_AMBIENT_SPEECH(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x90F124F047413F35, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_CURRENT_PLAYING_SPEECH(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x907E26F2862D0F19, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn STOP_PED_SPEAKING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xAADF1C2C629B28BF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_SCRIPTED_CONVERSATION(p0: i32, p1: bool, p2: bool) -> i32 { unsafe { invoke::<i32>(0xACBAA14528621104, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UNLOCK_MISSION_NEWS_STORY(p0: i32) { unsafe { invoke::<()>(0xDB74D23E4E9A5483, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn USE_FOOTSTEP_SCRIPT_SWEETENERS(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0xAE2EBD5AE0226149, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_AUDIO_EVENT_CALLBACK(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0x363FB0C93D3B5E5D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_AUDIO_FLAG_REQUEST(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0xA029C510F280295A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_CONVERSATION_CALLBACK(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0x44B99A791D87CAFE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_RADIO_ON_OFF_CALLBACK(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0x162F83ECA6218A46, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_RADIO_STATION_CALLBACK(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0x0EBE4BD680AD8903, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_MUSIC_EVENT_CALLBACK(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0xFDA0BC869A81E87B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PED_TO_PLANNING_GROUP(p0: Entity, p1: i32, p2: Entity) { unsafe { invoke::<()>(0x4ADBA08B32C26691, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PLAYER_RADIO_STATION_CALLBACK(p0: u64) -> i32 { unsafe { invoke::<i32>(0x091882DE52B6EA54, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CHANGE_ENTITY_RADIO_STATION(p0: Entity, p1: i32, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0xBB4785FF35F169D8, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_CONVERSATION_HISTORY_FOR_TEXT_BLOCK(p0: i32) { unsafe { invoke::<()>(0x812D762A67DFAAF8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PLANNING_GROUP_OBJECTIVE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xBD6EFF58FEBCBE8E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_ANIM_SCENE(p0: i32, p1: u64, p2: i32, p3: bool, p4: bool) -> u64 { unsafe { invoke::<u64>(0x6E60C14FB1196778, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_AUDIO_ITEM(p0: i32, p1: i32, p2: bool, p3: bool) -> i32 { unsafe { invoke::<i32>(0x67CFF02EF5DC43A0, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_PLANNING_GROUP() -> Entity { unsafe { invoke::<Entity>(0x9E922CE01563A2C8, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPTED_CONVERSATION_WITH_ID(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x584C4944E94361AA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SOUND_HANDLE(p0: i32, p1: i32, p2: u64) -> i32 { unsafe { invoke::<i32>(0xEA8BDD2E7DA931BA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SOUND_ITEM(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x89D2DB8B713E6164, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_ALL_PLANNING_GROUPS(p0: bool) { unsafe { invoke::<()>(0x5228E1BFB8B1B049, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_PLANNING_GROUP(p0: u64, p1: bool) { unsafe { invoke::<()>(0xEB9443B72FDDEC28, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CONVERSATION_LINE_TIME_LEFT(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x2B5C25E06CA24269, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_CURRENT_SPEECH_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x56C92433B5671DD7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_PLANNING_GROUP(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x9272C400555EBD7D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RADIO_STATION_INFO(p0: i32, p1: u64) { unsafe { invoke::<()>(0x677FF584DDFB6EF5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_CONVERSATION_TIME_LEFT(p0: i32) -> i32 { unsafe { invoke::<i32>(0xE70B727DD6A7A614, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_ANIM_SCENE_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0xEE566962A01B2640, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANIM_SCENE_WITH_NAME_REGISTERED(p0: i32) -> bool { unsafe { invoke::<bool>(0x900CAA52D9109732, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_CONVERSATION_FOR_THIS_SCRIPT_PLAYING(p0: bool) -> bool { unsafe { invoke::<bool>(0xF9B42C6F01A39E88, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_CONVERSATION_LOADED(p0: bool) -> bool { unsafe { invoke::<bool>(0x6BB86CE0A5ECA795, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_CONVERSATION_PAUSED(p0: bool) -> bool { unsafe { invoke::<bool>(0x52E7C592801CC7D8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_AUDIO_ITEM_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x454D276746C6CF29, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_CUTSCENE_ACTIVE() -> bool { unsafe { invoke::<bool>(0x5729033625EDA6F2, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PLANNING_GROUP_OBJECTIVE_RUNNING(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x58F42912BE725C5A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_POLICE_REPORT_PLAYING() -> bool { unsafe { invoke::<bool>(0x3228AB1245B77A2D, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_RADIO_STATION_TRACK_LIST_LOCKED(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xF1FD815062F68265, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SIGNAL_TRIGGER_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x49243ABE3D72C715, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SIGNAL_TRIGGER_GROUP_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0xBE5C23272279A9D1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SOUND_HANDLE_PLAYING(p0: i32) -> bool { unsafe { invoke::<bool>(0xCC76678D9B79D22D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SOUND_SET_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x89AAC13D88289B4E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOAD_AUDIO_ITEM_SET(p0: i32, p1: i32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x9A1EC039FD93F37D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOAD_SCRIPTED_CONVERSATION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x2CD66CE71C0564AB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOAD_SOUND_ITEM_SET(p0: i32) -> i32 { unsafe { invoke::<i32>(0x4B41572D497CC750, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOAD_SOUND_SET(p0: i32, p1: bool) -> i32 { unsafe { invoke::<i32>(0x75974C32670BA685, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_POLICE_REPORT_ABOUT_PED(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x30378601D0006082, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_POLICE_REPORT_ABOUT_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x3020D780C1CFFDD7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_POLICE_REPORT_FOR_CRIME(p0: Entity, p1: Vector3, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0xD9C01B4B8F539DCA, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_POLICE_REPORT_FOR_PED(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0xE97A422A2EF46064, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_POLICE_REPORT_VEHICLE_ON_STREET(p0: Entity, p1: Entity, p2: i32) -> bool { unsafe { invoke::<bool>(0x45C3A922203A309E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_SCRIPTED_CONVERSATION(p0: i32) -> u32 { unsafe { invoke::<u32>(0x8B8397A4EF56FD70, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_SOUND_HANDLE(p0: i32, p1: u64) { unsafe { invoke::<()>(0x8EC3AB43B3C128B2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_SOUND_ITEM(p0: i32) { unsafe { invoke::<()>(0x313C58355FADCAEA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PLAY_SOUND_ITEM_FROM_ENTITY(p0: i32, p1: Entity) { unsafe { invoke::<()>(0x5B7B50A4B51DBB0F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PREPARE_MUSIC_EVENT(p0: i32) -> bool { unsafe { invoke::<bool>(0x572591FA22E2583C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_ANIM_SCENE_WITH_NAME(p0: i32, p1: u64) { unsafe { invoke::<()>(0x5856A33AB305C4EB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_SIGNAL(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xC76DC72F6AB0DF3F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_SIGNAL_TRIGGER(p0: i32) { unsafe { invoke::<()>(0x214EBCB20C3E758F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_SIGNAL_TRIGGER_CALLBACK(p0: u64, p1: i32) { unsafe { invoke::<()>(0x0207ADBAA8BE3B91, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_SIGNAL_TRIGGER_GROUP(p0: i32) { unsafe { invoke::<()>(0x53B5B8096C181FAB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_SIGNAL_TRIGGER_GROUP_CALLBACK(p0: u64, p1: i32) { unsafe { invoke::<()>(0xD3DCFAF693C353C9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_AUDIO_FLAG_REQUEST(p0: i32) { unsafe { invoke::<()>(0x920E2B0799F57078, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_CONVERSATION_CALLBACK(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x8CA0A2F245D5AFB7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_SOUND_SET(p0: i32) { unsafe { invoke::<()>(0xA8423A60990371F0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_AUDIO_ITEM_VARIABLE(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x28BB7619BA205458, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_RADIO_VOLUME(p0: Entity, p1: f32, p2: bool) -> bool { unsafe { invoke::<bool>(0x3ABE57D595F9AD3F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SIGNAL_VALUE_ARRAY(p0: i32, p1: i32, p2: u64) { unsafe { invoke::<()>(0xF03D6B0B7AB5351B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SIGNAL_VALUE_BOOL(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xBC148C5D06C16D55, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SIGNAL_VALUE_INT(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xED6B56790E9B61F3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SOUND_HANDLE_COORDS(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xB05553D0CDF5D425, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SOUND_HANDLE_VARIABLE(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0xEF0DACEE0FEC2E10, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SOUND_HANDLE_VARIABLE_INT(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xEBD41FA0EF27A74F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SOUND_ITEM_VARIABLE(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x6DFA31CE5F28660F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_UP_ENTITY_RADIO(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x334FA1E99A0A0520, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_UP_PLAYER_RADIO(p0: u64) -> bool { unsafe { invoke::<bool>(0x9204CFC4E4C4BC4B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_UP_RADIO_BY_NAME(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x0D4C773BA6E9C6E8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SKIP_RADIO_STATION_FORWARD(p0: i32, p1: f32) -> bool { unsafe { invoke::<bool>(0x26B0B99597630CA0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_AUDIO_ITEM(p0: i32) { unsafe { invoke::<()>(0xD248BA70D9C37382, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_AUDIO_ITEM_AT_COORDS(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xEC81D1643DB667B2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_AUDIO_ITEM_ON_ENTITY(p0: i32, p1: Entity) { unsafe { invoke::<()>(0x79D1FF578D38C62B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PLANNING_GROUP_OBJECTIVE(p0: Entity, p1: i32, p2: u64, p3: i32, p4: i32, p5: i32) { unsafe { invoke::<()>(0xF9A6FCBE6C5EBDEC, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_AUDIO_ITEM(p0: i32) { unsafe { invoke::<()>(0xF3129B08E12A6992, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_AUDIO_ITEM_AT_COORDS(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x5BCDDC748EB011D2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_AUDIO_ITEM_ON_ENTITY(p0: i32, p1: Entity) { unsafe { invoke::<()>(0xCF10B9349B27F688, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_SOUND_HANDLE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x39C7B1995522E6E6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_SOUND_ITEM(p0: i32) { unsafe { invoke::<()>(0x536AF9217F976D97, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TRIGGER_AUDIO_ITEM_ON_ENTITY(p0: i32, p1: Entity) { unsafe { invoke::<()>(0x6ABE55C01B13BF23, &[&p0, &p1]) } }
     /// old name, now AUDIO::VI_REGISTER_SIGNAL_TRIGGER_CALLBACK
     #[inline] pub fn _0x0207ADBAA8BE3B91(p0: u64, p1: i32) { unsafe { invoke::<()>(0x0207ADBAA8BE3B91, &[&p0, &p1]) } }
@@ -659,215 +659,215 @@ pub mod AUDIO {
     #[inline] pub fn _0xFD2745E884486216(p0: i32, p1: bool) { unsafe { invoke::<()>(0xFD2745E884486216, &[&p0, &p1]) } }
     /// old name, now AUDIO::VI_ADD_MUSIC_EVENT_CALLBACK
     #[inline] pub fn _0xFDA0BC869A81E87B(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0xFDA0BC869A81E87B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_CONVERSATION_HISTORY_FOR_SCRIPTED_CONVERSATION(p0: i32) { unsafe { invoke::<()>(0xCADBD4B810AEDBD1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_NEW_SCRIPTED_PED_AMBIENT_SPEECH(p0: Entity, p1: u64) -> u32 { unsafe { invoke::<u32>(0x9C643B9A8D1B2E3B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_LAST_PLAYED_SPEECH_FOR_PED(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x897996699400483D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_ANY_CONVERSATION_PLAYING(p0: bool) -> bool { unsafe { invoke::<bool>(0x0FE6A1905D353621, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_IN_ANY_CONVERSATION(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xEE263907AB4E780E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_SCRIPTED_CONVERSATION_CREATED(p0: i32) -> bool { unsafe { invoke::<bool>(0x282AFA82276AFB26, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_SCRIPTED_CONVERSION_ONGOING(p0: i32) -> bool { unsafe { invoke::<bool>(0xF5F5E1980FE3A8F1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PLAY_SOUND_FROM_SCRIPTED_PED_AMBIENT_SPEECH(p0: i32) -> i32 { unsafe { invoke::<i32>(0xC38393964E7013EC, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_WHISTLE_CONFIG_FOR_PED(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x7439640C669C97E5, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _STOP_ALL_SCRIPTED_CONVERSIONS(p0: bool, p1: bool, p2: bool) { unsafe { invoke::<()>(0x4877AC4CC9AA6EB7, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TRIGGER_MUSIC_EVENT_WITH_HASH(p0: u32) -> bool { unsafe { invoke::<bool>(0x4B2BD70BFA29E6A0, &[&p0]) } }
 }
 
 pub mod CAM {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ALLOW_MOTION_BLUR_DECAY(p0: i32, p1: bool) { unsafe { invoke::<()>(0xD1FA2EF6BD12A94F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ATTACH_CAM_TO_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: bool) { unsafe { invoke::<()>(0x904F5A6D023F2080, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ATTACH_CAM_TO_PED_BONE(p0: i32, p1: Entity, p2: i32, p3: Vector3, p4: bool) { unsafe { invoke::<()>(0xB3FCDB35203E1B5B, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_CAMERA(p0: u32, p1: bool) -> i32 { unsafe { invoke::<i32>(0x15B993B9A8320786, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_CAMERA_WITH_PARAMS(p0: u32, p1: Vector3, p2: Vector3, p3: f32, p4: bool, p5: i32) -> i32 { unsafe { invoke::<i32>(0xD81D29F467466460, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DESTROY_CAM(p0: i32, p1: bool) { unsafe { invoke::<()>(0x2802AEBAB1981F49, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DETACH_CAM(p0: i32) { unsafe { invoke::<()>(0x14AA6AA9FA4BE224, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DISABLE_CINEMATIC_SLOW_MO_THIS_UPDATE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xDF8B1477D845EC92, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_CAM_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x89B028FBEAC52BA8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CAM_COORD(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xD560FCBB94ED0EE3, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_CAM_FAR_CLIP(p0: i32) -> f32 { unsafe { invoke::<f32>(0xA26E871147659F51, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CAM_FOV(p0: i32) -> f32 { unsafe { invoke::<f32>(0xF594F09F7EFE2CD5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CAM_ROT(p0: i32, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xDAB18776640694A8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_FINAL_RENDERED_CAM_COORD() -> Vector3 { unsafe { invoke::<Vector3>(0x13D4BE90ACAD1FDA, &[]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn GET_FINAL_RENDERED_CAM_FAR_CLIP() -> f32 { unsafe { invoke::<f32>(0x8F2AF5909D142522, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_FINAL_RENDERED_CAM_FOV() -> f32 { unsafe { invoke::<f32>(0xE1AF7095FB508868, &[]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn GET_FINAL_RENDERED_CAM_NEAR_CLIP() -> f32 { unsafe { invoke::<f32>(0x5C1AA3DF0CD60C71, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_FINAL_RENDERED_CAM_ROT(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x7A22D9359FD97A42, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GAMEPLAY_CAM_COORD() -> Vector3 { unsafe { invoke::<Vector3>(0xF467A691A6ACDFDF, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GAMEPLAY_CAM_FOV() -> f32 { unsafe { invoke::<f32>(0x311391AF095691A5, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GAMEPLAY_CAM_RELATIVE_HEADING() -> f32 { unsafe { invoke::<f32>(0xFB7667553B540AC9, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GAMEPLAY_CAM_RELATIVE_PITCH() -> f32 { unsafe { invoke::<f32>(0x57FC07D866552144, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GAMEPLAY_CAM_ROT(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xA7D6A859FDAD2D4A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_AIM_CAM_ACTIVE() -> bool { unsafe { invoke::<bool>(0x46F61F889670BA90, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CAM_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0xE7EF47199C103381, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CAM_INTERPOLATING(p0: i32) -> bool { unsafe { invoke::<bool>(0x55E842D4A87070E3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CAM_RENDERING(p0: i32) -> bool { unsafe { invoke::<bool>(0x3AC92C60BBEA0759, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CAM_SHAKING(p0: i32) -> bool { unsafe { invoke::<bool>(0x28CDFEA6D114BFD4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CINEMATIC_CAM_RENDERING() -> bool { unsafe { invoke::<bool>(0xCE552407408387F8, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_CINEMATIC_CAM_SHAKING() -> bool { unsafe { invoke::<bool>(0xD2E611B48C32DFC7, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_CINEMATIC_FIRST_PERSON_VEHICLE_INTERIOR_CAM_RENDERING() -> bool { unsafe { invoke::<bool>(0x7A1B32DF74B52D9A, &[]) } }
     /// old name, now CAM::VI_IS_CLOCK_PAUSED
     #[inline] pub fn IS_CINEMATIC_IDLE_CAM_RENDERING() -> bool { unsafe { invoke::<bool>(0xE140157F368C1995, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_FIRST_PERSON_AIM_CAM_ACTIVE() -> bool { unsafe { invoke::<bool>(0xB4913DED09CECB3A, &[]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_FIRST_PERSON_CAMERA_ACTIVE(p0: bool, p1: bool, p2: bool) -> bool { unsafe { invoke::<bool>(0xE391F2AC5DB3E2CB, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_GAMEPLAY_CAM_LOOKING_BEHIND() -> bool { unsafe { invoke::<bool>(0x02FB2A5D701F2DB0, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_GAMEPLAY_CAM_RENDERING() -> bool { unsafe { invoke::<bool>(0xB7CB1BED799F158E, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_GAMEPLAY_CAM_SHAKING() -> bool { unsafe { invoke::<bool>(0x5F5B241015B3A0B5, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_GAMEPLAY_HINT_ACTIVE() -> bool { unsafe { invoke::<bool>(0xFDDC69CD2E8ECC64, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_INTERPOLATING_FROM_SCRIPT_CAMS() -> bool { unsafe { invoke::<bool>(0x138F8EF9DAEDBE35, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_INTERPOLATING_TO_SCRIPT_CAMS() -> bool { unsafe { invoke::<bool>(0x82BEAB87BC5462A5, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCREEN_FADED_IN() -> bool { unsafe { invoke::<bool>(0x0430B50DC8065BD9, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCREEN_FADED_OUT() -> bool { unsafe { invoke::<bool>(0x20D007B80AB8D37F, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCREEN_FADING_IN() -> bool { unsafe { invoke::<bool>(0x005D10DBF313339C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SCREEN_FADING_OUT() -> bool { unsafe { invoke::<bool>(0x184772FFFD0C6410, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_SCRIPT_GLOBAL_SHAKING() -> bool { unsafe { invoke::<bool>(0x37FE7726C15C4CAF, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SPHERE_VISIBLE(p0: Vector3, p1: f32) -> bool { unsafe { invoke::<bool>(0x05D67639D16BE4A0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn POINT_CAM_AT_COORD(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xE3C5BF3D6B74C6CB, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn POINT_CAM_AT_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: bool) { unsafe { invoke::<()>(0xF8B2C59E03D79819, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn POINT_CAM_AT_PED_BONE(p0: i32, p1: Entity, p2: i32, p3: Vector3, p4: bool) { unsafe { invoke::<()>(0x631C84D85C0A271F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RENDER_SCRIPT_CAMS(p0: bool, p1: bool, p2: i32, p3: bool, p4: bool, p5: i32) { unsafe { invoke::<()>(0x1B6BD1B0CCD7EE98, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_ACTIVE(p0: i32, p1: bool) { unsafe { invoke::<()>(0x9EC7FF3778D6A435, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_ACTIVE_WITH_INTERP(p0: i32, p1: i32, p2: i32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x783E537074EA51D6, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_CONTROLS_MINI_MAP_HEADING(p0: i32, p1: bool) { unsafe { invoke::<()>(0x59FFED67E470C31A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_COORD(p0: i32, p1: Vector3, p2: bool) { unsafe { invoke::<()>(0x611B6219061182BE, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_FAR_CLIP(p0: i32, p1: f32) { unsafe { invoke::<()>(0x09CFDEEEA1CD7E84, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_FOV(p0: i32, p1: f32) { unsafe { invoke::<()>(0x77262BD6D89991A6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_MOTION_BLUR_STRENGTH(p0: i32, p1: f32) { unsafe { invoke::<()>(0x9BE7E061BA0276EC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_NEAR_CLIP(p0: i32, p1: f32) { unsafe { invoke::<()>(0x8D59EC9B56DBFD7D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_PARAMS(p0: i32, p1: Vector3, p2: Vector3, p3: f32, p4: i32, p5: i32, p6: i32, p7: i32, p8: bool, p9: bool) { unsafe { invoke::<()>(0x47C2B2F55B844000, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAM_ROT(p0: i32, p1: Vector3, p2: i32, p3: bool) { unsafe { invoke::<()>(0xF52878E69C20597E, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(p0: f32) { unsafe { invoke::<()>(0x3B5BB7C7A8F1CA0A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SHAKE_CAM(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x2FAF2B180658430A, &[&p0, &p1, &p2]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SHAKE_CINEMATIC_CAM(p0: i32, p1: f32) { unsafe { invoke::<()>(0x5C4C3EF3514BE106, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SHAKE_GAMEPLAY_CAM(p0: i32, p1: f32) { unsafe { invoke::<()>(0xAFADFAD6264CE4B9, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SHAKE_SCRIPT_GLOBAL(p0: i32, p1: f32) { unsafe { invoke::<()>(0x3AE90DD31506F196, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_CAM_POINTING(p0: i32) { unsafe { invoke::<()>(0xCA838E0E35E4CF5C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_CAM_SHAKING(p0: i32, p1: bool) { unsafe { invoke::<()>(0x8F99EB4F48733B4B, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STOP_CINEMATIC_CAM_SHAKING(p0: bool) { unsafe { invoke::<()>(0xE785627253B5B4E5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_GAMEPLAY_CAM_SHAKING(p0: bool) { unsafe { invoke::<()>(0x6F049A061F21BC2D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP(p0: bool, p1: f32, p2: i32, p3: bool) { unsafe { invoke::<()>(0x30F1AEAC73838008, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FADE_SCREEN_IN_WITH_REASON(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x4CEEDCC24AA10604, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FADE_SCREEN_OUT_WITH_REASON(p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, p5: bool, p6: i32, p7: i32) { unsafe { invoke::<()>(0xF9D89F596FC8A650, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DOOR_ENTITY(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x99F2649F4A35382E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DOOR_INTERACT_ENTITY(p0: u64) -> Entity { unsafe { invoke::<Entity>(0xCE5A199ACE0F5739, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_SECOND_FROM_EPOCH_SECONDS(p0: i32) -> i32 { unsafe { invoke::<i32>(0xC47DF8E8CE79AF1C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_GROUP_FLAGS(p0: i32) -> u32 { unsafe { invoke::<u32>(0x9F423A432B425A7F, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_YEAR_FROM_EPOCH_SECONDS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x4EEA37250E2A1346, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_CAM_DATA_DICT_LOADING(p0: i32) -> bool { unsafe { invoke::<bool>(0xD6B5E3B63D7A02DE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_CLOCK_PAUSED() -> bool { unsafe { invoke::<bool>(0xE140157F368C1995, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_DOOR_ID_VALID(p0: u64) -> bool { unsafe { invoke::<bool>(0xFE4F0AC3A113154B, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_FIRST_PERSON_VIEW_MODE() -> bool { unsafe { invoke::<bool>(0x6BA55EF6A2A154F5, &[]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_THIRD_PERSON_VIEW_MODE(p0: i32) -> bool { unsafe { invoke::<bool>(0xBCEC04005EA61048, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PUSH_DOOR_FROM_COORDS(p0: u64, p1: f32, p2: bool, p3: Vector3) { unsafe { invoke::<()>(0x560B2C8F98982057, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PUSH_DOOR_FROM_PLAYER(p0: u64, p1: f32, p2: bool) { unsafe { invoke::<()>(0x47ED6DBD9052004A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_GAMEPLAY_CAM_RELATIVE_HEADING() { unsafe { invoke::<()>(0x4AFC387AA4203167, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_GAMEPLAY_CAM_RELATIVE_HEADING_AND_PITCH() { unsafe { invoke::<()>(0x95941094E5DD8264, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_GAMEPLAY_CAM_RELATIVE_PITCH() { unsafe { invoke::<()>(0x57A5A5F896D33466, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_MILLISECONDS_PER_GAME_MINUTE() { unsafe { invoke::<()>(0xD20E6BAF34F4CF18, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DOOR_SLOT_FLAGS(p0: u64, p1: bool, p2: i32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x395269F19E3F424E, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GAMEPLAY_CAM_RELATIVE_HEADING_AND_PITCH(p0: f32, p1: f32) { unsafe { invoke::<()>(0x19A22EB794602C16, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_FORCING_CINEMATIC_CAM(p0: bool) { unsafe { invoke::<()>(0x2FD87D99797956E1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_RENDERING_SCRIPT_CAMS(p0: bool, p1: f32, p2: i32, p3: i32, p4: i32) { unsafe { invoke::<()>(0xEE35B42DB169C5D0, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// unnamed
     #[inline] pub fn _0x0AA7656EB23C0C68() { unsafe { invoke::<()>(0x0AA7656EB23C0C68, &[]) } }
@@ -1003,25 +1003,25 @@ pub mod CAM {
     #[inline] pub fn _0xFB6559CAAF4BB56B(p0: u64) -> bool { unsafe { invoke::<bool>(0xFB6559CAAF4BB56B, &[&p0]) } }
     /// old name, now CAM::VI_IS_DOOR_ID_VALID
     #[inline] pub fn _0xFE4F0AC3A113154B(p0: u64) -> bool { unsafe { invoke::<bool>(0xFE4F0AC3A113154B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_CAM_DATA_DICT_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x1A708DE222F483A5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _LOAD_CAMERA_DATA_DICT(p0: i32) { unsafe { invoke::<()>(0x389BC6BE95B2DDB0, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x11C1E06D679085AE, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_CAM_DOF_PARAMS(p0: i32, p1: u64) { unsafe { invoke::<()>(0x0B0E404D1B486BA1, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_CAM_FOCUS_DISTANCE(p0: i32, p1: f32) { unsafe { invoke::<()>(0xE48A98CDEE0CD449, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UNLOAD_CAMERA_DATA_DICT(p0: i32) { unsafe { invoke::<()>(0x6C6C9CD486741BC3, &[&p0]) } }
 }
 
 pub mod CLOCK {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_TO_CLOCK_TIME(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x88FE2CC95483DAE3, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADVANCE_CLOCK_TIME_TO(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x1772F4E2FE7B8AF5, &[&p0, &p1, &p2]) } }
     /// verified-high
     #[inline] pub fn GET_CLOCK_DAY_OF_MONTH() -> i32 { unsafe { invoke::<i32>(0x3ABB7F5A20D02869, &[]) } }
@@ -1037,21 +1037,21 @@ pub mod CLOCK {
     #[inline] pub fn GET_CLOCK_SECONDS() -> i32 { unsafe { invoke::<i32>(0x9D4A0F7F49EFE541, &[]) } }
     /// verified-high
     #[inline] pub fn GET_CLOCK_YEAR() -> i32 { unsafe { invoke::<i32>(0x73B5B7451EC9235D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MILLISECONDS_PER_GAME_MINUTE() -> i32 { unsafe { invoke::<i32>(0x9AFE13AD1B3472ED, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_POSIX_TIME(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64) { unsafe { invoke::<()>(0x587B1BAA6FCC752B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PAUSE_CLOCK(p0: bool, p1: bool) { unsafe { invoke::<()>(0x6D40C881B2E5A6F3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CLOCK_DATE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xA9D6BE1DFD52CF6D, &[&p0, &p1, &p2]) } }
     /// verified-high
     #[inline] pub fn SET_CLOCK_TIME(p0: i32, p1: i32, p2: i32, p3: bool) { unsafe { invoke::<()>(0x04D21127C5AD3A60, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_TO_EPOCH_SECONDS(p0: u64, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32) { unsafe { invoke::<()>(0x78887E27C51AC622, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_CLOCK_EPOCH_SECONDS() -> i32 { unsafe { invoke::<i32>(0xED1BC94D87027417, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CLOCK_SUN_TIME(p0: f32, p1: bool) { unsafe { invoke::<()>(0xB8D92EFD5703A770, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x61BC3587F75FBDFC(p0: i32, p1: i32) { unsafe { invoke::<()>(0x61BC3587F75FBDFC, &[&p0, &p1]) } }
@@ -1059,63 +1059,63 @@ pub mod CLOCK {
     #[inline] pub fn _0x78887E27C51AC622(p0: u64, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32) { unsafe { invoke::<()>(0x78887E27C51AC622, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// old name, now CLOCK::VI_SET_CLOCK_SUN_TIME
     #[inline] pub fn _0xB8D92EFD5703A770(p0: f32, p1: bool) { unsafe { invoke::<()>(0xB8D92EFD5703A770, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_MILLISECONDS_PER_GAME_MINUTE(p0: i32) { unsafe { invoke::<()>(0xB7253097FB1124C7, &[&p0]) } }
 }
 
 pub mod COLLECTABLE {
     use super::*;
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_CATEGORY_GET_NUM_COLLECTABLES(p0: u32, p1: u32) -> i32 { unsafe { invoke::<i32>(0x9D152BCB9D354824, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_CATEGORY_GET_NUM_FOUND(p0: u32, p1: u32) -> i32 { unsafe { invoke::<i32>(0x2FF01EA5AB9E37DE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_CATEGORY_GET_NUM_TURNED_IN(p0: u32, p1: u32) -> i32 { unsafe { invoke::<i32>(0xB6EC5FB8C59A0B7B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_GET_CATEGORY(p0: u32) -> u32 { unsafe { invoke::<u32>(0xE5A161098DA2AD0D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_GET_NUM_FOUND(p0: u32) -> i32 { unsafe { invoke::<i32>(0xB2C37E9607C2C225, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_GET_NUM_TURNED_IN(p0: u32) -> i32 { unsafe { invoke::<i32>(0x2BB9115365FC0DD5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_GET_SUBCATEGORY(p0: u32) -> u32 { unsafe { invoke::<u32>(0x99A897B09FAD4B21, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COLLECTABLE_INCREMENT_NUM_FOUND(p0: u32, p1: i32) { unsafe { invoke::<()>(0x0C793668C159D1A9, &[&p0, &p1]) } }
 }
 
 pub mod DATABINDING {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn DATABINDING_READ_INT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x7DA68AEDA8F87B28, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_ADD_DATA_BOOL_BY_HASH(p0: i32, p1: u32, p2: bool) -> u32 { unsafe { invoke::<u32>(0xD1358F29436A2C51, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_ADD_DATA_CONTAINER_BY_HASH(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0xA4497DA86744EBCB, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(p0: u64, p1: u32) -> u32 { unsafe { invoke::<u32>(0x8717141B28246B54, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_ADD_DATA_INT_BY_HASH(p0: i32, p1: u32, p2: i32) -> u32 { unsafe { invoke::<u32>(0x0BCAF521D9806AD8, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_READ_DATA_BOOL(p0: i32) -> bool { unsafe { invoke::<bool>(0x92832914A11042B4, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_REMOVE_DATA_ENTRY(p0: u32) { unsafe { invoke::<()>(0xFABE0D25F5166C72, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_WRITE_DATA_BOOL(p0: i32, p1: bool) { unsafe { invoke::<()>(0x6EFB988F547774B4, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_WRITE_DATA_FLOAT(p0: i32, p1: f32) { unsafe { invoke::<()>(0x14EA256C20AFB413, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DATABINDING_WRITE_DATA_INT(p0: i32, p1: i32) { unsafe { invoke::<()>(0xC8994726CCA3C094, &[&p0, &p1]) } }
 }
 
 pub mod DATAFILE {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PARSEDDATA_IS_FILE_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x2B9FD3899FC53CA0, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PARSEDDATA_GET_NUM_CHILDREN(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xAE6A18549414E972, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PARSEDDATA_LOAD_FILE_HASH(p0: u32) -> i32 { unsafe { invoke::<i32>(0xA0EA9D0D2682726F, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PARSEDDATA_UNLOAD_FILE(p0: i32) { unsafe { invoke::<()>(0x3FA07E46ED6A980F, &[&p0]) } }
 }
 
@@ -1139,33 +1139,33 @@ pub mod DEBUG {
 
 pub mod DECORATOR {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DECOR_EXIST_ON(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xCB9B2320262E3240, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DECOR_GET_BOOL(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x8E544E68210C0E4F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DECOR_GET_INT(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x889D0264BB249D8D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DECOR_IS_REGISTERED_AS_TYPE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x3F960D8D8DCAAD87, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DECOR_REGISTER(p0: i32, p1: i32) { unsafe { invoke::<()>(0xB1C3C94CF4DAC29B, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DECOR_REGISTER_LOCK() { unsafe { invoke::<()>(0x973E4D2E393FF19E, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DECOR_REMOVE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x85F775E2D4580A78, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn DECOR_SET_BOOL(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x64E3C88D01D91B9F, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn DECOR_SET_INT(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xAD59F6F01770B280, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn DECOR_SET_STRING(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x00850203F98E3E5C, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DECOR_SET_TIME(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xD7B73299BFA908E6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DECOR_GET_INT64(p0: Entity, p1: i32) -> u64 { unsafe { invoke::<u64>(0x6B9D823F6721FBB8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DECOR_GET_STRING(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x3B4DC664B99D2889, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DECOR_REGISTER_UNLOCK() { unsafe { invoke::<()>(0xB6D82EB7FC834996, &[]) } }
     /// old name, now DECORATOR::VI_DECOR_GET_STRING
     #[inline] pub fn _0x3B4DC664B99D2889(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x3B4DC664B99D2889, &[&p0, &p1]) } }
@@ -1175,447 +1175,447 @@ pub mod DECORATOR {
     #[inline] pub fn _0x6B9D823F6721FBB8(p0: Entity, p1: i32) -> u64 { unsafe { invoke::<u64>(0x6B9D823F6721FBB8, &[&p0, &p1]) } }
     /// old name, now DECORATOR::VI_DECOR_REGISTER_UNLOCK
     #[inline] pub fn _0xB6D82EB7FC834996() { unsafe { invoke::<()>(0xB6D82EB7FC834996, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DECOR_REGISTER_NETWORKED(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x7748093DBA78C8B0, &[&p0, &p1, &p2]) } }
 }
 
 pub mod DLC {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_IS_LOADING_SCREEN_ACTIVE() -> bool { unsafe { invoke::<bool>(0x6F9A64F38E2B40A7, &[]) } }
 }
 
 pub mod ENTITY {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn APPLY_FORCE_TO_ENTITY(p0: Entity, p1: i32, p2: Vector3, p3: Vector3, p4: i32, p5: bool, p6: bool, p7: bool, p8: bool, p9: bool) { unsafe { invoke::<()>(0xCCC0F63B0EA170A2, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(p0: Entity, p1: i32, p2: Vector3, p3: bool, p4: bool, p5: bool, p6: bool) { unsafe { invoke::<()>(0xACCB24C8CE258313, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ATTACH_ENTITY_TO_ENTITY(p0: Entity, p1: Entity, p2: i32, p3: Vector3, p4: Vector3, p5: bool, p6: bool, p7: bool, p8: bool, p9: i32) { unsafe { invoke::<()>(0x54F86920946442C7, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x5E9BCB7E49D65BC3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_ENTITY_LAST_DAMAGE_ENTITY(p0: Entity) { unsafe { invoke::<()>(0xB23102F044E65382, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_MODEL_HIDE(p0: Vector3, p1: f32, p2: u32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x04C3BBD9F967B74C, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS(p0: Vector3, p1: f32, p2: u32, p3: bool) { unsafe { invoke::<()>(0x65554E822EC9F6F5, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_MODEL_SWAP(p0: Vector3, p1: f32, p2: u32, p3: u32, p4: bool) { unsafe { invoke::<()>(0xDF490A53EF4DDE7C, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_ENTITY(p0: u64) { unsafe { invoke::<()>(0x42E65B68B32C7387, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DETACH_ENTITY(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x4071352C9B321629, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_ENTITY_BELONG_TO_THIS_SCRIPT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x341ECCCD9DD4E67F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_ENTITY_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD1F0E9882BD42914, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_ENTITY_HAVE_DRAWABLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x5650E9B5DFB780F2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_ENTITY_HAVE_PHYSICS(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4D5F4AE35AED4C0E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_ENTITY_AI_AND_ANIMATION_UPDATE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xC2B0E577B36169B8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FREEZE_ENTITY_POSITION(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x294E68AB82610485, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_BINK_MOVIE_TIME(p0: i32) -> f32 { unsafe { invoke::<f32>(0xCACA84DF879BF2D4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CARRIABLE_ENTITY_STATE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x3C9102249E6EBDF6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_ALPHA(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB050D415E44AFE9D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_ANIM_CURRENT_TIME(p0: Entity, p1: i32, p2: i32) -> f32 { unsafe { invoke::<f32>(0x61D7758C9D8ADFC7, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_ATTACHED_TO(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x75A99B7EA928EC77, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_BONE_INDEX_BY_NAME(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x3893EDB145357016, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_CAN_BE_DAMAGED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0D0FFA028A20618C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_COLLISION_DISABLED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF0BA562555D0522C, &[&p0]) } }
     /// verified-medium
     #[inline] pub fn GET_ENTITY_COORDS(p0: Entity, p1: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x6C660BB25792A0F9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_FORWARD_VECTOR(p0: Entity) -> Vector3 { unsafe { invoke::<Vector3>(0xA44F6468DBED263F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_HEADING(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x91D0AAF83DCF226A, &[&p0]) } }
     /// verified-high
     #[inline] pub fn GET_ENTITY_HEALTH(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x158C3F087DC97878, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_HEIGHT(p0: Entity, p1: Vector3, p2: bool, p3: bool) -> f32 { unsafe { invoke::<f32>(0xBB8B4C8AD6921437, &[&p0, &p1, &p2, &p3]) } }
     /// verified-medium
     #[inline] pub fn GET_ENTITY_HEIGHT_ABOVE_GROUND(p0: Entity, p1: bool) -> f32 { unsafe { invoke::<f32>(0x5F709C16F2C4A451, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_LOD_DIST(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xD56B797C20DBF2F3, &[&p0]) } }
     /// verified-high
     #[inline] pub fn GET_ENTITY_MAX_HEALTH(p0: Entity, p1: bool) -> i32 { unsafe { invoke::<i32>(0x92E8F3C3EA28A89F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_MODEL(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x6DEF2C9A2589560C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_POPULATION_TYPE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x492847A4521D779D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_PROOFS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x05EF7715930F2528, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_ENTITY_QUATERNION(p0: Vector3, p1: u64, p2: u64, p3: u64, p4: u64) { unsafe { invoke::<()>(0x2EDAE1E0ED4ED0A7, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// verified-medium
     #[inline] pub fn GET_ENTITY_ROTATION(p0: Entity, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x3CD34B701F635079, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_ENTITY_ROTATION_VELOCITY(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x9749C5EA51F1FB46, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn GET_ENTITY_SCRIPT(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x5B4D4934A2E49B9E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_SPEED(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x5ACC207E04945AEF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_SPEED_VECTOR(p0: Vector3, p1: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x95BE623A0D24F67E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_SUBMERGED_LEVEL(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xC02617CEB5883C08, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_TYPE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x5B994B1F68096953, &[&p0]) } }
     /// verified-medium
     #[inline] pub fn GET_ENTITY_UPRIGHT_VALUE(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xAE9F3C41A9C67419, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_IS_ANIMAL(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0BAB99D665EFF0E3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MATCHING_ENTITIES(p0: i32, p1: i32, p2: i32, p3: i32, p4: u32, p5: u64) -> i32 { unsafe { invoke::<i32>(0xD6BD37C27B33065E, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// verified-high
     #[inline] pub fn GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(p0: Entity, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xD3651963B68394E5, &[&p0, &p1]) } }
     /// verified-high
     #[inline] pub fn GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p0: Entity, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x4F1ED7B7E7660CD7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WORLD_POSITION_OF_ENTITY_BONE(p0: Entity, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xCB97E35A7D305AF1, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ANIM_EVENT_FIRED(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xBFA0B5F8A7AE33B7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_COLLISION_LOADED_AROUND_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xAD4630A3414E9FF6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_COLLISION_LOADED_AROUND_POSITION(p0: Vector3) -> bool { unsafe { invoke::<bool>(0xEC63BA54940423B9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7F32DC598C4489C7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD2AD278166CB163B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x219A3BDC96A283D9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p0: Entity, p1: Entity, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0xEEBC537984918413, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_CLEAR_LOS_TO_COORD(p0: Entity, p1: Vector3, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x394591B3F36240B7, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_CLEAR_LOS_TO_ENTITY(p0: Entity, p1: Entity, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0xD2DC5E5303200848, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ENTITY_COLLIDED_WITH_ANYTHING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x38B06F0020E78AE1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_AN_OBJECT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x5C8A0210F5D85AB9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ATTACHED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x40A63F48119529C5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ATTACHED_TO_ANY_OBJECT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x870FE54CCF93E09E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ATTACHED_TO_ANY_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x12D3576537BEEAC2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ATTACHED_TO_ANY_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD18C98B6ED2091F2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ATTACHED_TO_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x6B68FAC1EAB5C3AD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_AT_COORD(p0: Entity, p1: Vector3, p2: Vector3, p3: bool, p4: bool, p5: i32) -> bool { unsafe { invoke::<bool>(0xFD16B8E7A1A7CBD9, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_AT_ENTITY(p0: Entity, p1: Entity, p2: Vector3, p3: bool, p4: bool, p5: i32) -> bool { unsafe { invoke::<bool>(0x7C85D8093FA80FD4, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_A_MISSION_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB24B442EEC7E6F09, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_A_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD225B15A307E896E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_A_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA03313B33C26950B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_DEAD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x18AFB44582A4E077, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_IN_AIR(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB68DFF497791C813, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_IN_AREA(p0: Entity, p1: Vector3, p2: Vector3, p3: bool, p4: bool, p5: i32) -> bool { unsafe { invoke::<bool>(0xF5E9E6C1F3D9CB3B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_IN_WATER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x53BB98DC221A3EDA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_OCCLUDED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7B9BA9DBEBFE7717, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ON_SCREEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x272487E09EC3EA2A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_PLAYING_ANIM(p0: Entity, p1: i32, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0x593B6EB7211B62A3, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_STATIC(p0: Entity) -> bool { unsafe { invoke::<bool>(0x5F09479E79B97520, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_TOUCHING_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xB3C37BDC65DCFB59, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_TOUCHING_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x21468974D51C1437, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_UPRIGHT(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x2B04D9A709095027, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_UPSIDEDOWN(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBE5526B5EF621C25, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_VISIBLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x805BFB3500369134, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_VISIBLE_TO_SCRIPT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1880CDE50DEC38DB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_WAITING_FOR_WORLD_COLLISION(p0: Entity) -> bool { unsafe { invoke::<bool>(0x23CEEE22A1E33D17, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MAP_ENTITY_PINNED(p0: i32) -> bool { unsafe { invoke::<bool>(0x6AB078F6E00BBE28, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PIN_CLOSEST_MAP_ENTITY(p0: u32, p1: Vector3, p2: i32) -> i32 { unsafe { invoke::<i32>(0x75B661AD90CF97DA, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PLACE_ENTITY_ON_GROUND_PROPERLY(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x6188D2D66A786EC4, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_MODEL_HIDE(p0: Vector3, p1: f32, p2: u32, p3: bool) { unsafe { invoke::<()>(0x8909DEC5C0C7567A, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_MODEL_SWAP(p0: Vector3, p1: f32, p2: u32, p3: u32, p4: bool) { unsafe { invoke::<()>(0x5EB347E87DB1E3D9, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_ENTITY_ALPHA(p0: Entity) { unsafe { invoke::<()>(0xB88626548BB4610B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xA1F17A1773FC3294, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BINK_MOVIE(p0: i32, p1: bool, p2: bool, p3: i32, p4: bool, p5: f32) -> i32 { unsafe { invoke::<i32>(0x41A3B779106F0024, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BINK_MOVIE_AUDIO_FRONTEND(p0: i32, p1: bool) { unsafe { invoke::<()>(0xAC491CAF5FD9421C, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BINK_MOVIE_TIME(p0: i32, p1: f32) { unsafe { invoke::<()>(0x68E60CFD8037E898, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BINK_MOVIE_VOLUME(p0: i32, p1: f32) { unsafe { invoke::<()>(0x1EB7555E83290BD6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAN_AUTO_VAULT_ON_ENTITY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x057706287F9B98BB, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAN_CLIMB_ON_ENTITY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF706C3B3DB512D59, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_ALPHA(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE2618458F20896D4, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_ENTITY_ANGULAR_VELOCITY(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x6C024422F1CAC1EA, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_AS_MISSION_ENTITY(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xF7D1A79123E63D77, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_AS_NO_LONGER_NEEDED(p0: u64) { unsafe { invoke::<()>(0xE9D4698BB68E2D07, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_CAN_BE_DAMAGED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x46F179E0F2F92ADD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(p0: Entity, p1: bool, p2: u32) { unsafe { invoke::<()>(0x79B61FEAF10E504E, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xD7B2F04892F60CD1, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_ENTITY_CAN_ONLY_BE_DAMAGED_BY_SCRIPT_PARTICIPANTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xBEA94C66007C50AC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_COLLISION(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0xF6BAC47309907DF6, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_COMPLETELY_DISABLE_COLLISION(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xB7EC78A51FA7F137, &[&p0, &p1, &p2]) } }
     /// verified-medium
     #[inline] pub fn SET_ENTITY_COORDS(p0: Entity, p1: Vector3, p2: bool, p3: bool, p4: bool, p5: bool, p6: f32) { unsafe { invoke::<()>(0xF9F5FD94F97BC258, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_COORDS_NO_OFFSET(p0: Entity, p1: Vector3, p2: bool, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0x53E25C7ADC65CCAE, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_DYNAMIC(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x09931CBB0403BB8C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_HAS_GRAVITY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5EF7C058F31248D7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_HEADING(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xBA3B9AE430D463F9, &[&p0, &p1]) } }
     /// verified-medium
     #[inline] pub fn SET_ENTITY_HEALTH(p0: Entity, p1: i32, p2: Entity, p3: bool, p4: bool) { unsafe { invoke::<()>(0x742054EA53D89812, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// verified-medium
     #[inline] pub fn SET_ENTITY_INVINCIBLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3BD903475A3C78C9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_IS_TARGET_PRIORITY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xBB34DE76F5A2E8F3, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_ENTITY_LIGHTS(p0: Entity) { unsafe { invoke::<()>(0x470123D0D1D2BAAB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_LOAD_COLLISION_FLAG(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x12B7F8D164611CE5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_LOD_DIST(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x58378840A04BF80F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_MAX_HEALTH(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x7A68274AE9918309, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_ENTITY_MAX_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x92685101D5F8B3BF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_NOWEAPONDECALS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x7C4165E239B1A688, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_NO_COLLISION_ENTITY(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0x7DDC3C721FC840F9, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_ONLY_DAMAGED_BY_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xCF6A2BCFB8CA6797, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_ONLY_DAMAGED_BY_RELATIONSHIP_GROUP(p0: Entity, p1: bool, p2: u32) { unsafe { invoke::<()>(0x0F522EFB93E0955D, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_PROOFS(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x9076F4470511F663, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_ROTATION(p0: Entity, p1: Vector3, p2: i32, p3: bool) { unsafe { invoke::<()>(0x0121BBE16337CEB2, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x09FD360B8BF34B0C, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_ENTITY_TRAFFICLIGHT_OVERRIDE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xB47B9FED1E77D95E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_VELOCITY(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x91692E90E3664484, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENTITY_VISIBLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x37B27ED0E86B4B03, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_AS_NO_LONGER_NEEDED(p0: u64) { unsafe { invoke::<()>(0xA45A5C19C51DD214, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_AS_NO_LONGER_NEEDED(p0: u64) { unsafe { invoke::<()>(0xC9AB631CDA6A22BD, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_AS_NO_LONGER_NEEDED(p0: u64) { unsafe { invoke::<()>(0xBE729DC69D64058B, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_WAIT_FOR_COLLISIONS_BEFORE_PROBE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xC556D3E2BE065033, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_ENTITY_ANIM(p0: Entity, p1: i32, p2: i32, p3: f32) { unsafe { invoke::<()>(0x79216EA6879A6E26, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_COMPOUND_OBJECTIVES_COMMITTED(p0: i32) -> bool { unsafe { invoke::<bool>(0xD80E589A54AFD484, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_COMPOUND_OBJECTIVES_COMPLETE(p0: i32) -> bool { unsafe { invoke::<bool>(0xB55A9FF9567B7181, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ATTACH_BINK_AUDIO_TO_ENTITY(p0: i32, p1: Entity, p2: i32) { unsafe { invoke::<()>(0x48A2E72C85A0662A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_DOES_ENTITY_HAVE_TAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x2E3C18BC20C353DB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_GPS_ROUTE_HAVE_POINTS(p0: i32) -> bool { unsafe { invoke::<bool>(0xA62271C0366ECBA9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ALL_ENTITIES_IN_GROUP(p0: i32, p1: u64, p2: i32, p3: u64) -> u64 { unsafe { invoke::<u64>(0x19ABD85B91CEBB7D, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ALL_ENTITIES_IN_INVISIBLE_STORAGE(p0: Entity) -> u64 { unsafe { invoke::<u64>(0x2FAA28C16C830F1C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ATTACHED_CARRIABLES(p0: Entity, p1: i32, p2: u32) -> u64 { unsafe { invoke::<u64>(0x69BBC28AFCC0AD86, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_BINK_MOVIE_BY_NAME(p0: i32) -> i32 { unsafe { invoke::<i32>(0xB996FBF1B9CC5802, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_BINK_MOVIE_STATE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x0435B9DE747F9CE2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CARRIABLE_ENTITY_TYPE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB40DF5812D83D419, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_USED_ELEMENTS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x58257ED08C62A66A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DAMAGE_DONE_TO_ENTITY_BY_ENTITY(p0: Entity, p1: Entity, p2: u64) -> f32 { unsafe { invoke::<f32>(0x0B9CD4714F596CF2, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_ENTITY_BONE_POSITION_PACKED(p0: Entity, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x27306B56B7FA2D4E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_ENTITY_BOUNDING_BOX(p0: Entity, p1: u64, p2: u64) { unsafe { invoke::<()>(0x5BEB396E809C3855, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_COLLIDED_WITH(p0: Entity, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0xB3F771DE11164B26, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_DAMAGE_BY_ENTITY(p0: Entity, p1: Entity) -> f32 { unsafe { invoke::<f32>(0xD13F5B71C9A1B7B0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_FACTION(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5DC1ECAACB63CB15, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_HEAT_LEVEL(p0: Entity, p1: i32, p2: Entity, p3: bool) -> u32 { unsafe { invoke::<u32>(0x1DF6322485C715F2, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_INTERACTION_BLOCKED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xBA0B3E22173F9FD0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_INTERACTION_FLAGS_SET(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x06E02A93249AE9DD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_IN_ATTACH_SLOT(p0: Entity, p1: u32) -> Entity { unsafe { invoke::<Entity>(0x198C46E39DEC3567, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_IN_LEFT_HAND(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xECDA45FE2912BC38, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_IN_RIGHT_HAND(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x562E4C2A72A20A2F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_ITEM_ID(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x2DAD857725B788D7, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_ENTITY_LAST_DAMAGE_ENTITY(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xE956E86716429496, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_ENTITY_LIGHT_PARENT(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x191D55E268D66BAE, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_ENTITY_MASS(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xA558E927B96DD88C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_PART_BONE_INDEX(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x3585EE0796705488, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_FACTION_COMPOUNDS(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x01A9E2B2E1441547, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_FACTION_HOSTILE_CHARACTERS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x6FE0A6811EB17395, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_FACTION_HOSTILE_START_TIME(p0: i32) -> u32 { unsafe { invoke::<u32>(0x9DE59DC1E06795F6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GALLERY_PHOTO_TEXTURE(p0: i32, p1: bool) -> Entity { unsafe { invoke::<Entity>(0x0DD94444C5DCA0B1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_IS_CAT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x386EFFA38B75F0DE, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_IS_DOG(p0: Entity) -> bool { unsafe { invoke::<bool>(0x78CFC908AAEA8DE0, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_IS_DOMESTIC_ANIMAL(p0: Entity) -> bool { unsafe { invoke::<bool>(0xCE42637BF7010096, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_IS_PED_CARRYING_ANOTHER_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xDBA0C219686F9FE8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_IS_PED_CARRYING_ANY_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC422CF44DBFC497F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LIGHT_GRID_CONTROLLER_STATE(p0: i32) -> i32 { unsafe { invoke::<i32>(0xC15ACC90F5FD6D94, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_LOCAL_POSITION_OF_ENTITY_BONE(p0: Entity, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x7F9A6E15A1DEBEED, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE(p0: Entity, p1: i32, p2: bool, p3: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xE3EDB5DDBDE4CB12, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_POINT_ALONG_GPS_ROUTE(p0: i32, p1: u64, p2: u64, p3: u64, p4: i32) { unsafe { invoke::<()>(0x249A764B1F4692DB, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_HAS_ENTITY_BEEN_DAMAGED_BY_ANY_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0x5D24D958058FF276, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_ENTITY_BEEN_DAMAGED_BY_DAMAGE_TYPE(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: bool, p5: bool) -> bool { unsafe { invoke::<bool>(0x887F389DDD2CD743, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_ENTITY_HEAT(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x723168B594433AC4, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_ENTITY_TEXT_SLOT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x93B20676CEE6B075, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_BLOCKING_TAG_BLOCKED(p0: i32) -> bool { unsafe { invoke::<bool>(0x5BCEDE49ECAADB25, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_KNOWN(p0: i32) -> bool { unsafe { invoke::<bool>(0x1AD580815ED69C46, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_IN_INVISIBLE_STORAGE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x633C38B091D470EE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_IN_SCRIPT_AREA(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xAEB48D53CC973E22, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_IN_VOLUME(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x935E617EC43B0E02, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_ENTITY_ITSELF_IN_WATER(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB7CABC5805CB43F8, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_ENTITY_LAST_DAMAGED_BY_ENTITY(p0: Entity, p1: Entity, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x00536222C13D725E, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_POSITION_IN_SCRIPT_AREA(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x07A22330A969A4B0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PIN_MAP_ENTITY_AT_COORDS(p0: Entity, p1: Vector3, p2: i32) -> i32 { unsafe { invoke::<i32>(0x3980B5AE465105CB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ALL_ENTITY_INTERACTION_FLAGS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x58B21C715DBFC527, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BINK_AUDIO_VOLUME_FOR_ENTITY(p0: i32, p1: Entity, p2: f32, p3: bool) { unsafe { invoke::<()>(0xF8D32A3691B174F6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_AUDIO_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xF3A1FCE55EB613D3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_CAN_BE_TOWED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2120C1A1A2CE9F84, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_CARRYING_FLAGS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xD03378EF82AED379, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_DISABLE_TARGETING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x194761E6759EF93A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_FACTION(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xCA229D42023CE3E4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INITIAL_VELOCITY(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x7B3970ECBECF5106, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_BLIP(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x945ACBE05BE60650, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_BLOCKED(p0: Entity, p1: i32, p2: bool, p3: bool) { unsafe { invoke::<()>(0x7B6D151AC33AA2EA, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_DATA_SET(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0x8414D42F14B206A7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_DISTANCE(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x4773360D08FBE3F7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_ENABLED(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xBEA341AD3E2DBFFF, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_FLAGS(p0: Entity, p1: u64, p2: bool) { unsafe { invoke::<()>(0xD2E2C85DC0E3A3EA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_PROMPT_LABEL(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0xC04F27725C76C9D0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_SLOT_DATA(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0xB814DD7D7D67D47D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_TARGET_NAME(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xF96D675C5F6AC723, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_ENTITY_LIGHT_PARENT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x03281C279D719709, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_LOOTING_FLAGS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x112DDA7969E67998, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_OWNER(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x0E710EB3F36CCAC4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_PLAYER_TARGETING_DISTANCE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xF3E7324A20472DA9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_SHOW_OBJECTIVE_ICON(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3301ED661ADF9363, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_TARGETTABLE(p0: Entity, p1: bool, p2: i32) { unsafe { invoke::<()>(0x618BFCE29642D86F, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WOULD_ENTITY_BE_OCCLUDED(p0: u32, p1: Vector3, p2: bool) -> bool { unsafe { invoke::<bool>(0x6C00D67ECAB9054D, &[&p0, &p1, &p2]) } }
     /// old name, now ENTITY::VI_IS_ENTITY_LAST_DAMAGED_BY_ENTITY
     #[inline] pub fn _0x00536222C13D725E(p0: Entity, p1: Entity, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x00536222C13D725E, &[&p0, &p1, &p2, &p3]) } }
@@ -1899,357 +1899,357 @@ pub mod ENTITY {
     #[inline] pub fn _0xFA37CC1E975D99EE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFA37CC1E975D99EE, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xFB43FED3F2BB8213(p0: u64) { unsafe { invoke::<()>(0xFB43FED3F2BB8213, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_ENTITY_TRACKING_TRAILS(p0: Entity) { unsafe { invoke::<()>(0xAFC7210CE526DD54, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_FOOTPATH_TRAIL(p0: Entity, p1: i32, p2: bool, p3: f32, p4: f32, p5: bool, p6: f32, p7: f32, p8: f32, p9: f32, p10: bool, p11: bool) -> bool { unsafe { invoke::<bool>(0xCDE1A593D6456087, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DELETE_CARRIABLE(p0: u64) { unsafe { invoke::<()>(0x50E65678F2F24D49, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DOES_THREAD_OWN_THIS_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF272CA4D7752933E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _FIND_ENTITY_LOOTING_PED(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x3197B0F710D26128, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_COLLISION_INTENSITY(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x9DDC7D7B92A7E980, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITIES_IN_VOLUME(p0: i32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0xD0BFF476779E8E5E, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITIES_NEAR_POINT(p0: Vector3, p1: f32, p2: i32, p3: i32) -> i32 { unsafe { invoke::<i32>(0xF9ACE1E1A64A83B4, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITY_CARRYING_FLAG(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x87A9219D7F7F889B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITY_FORWARD_VECTOR_YX(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x7704EFEB6CA5CF55, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITY_WORLD_POSITION_OF_DIMENSIONS(p0: Vector3, p1: u64, p2: u64) { unsafe { invoke::<()>(0xE85EAEBA0C025659, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_HEADING_OF_ENTITY_BONE(p0: Entity, p1: i32, p2: bool, p3: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x8D09B8C0C54C5889, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_IS_BIRD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9ED3B6563CB95AB9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_OPTIMAL_CARRY_CONFIG(p0: Entity, p1: i32) -> u32 { unsafe { invoke::<u32>(0x1B73B694CB0FF758, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PINNED_MAP_ENTITY(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x447C2625B8CA1D5B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_ENTITY_FROZEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA848BFF0F7C2B682, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_ENTITY_FULLY_LOOTED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFD17A8A9721BE166, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_ENTITY_ON_TRAIN_TRACK(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4B42F2AA7A8534F5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_TRACKED_ENTITY_VISIBLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD043456D3733248E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PIN_MAP_ENTITY(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xBD3E412C555348BB, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REQUEST_ENTITY_VISIBILITY_TRACKING(p0: Entity) { unsafe { invoke::<()>(0xC5B54E29C0F739E9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_CARRIABLE_PICKUP_LIGHT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2142081B5B71B7FE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_CARRYING_FLAG(p0: Entity, p1: u64, p2: bool) { unsafe { invoke::<()>(0x30B8EEA2E700CEEF, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_COORDS_AND_HEADING(p0: Entity, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0x41ED1695DFC41002, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_COORDS_AND_HEADING_NO_OFFSET(p0: Entity, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0xA3DF0FC3F6E71CA9, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_DISABLE_FIRE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9D8C4DD8A91F8CA2, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_FADE_IN(p0: Entity) { unsafe { invoke::<()>(0xBBFB173656E19306, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_FULLY_LOOTED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x700167729430A0C2, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_LIGHTS_ENABLED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xE2F865451423ED79, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_LOCKON_POINT_OFFSET(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x46014ACA5080CF66, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_ROTATION_PARALLEL_TO_LINE(p0: Entity, p1: Vector3, p2: Vector3, p3: bool) { unsafe { invoke::<()>(0xAC03F3022BA44764, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ENTITY_THREAT_TIER(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x734164F8B4BC9453, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_MATERIAL_FILL_LEVEL_FOR_ENTITY(p0: Entity, p1: i32, p2: i32, p3: f32) { unsafe { invoke::<()>(0x4D610E569969AA00, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UNPIN_MAP_ENTITY(p0: i32) { unsafe { invoke::<()>(0xC812A8A62D46387A, &[&p0]) } }
 }
 
 pub mod EVENT {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SHOCKING_EVENT_IN_SPHERE(p0: i32, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0xF9F29CAB624B81E9, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_ALL_SHOCKING_EVENTS(p0: bool) { unsafe { invoke::<()>(0xD546F23B2B85E973, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE(p0: u32, p1: bool) { unsafe { invoke::<()>(0xAC7B6F4BEE778C22, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_SHOCKING_EVENT(p0: i32) -> bool { unsafe { invoke::<bool>(0xAC5CBAA61744C33D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS() { unsafe { invoke::<()>(0x9ADBDF3A24DB6FDE, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DECISION_MAKER(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x3224705B751D067E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DECISION_MAKER_TO_DEFAULT(p0: Entity) { unsafe { invoke::<()>(0x7C7049199463A3C7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME() { unsafe { invoke::<()>(0xB1B1B1967B66B052, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_MODEL_TO_EVENT_MONITOR(p0: u32, p1: bool, p2: bool) { unsafe { invoke::<()>(0x9BB568019F752C95, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_SHOCKING_EVENT(p0: u64) -> i32 { unsafe { invoke::<i32>(0xC465D7B835ECEA3C, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _EVENT_FLUSH_ALL_EVENT_TRACKERS(p0: Entity) { unsafe { invoke::<()>(0x391E1C575270DBDB, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _EVENT_GET_SOURCE_ENTITY_FROM_EVENT(p0: Entity, p1: u32, p2: i32, p3: i32) -> Entity { unsafe { invoke::<Entity>(0x315A427E7DD5FFE4, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _EVENT_GET_TIME_SINCE_EVENT(p0: Entity, p1: u32, p2: i32, p3: i32) -> i32 { unsafe { invoke::<i32>(0x916B012A395823AB, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_EVENT_TRACKER_FOR_PED(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xC2C39DAF44E1BE22, &[&p0, &p1, &p2]) } }
 }
 
 pub mod FIRE {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_EXPLOSION(p0: Vector3, p1: i32, p2: f32, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0x6256DACF8290A709, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_EXPLOSION_WITH_USER_VFX(p0: Vector3, p1: i32, p2: u32, p3: f32, p4: bool, p5: bool, p6: f32) { unsafe { invoke::<()>(0xC5985661AC45DA60, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn ADD_OWNED_EXPLOSION(p0: Entity, p1: Vector3, p2: i32, p3: f32, p4: bool, p5: bool, p6: f32) { unsafe { invoke::<()>(0x9B2B2FE927B56E85, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_FIRE_POS(p0: u64, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x80BB7D9E49B9049A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NUMBER_OF_FIRES_IN_RANGE(p0: Vector3, p1: f32) -> i32 { unsafe { invoke::<i32>(0x0519E1F7069E8439, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_ON_FIRE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x31DA83C1E4283C8E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_EXPLOSION_ACTIVE_IN_AREA(p0: i32, p1: Vector3, p2: Vector3) -> bool { unsafe { invoke::<bool>(0x4005500F26917D51, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_EXPLOSION_IN_AREA(p0: i32, p1: Vector3, p2: Vector3) -> bool { unsafe { invoke::<bool>(0xEC5DA52C7C6E45BC, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_EXPLOSION_IN_SPHERE(p0: i32, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x27D3446F29D227B9, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_ENTITY_FIRE(p0: Entity, p1: f32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x5BB297DD3B238BE7, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_SCRIPT_FIRE(p0: Vector3, p1: f32, p2: u64, p3: f32, p4: i32) -> i32 { unsafe { invoke::<i32>(0xFBAFC777947C9E81, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_ENTITY_FIRE(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x3BF3E1677C6F8AE2, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_FIRE_IN_RANGE(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x42BDE8F724C70DB8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_EXPLOSION_IN_SCRIPT_AREA(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x49C2A82A199DB28E, &[&p0, &p1]) } }
     /// old name, now FIRE::VI_IS_EXPLOSION_IN_SCRIPT_AREA
     #[inline] pub fn _0x49C2A82A199DB28E(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x49C2A82A199DB28E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_ENTITY_BEING_DAMAGED_BY_FIRE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2308366D5BBABA6D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_ENTITY_CONSUMED_BY_FIRE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x3F29A69C323DACAA, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_EXPLOSION_IN_VOLUME(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x3036EF851DB7DD5B, &[&p0, &p1]) } }
 }
 
 pub mod FLOCK {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn GET_ANIMAL_TUNING_BOOL_PARAM(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xB5C699FCE3E66C7D, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_ANIMAL_TUNING_BOOL_PARAM(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x05A68E78600E1FBD, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_ANIMAL_TUNING_FLOAT_PARAM(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x8688DBB03425DD37, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ANIMAL_IS_WILD(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x320C3FF45146827B, &[&p0, &p1]) } }
 }
 
 pub mod GRAPHICS {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_PETROL_TRAIL_DECAL_INFO(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x2FC2D1758CCAB049, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ADD_SHOCKING_EVENT_FOR_ENTITY(p0: i32, p1: Entity, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: f32, p8: f32, p9: Vector3, p10: f32, p11: f32, p12: bool, p13: i32, p14: i32) -> i32 { unsafe { invoke::<i32>(0x89076BDD80270C41, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_VEG_MODIFIER_SPHERE(p0: Vector3, p1: f32, p2: i32, p3: i32, p4: Entity) -> i32 { unsafe { invoke::<i32>(0xA88BA18B05AF086D, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn ANIMPOSTFX_IS_PRELOADING_BY_STACKHASH(p0: u32) -> bool { unsafe { invoke::<bool>(0x64792738A6157FF8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ANIMPOSTFX_STOP_ALL() { unsafe { invoke::<()>(0xB39B02DE99A9F5F2, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn BEGIN_CREATE_MISSION_CREATOR_PHOTO_PREVIEW() -> bool { unsafe { invoke::<bool>(0x9A94E2D4E005DF1F, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BEGIN_TAKE_HIGH_QUALITY_PHOTO() -> bool { unsafe { invoke::<bool>(0x5FE4CB1E5EA4003F, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_TIMECYCLE_MODIFIER() { unsafe { invoke::<()>(0x29CB6E04F1C0B50D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_TRACKED_POINT() -> u32 { unsafe { invoke::<u32>(0xA839634604BFA34C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DESTROY_TRACKED_POINT(p0: i32) { unsafe { invoke::<()>(0xEF6070E3C85A66DD, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DISABLE_ENTITYMASK() { unsafe { invoke::<()>(0x5C23C2F2A366875D, &[]) } }
     /// old name, now GRAPHICS::VI_DOES_NAVMESH_BLOCKING_AREA_EXIST
     #[inline] pub fn DOES_LATEST_BRIEF_STRING_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9A14672A29C1B934, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_PARTICLE_FX_LOOPED_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9E1770D5622A500A, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn DRAW_BINK_MOVIE(p0: i32, p1: f32, p2: f32, p3: f32, p4: f32, p5: f32, p6: i32, p7: i32, p8: i32, p9: i32) { unsafe { invoke::<()>(0xC55C0C33D58CEC75, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DRAW_LIGHT_WITH_RANGE(p0: Vector3, p1: i32, p2: i32, p3: i32, p4: f32, p5: f32) { unsafe { invoke::<()>(0xF206D80B2D261FB3, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ENABLE_ENTITYMASK() { unsafe { invoke::<()>(0x85AB03EB0552DC21, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ENABLE_MOVIE_SUBTITLES(p0: bool) { unsafe { invoke::<()>(0xCBF612621AD6D7E4, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ENABLE_PROCOBJ_CREATION() { unsafe { invoke::<()>(0xE7A3904D7ED3EA9C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn END_PETROL_TRAIL_DECALS() { unsafe { invoke::<()>(0x6CC0C4A9F1ED9551, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn FORCE_EXPOSURE_READBACK(p0: i32) { unsafe { invoke::<()>(0x03A0BBFA38903B3D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO() { unsafe { invoke::<()>(0xC690FFD52BAAB827, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_ACTUAL_SCREEN_RESOLUTION(p0: u64, p1: u64) { unsafe { invoke::<()>(0xB7AE79EB148BBA50, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SCREEN_COORD_FROM_WORLD_COORD(p0: Vector3, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x3374F13934AF2850, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO() -> i32 { unsafe { invoke::<i32>(0x8BF6DC7C2999C13C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_STATUS_OF_SORTED_LIST_OPERATION() -> i32 { unsafe { invoke::<i32>(0x8BF742F34D776B32, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO() -> i32 { unsafe { invoke::<i32>(0xC334E8DAB5C258B3, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_TIMECYCLE_MODIFIER_INDEX() -> i32 { unsafe { invoke::<i32>(0x6C1D4C2C58FAC6BD, &[]) } }
     /// old name, now GRAPHICS::VI_GET_SUNSET_TIME
     #[inline] pub fn GET_TV_VOLUME() -> f32 { unsafe { invoke::<f32>(0xCEA3CA9CBC0E6009, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_USINGNIGHTVISION() -> bool { unsafe { invoke::<bool>(0x52ABE06D336CE110, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_USINGSEETHROUGH() -> bool { unsafe { invoke::<bool>(0x0B15CA92A2856813, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_TRACKED_POINT_VISIBLE(p0: i32) -> bool { unsafe { invoke::<bool>(0xEA604B72344FA945, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS() -> bool { unsafe { invoke::<bool>(0x778CB5815BD120E1, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_DECAL(p0: i32) { unsafe { invoke::<()>(0xD14F4477B658DFAA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_DECALS_FROM_OBJECT(p0: Entity) { unsafe { invoke::<()>(0x1FFECEBF04768D45, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_DECALS_FROM_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0x28D1EA2EEAD34512, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_DECALS_IN_RANGE(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0xFD6FD4BF7921A605, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_PARTICLE_FX(p0: i32, p1: bool) { unsafe { invoke::<()>(0x863676D6BA6A670A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_PARTICLE_FX_IN_RANGE(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x359DC497784A6FA1, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_VEG_MODIFIER_SPHERE(p0: u64, p1: bool) { unsafe { invoke::<()>(0xFC04985D630E7C93, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_VEHICLE_CREW_EMBLEM(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x80843699C4B400F2, &[&p0, &p1]) } }
     /// old name, now GRAPHICS::VI_HIDE_HELD_ITEMS
     #[inline] pub fn REQUEST_STREAMED_TEXTURE_DICT(p0: u64, p1: bool) { unsafe { invoke::<()>(0x7564A64B94C1FF5E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_PARTICLE_FX_OVERRIDE(p0: i32) { unsafe { invoke::<()>(0x0818D210D8B4C254, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SAVE_HIGH_QUALITY_PHOTO(p0: bool) -> bool { unsafe { invoke::<bool>(0x8949756EA89C6027, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_LOOPED_ALPHA(p0: i32, p1: f32) { unsafe { invoke::<()>(0xDCB08FAB77879189, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_LOOPED_COLOUR(p0: i32, p1: f32, p2: f32, p3: f32, p4: bool) { unsafe { invoke::<()>(0x9E39EF33DC678603, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_LOOPED_EVOLUTION(p0: i32, p1: i32, p2: f32, p3: bool) { unsafe { invoke::<()>(0x4F05327FC98B0C76, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST(p0: i32, p1: f32) { unsafe { invoke::<()>(0x25F5285564FB2B8E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_LOOPED_OFFSETS(p0: i32, p1: Vector3, p2: Vector3) { unsafe { invoke::<()>(0x36B017C42C5B56A0, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_LOOPED_SCALE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x672F6C48E561E3F2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_NON_LOOPED_ALPHA(p0: f32) { unsafe { invoke::<()>(0x58FD9315175CA6C7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_NON_LOOPED_COLOUR(p0: f32, p1: f32, p2: f32) { unsafe { invoke::<()>(0x9A885CA49F47A412, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARTICLE_FX_OVERRIDE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x6163816A418EE5E9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_SCRIPT_GFX_DRAW_ORDER(p0: i32) { unsafe { invoke::<()>(0xE374C7EB303387C6, &[&p0]) } }
     /// inferred-high
     #[inline] pub fn SET_SEETHROUGH(p0: bool) { unsafe { invoke::<()>(0xC9A1158E603136A2, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_SKIDMARK_RANGE_SCALE(p0: f32) { unsafe { invoke::<()>(0xF0738B2F5AC37282, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_TIMECYCLE_MODIFIER(p0: i32) { unsafe { invoke::<()>(0xDF6B189FEBC2F881, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TIMECYCLE_MODIFIER_STRENGTH(p0: f32) { unsafe { invoke::<()>(0x3AB3C0C80248B363, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRACKED_POINT_INFO(p0: i32, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0xBFB2B0D309025C2B, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER(p0: f32) { unsafe { invoke::<()>(0xDF26AA2B44938F80, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRANSITION_TIMECYCLE_MODIFIER(p0: i32, p1: f32) { unsafe { invoke::<()>(0x0B7E27F3006D85F6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_PETROL_TRAIL_DECALS(p0: i32, p1: f32) { unsafe { invoke::<()>(0xAFB0FFCEB90DB929, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_PARTICLE_FX_LOOPED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xF774ECC4DD68F0C5, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn UI3DSCENE_CLEAR_PATCHED_DATA() { unsafe { invoke::<()>(0x7FD1CCEAE434BF6D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn USE_PARTICLE_FX_ASSET(p0: i32) { unsafe { invoke::<()>(0x3DCB22ED5EF24F80, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_COMPOUND_OBJECTIVE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x581750061E0C2116, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_COMPOUND_OBJECTIVE_PROGRESS(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x2193BF6A96393F03, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_SHOCKING_EVENT_WITH_RANGES(p0: i32, p1: Vector3, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: f32, p8: f32, p9: Vector3, p10: f32, p11: i32, p12: i32) -> i32 { unsafe { invoke::<i32>(0xF64ADA162607BAAB, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_CLEAR_GPS_SETTING_OVERRIDE(p0: i32) { unsafe { invoke::<()>(0xB6FE1171701C7161, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_TIMED_VIEW_VOLUME(p0: Vector3, p1: Vector3, p2: f32, p3: f32, p4: f32, p5: f32) { unsafe { invoke::<()>(0x56DA22EEE710CD38, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_VIEW_VOLUME(p0: Vector3, p1: Vector3, p2: f32, p3: f32, p4: f32) -> u64 { unsafe { invoke::<u64>(0x1901FB8088931194, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_ENTITY_COVER_SCREEN_SHARE(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x918BC0E7BB2C0EA6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_NAVMESH_BLOCKING_AREA_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9A14672A29C1B934, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_SHOCKING_EVENT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xAC2DB18EE255D205, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DRAW_SPRITE_WITH_UV(p0: u64, p1: i32, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: i32, p8: i32, p9: i32, p10: i32, p11: f32, p12: f32, p13: f32, p14: f32) { unsafe { invoke::<()>(0x9F47B86CD5A28148, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_OBJECTIVES(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xEA6B439C08E995B1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_POINT(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x6D8EA72D59D06D57, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_SUNRISE_TIME() -> f32 { unsafe { invoke::<f32>(0x60C3ABAF41CD75E1, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SUNSET_TIME() -> f32 { unsafe { invoke::<f32>(0xCEA3CA9CBC0E6009, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SUN_TIME_OF_DAY() -> f32 { unsafe { invoke::<f32>(0xA1522E40CA1C2973, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HIDE_HELD_ITEMS(p0: u64, p1: bool) { unsafe { invoke::<()>(0x7564A64B94C1FF5E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESTORE_COMPOUND_SNAPSHOT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x45A95ACAA3489E76, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REVERT_COMPOUND_OBJECTIVE_PROGRESS(p0: i32, p1: i32) { unsafe { invoke::<()>(0xFA642BD906057434, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_COOLDOWN_END_TIME(p0: i32, p1: i32) { unsafe { invoke::<()>(0x83CD1CF74C1DBDBA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_EXTRA_FLAG(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0xBA025254EF860BBA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_FLAG(p0: i32, p1: i32, p2: bool, p3: i32) { unsafe { invoke::<()>(0x36F111084DF563F4, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_KNOWN(p0: u32, p1: bool) { unsafe { invoke::<()>(0x8B744E64C8395EDC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_OBJECTIVE_COMPLETE(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x1D7FBA4C5BE761AA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_STATE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x77949F0967B23000, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_STATE_FLAGS(p0: i32, p1: i32) { unsafe { invoke::<()>(0xA88D9297C4D9358E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_VALUE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x7DFC3475D2052D4E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GPS_ROUTE_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0x6EE1E720B7892B16, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SHOCKING_EVENT_SPAWN_BLOCKING_AREA_SCALE(p0: f32) { unsafe { invoke::<()>(0xE2BC8358B4D4E576, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SUPPRESS_EXPLOSION_EVENTS(p0: bool) { unsafe { invoke::<()>(0xE2FA57BA011ABD92, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_TEXT_ON_ENTITY(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xF109D710F4ED27E7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_TRACKED_POINT_AREA(p0: i32, p1: i32) { unsafe { invoke::<()>(0xDDEAD1843B42BA2C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_VIEW_VOLUME(p0: u64, p1: Vector3, p2: Vector3, p3: f32, p4: f32, p5: f32) { unsafe { invoke::<()>(0xA199544B1C8095C8, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn WASH_DECALS_FROM_VEHICLE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x4DBA312A4981EA48, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn WASH_DECALS_IN_RANGE(p0: Vector3, p1: f32, p2: f32) { unsafe { invoke::<()>(0xA46CA2766B1A6B7D, &[&p0, &p1, &p2]) } }
     /// unnamed
     #[inline] pub fn _0x08659E40A09AAA6C(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0x08659E40A09AAA6C, &[&p0, &p1]) } }
@@ -2391,101 +2391,101 @@ pub mod GRAPHICS {
     #[inline] pub fn _0xF9190E61D22BD052(p0: Entity, p1: bool, p2: bool) -> Entity { unsafe { invoke::<Entity>(0xF9190E61D22BD052, &[&p0, &p1, &p2]) } }
     /// old name, now GRAPHICS::VI_REVERT_COMPOUND_OBJECTIVE_PROGRESS
     #[inline] pub fn _0xFA642BD906057434(p0: i32, p1: i32) { unsafe { invoke::<()>(0xFA642BD906057434, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_BLOOD_POOL(p0: Vector3, p1: bool) { unsafe { invoke::<()>(0x59FEB2B005D13387, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_BLOOD_POOLS_FOR_PED(p0: Entity) { unsafe { invoke::<()>(0x0C1416C020317316, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_BLOOD_POOLS_FOR_PED_WITH_PARAMS(p0: Entity, p1: f32, p2: f32, p3: f32, p4: i32) { unsafe { invoke::<()>(0x9105B6B43CB611E1, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_BLOOD_POOL_2(p0: Vector3, p1: f32, p2: f32, p3: f32, p4: bool, p5: f32, p6: bool) { unsafe { invoke::<()>(0x8A54239508F7D679, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_ENTITY_TO_ENTITY_MASK(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEACAFCDC3907E032, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_ENTITY_TO_ENTITY_MASK_WITH_INTENSITY(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0xCAC3F6CA6A721426, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_VEG_MODIFIER_ZONE(p0: i32, p1: i32, p2: i32, p3: Entity) -> i32 { unsafe { invoke::<i32>(0xE17466CC42CCDBD7, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_GET_STACKHASH(p0: i32) -> u32 { unsafe { invoke::<u32>(0x6E0032647BD3336B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_IS_STACKHASH_PLAYING(p0: u32) -> bool { unsafe { invoke::<bool>(0x651F95D81107C58A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_PLAY_TAG(p0: u32) { unsafe { invoke::<()>(0x4750A74C6472A2B3, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_PRELOAD_POSTFX_BY_STACKHASH(p0: u32) { unsafe { invoke::<()>(0xD4042B270C1FC6CD, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_SET_POTENCY(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0xE923AD9F068D0F54, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_SET_STRENGTH(p0: i32, p1: f32) { unsafe { invoke::<()>(0xA4D48DB9354B22D2, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_STOP_STACKHASH_POSTFX(p0: u32) { unsafe { invoke::<()>(0x0A91EC79125A3413, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ANIMPOSTFX_STOP_TAG(p0: i32) { unsafe { invoke::<()>(0xABE54678528B3DD5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _BLOCK_PICKUP_OBJECT_LIGHT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEE61E22EAF3EBCD7, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DISABLE_FAR_ARTIFICIAL_LIGHTS(p0: bool) { unsafe { invoke::<()>(0x953D811632D7B1D0, &[&p0]) } }
     /// verified-medium
     #[inline] pub fn _GET_ASPECT_RATIO() -> f32 { unsafe { invoke::<f32>(0xF9F0FE6C20641BA6, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CURRENT_NUMBER_OF_LOCAL_PHOTOS() -> i32 { unsafe { invoke::<i32>(0x84E2FFF3873A9475, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_TEXTURE_IN_DICT(p0: u64, p1: u32) -> bool { unsafe { invoke::<bool>(0x42128CC45D5AE796, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NUM_PIXELS_VISIBLE_AT_TRACKED_POINT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x25901836201CCD5A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_ENTITY_FROM_ENTITY_MASK(p0: Entity) { unsafe { invoke::<()>(0x800ACB87A9587917, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_LIGHTS_COLOR_FOR_ENTITY(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x9DD690B6913D5986, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_LIGHTS_INTENSITY_FOR_ENTITY(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x53A80D1BF83F0785, &[&p0, &p1]) } }
 }
 
 pub mod HUD {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BUSYSPINNER_IS_ON() -> bool { unsafe { invoke::<bool>(0x209EC5DE7DC4084E, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BUSYSPINNER_OFF() { unsafe { invoke::<()>(0xF157B2F9A70BBE46, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_BLIP_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xBF7F4C4E327D05E8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_BLIP_COORDS(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x684259FCDFE3CE68, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_BLIP_FROM_ENTITY(p0: Entity, p1: u32) -> i32 { unsafe { invoke::<i32>(0x4292902F92D3BE57, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION(p0: Vector3, p1: u64, p2: u64) -> i32 { unsafe { invoke::<i32>(0x710EF4BD4C637E9D, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WAYPOINT_ACTIVE() -> bool { unsafe { invoke::<bool>(0x3954A11BDFD4E440, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn OPEN_REPORTUGC_MENU() { unsafe { invoke::<()>(0x450048896ACC781D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_BLIP(p0: u64) { unsafe { invoke::<()>(0xB8555AB50D3C3625, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BLIP_COORDS(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x1DC2B631B0098B0A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BLIP_NAME_TO_PLAYER_NAME(p0: i32, p1: i32) { unsafe { invoke::<()>(0xE43D4BA6F6C22A5C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BLIP_SCALE(p0: i32, p1: f32) -> bool { unsafe { invoke::<bool>(0x84D05DA82C78BBE9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BLIP_SPRITE(p0: i32, p1: u32, p2: bool) { unsafe { invoke::<()>(0xF812ADA38B08B2CD, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_MINIMAP_FOW_REVEAL_COORDINATE(p0: Vector3, p1: u32) { unsafe { invoke::<()>(0xA99134918CCB7BFD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TEXT_RENDER_ID(p0: i32) { unsafe { invoke::<()>(0xD72A98A81AAF321E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_WAYPOINT_OFF() { unsafe { invoke::<()>(0xFDF2CBC60573BE17, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TRIGGER_SONAR_BLIP(p0: u32, p1: f32, p2: f32, p3: f32) { unsafe { invoke::<()>(0xC3203F118D22BCD0, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UNLOCK_MINIMAP_ANGLE() { unsafe { invoke::<()>(0xE8643D5FAC8C2171, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_ITEM_INTERACTION_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x3CC4FD795B03AF0A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_BUDDY_DRIVE_MODE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xC6FC12853E50A12C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FLIGHT_LOW_ALTITUDE_WARNING_DISABLED(p0: bool) { unsafe { invoke::<()>(0x1B95E258670B3C14, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_MINIMAP_FIXED_HEIGHT(p0: f32) { unsafe { invoke::<()>(0xF55FE44ED5868091, &[&p0]) } }
     /// old name, now HUD::VI_SET_FLIGHT_LOW_ALTITUDE_WARNING_DISABLED
     #[inline] pub fn _0x1B95E258670B3C14(p0: bool) { unsafe { invoke::<()>(0x1B95E258670B3C14, &[&p0]) } }
@@ -2509,147 +2509,147 @@ pub mod HUD {
     #[inline] pub fn _0xEA9D86AA43C6E811(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEA9D86AA43C6E811, &[&p0, &p1]) } }
     /// old name, now HUD::VI_SET_MINIMAP_FIXED_HEIGHT
     #[inline] pub fn _0xF55FE44ED5868091(p0: f32) { unsafe { invoke::<()>(0xF55FE44ED5868091, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _BUSYSPINNER_SET_TEXT(p0: u64) { unsafe { invoke::<()>(0x33BAC61B8087328A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_COLOR_FROM_NAME(p0: u32, p1: u64, p2: u64, p3: u64, p4: u64) { unsafe { invoke::<()>(0x05064E36467E22D2, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_CLEAR_HORIZONTAL_ORIENTATION(p0: i32) { unsafe { invoke::<()>(0xBEBD6CD59F6ACA73, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_CONTEXT_SET_POINT(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xD3C7B04C517B3A11, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_CONTEXT_SET_RADIUS(p0: i32, p1: f32) { unsafe { invoke::<()>(0x48835B97F38E7FFE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_CONTEXT_SET_VOLUME(p0: i32, p1: Entity) { unsafe { invoke::<()>(0x998BDC41B2EF8BF9, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_DELETE(p0: i32) { unsafe { invoke::<()>(0xB2EC30A6FF121772, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_HAS_HOLD_MODE_COMPLETED(p0: i32) -> bool { unsafe { invoke::<bool>(0xBF10F9E81F09A0F9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_IS_ENABLED(p0: i32) -> bool { unsafe { invoke::<bool>(0x4A7480D7F2FF1220, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_IS_JUST_PRESSED(p0: i32) -> bool { unsafe { invoke::<bool>(0xE2C0533AD878339E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_IS_PRESSED(p0: i32) -> bool { unsafe { invoke::<bool>(0xFF799680DE19F1DC, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_IS_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0x22EA7656CB8B9604, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_REGISTER_BEGIN() -> i32 { unsafe { invoke::<i32>(0xA5AE6BE6FB06821B, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_REGISTER_END(p0: i32) { unsafe { invoke::<()>(0x5DD527460855D969, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_ALLOWED_ACTION(p0: i32, p1: u32) { unsafe { invoke::<()>(0x7C34F150A9A3E31E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_ATTRIBUTE(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x1D1E7FC0A9F1892A, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_CONTROL_ACTION(p0: i32, p1: u32) -> i32 { unsafe { invoke::<i32>(0x6B5F7DA74ACAD48B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xC59CF2DE75F04B2F, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_HOLD_AUTO_FILL_MODE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xC83EBA29C316CD18, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_HOLD_INDEFINITELY_MODE(p0: i32) { unsafe { invoke::<()>(0x14D07D2E15A330B1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_AUTO_FILL_MODE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x833997FE93C6A782, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_INDEFINITELY_MODE(p0: i32) { unsafe { invoke::<()>(0xED8D8D8B8499176C, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_MANUAL_MODE(p0: i32, p1: f32, p2: f32, p3: f32, p4: f32) { unsafe { invoke::<()>(0x742C3E39CD208D62, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_MANUAL_MODE_DECAY_SPEED(p0: i32, p1: f32) { unsafe { invoke::<()>(0x80464BCE82C6C3DB, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_MANUAL_MODE_INCREASE_PER_PRESS(p0: i32, p1: f32) { unsafe { invoke::<()>(0x9FC957AA5F2E2863, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_MANUAL_MODE_PRESSED_GROWTH_SPEED(p0: i32, p1: f32) { unsafe { invoke::<()>(0x67A7D3D6A9244D90, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_MODE(p0: i32, p1: i32) { unsafe { invoke::<()>(0xF8E3808E209BDC40, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_MASH_WITH_RESISTANCE_MODE(p0: i32, p1: i32, p2: f32, p3: f32) { unsafe { invoke::<()>(0xA105860A32E4200E, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_PRESSED_TIMED_MODE(p0: i32, p1: i32) { unsafe { invoke::<()>(0xAE2ABD89EB8C2C50, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_PRIORITY(p0: i32, p1: i32) { unsafe { invoke::<()>(0x2F2E9D7635DB0AD7, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_REGISTER_HORIZONTAL_ORIENTATION() -> u32 { unsafe { invoke::<u32>(0x14DD376A26BA6EA8, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_ROTATE_MODE(p0: i32, p1: f32, p2: i32) { unsafe { invoke::<()>(0x04C2DA7E85418F6A, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_STANDARD_MODE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x66888BE43399A986, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_TRANSPORT_MODE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x38C599AA7891B5CA, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_TYPE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x6406DC4E0B5A3BAF, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_URGENT_PULSING_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xF70580D33A0BD711, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UI_PROMPT_SET_VISIBLE(p0: i32, p1: bool) { unsafe { invoke::<()>(0x021F8A118EDEA533, &[&p0, &p1]) } }
 }
 
 pub mod IK {
     use super::*;
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVERSE_KINEMATICS_IS_ACTIVE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xAF2338BA9F67EC6E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVERSE_KINEMATICS_POINT_AT(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x13AFBB72F46085FE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVERSE_KINEMATICS_REQUEST_LOOK_AT(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xCBD44B3A990614BB, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVERSE_KINEMATICS_SET_DISABLED_FOR_PED(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x0449C28DF1540E7D, &[&p0, &p1, &p2]) } }
 }
 
 pub mod INTERIOR {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ACTIVATE_INTERIOR_ENTITY_SET(p0: i32, p1: i32, p2: i32, p3: bool) { unsafe { invoke::<()>(0xEE3128C6E8B2F554, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_ROOM_FOR_ENTITY(p0: Entity) { unsafe { invoke::<()>(0x4035EC575E89D2A4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DEACTIVATE_INTERIOR_ENTITY_SET(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0xF85AE000CC47E5D3, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_ROOM_FOR_ENTITY(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0xB36896BA43D65676, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INTERIOR_AT_COORDS(p0: Vector3) -> i32 { unsafe { invoke::<i32>(0xA3B96F8F322C9361, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INTERIOR_AT_COORDS_WITH_TYPE(p0: Vector3, p1: u64) -> i32 { unsafe { invoke::<i32>(0x5CC4EC3F5529E8F5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INTERIOR_FROM_COLLISION(p0: Vector3) -> i32 { unsafe { invoke::<i32>(0xDE705969AFAB2E5A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INTERIOR_FROM_ENTITY(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xA89B909E4BE89767, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INTERIOR_FROM_PRIMARY_VIEW() -> i32 { unsafe { invoke::<i32>(0x0EDA39AA4375D7E0, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INTERIOR_LOCATION_AND_NAMEHASH(p0: i32, p1: u64, p2: u64) { unsafe { invoke::<()>(0xC3D4FD797BAE1782, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_KEY_FOR_ENTITY_IN_ROOM(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x61E0B9FCD8284908, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_ROOM_KEY_FOR_GAME_VIEWPORT() -> i32 { unsafe { invoke::<i32>(0xF2EDD71C5A9AE9B1, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ROOM_KEY_FROM_ENTITY(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x14AD5039F891B91F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_COLLISION_MARKED_OUTSIDE(p0: Vector3) -> bool { unsafe { invoke::<bool>(0xAE81DA4D0D6EC694, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_INTERIOR_ENTITY_SET_ACTIVE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xEDA0A7BDCD7EF35D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_INTERIOR_READY(p0: i32) -> bool { unsafe { invoke::<bool>(0x2BA240376BEA9F2D, &[&p0]) } }
     /// old name, now INTERIOR::VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME
     #[inline] pub fn IS_INTERIOR_SCENE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xAF04EFE13F20E9E6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_VALID_INTERIOR(p0: i32) -> bool { unsafe { invoke::<bool>(0xA6086093FE83E4CE, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PIN_INTERIOR_IN_MEMORY(p0: i32) { unsafe { invoke::<()>(0x4097FE9742C2CC15, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RETAIN_ENTITY_IN_INTERIOR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xA0E940A3A429E98C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UNPIN_INTERIOR(p0: i32) { unsafe { invoke::<()>(0x7EB09FAAF802E5F4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERIOR_BY_MAP_ID(p0: u64) -> i32 { unsafe { invoke::<i32>(0xABBC7BD3B2060572, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INVENTORY_ITEM_WEAPON_ENTITY(p0: i32, p1: u64) -> Entity { unsafe { invoke::<Entity>(0x6C2584EC05513F56, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INVENTORY_OWNER_ENTITY(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xB5AD4707FB5E74A2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME(p0: Entity) -> bool { unsafe { invoke::<bool>(0xAF04EFE13F20E9E6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_OUTFIT_PIECE_VARIANT(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xE06C2F161AC98A65, &[&p0, &p1]) } }
     /// old name, now INTERIOR::VI_GET_INVENTORY_ITEM_WEAPON_ENTITY
     #[inline] pub fn _0x6C2584EC05513F56(p0: i32, p1: u64) -> Entity { unsafe { invoke::<Entity>(0x6C2584EC05513F56, &[&p0, &p1]) } }
@@ -2661,27 +2661,27 @@ pub mod INTERIOR {
     #[inline] pub fn _0xE06C2F161AC98A65(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xE06C2F161AC98A65, &[&p0, &p1]) } }
     /// old name, now INTERIOR::GET_ROOM_KEY_FOR_GAME_VIEWPORT
     #[inline] pub fn _0xF2EDD71C5A9AE9B1() -> i32 { unsafe { invoke::<i32>(0xF2EDD71C5A9AE9B1, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_INTERIOR_ENTITY_SET_VALID(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x8EF037D92A900E8F, &[&p0, &p1]) } }
 }
 
 pub mod INVENTORY {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(p0: i32, p1: u64, p2: u32) -> i32 { unsafe { invoke::<i32>(0x60C53ABAFCC11B47, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn INVENTORY_GET_GUID_FROM_ITEMID(p0: i32, p1: u64, p2: u32, p3: u32, p4: u64) -> bool { unsafe { invoke::<bool>(0xE7A37576779202C1, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn INVENTORY_GET_INVENTORY_ITEM(p0: i32, p1: u64, p2: u64, p3: bool) -> bool { unsafe { invoke::<bool>(0x3B546F7668FF1710, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INVENTORY_TRANSACTION_STATE(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x370F26D5ED02CF31, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_GET_INVENTORY_ID_FROM_COLLECTION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x8F1FD60C134D4A0C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_GET_INVENTORY_ID_FROM_ENTITY(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x406BB357E4B54984, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_GET_INVENTORY_ID_FROM_VEHICLE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xE4281958371DFEEC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_IS_INVENTORY_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0x966C9177B27F5C85, &[&p0]) } }
     /// old name, now INVENTORY::VI_GET_INVENTORY_TRANSACTION_STATE
     #[inline] pub fn _0x370F26D5ED02CF31(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x370F26D5ED02CF31, &[&p0, &p1]) } }
@@ -2693,67 +2693,67 @@ pub mod INVENTORY {
     #[inline] pub fn _0x966C9177B27F5C85(p0: i32) -> bool { unsafe { invoke::<bool>(0x966C9177B27F5C85, &[&p0]) } }
     /// old name, now INVENTORY::VI_INVENTORY_GET_INVENTORY_ID_FROM_VEHICLE
     #[inline] pub fn _0xE4281958371DFEEC(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xE4281958371DFEEC, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_DEFAULT_ITEM_SLOT_INFO(p0: i32, p1: u32, p2: u32) -> u32 { unsafe { invoke::<u32>(0xA827E8BD9BAD4E2C, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ITEM_ROLE_MAX_LEVEL_COUNT(p0: i32, p1: i32, p2: u32) -> i32 { unsafe { invoke::<i32>(0xF130826A5222E183, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ITEM_SLOT_MAX_COUNT(p0: i32, p1: u32, p2: u32) -> i32 { unsafe { invoke::<i32>(0x1D895AB517F1AF41, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER(p0: i32, p1: u64, p2: u64) -> i32 { unsafe { invoke::<i32>(0xC1A5C0029BF076F3, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_EQUIP_ITEM_WITH_GUID(p0: i32, p1: u64, p2: bool, p3: u32) -> i32 { unsafe { invoke::<i32>(0x7AD89F2F8CBCEE1D, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_FULL_INVENTORY_ITEM_DATA(p0: i32, p1: u64) -> u64 { unsafe { invoke::<u64>(0x4FC0409EFDA5E4E0, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ID_FROM_PED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5C09919CEC2DCB5D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ITEM_CHILD(p0: i32, p1: u64, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0xD4C7C4BB3265B7A0, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x6F84BBD7653AC349, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID(p0: i32, p1: u64, p2: bool) -> i32 { unsafe { invoke::<i32>(0xFDC7DDEE3681F2DC, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(p0: i32, p1: u32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x0368842118780FA2, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT(p0: i32, p1: u64, p2: u32, p3: i32, p4: u64) -> bool { unsafe { invoke::<bool>(0x4DA0A53541FEDA8E, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x90507B02466E01E9, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x2C0326487D05DB3C, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_RELEASE_ITEM_COLLECTION(p0: i32) -> bool { unsafe { invoke::<bool>(0xE6BD179ABD5D0CC5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_SWAP_INVENTORY_ITEM(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0xE4325CEB0D8AC296, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _INVENTORY_USE_MISSION_INVENTORY(p0: bool, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x439300A7595560A9, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ITEM_PROMPT_INFO_REQUEST(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xCAF09BEC02BE2E2B, &[&p0, &p1]) } }
 }
 
 pub mod ITEMDATABASE {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn ITEMDATABASE_FILLOUT_ITEM_BY_NAME(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x82CBE33BD59EF411, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ITEMDATABASE_FILLOUT_ITEM_EFFECT_ID_INFO(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0xD802E54030D2C9F2, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ITEMDATABASE_FILLOUT_ITEM_INFO(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x4023EC4D016F5443, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ITEMDATABASE_IS_BUYABLE_AWARD_VALID(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xC05BDDEBB318ACDF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_ACQUIRE_COST_BY_INDEX(p0: u32, p1: i32, p2: u64, p3: i32, p4: i32, p5: i32) -> bool { unsafe { invoke::<bool>(0xD69755B93B2427DE, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_AWARD_COSTS(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x47B8464CA68E127D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_BUNDLE_COSTS(p0: i32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0xCD3C022E858E82B5, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_BUNDLE_COST_INFO(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0xA3D6688E35566E81, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_COST_ITEM(p0: i32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x8F4C0D000EAB7E44, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_COST_ITEM_COUNT(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0xCBAAABFE40F0766F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_GET_ITEM_TINT_INDEX(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x0EDEAC7A7A8ED961, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x007D089A5F4A8CBA(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0x007D089A5F4A8CBA, &[&p0, &p1]) } }
@@ -2789,155 +2789,157 @@ pub mod ITEMDATABASE {
     #[inline] pub fn _0xF84A314BE7F31CCE(p0: i32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0xF84A314BE7F31CCE, &[&p0, &p1, &p2]) } }
     /// unnamed
     #[inline] pub fn _0xFFE079C8E451C6C2(p0: i32, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0xFFE079C8E451C6C2, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY(p0: i32, p1: u32, p2: u32, p3: u32) -> bool { unsafe { invoke::<bool>(0xA88BD51A7A9006D3, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_CREATE_ITEM_COLLECTION(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: i32, p8: u64, p9: i32, p10: i32) -> i32 { unsafe { invoke::<i32>(0x65186BF78E105866, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_DOES_ITEM_HAVE_TAG(p0: u32, p1: u32, p2: u32) -> bool { unsafe { invoke::<bool>(0xA52A97A900A04A9F, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_AWARD_ITEM_INFO(p0: u32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x229BB694EDE2DFFA, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_AWARD_UNLOCK_FLAG(p0: u32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x35D6BF6472FD66B7, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_BUNDLE_UI_DATA(p0: u32, p1: u64, p2: i32) -> i32 { unsafe { invoke::<i32>(0xC8D72D9C8B3C4EF6, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x8985F65D4AD1DF09, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_BUY_AWARD_UI_DATA(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x319E2840072F6107, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_ITEM_EFFECT_IDS(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x23AA44196C86419F, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_FILLOUT_UI_DATA(p0: u32, p1: u64, p2: i32) -> i32 { unsafe { invoke::<i32>(0x2398539F4790833D, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_ACQUIRE_COST(p0: u32, p1: i32, p2: u64, p3: i32, p4: i32) -> bool { unsafe { invoke::<bool>(0x985DA88A988D57C3, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0x6D2FBEBBFE02252C, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_AWARD_COST_MODIFIERS(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x5C7B18AA17E2FC87, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_AWARD_ITEM_COUNT(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0x86A6E89EC0556D75, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_AWARD_UNLOCK_FLAG_COUNT(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0x386C7DC8B7DD631F, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COST(p0: u32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x40078091C5F49985, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0x96D4162485CA58D5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ID(p0: i32, p1: u32) -> i32 { unsafe { invoke::<i32>(0xF494897576E5BA69, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ITEM_COUNT(p0: i32, p1: u64, p2: i32) -> i32 { unsafe { invoke::<i32>(0xFEFEA206CCCD96A4, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ITEM_INFO(p0: i32, p1: u64, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0xB49974A8A2B75881, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_COMPONENT_ITEM(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x8DF3D1BE78AF0965, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_FITS_SLOT_COUNT(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0x403064B9D68F2E29, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_FITS_SLOT_INFO(p0: u32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x9312AD9E88DEF3EB, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_HAS_SLOT_COUNT(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0xA86288EFBB6EAF97, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_HAS_SLOT_INFO(p0: u32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x817C893075642F24, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_ITEM_PATHSET(p0: i32, p1: u32, p2: u32) -> i32 { unsafe { invoke::<i32>(0xCEE738C70BBAD317, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_ITEM_PRICE_MODIFIERS(p0: u32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x8654F3B7B14C8554, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_GET_PRIORITY_ACCESS_AWARD(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xB3F7481910DAB0E5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_IS_BUNDLE_VALID(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x916359D1BCF77ED5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_IS_INTRINSIC_ITEM(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x5F9C66A1CC80771C, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_IS_KEY_VALID(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x77CCC02E92A2AE4E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_LOCALIZATION_GET_NUM_LABEL_TYPES(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0x76EFB79531395BE1, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_LOCALIZATION_GET_NUM_VALUES(p0: i32, p1: i32, p2: i32) -> u32 { unsafe { invoke::<u32>(0x5EC11515B677A27D, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_LOCALIZATION_GET_TYPE(p0: i32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x2FF8C2B53540A2BE, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_LOCALIZATION_GET_VALUE(p0: i32, p1: i32, p2: u32, p3: i32) -> i32 { unsafe { invoke::<i32>(0x23129158651A9EF0, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ITEMDATABASE_RELEASE_ITEM_COLLECTION(p0: i32) -> bool { unsafe { invoke::<bool>(0x056CC52134484912, &[&p0]) } }
 }
 
 pub mod ITEMSET {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_ITEMSET(p0: bool) -> i32 { unsafe { invoke::<i32>(0xCCDFF9A55E50E9F7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DESTROY_ITEMSET(p0: i32) { unsafe { invoke::<()>(0xEFAB646D8ED43960, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_INDEXED_ITEM_IN_ITEMSET(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xF05489EDD8A5D1D3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ITEMSET_SIZE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x539FE756AA0D1C8A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ITEMSET_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0xAC10A3892CF89A2E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_FROM_ITEMSET(p0: i32, p1: i32) { unsafe { invoke::<()>(0x4BD623DB3A455BCD, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_ITEMSET(p0: i32) { unsafe { invoke::<()>(0xF6411EB9DF5B40F1, &[&p0]) } }
 }
 
 pub mod LAW {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ARE_WITNESSES_ACTIVE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD7790B74961E7E88, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WANTED_SCORE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB7E09B7422A029FE, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_LAW_INCIDENT_ACTIVE(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0xEA75345552BFE39C, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NUM_CRIMES_SUPPRESSED(p0: Entity, p1: u32) -> i32 { unsafe { invoke::<i32>(0x6E0B837F3F717FB3, &[&p0, &p1]) } }
-    /// guide
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_CREATE_FIRE_INCIDENT_FOR_ENTITY(p0: Entity, p1: i32, p2: u32) -> i32 { unsafe { invoke::<i32>(0x3C94A39B6A9AEF07, &[&p0, &p1, &p2]) } }
+    /// guide, not checked in game
     #[inline] pub fn _ARE_ANY_LAW_PEDS_INVESTIGATING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xD8FBD72A131C3CB4, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ARE_LAW_PEDS_ENABLED_FOR_TRAIN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9CA6B8E35DD3B90E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_GUARD_ZONE_FOR_ENTITY(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x9DB8A12CF2B48817, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS(p0: Entity, p1: Vector3, p2: i32, p3: i32, p4: u32, p5: i32, p6: bool) -> i32 { unsafe { invoke::<i32>(0x5B81B0768A340DF4, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ENABLE_DISPATCH_LAW_2(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xB59B3DEC8EFBB72B, &[&p0, &p1]) } }
-    /// guide
+    /// old name, now LAW::VI_CREATE_FIRE_INCIDENT_FOR_ENTITY
     #[inline] pub fn _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY(p0: Entity, p1: i32, p2: u32) -> i32 { unsafe { invoke::<i32>(0x3C94A39B6A9AEF07, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CRIME_DISPATCH_TYPE_FOR_PLAYER(p0: Entity, p1: i32, p2: bool) -> u32 { unsafe { invoke::<u32>(0xEBE3619BEB718537, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_TIME_SINCE_LAST_SEEN_BY_LAW(p0: Entity, p1: i32, p2: bool) -> f32 { unsafe { invoke::<f32>(0xE206F7AA8E825DD7, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_PLAYER_BEEN_FOUND_BY_LAW_ACTIVE_SEARCH(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0xAD75FD1766BA5C1D, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_GUARD_PED_INVESTIGATING(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xC0B8505228BC3BD6, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_CUSTOM_LAW_DISPATCH_RESPONSE(p0: Entity, p1: u32, p2: i32) { unsafe { invoke::<()>(0x668D3D67FF63065D, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_LAW_BEHAVIOUR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x0E8BD0B87E6522A1, &[&p0, &p1]) } }
 }
 
 pub mod LOCALIZATION {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CURRENT_LANGUAGE() -> i32 { unsafe { invoke::<i32>(0x397CA033246E825A, &[]) } }
 }
 
 pub mod MAP {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BLIP_ADD_FOR_COORDS(p0: u32, p1: Vector3) -> i32 { unsafe { invoke::<i32>(0x09692FFDAAB262AC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BLIP_ADD_FOR_ENTITY(p0: u32, p1: Entity, p2: u32, p3: i32, p4: Vector3, p5: bool) -> i32 { unsafe { invoke::<i32>(0x2591839EDC08B3D0, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn BLIP_ADD_FOR_RADIUS(p0: u32, p1: Vector3, p2: f32, p3: bool) -> i32 { unsafe { invoke::<i32>(0x15C345EFBC2ED6F4, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BLIP_ADD_MODIFIER(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x40E921D099D2C9B5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BLIP_REMOVE_MODIFIER(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xC2873E904FA62842, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_MINIMAP_FOW(p0: u32) { unsafe { invoke::<()>(0x9388A28D14C34CC7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLIP_ADD_FOR_LAW_INCIDENT(p0: u32, p1: i32, p2: bool, p3: bool) -> i32 { unsafe { invoke::<i32>(0xBC36B10812F5D5B8, &[&p0, &p1, &p2, &p3]) } }
     /// unnamed
     #[inline] pub fn _0x054A6C54798FC8A8(p0: i32, p1: bool, p2: Vector3) -> bool { unsafe { invoke::<bool>(0x054A6C54798FC8A8, &[&p0, &p1, &p2]) } }
@@ -2951,245 +2953,245 @@ pub mod MAP {
     #[inline] pub fn _0xBC36B10812F5D5B8(p0: u32, p1: i32, p2: bool, p3: bool) -> i32 { unsafe { invoke::<i32>(0xBC36B10812F5D5B8, &[&p0, &p1, &p2, &p3]) } }
     /// unnamed
     #[inline] pub fn _0xD25677C4A0CFEB4F(p0: i32, p1: i32, p2: Vector3, p3: bool, p4: bool) -> i32 { unsafe { invoke::<i32>(0xD25677C4A0CFEB4F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_PROP_TO_MINIMAP(p0: u32, p1: f32, p2: f32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x57744004EC6DEFA2, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _BLIP_ADD_FOR_STYLE(p0: u32) -> i32 { unsafe { invoke::<i32>(0x3D69D139C1A6C206, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _BLIP_ADD_FOR_VOLUME(p0: u32, p1: i32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x5CBBC18F5910F3AB, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _BLIP_ADD_STYLE(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x665C250F429D2678, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _BLIP_SET_STYLE(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x67B53D6E12269B48, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_BLIP(p0: i32) -> bool { unsafe { invoke::<bool>(0xD1E674FEFE46D735, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_PAUSEMAP_COORDS() { unsafe { invoke::<()>(0xBFD357D58360B320, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_WAYPOINT_COORDS() -> Vector3 { unsafe { invoke::<Vector3>(0x3C0878C4D64CF2F8, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_BLIP_ATTACHED_TO_ANY_ENTITY(p0: i32) -> bool { unsafe { invoke::<bool>(0x7072A1E116098987, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PROP_FROM_MINIMAP(p0: u32) { unsafe { invoke::<()>(0x5DD14C111FA80156, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_MINIMAP_FOW_SHOULD_UPDATE(p0: bool, p1: u32) { unsafe { invoke::<()>(0x0815AC2C9CD55EF4, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_MINIMAP_ZONE(p0: u32) { unsafe { invoke::<()>(0x439336FF59A81362, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PAUSEMAP_COORDS_WITH_RADIUS(p0: Vector3, p1: f32, p2: bool) { unsafe { invoke::<()>(0xB8D738A41F77B3E7, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TRIGGER_SONAR_BLIP_ON_ENTITY(p0: u32, p1: Entity, p2: f32) { unsafe { invoke::<()>(0x5A3B2836F385DD76, &[&p0, &p1, &p2]) } }
 }
 
 pub mod MISC {
     use super::*;
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ADD_DISPATCH_SPAWN_SPHERE_BLOCKING_AREA(p0: Vector3, p1: f32) -> i32 { unsafe { invoke::<i32>(0x55DF89ED587EA8DF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_AREA(p0: Vector3, p1: f32, p2: u64) { unsafe { invoke::<()>(0x15882A4EC477D569, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_OVERRIDE_WEATHER() { unsafe { invoke::<()>(0x9001C33C7F5C670E, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CLEAR_SCENARIO_SPAWN_HISTORY() { unsafe { invoke::<()>(0x06F0F25CE8AA699A, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_WEATHER_TYPE_PERSIST() { unsafe { invoke::<()>(0xECE1B51627A201A3, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_INCIDENT(p0: i32) { unsafe { invoke::<()>(0x9551F511A302F0F2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FIRE_SINGLE_BULLET(p0: u64) { unsafe { invoke::<()>(0x95D5986334365DE0, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_LIGHTNING_FLASH() { unsafe { invoke::<()>(0xAEF05F7FC9624A4D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ANGLE_BETWEEN_2D_VECTORS(p0: f32, p1: f32, p2: f32, p3: f32) -> f32 { unsafe { invoke::<f32>(0x79F684442F201E3B, &[&p0, &p1, &p2, &p3]) } }
     /// old name, now MISC::VI_GET_CAMERA_ZOOM_AMOUNT
     #[inline] pub fn GET_CITY_DENSITY() -> f32 { unsafe { invoke::<f32>(0x026AE368712401DA, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_POINT_ON_LINE(p0: Vector3, p1: Vector3, p2: Vector3, p3: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x65313A107C5339A2, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_COORDS_OF_PROJECTILE_TYPE_WITHIN_DISTANCE(p0: Entity, p1: u32, p2: f32, p3: u64, p4: bool, p5: bool) -> bool { unsafe { invoke::<bool>(0x97EFAD2028C369F5, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CURR_WEATHER_STATE(p0: u64, p1: u64, p2: u64) { unsafe { invoke::<()>(0xCBD0EB0DF539864D, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_FRAME_COUNT() -> i32 { unsafe { invoke::<i32>(0x030EFF3E882056A7, &[]) } }
     /// verified-high
     #[inline] pub fn GET_FRAME_TIME() -> f32 { unsafe { invoke::<f32>(0xEB31C3C7A18DFDD6, &[]) } }
     /// verified-high
     #[inline] pub fn GET_GAME_TIMER() -> i32 { unsafe { invoke::<i32>(0x582C0998B0981713, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(p0: Vector3, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x9CE61954D5D63565, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_HASH_KEY(p0: u64) -> u32 { unsafe { invoke::<u32>(0x36D40BF6D8EA1B16, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_HEADING_FROM_VECTOR_2D(p0: f32, p1: f32) -> f32 { unsafe { invoke::<f32>(0x06D8E39DC72ADFD0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_LINE_PLANE_INTERSECTION(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: u64) -> bool { unsafe { invoke::<bool>(0x3BD7DA745495FB31, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MODEL_DIMENSIONS(p0: u32, p1: u64, p2: u64) { unsafe { invoke::<()>(0x2FAB58182347222A, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NEXT_WEATHER_TYPE_HASH_NAME() -> u32 { unsafe { invoke::<u32>(0x09D5557CAEFDE2C9, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PREV_WEATHER_TYPE_HASH_NAME() -> u32 { unsafe { invoke::<u32>(0x4358CD16B414BD51, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PROJECTILE_OF_PROJECTILE_TYPE_WITHIN_DISTANCE(p0: Entity, p1: u32, p2: f32, p3: u64, p4: u64, p5: bool, p6: bool) -> bool { unsafe { invoke::<bool>(0x9EFA59526A876795, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_RAIN_LEVEL() -> f32 { unsafe { invoke::<f32>(0x3ECFDDB46CE4A0B3, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_REAL_WORLD_TIME() -> u32 { unsafe { invoke::<u32>(0x7F4740FDD1FC90FB, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS() -> f32 { unsafe { invoke::<f32>(0x3A7999839CDE6897, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SNOW_LEVEL() -> f32 { unsafe { invoke::<f32>(0xBE41E8F6E1A28D8F, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SYSTEM_TIME() -> i32 { unsafe { invoke::<i32>(0xE81CA5834180DDAB, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SYSTEM_TIME_STEP() -> f32 { unsafe { invoke::<f32>(0x51C501E3C0CE8D01, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WIND_SPEED() -> f32 { unsafe { invoke::<f32>(0xFBEEAF5B004818B1, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_BULLET_IMPACTED_IN_AREA(p0: Vector3, p1: f32, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x30BEE7EB3EAC1A43, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_BULLET_IN_AREA(p0: Vector3, p1: f32, p2: bool) -> bool { unsafe { invoke::<bool>(0x788D286139AD02CF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_INCIDENT_VALID(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x2BEDDB95C60D4E45, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_POSITION_OCCUPIED(p0: Vector3, p1: f32, p2: bool, p3: bool, p4: bool, p5: bool, p6: bool, p7: Entity, p8: bool) -> bool { unsafe { invoke::<bool>(0xBC7CEFEA7DA35C12, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PROJECTILE_IN_AREA(p0: Vector3, p1: Vector3, p2: bool) -> bool { unsafe { invoke::<bool>(0x020376BEFA4FF9E1, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PROJECTILE_TYPE_IN_AREA(p0: Vector3, p1: Vector3, p2: u32, p3: bool) -> bool { unsafe { invoke::<bool>(0x1EBDCA38FB69A046, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PROJECTILE_TYPE_WITHIN_DISTANCE(p0: Vector3, p1: u32, p2: f32, p3: bool) -> bool { unsafe { invoke::<bool>(0x26129B3B0AE36455, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME() { unsafe { invoke::<()>(0x7A229EFFC2F1539C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_DISPATCH_SPAWN_BLOCKING_AREA(p0: i32) { unsafe { invoke::<()>(0x797223A4B608AE09, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CURR_WEATHER_STATE(p0: u32, p1: u32, p2: f32, p3: bool) { unsafe { invoke::<()>(0x5E2192A205C1C357, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_GAME_PAUSED(p0: bool) { unsafe { invoke::<()>(0xD74E21B50513F772, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_GRAVITY_LEVEL(p0: i32) { unsafe { invoke::<()>(0x469B4D7149A5CD26, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_MISSION_FLAG(p0: bool) { unsafe { invoke::<()>(0xA57D0A7C46C570F5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RAIN(p0: f32) { unsafe { invoke::<()>(0xD97CF029E6C203FA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RANDOM_WEATHER_TYPE(p0: bool, p1: bool) { unsafe { invoke::<()>(0x1354C38D91A58041, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_STUNT_JUMPS_CAN_TRIGGER(p0: bool) { unsafe { invoke::<()>(0x58B086DFD377A745, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_THIS_SCRIPT_CAN_BE_PAUSED(p0: bool) { unsafe { invoke::<()>(0x860915E7CDEAC891, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TIME_SCALE(p0: f32) { unsafe { invoke::<()>(0xAF7AB7A9697D509F, &[&p0]) } }
     /// verified-high
     #[inline] pub fn SET_WEATHER_TYPE(p0: u32, p1: bool, p2: bool, p3: bool, p4: f32, p5: bool, p6: bool) { unsafe { invoke::<()>(0x01F6A4A5A6E8B0E5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// old name, now MISC::VI_SET_WETNESS_OVERRIDE
     #[inline] pub fn SET_WIND_DIRECTION(p0: f32) { unsafe { invoke::<()>(0xA0A82DD5D52BBF6E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_WIND_SPEED(p0: f32) { unsafe { invoke::<()>(0x23FB56602FF3D27D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SHOOT_SINGLE_BULLET_BETWEEN_COORDS(p0: Vector3, p1: Vector3, p2: i32, p3: bool, p4: u32, p5: Entity, p6: bool, p7: f32, p8: bool) { unsafe { invoke::<()>(0x389F90D37989AB34, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY(p0: Vector3, p1: Vector3, p2: i32, p3: bool, p4: u32, p5: Entity, p6: bool, p7: f32, p8: bool, p9: Entity, p10: Entity) { unsafe { invoke::<()>(0xF485D0741C588BD1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY_NEW(p0: Vector3, p1: Vector3, p2: i32, p3: bool, p4: u32, p5: Entity, p6: bool, p7: f32, p8: Entity, p9: bool, p10: bool, p11: bool, p12: Entity) { unsafe { invoke::<()>(0x8BF8F9B5401A8A91, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SHOULD_USE_METRIC_MEASUREMENTS() -> bool { unsafe { invoke::<bool>(0xFCB571B66B36854D, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_DISPATCH_SPAWN_BLOCKING_SCRIPT_AREA(p0: i32) -> i32 { unsafe { invoke::<i32>(0x428C3B6501DBFE54, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PIECE_TO_OUTFIT(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x702229C7017811F7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_WETNESS_OVERRIDE() { unsafe { invoke::<()>(0xA117AF47CF2C2E11, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ARCHETYPE_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0xE6F5EF355D60987E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_BALLS_HIT_FIRST_BY_POOL_BALL(p0: i32, p1: i32, p2: u64) -> u32 { unsafe { invoke::<u32>(0x8456A4A63BF91AF7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CAMERA_ZOOM_AMOUNT() -> f32 { unsafe { invoke::<f32>(0x026AE368712401DA, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CHARACTER_CLOTHING_SLOT(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xABA6395F01117A29, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CHARACTER_OUTFIT_IN_SLOT(p0: u32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x0E21C2761D0FB0EB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COORDS_OF_POOL_BALL_FIRST_CONTACT(p0: i32, p1: i32, p2: u64) -> i32 { unsafe { invoke::<i32>(0x06453B8AE7AE3E39, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DISPATCHED_PEDS_FOR_PLAYER(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x81699B9B6375D40C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DRAWABLE_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0x953E3D745EBD5F97, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GUID_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xC5DCDCD7FA57F0DE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERIOR_ENTITY_SET_ENTITIES(p0: i32, p1: i32) -> u64 { unsafe { invoke::<u64>(0xE981890A1D04A3A6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LAW_POPULATION_SET_FOR_AREA(p0: i32, p1: u32) -> i32 { unsafe { invoke::<i32>(0x285428D440A82814, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_ARRESTING_PEDS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x6CD3654A4EA32D06, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_POOL_BALL_CUSHION_HITS_BEFORE(p0: i32, p1: i32, p2: i32) -> u32 { unsafe { invoke::<u32>(0x767DF28F7ACBEBBB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_POOL_BALLS_HIT_FIRST(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0xB92F90AC7F21B6AD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_POOL_BALL_CUSHION_HITS(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0x8BAC713CC3A0E4B8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OUTFIT_PIECES(p0: i32, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x279EBA5C6B88DD2F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_LAW_HIDDEN_STATE(p0: Entity, p1: i32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x336FF3B161B9577A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_OUTFIT(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xC876053467457493, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_WETNESS(p0: i32) -> f32 { unsafe { invoke::<f32>(0xD3772573BB676DDD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSISTENT_CHARACTER_FROM_INDEXED_ITEM(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xBD9503EBA72EEA97, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_POOL_TABLE_POCKET_COORDS(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xD542F43AAF6245E2, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RAIN_LEVEL_FORECAST(p0: f32) -> f32 { unsafe { invoke::<f32>(0x549A950E5103428F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_STAT_NAME_HASH(p0: u64) -> i32 { unsafe { invoke::<i32>(0x7E79460914D3E425, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_THREAD_SCRIPT_SECTION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x6B56EBD5447CE98C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEATHER_DAY_OFFSET() -> i32 { unsafe { invoke::<i32>(0xA830EBBC8EF3BBB2, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEATHER_TYPE_TEMPERATURE(p0: i32, p1: bool) -> f32 { unsafe { invoke::<f32>(0x5071F60BB354A77E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_WORLD_CHANGE_SET_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x53E6F24E5FE3AEE7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_BULLET_IN_SCRIPT_AREA(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x765C023CFD68C8C9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PROJECTILE_IN_SCRIPT_AREA(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x2CCF466CEB1A1080, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PROJECTILE_TYPE_IN_SCRIPT_AREA(p0: i32, p1: u32, p2: bool) -> bool { unsafe { invoke::<bool>(0x7753CBBD1F06EB8C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CURRENT_SEASON(p0: i32) { unsafe { invoke::<()>(0x297621194AA4E314, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CURRENT_SEASON_PART(p0: i32) { unsafe { invoke::<()>(0xF0906FD6CFF109C4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_SHUTDOWN_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x0A448C7BE12A8065, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SELECTED_PAUSE_MAP_ROW(p0: i32) { unsafe { invoke::<()>(0x1911CB718B03970E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WANTED_INCIDENT_ESCAPE_TIME(p0: i32, p1: f32, p2: bool) { unsafe { invoke::<()>(0x058300C864B3A9B4, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WANTED_LEVEL_BLOCKED_BY_SCRIPT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xB6D3463D3684A7C8, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_SET_WEATHER_SEASON(p0: i32, p1: i32) { unsafe { invoke::<()>(0xA1AFF1EBFAAD1345, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WEATHER_TYPE_AND_RELEASE(p0: u32, p1: f32, p2: f32) { unsafe { invoke::<()>(0xB271E5BC174BBA1F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WETNESS_OVERRIDE(p0: f32) { unsafe { invoke::<()>(0xA0A82DD5D52BBF6E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_CHANGE_CLOCK_SHARE(p0: f32) { unsafe { invoke::<()>(0xE9A47BB4FEA07BFB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_CHANGE_TIMECYCLE_SHARE(p0: f32) { unsafe { invoke::<()>(0xB95D6C052D41C9D1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_CHANGE_VARIANT(p0: i32) { unsafe { invoke::<()>(0xAD8AF72A3A7F5A90, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_CHANGE_WEATHER_SHARE(p0: f32) { unsafe { invoke::<()>(0x670513015E5CCC78, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_WORLD_CHANGE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x9E1672BF38BA217A, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn WATER_OVERRIDE_SET_STRENGTH(p0: f32) { unsafe { invoke::<()>(0x4D39395F74FBE457, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x03EA8FCE23FA8479() -> i32 { unsafe { invoke::<i32>(0x03EA8FCE23FA8479, &[]) } }
@@ -3399,121 +3401,121 @@ pub mod MISC {
     #[inline] pub fn _0xFE58E801D3E689E1(p0: i32) -> u64 { unsafe { invoke::<u64>(0xFE58E801D3E689E1, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0xFF6F18C5F9E9CDA0(p0: i32) { unsafe { invoke::<()>(0xFF6F18C5F9E9CDA0, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_DISPATCH_SPAWN_BLOCKING_AREA(p0: i32) -> i32 { unsafe { invoke::<i32>(0xF7BDEBD95D2A5D9D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_VOLUME_AREA(p0: i32, p1: u64) { unsafe { invoke::<()>(0xC681A377D032AD75, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DOES_ITEM_HAVE_VALID_BASE(p0: i32) -> bool { unsafe { invoke::<bool>(0x36387E8742391C9B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _FORCE_LIGHTNING_FLASH_AT_COORDS(p0: Vector3) { unsafe { invoke::<()>(0x2E86A683986BCAC8, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITY_FROM_ITEM(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x2B1050F111FB3F50, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_FORCED_WEATHER(p0: u64, p1: u64) { unsafe { invoke::<()>(0x0A2C87B322A9F541, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_GAME_TIMER_NON_SCALED_CLIPPED() -> i32 { unsafe { invoke::<i32>(0xDEFC528DB7C473AB, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD(p0: Vector3, p1: i32, p2: i32, p3: u64, p4: u64, p5: u64) -> bool { unsafe { invoke::<bool>(0x004F7197441A49C1, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ITEM_TYPE(p0: i32) -> u32 { unsafe { invoke::<u32>(0x87206AAC2372D00B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_NUMBER_OF_BULLETS_IMPACTED_ENTITY(p0: Entity, p1: bool, p2: bool) -> i32 { unsafe { invoke::<i32>(0x5B021AE768FCC610, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_OBJECT_FROM_INDEXED_ITEM(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xAFE31A23E7FECC6D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_FROM_INDEXED_ITEM(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xBF98232BC004EAAC, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_STATUS_OF_SAVEGAME_OPERATION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x086AC7EAE4F9A5D4, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_VEHICLE_FROM_INDEXED_ITEM(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xE8C8E64C1A873751, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _QUEUE_SAVEGAME_OPERATION(p0: i32) -> bool { unsafe { invoke::<bool>(0x25B9A814D864F969, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_WEATHER_TYPE_FROZEN(p0: bool) { unsafe { invoke::<()>(0x247EEB5028B53208, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SHOULD_USE_24_HOUR_CLOCK() -> bool { unsafe { invoke::<bool>(0xCBA0BB22FE8830DF, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SHOULD_USE_METRIC_MEASUREMENTS_2() -> bool { unsafe { invoke::<bool>(0x45ADEEF5A743238A, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SHOULD_USE_METRIC_TEMPERATURE() -> bool { unsafe { invoke::<bool>(0x8A4554B000B550CD, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SHOULD_USE_METRIC_WEIGHT() -> bool { unsafe { invoke::<bool>(0x1247A15D70DBEA80, &[]) } }
 }
 
 pub mod NETWORK {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NETWORK_TIME() -> i32 { unsafe { invoke::<i32>(0x605594B785AB7801, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NETWORK_TIME_ACCURATE() -> i32 { unsafe { invoke::<i32>(0x06DFF16076FDC044, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_TIME_DIFFERENCE(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xE2B9000F5D3903FC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_ARE_HANDLES_THE_SAME(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x1EEF0DE8A8245FB6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_CAN_BAIL() -> i32 { unsafe { invoke::<i32>(0x7B86339EA7F31BBC, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL() -> i32 { unsafe { invoke::<i32>(0x8B21E109D57EED56, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_GET_ENTITY_IS_NETWORKED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB8623387387D86A6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_GET_LOCAL_HANDLE(p0: u64) { unsafe { invoke::<()>(0x94993271179FAE87, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_GET_PLAYER_FROM_GAMER_HANDLE(p0: u64) -> i32 { unsafe { invoke::<i32>(0x0A5F5B6231A09763, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_GET_PLAYER_INDEX_FROM_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xDA9EFD8793F1D1FE, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT() -> i32 { unsafe { invoke::<i32>(0x9616ACA1D6EF9966, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HANDLE_FROM_FRIEND(p0: i32, p1: u64) { unsafe { invoke::<()>(0x281E882D2BA347E8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HANDLE_FROM_MEMBER_ID(p0: u64, p1: u64) { unsafe { invoke::<()>(0x29E1A3B35F02DE41, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HANDLE_FROM_PLAYER(p0: u64, p1: u64) { unsafe { invoke::<()>(0x938C494CC7714D47, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HANDLE_FROM_USER_ID(p0: u64, p1: u64) { unsafe { invoke::<()>(0x078513A3232AE227, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HASH_FROM_GAMER_HANDLE(p0: u64) -> u32 { unsafe { invoke::<u32>(0x30D35713A7A8A53C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HAS_AGE_RESTRICTIONS() -> bool { unsafe { invoke::<bool>(0x766B9DF8ECAC0781, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_HAS_CONTROL_OF_NETWORK_ID(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x1FDEAE79B2C9F8F0, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_IS_HANDLE_VALID(p0: u64) -> bool { unsafe { invoke::<bool>(0xF571BECC908646C4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_IS_HOST_OF_THIS_SCRIPT() -> i32 { unsafe { invoke::<i32>(0x19F9E54A7C32665E, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_IS_PLAYER_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x968C1ECA47202CF2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_IS_PLAYER_A_PARTICIPANT(p0: i32) -> bool { unsafe { invoke::<bool>(0x4834287BC35A7093, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_IS_PLAYER_INDEX_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0xA1256E98DAA5A109, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_REQUEST_CONTROL_OF_NETWORK_ID(p0: Entity) { unsafe { invoke::<()>(0xD050042F598F4C99, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_RESURRECT_LOCAL_PLAYER(p0: Vector3, p1: f32, p2: i32, p3: bool, p4: Entity, p5: bool) { unsafe { invoke::<()>(0x557C530415DC3B61, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_SET_SCRIPT_READY_FOR_EVENTS(p0: bool) { unsafe { invoke::<()>(0xC7A904DF8538ADEF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_SPAWN_CONFIG_SET_FLAGS(p0: i32) { unsafe { invoke::<()>(0xDABC8A2006B5F2A4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET(p0: f32) { unsafe { invoke::<()>(0x0951D0CBA6A88866, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_SPAWN_CONFIG_SET_TUNING_FLOAT(p0: u32, p1: f32) { unsafe { invoke::<()>(0x84673F72F9F7CD90, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn NETWORK_TRY_ACCESS_TUNABLE_BOOL_HASH(p0: u32, p1: u32, p2: bool) -> bool { unsafe { invoke::<bool>(0x5662B4D94D52A2D6, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn NETWORK_TRY_ACCESS_TUNABLE_INT_HASH(p0: u32, p1: u32, p2: i32) -> i32 { unsafe { invoke::<i32>(0xC98E688B5DA1FF94, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NETWORK_UNREGISTER_NETWORKED_ENTITY(p0: Entity) { unsafe { invoke::<()>(0x446FC7298C97197C, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn NETWORK_USE_LOGARITHMIC_BLENDING_THIS_FRAME(p0: Entity) { unsafe { invoke::<()>(0xBE5AA4907B9D41DC, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn RELEASE_ALL_COMMERCE_ITEM_IMAGES() { unsafe { invoke::<()>(0x5B9DDC114B38F026, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_ALL_STICKY_BOMBS_FROM_ENTITY(p0: u64, p1: u64) { unsafe { invoke::<()>(0x47D536F28EAECA0B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x77059C371FA17E57, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x0434E92F06C192B2(p0: f32) { unsafe { invoke::<()>(0x0434E92F06C192B2, &[&p0]) } }
@@ -3597,117 +3599,117 @@ pub mod NETWORK {
     #[inline] pub fn _0xFABC43C22287F902() -> i32 { unsafe { invoke::<i32>(0xFABC43C22287F902, &[]) } }
     /// unnamed
     #[inline] pub fn _0xFCD1F30D09AB4611(p0: i32, p1: i32, p2: u64) { unsafe { invoke::<()>(0xFCD1F30D09AB4611, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xBC36A7C1593F878B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NETWORK_RESURRECT_LOCAL_PLAYER_2(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64) { unsafe { invoke::<()>(0x38A1A230BEAB4827, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NETWORK_SPAWN_CONFIG_SET_LEVEL_WATER_DEPTH(p0: i32) { unsafe { invoke::<()>(0x6EEFBF06423398E4, &[&p0]) } }
 }
 
 pub mod OBJECT {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn BLOCK_PICKUP_FROM_PLAYER_COLLECTION(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8F449242470AF9DF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_PICKUP(p0: u32, p1: Vector3, p2: u32, p3: i32, p4: bool, p5: u32, p6: i32, p7: f32, p8: Entity, p9: i32) -> Entity { unsafe { invoke::<Entity>(0xC22A05A7045F73AF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_OBJECT(p0: u64) { unsafe { invoke::<()>(0x78DD3D9C6CE6EBD9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS(p0: Vector3, p1: f32, p2: u32, p3: bool) -> bool { unsafe { invoke::<bool>(0x0BE8DEC0405B71D0, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_PICKUP_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x52BF8B2E503E358A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_PICKUP_OBJECT_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0825515C26104924, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOOR_SYSTEM_GET_IS_PHYSICS_LOADED(p0: u64) -> bool { unsafe { invoke::<bool>(0x03F702CB2068322B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FIX_OBJECT_FRAGMENT(p0: Entity) { unsafe { invoke::<()>(0xB83742EA063E97EC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_OBJECT_OF_TYPE(p0: Vector3, p1: f32, p2: u32, p3: bool, p4: bool, p5: bool) -> Entity { unsafe { invoke::<Entity>(0xB6C9BC961EBC05DD, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_OBJECT_FRAGMENT_DAMAGE_HEALTH(p0: Entity, p1: bool, p2: bool) -> f32 { unsafe { invoke::<f32>(0x6472FA69490402F8, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_OBJECT_TINT_INDEX(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x04745BDC452B1AF1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_OFFSET_FROM_COORD_AND_HEADING_IN_WORLD_COORDS(p0: Vector3, p1: f32, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x1FCA5ECCE9C1DAD2, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PICKUP_OBJECT(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x9CF4DA51AF6643AA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_OBJECT_BEEN_BROKEN(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xB633BC1D754048F3, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn HIDE_PORTABLE_PICKUP_WHEN_DETACHED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x832176EF02C98921, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_DOOR_CLOSED(p0: u32) -> bool { unsafe { invoke::<bool>(0xEEBA5EB63ACE1175, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_POINT_IN_ANGLED_AREA(p0: Entity, p1: Vector3, p2: Vector3, p3: f32, p4: bool, p5: bool) -> bool { unsafe { invoke::<bool>(0x77C1B37ED58F4517, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE(p0: Entity) { unsafe { invoke::<()>(0x0E606D855241B7F6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PLACE_OBJECT_ON_GROUND_PROPERLY(p0: Entity, p1: bool, p2: bool) -> bool { unsafe { invoke::<bool>(0x11DF055CA757AF15, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PREVENT_COLLECTION_OF_PORTABLE_PICKUP(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x91D6BFDC6D5104A0, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_OBJECT_HIGH_DETAIL_MODEL(p0: u64) { unsafe { invoke::<()>(0x9C50EA5369F459D8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_PICKUP(p0: Entity) { unsafe { invoke::<()>(0x5132D54DCD772753, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ROTATE_OBJECT(p0: Entity, p1: f32, p2: f32, p3: bool) -> bool { unsafe { invoke::<bool>(0xD6344483D0CD661B, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x106F150ABF9EC807, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_CUTSCENES_WEAPON_FLASHLIGHT_ON_THIS_FRAME(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xE5A04550431A6AC8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_FORCE_OBJECT_THIS_FRAME(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x791B61620AC7F7E6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x34C22E2DB27629F8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_FORCE_VEHICLES_TO_AVOID(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x309B4C55880CC0D3, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_OBJECT_GLOW_IN_SAME_TEAM(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x9CD391093154AB0B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_PHYSICS_PARAMS(p0: Entity, p1: f32, p2: f32, p3: Vector3, p4: Vector3, p5: f32, p6: f32, p7: f32) { unsafe { invoke::<()>(0x218206F00920916F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_OBJECT_SPEED_BOOST_AMOUNT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x59989637210610E8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xAAEF5A2D1490E564, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_TARGETTABLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF0A5027E758C6E96, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_OBJECT_TINT_INDEX(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xACDB2FCC68E25FFA, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PICKUP_NOT_LOOTABLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x0DE5F3C56D17809F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_PROP_CONTAINER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x6CAF7C79B4758F44, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_CREATE_OBJECT_ASYNC(p0: u64, p1: Vector3, p2: bool, p3: bool, p4: u64, p5: bool, p6: bool, p7: i32, p8: u64, p9: i32) -> u64 { unsafe { invoke::<u64>(0xB5D931480F975EE7, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_OBJECT_HAVE_SKELETON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0BEF5D03B6EBC651, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FILL_PROP_CONTAINER(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x78CF3C612952D30F, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_PARTNER_SELFIE_EXPRESSIONS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x82ED7FBC8826B3C3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_PARTNER_SELFIE_POSES(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xED5232186B69FB6C, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_OFFSET_FROM_COORD_AND_ROTATION_IN_WORLD_COORDS(p0: Vector3, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xFD99EB6F2171EFEA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARTNER_SELFIE_EXPRESSION_INDEX(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x19A0C5033BDC7EBE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARTNER_SELFIE_POSE_INDEX(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x94DEE5E8B9DAF941, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PROP_CONTAINER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x99AA091336E23A77, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_OBJECT_A_PICKUP(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFC9F28BE7220A67E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_IN_PARTNER_SELFIE_POSE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE2EB7E2EB1B8BA6C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_OBJECT_SCALE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xCC3E4B57B7CE42AB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PROP_CONTAINER_TYPE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x3C83482294263CEA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_PARTNER_SELFIE_POSE(p0: Entity) { unsafe { invoke::<()>(0x63F2CFDEDA1DC8D3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_PED_PHONE_USE(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x90BBF18029130F9D, &[&p0, &p1, &p2]) } }
     /// unnamed
     #[inline] pub fn _0x022B466821EE9130(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x022B466821EE9130, &[&p0, &p1]) } }
@@ -3829,21 +3831,21 @@ pub mod OBJECT {
     #[inline] pub fn _0xFC9F28BE7220A67E(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFC9F28BE7220A67E, &[&p0]) } }
     /// old name, now OBJECT::VI_GET_OFFSET_FROM_COORD_AND_ROTATION_IN_WORLD_COORDS
     #[inline] pub fn _0xFD99EB6F2171EFEA(p0: Vector3, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xFD99EB6F2171EFEA, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DAMAGE_OBJECT_FRAGMENT_BY_INDEX(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x406466F555530CC3, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DOOR_SYSTEM_CHECK_ACTION_FLAG(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x4F3FC8D791D557F4, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DOOR_SYSTEM_CLEAR_FORCED_OPEN_PLAYER(p0: u64) { unsafe { invoke::<()>(0x14F139BAADCF40CB, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_OBJECT_BREAK_SCALE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xE809A77600466002, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_OBJECT_BURN_LEVEL(p0: Entity, p1: f32, p2: bool) { unsafe { invoke::<()>(0x2324453AD86839CC, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_OBJECT_INTERACTION_PRESET(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x010C80883550D433, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_OBJECT_KICKABLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2B67D96048FE825B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_OBJECT_TARGETTABLE_FOCUS(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xB8E55F715DD8ED17, &[&p0, &p1, &p2]) } }
 }
 
@@ -3853,113 +3855,113 @@ pub mod PAD {
     #[inline] pub fn DISABLE_CONTROL_ACTION(p0: i32, p1: u32, p2: bool) { unsafe { invoke::<()>(0xF863094301664992, &[&p0, &p1, &p2]) } }
     /// verified-high
     #[inline] pub fn ENABLE_CONTROL_ACTION(p0: i32, p1: u32, p2: bool) { unsafe { invoke::<()>(0xA29B3EAACAEDDFDA, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CONTROL_HOW_LONG_AGO(p0: i32) -> i32 { unsafe { invoke::<i32>(0x6D512745282DD0AA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CONTROL_NORMAL(p0: i32, p1: u32) -> f32 { unsafe { invoke::<f32>(0xACD84A9C13C36472, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CONTROL_UNBOUND_NORMAL(p0: i32, p1: u32) -> f32 { unsafe { invoke::<f32>(0x13ADF63AA47B2F63, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CONTROL_VALUE(p0: i32, p1: u32) -> u32 { unsafe { invoke::<u32>(0x9792D3D826A18617, &[&p0, &p1]) } }
     /// verified-high
     #[inline] pub fn IS_CONTROL_JUST_PRESSED(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xE224B6D0A7FBE8EF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CONTROL_JUST_RELEASED(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x62C7BE19AF06BFDA, &[&p0, &p1]) } }
     /// verified-high
     #[inline] pub fn IS_CONTROL_PRESSED(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x6A8DA5B50C5DE432, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_CONTROL_RELEASED(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x0C7788229B711C18, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_LOOK_INVERTED() -> bool { unsafe { invoke::<bool>(0xED7FFEF28849EDAC, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_USING_KEYBOARD_AND_MOUSE(p0: i32) -> i32 { unsafe { invoke::<i32>(0xD81D48E75A8E2B98, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CONTROL_SHAKE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xECA72F2AB74C7793, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CONTROL_VALUE_NEXT_FRAME(p0: i32, p1: u32, p2: f32) -> bool { unsafe { invoke::<bool>(0x045C4FA1175DA798, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_INPUT_EXCLUSIVE(p0: i32, p1: u32) { unsafe { invoke::<()>(0x11D6124E121B891A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_CONTROL_SHAKE(p0: i32) { unsafe { invoke::<()>(0xA1732372C73E95CF, &[&p0]) } }
 }
 
 pub mod PATHFIND {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ADD_NAVMESH_BLOCKING_OBJECT(p0: Vector3, p1: Vector3, p2: f32, p3: bool, p4: i32) -> i32 { unsafe { invoke::<i32>(0x91AFD0A5032A371F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn ADD_NAVMESH_REQUIRED_REGION(p0: f32, p1: f32, p2: f32) { unsafe { invoke::<()>(0x3C5403F730DEC5A0, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ARE_ALL_NAVMESH_REGIONS_LOADED() -> bool { unsafe { invoke::<bool>(0xE6B5C5157BEA26A4, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_NAVMESH_BLOCKING_OBJECT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xB4ECDC66F1514F24, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_APPROX_FLOOR_FOR_POINT(p0: f32, p1: f32) -> f32 { unsafe { invoke::<f32>(0xB0D1AE7ACC9AEE5C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_APPROX_HEIGHT_FOR_POINT(p0: f32, p1: f32) -> f32 { unsafe { invoke::<f32>(0x12754704D63DB404, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_ROAD(p0: Vector3, p1: f32, p2: bool, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: bool) -> bool { unsafe { invoke::<bool>(0x5A8F016DECD0AD44, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(p0: Vector3, p1: u64, p2: u64, p3: i32, p4: f32, p5: bool) -> bool { unsafe { invoke::<bool>(0x34DBCCABDC3002B3, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GPS_BLIP_ROUTE_FOUND() -> bool { unsafe { invoke::<bool>(0x41605FF979625534, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GPS_BLIP_ROUTE_LENGTH() -> i32 { unsafe { invoke::<i32>(0x0A37557A444BA3C3, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION(p0: Vector3, p1: Vector3, p2: i32, p3: u64, p4: u64, p5: u64, p6: i32) -> bool { unsafe { invoke::<bool>(0x9F9D0EB5D053DCA5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NTH_CLOSEST_VEHICLE_NODE_ID_WITH_HEADING(p0: Vector3, p1: i32, p2: u64, p3: u64, p4: i32, p5: f32, p6: bool) -> i32 { unsafe { invoke::<i32>(0x58088992BEEB1557, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PLAYER_SHORT_SWITCH_STATE() -> i32 { unsafe { invoke::<i32>(0x749C90C786F9A031, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PLAYER_SWITCH_STATE() -> i32 { unsafe { invoke::<i32>(0xF138ABC713B17A4C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_POSITION_BY_SIDE_OF_ROAD(p0: Vector3, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x737FF61BE90B904E, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_RANDOM_VEHICLE_NODE(p0: Vector3, p1: f32, p2: bool, p3: bool, p4: bool, p5: u64, p6: u64) -> bool { unsafe { invoke::<bool>(0xBF48C5826C1F247B, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SAFE_COORD_FOR_PED(p0: Vector3, p1: bool, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x75BE663549E37178, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_STREET_NAME_AT_COORD(p0: Vector3, p1: u64, p2: u64) { unsafe { invoke::<()>(0x4B3E1B3FD14BEF8D, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_NODE_IS_GPS_ALLOWED(p0: i32) -> bool { unsafe { invoke::<bool>(0xB3A68B1C60FDF6F6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_NODE_IS_SWITCHED_OFF(p0: i32) -> i32 { unsafe { invoke::<i32>(0x2083D368D7ACC242, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_NODE_POSITION(p0: i32, p1: u64) { unsafe { invoke::<()>(0xDB211E0471728D00, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_NODE_PROPERTIES(p0: Vector3, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x578EFCBCA05A775E, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_NAVMESH_LOADED_IN_AREA(p0: Vector3, p1: Entity) -> bool { unsafe { invoke::<bool>(0xC06F9D5A07EC3819, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_POINT_ON_ROAD(p0: Vector3, p1: Entity) -> bool { unsafe { invoke::<bool>(0x03AC94F6EDA40B54, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_VEHICLE_NODE_ID_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0x0B0F4C34A7D65FD5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn NAVMESH_REQUEST_PATH(p0: Entity, p1: Vector3, p2: Vector3, p3: i32) -> i32 { unsafe { invoke::<i32>(0x5DBFBFC6CB70DEE3, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_NAVMESH_BLOCKING_OBJECT(p0: u64) { unsafe { invoke::<()>(0x6A6A83F1B9C66587, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SIMULATED_ROUTE_GET_ETA(p0: i32) -> f32 { unsafe { invoke::<f32>(0x6111FBB121476EE9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SIMULATED_ROUTE_IS_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0xC3486628DBF6EAFB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UPDATE_NAVMESH_BLOCKING_OBJECT(p0: i32, p1: Vector3, p2: Vector3, p3: f32, p4: i32) { unsafe { invoke::<()>(0xC0D6F978EF6166C8, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_FROM_PROPERTY(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x38C1AF6813EE286F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_SETS_IN_GROUP(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x6220A49297974C21, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTIES_CHARACTER_IS_IN(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB444D69D74E254E2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTIES_OWNED_BY_CHARACTER(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB2D3D1F420EDAE03, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTIES_PLAYER_IS_IN() -> u64 { unsafe { invoke::<u64>(0x7D0EAC92549AC8DD, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_FROM_ITEM(p0: i32) -> i32 { unsafe { invoke::<i32>(0x1460DCEE7DFF25A3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_OWNERS(p0: i32) -> u64 { unsafe { invoke::<u64>(0x53C4A60D683DA651, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_PURCHASE_DATA(p0: i32, p1: u64) { unsafe { invoke::<()>(0x34F86AE695B4F660, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x0DA33E45F301059F() -> i32 { unsafe { invoke::<i32>(0x0DA33E45F301059F, &[]) } }
@@ -4015,901 +4017,901 @@ pub mod PATHFIND {
     #[inline] pub fn _0xF138ABC713B17A4C() -> i32 { unsafe { invoke::<i32>(0xF138ABC713B17A4C, &[]) } }
     /// unnamed
     #[inline] pub fn _0xF4F166391FF105CB() -> bool { unsafe { invoke::<bool>(0xF4F166391FF105CB, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_NAVMESH_BLOCKING_VOLUME(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xD0DD7829E638A982, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SPAWN_DATA_FOR_ROAD_NODE(p0: i32, p1: Vector3, p2: u64, p3: u64) { unsafe { invoke::<()>(0xA4747B395C86E46E, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_ACTIVATE_SWAP(p0: u64) -> i32 { unsafe { invoke::<i32>(0x26DEA6ED83CCB00B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_CLEAR_REQUESTED_PATH(p0: i32) -> bool { unsafe { invoke::<bool>(0x00888BD299E44E1E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_DEACTIVATE_SWAP(p0: u64) -> i32 { unsafe { invoke::<i32>(0xFC4479F9AD84683D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_IS_SWAP_ACTIVE(p0: u64) -> bool { unsafe { invoke::<bool>(0xEA91A0BBA53F6BB3, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_REQUESTED_PATH_NUM_WAYPOINTS(p0: i32) -> i32 { unsafe { invoke::<i32>(0xF8FC2DD02B8F8DA1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_REQUESTED_PATH_QUERY_STATUS(p0: i32) -> u32 { unsafe { invoke::<u32>(0x11DD6E37C5F07D09, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_REQUESTED_PATH_WAYPOINTS_FOUND(p0: i32) -> bool { unsafe { invoke::<bool>(0xBEF1499677FF8891, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_REQUESTED_PATH_WAYPOINTS_TERRAIN(p0: i32) -> i32 { unsafe { invoke::<i32>(0x549D840509E30121, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _NAVMESH_REQUESTED_PATH_WAYPOINT_BY_INDEX(p0: i32, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x51A93756BCF07CE6, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_NAVMESH_BLOCKING_VOLUME(p0: i32) { unsafe { invoke::<()>(0x3846911DD3783C1E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SIMULATED_ROUTE_CREATE(p0: Vector3, p1: Vector3) -> i32 { unsafe { invoke::<i32>(0x547C02B702A44CA5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SIMULATED_ROUTE_DELETE(p0: i32) { unsafe { invoke::<()>(0x04D9119AB6F82F1B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SIMULATED_ROUTE_EXISTS(p0: i32) -> bool { unsafe { invoke::<bool>(0x7280A1F49A57E694, &[&p0]) } }
 }
 
 pub mod PED {
     use super::*;
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ADD_RELATIONSHIP_GROUP(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xD6A6DBC9C781CF9A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn APPLY_DAMAGE_TO_PED(p0: Entity, p1: i32, p2: i32, p3: Entity, p4: bool, p5: u32) { unsafe { invoke::<()>(0x29C0E72B968EA831, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn APPLY_PED_BLOOD_DAMAGE_BY_ZONE(p0: Entity, p1: f32, p2: f32, p3: f32, p4: f32) { unsafe { invoke::<()>(0x4D5D9DF525455468, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn APPLY_PED_DAMAGE_PACK(p0: Entity, p1: u32, p2: f32, p3: f32) { unsafe { invoke::<()>(0x7734F6C0B9206E78, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CAN_PED_IN_COMBAT_SEE_TARGET(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x9EF2F8DE152BD21C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CAN_PED_SEE_PED_CACHED(p0: Entity, p1: Entity) -> u32 { unsafe { invoke::<u32>(0x7D27C5CF626B8C34, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_FACIAL_IDLE_ANIM_OVERRIDE(p0: Entity) { unsafe { invoke::<()>(0xE114E7D08D9DA933, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_BLOOD_DAMAGE(p0: Entity) { unsafe { invoke::<()>(0x5A5BA7E8701DD98A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_BLOOD_DAMAGE_BY_ZONE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xABF7260BA91C4873, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_DAMAGE_DECAL_BY_ZONE(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x1033B5D5ADC38651, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_ENV_DIRT(p0: Entity) { unsafe { invoke::<()>(0x597BAD5A9A7A26AA, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CLEAR_PED_MIN_MOVE_BLEND_RATIO(p0: Entity) { unsafe { invoke::<()>(0xE15FC0E50D632A34, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_WETNESS(p0: Entity) { unsafe { invoke::<()>(0x255BC181638DF889, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_RAGDOLL_BLOCKING_FLAGS(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x302FF5B42792EFE0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn COUNT_PEDS_IN_COMBAT_WITH_TARGET(p0: Entity, p1: u32) -> i32 { unsafe { invoke::<i32>(0x72FB8748ABF848D7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS(p0: Entity, p1: Vector3, p2: f32, p3: i32) -> i32 { unsafe { invoke::<i32>(0xF54FF834CC94C2DF, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_GROUP(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xF011E5C26FC8F141, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_PED(p0: u64) { unsafe { invoke::<()>(0x066C9A3A33F10EBF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DETACH_CARRIABLE_ENTITY(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x7E308D8712FF28D0, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DISABLE_PED_HEATSCALE_OVERRIDE(p0: Entity) { unsafe { invoke::<()>(0xD23837F020F51507, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR(p0: Entity) { unsafe { invoke::<()>(0x31DD415D8CC3782B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_GROUP_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x060BF4418394F3DD, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DROP_AMBIENT_PROP(p0: Entity) { unsafe { invoke::<()>(0x16949799D9A3FD3A, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn EXPLODE_PED_HEAD(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x5C72F0C5D2FA312C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FIND_ALL_ATTACHED_CARRIABLE_ENTITIES(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xC5BC713F4A53174D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_INSTANT_LEG_IK_SETUP(p0: Entity) { unsafe { invoke::<()>(0x0592F83B12C38952, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_PED_AI_AND_ANIMATION_UPDATE(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xEDB7D5E5DDF7BC7F, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_PED_MOTION_STATE(p0: Entity, p1: u32, p2: bool, p3: i32, p4: bool) -> bool { unsafe { invoke::<bool>(0xB0A8F2350D769A2F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FORCE_PED_TO_OPEN_PARACHUTE(p0: Entity) { unsafe { invoke::<()>(0xF4B8DDDEE91BD17F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_PED(p0: Vector3, p1: f32, p2: bool, p3: bool, p4: u64, p5: bool, p6: bool, p7: bool, p8: bool) -> bool { unsafe { invoke::<bool>(0x58807E9B3CC54789, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_COMBAT_FLOAT(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xFAF7F6F5AD20075E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CURRENT_TARGET_FOR_PED(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x6BFF5F4A3299015D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_GROUP_SIZE(p0: Entity, p1: u64, p2: u64) { unsafe { invoke::<()>(0xA35F65BA7219601C, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_IS_PED_RESPONDING_TO_NEGATIVE_INTERACTION(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x1991F7DB3CDE4539, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_IS_PED_RESPONDING_TO_POSITIVE_INTERACTION(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x14C1554868ED714E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_JACK_TARGET(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x6042CBD2AB795862, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_LOOTING_PICKUP_TARGET_ENTITY(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x1BAF6545A8D34CFD, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MELEE_TARGET_FOR_PED(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xED6802C6E75C1611, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PEDS_JACKER(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x93E1FB3064ED723C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_ACCURACY(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x1343F329C80B52A9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_AS_GROUP_LEADER(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x2A016C13A3319724, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_AS_GROUP_MEMBER(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x30DC1268AEBAAB7C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_BLACKBOARD_SCRIPT_BOOL(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x6D246732B6ED201B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_BLACKBOARD_SCRIPT_FLOAT(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xBACEE1485D602FF2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_BLACKBOARD_SCRIPT_INT(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x67070F9848E46E4C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_BONE_COORDS(p0: Entity, p1: i32, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xBF1794B1E83F8039, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_BONE_INDEX(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x41A551CEC0BD72F7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_CAUSE_OF_DEATH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x4D2D23A6E9001BD5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_COMBAT_MOVEMENT(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x03514C0A2156DBED, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_COMBAT_RANGE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x2471D05F0626080D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_CONFIG_FLAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x376D4AEC811ACEE7, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PED_CROUCH_MOVEMENT(p0: Entity, p1: Entity) -> i32 { unsafe { invoke::<i32>(0x294D59B6750719B8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_CURRENT_MOVE_BLEND_RATIO(p0: Entity, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x2D3AC8F409FE9A1E, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_DEFENSIVE_AREA_POSITION(p0: Entity, p1: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x9226B32EC3F94787, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_GRAPPLE_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x68E5597FDCEE0EA2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_GROUP_INDEX(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x4B18598A0E9D1ECC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_IS_BEING_GRAPPLED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4A74FBEAC42030DA, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PED_IS_DOING_COMBAT_ROLL(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1106790C0F3A8B35, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_IS_GRAPPLING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xEE449C98F1661C40, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_LAST_DAMAGE_BONE(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x42615B6328A69F09, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_MAX_HEALTH(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x17CDB10CB8FF5BE9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_MONEY(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x45784518C096EBA4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_NEARBY_PEDS(p0: Entity, p1: u64, p2: i32) { unsafe { invoke::<()>(0x8173B594DC070A03, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_NEARBY_VEHICLES(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x05DEF27D30079634, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_PARACHUTE_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x833686498630267D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xE84E1C71BD022F0F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_RELATIONSHIP_GROUP_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x9D26A0FB82422FB7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_SOURCE_OF_DEATH(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x147B8D736C3749B2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_TIME_OF_DEATH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xCEE51675E1677E84, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x6FC6758E4241EB7C, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn GET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER_F51D(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xF51D11EB6C918352, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_RELATIONSHIP_BETWEEN_PEDS(p0: Entity, p1: Entity) -> u32 { unsafe { invoke::<u32>(0xF1508EDE145A52C5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SEAT_PED_IS_TRYING_TO_ENTER(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x29BE432D90B37A53, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SEAT_PED_IS_USING(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xDDD5FF1AB18934A8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_PED_IS_ENTERING(p0: Entity, p1: bool) -> Entity { unsafe { invoke::<Entity>(0x27C85A0306D96E51, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_PED_IS_USING(p0: Entity, p1: bool) -> Entity { unsafe { invoke::<Entity>(0xE5D157829F6B52FE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_MOTION_TYPE_ASSET_LOADED(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x5E332FCB7AB4364E, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn HAS_PED_RECEIVED_EVENT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x516A49E480F6F6A7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn INSTANTLY_FILL_PED_POPULATION() { unsafe { invoke::<()>(0xF06B837EB8A6338C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ANY_HOSTILE_PED_NEAR_POINT(p0: Entity, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x4DAD90609788D24D, &[&p0, &p1, &p2]) } }
     /// old name, now PED::VI_IS_DYED
     #[inline] pub fn IS_CONVERSATION_PED_DEAD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x97604F3347D5F23A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_INSTANTLY_FILL_PED_POPULATION_FINISHED() -> bool { unsafe { invoke::<bool>(0x01333AB0F11C0F28, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_AIMING_FROM_COVER(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x95CCFF1AC6674ED8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_A_PLAYER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x73934974EDACB3CB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_BEING_JACKED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x20E676EC65B6801D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_BEING_STEALTH_KILLED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2163A20D79C4DC10, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_BEING_STUNNED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x4BEC7117B045331C, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_PED_CARRYING_SOMETHING(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x77EB5C9408E69D2F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_CLIMBING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB74019DCAC1734B0, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_DEAD_OR_DYING(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x7736AFC7CCE82124, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_DEFENSIVE_AREA_ACTIVE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xBABEDDB8459C2601, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_DIVING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x901064EEAAD847DB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_DOING_DRIVEBY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE4070D404D3F7933, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_PED_DUCKING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4A3A181499F79EF6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_ENTERING_ANY_TRANSPORT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x06D92CB2E2B94BE8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_EVASIVE_DIVING(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x91EFA767BEB9BE3D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_FACING_PED(p0: Entity, p1: Entity, p2: f32) -> bool { unsafe { invoke::<bool>(0xF5ABA55C28E9B624, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_FALLING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0E3B205C046D5EFD, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_FALLING_OVER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x79213F09C1A6D2FB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_FATALLY_INJURED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA912A57F27C6BAF8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_FLEEING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC7E07B7D44331FF4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_GETTING_INTO_A_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA8DDB87144F9D4D4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_GOING_INTO_COVER(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xC81A652A609A243A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_GROUP_LEADER(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xF3E3D5CA78749769, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_GROUP_MEMBER(p0: Entity, p1: Entity, p2: bool) -> bool { unsafe { invoke::<bool>(0xCB98EE6E644FE1C7, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_HEADING_TOWARDS_POSITION(p0: Entity, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x8346923F030C85BA, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_PED_HELMET_VISOR_UP(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9E8C9020C250ADBF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_HUMAN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x566D8862467FF9E2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_INVESTIGATING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xADB747C08A7C562C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_ANY_VEHICLE(p0: Entity, p1: bool, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0xE2DA35F466854298, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_COMBAT(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x9959D871B7A60E03, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_GROUP(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x2B53008BA76E353A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_MELEE_COMBAT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE152AEA6B1DF64D3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_PARACHUTE_FREE_FALL(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF0E3EDFF82317425, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_VEHICLE(p0: Entity, p1: Entity, p2: bool, p3: bool, p4: bool) -> bool { unsafe { invoke::<bool>(0xD86446245C11B5F8, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_JACKING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE2049E25B51B006E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_JUMPING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFF5F4068312543A6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_JUMPING_OUT_OF_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xDFBB49C9BCC22001, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_MALE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8B7745B99260A055, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xCA75A408362AA4E5, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn IS_PED_ON_ANY_BIKE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x94C74948338D2A83, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_ON_FOOT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4C80A64DFE011982, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_PED_ON_SPECIFIC_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xA650C44D13A0991B, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_PED_ON_VEHICLE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x8671A054988DD514, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_PERFORMING_MELEE_ACTION(p0: Entity, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0x0667F0282335E6E2, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RAGDOLL(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA7E3A4AAB81B1688, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_READY_TO_RENDER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x273014C35F437051, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RELOADING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x739BA6AEDB4EFF39, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RESPONDING_TO_EVENT(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x8A378F979DA488B2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RESPONDING_TO_THREAT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBCC0D32988ADA440, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_PED_RUNNING_MELEE_TASK(p0: Entity) -> bool { unsafe { invoke::<bool>(0x72CA8A3B6BECD283, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RUNNING_MOBILE_PHONE_TASK(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x7D0DA88AD501AD08, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_SHOOTING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x32F80E5ECB9E97D7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_SITTING_IN_ANY_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x124601077D955A79, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_SITTING_IN_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x86DCF03D57F755E2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_STOPPED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0B475DEBACF6BB09, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_SWIMMING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xED6A4B3D621CD89C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_SWIMMING_UNDER_WATER(p0: Entity) -> bool { unsafe { invoke::<bool>(0xAC66D0CB3FDB7965, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x201A0973BB2D72A2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_USING_ACTION_MODE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2F7A08BAFF18CB97, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_USING_ANY_SCENARIO(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x7F07AEBCA854B5CF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_USING_SCENARIO_HASH(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xA837DD93CB2953EE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_USING_THIS_SCENARIO(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x4994306163ABFBE4, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_VAULTING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0A8CF4A1EE838F2E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn KNOCK_OFF_PED_PROP(p0: Entity, p1: bool, p2: bool, p3: bool, p4: bool) { unsafe { invoke::<()>(0xC99EA0B790287E95, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn KNOCK_PED_OFF_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0x83D657BEBA443458, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PLAY_FACIAL_ANIM(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x5363FF121E19A357, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REGISTER_HATED_TARGETS_AROUND_PED(p0: Entity, p1: f32, p2: bool) { unsafe { invoke::<()>(0x407CAB016DDD0CFF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REGISTER_HATED_TARGETS_IN_AREA(p0: Entity, p1: Vector3, p2: f32, p3: bool) { unsafe { invoke::<()>(0x5C7123A3278C9102, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REGISTER_TARGET(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0x05CB045DD0DA2651, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_GROUP(p0: Entity) { unsafe { invoke::<()>(0x89508FAC714D096F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_PED_DEFENSIVE_AREA(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEF8BAF568B2B1FD7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_PED_FROM_GROUP(p0: Entity) { unsafe { invoke::<()>(0x04EB943D128BFF80, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_PED_FROM_MOUNT(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x3AE77C56ACC848DE, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_RELATIONSHIP_GROUP(p0: u32) { unsafe { invoke::<()>(0x54C6C25D4945DBBB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_SCENARIO_BLOCKING_AREA(p0: i32, p1: bool) { unsafe { invoke::<()>(0x391D6299CE2E948B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_SCENARIO_BLOCKING_AREAS() { unsafe { invoke::<()>(0x756D65B62C8BFE28, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER() { unsafe { invoke::<()>(0x2E29C3C0B91A9583, &[]) } }
     /// old name, now PED::VI_RESET_TOTAL_PED_DAMAGE_FROM_AI
     #[inline] pub fn RESET_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0xE6FAEF125DAE0161, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_PED_LAST_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0x9572274444721730, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESURRECT_PED(p0: Entity) { unsafe { invoke::<()>(0x74639FCA8E43717C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REVIVE_INJURED_PED(p0: Entity) { unsafe { invoke::<()>(0x773266317275327C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(p0: f32) { unsafe { invoke::<()>(0x22BE8DAB99B9F212, &[&p0]) } }
     /// old name, now PED::VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER
     #[inline] pub fn SET_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0x102CF7460E47B459, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9268240B607556B2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BLOCKING_OF_NON_TEMPORARY_EVENTS_FOR_AMBIENT_PEDS_THIS_FRAME(p0: bool) { unsafe { invoke::<()>(0xBB7A09AC66EE0B5D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_COMBAT_FLOAT(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0xBE1267E300BE4B4E, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CORPSE_RAGDOLL_FRICTION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x8794E410D8CADCC5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CREATE_RANDOM_COPS(p0: bool) { unsafe { invoke::<()>(0xFDB2AC92EFD1974D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DRIVER_ABILITY(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xFBD03A3C4E6A0057, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DRIVER_AGGRESSIVENESS(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x35EFB1C358CE09F7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DRIVER_RACING_MODIFIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xF15B4D68212A50A5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENABLE_BOUND_ANKLES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA3A703D13AD1F07A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENABLE_HANDCUFFS(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x2A9ABD0520E5074A, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_ENABLE_PED_ENVEFF_SCALE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x59A52021D56E49E8, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_FORCE_FOOTSTEP_UPDATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x8132D53686975CF3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_GROUP_FORMATION(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x508173E131D0A03C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_GROUP_FORMATION_SPACING(p0: Entity, p1: f32, p2: f32, p3: f32) { unsafe { invoke::<()>(0xB3D736E9E262BAFF, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_GROUP_SEPARATION_RANGE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x73011B1BBEFD387A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_IK_TARGET(p0: Entity, p1: i32, p2: Entity, p3: i32, p4: Vector3, p5: i32, p6: i32, p7: i32) { unsafe { invoke::<()>(0x903113263CD8863E, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_LOOTING_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xFE4B3F689A960CE5, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_ACCURACY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xE2B62149851047A3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_AS_GROUP_LEADER(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0xAB9A0431D587E69F, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_AS_GROUP_MEMBER(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x9A24CE4A60CB7F01, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_BOUNDS_ORIENTATION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xF7BC525D02CEA2CF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_ARM_IK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEC4B37BE93C4B292, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xE4B883B7859ACA96, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_BE_TARGETED_WHEN_INJURED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x067870A89C73FC4F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_HEAD_IK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xD3AACF233EE3E7F6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_PLAY_AMBIENT_ANIMS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x66DA58F19C8C2ECB, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEADAB8BFF14FA7A2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_PLAY_GESTURE_ANIMS(p0: Entity, p1: bool, p2: i32) { unsafe { invoke::<()>(0xCDFA7FDB450DF3AB, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_RAGDOLL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA95AB1D54ED7C88F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x16F545DA2066C11A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_TELEPORT_TO_GROUP_LEADER(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0x4C0DB9B8D1D0BDBF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF9BCB98713B97913, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CAPSULE(p0: Entity, p1: f32, p2: bool) { unsafe { invoke::<()>(0x137CC21DC9B20A99, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_COMBAT_ABILITY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xC94D0257389DD3F2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_COMBAT_ATTRIBUTES(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xF86A1FE660886B8C, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_COMBAT_MOVEMENT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x65042FA8B2635EFF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_COMBAT_RANGE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x4DC1B684C39F98B8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CONFIG_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x40BE3B9CE6EC01B3, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_DEFENSIVE_AREA_DIRECTION(p0: Entity, p1: Vector3, p2: bool) { unsafe { invoke::<()>(0xC5B50052BEC39389, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_DEFENSIVE_AREA_VOLUME(p0: Entity, p1: i32, p2: bool, p3: bool, p4: bool) { unsafe { invoke::<()>(0x7EBB327E03C24663, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x20E10293D13ADD21, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_DESIRED_HEADING(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD557018F55A58131, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_EMISSIVE_SCALE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x904A2993EA9F3327, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_FIRING_PATTERN(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x5ED52756653A880A, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_PED_FLEE_ATTRIBUTES(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x837128368F5D2EEC, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_GRAVITY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x495269F5600BB849, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_GROUP_MEMBER_PASSENGER_INDEX(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x139430C3F4224726, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_INTO_VEHICLE(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0x61E3F9C208A4F29D, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_IS_IGNORED_BY_AUTO_OPEN_DOORS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2291AF73CC59F274, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_KEEP_TASK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF043FD1068E2C789, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_LASSO_HOGTIE_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xF3E72068519FFBED, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_LEG_IK_MODE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x900601423C690A47, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_MAX_HEALTH(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xB0CBE62C0A09C873, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_MAX_MOVE_BLEND_RATIO(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xBD882D146BFE0D2D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_MAX_TIME_IN_WATER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xF99DEEC2BC37AE96, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_MAX_TIME_UNDERWATER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD7261ADD945BD73A, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_MIN_MOVE_BLEND_RATIO(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x966C42A658E1B4E8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_MONEY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x797B3E4A563769F1, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_MOVE_RATE_OVERRIDE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x5AF5C62EF7A407F0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x58A512C26B26B40E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xAE786617524C0DF9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_RELATIONSHIP_GROUP_HASH(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x7D62226D37F58B53, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOOT_RATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x66F8AD239EB25FDD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_COMBAT_SCENARIO_EXIT(p0: Entity, p1: Vector3, p2: i32) -> bool { unsafe { invoke::<bool>(0x81C4E1157FDF6D4F, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT(p0: Entity, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x1F7B846F1396CA14, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_EMOTIONAL_SCENARIO_EXIT(p0: Entity, p1: Vector3, p2: i32) -> bool { unsafe { invoke::<bool>(0xFE2D22B89D0252A1, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT(p0: Entity, p1: Vector3, p2: i32) -> bool { unsafe { invoke::<bool>(0x13CCE58F11127050, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT(p0: Entity) { unsafe { invoke::<()>(0xADDBC5CF0E3FC5AC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT(p0: Entity) { unsafe { invoke::<()>(0xB0D524675C56D663, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SHOULD_PLAY_QUICK_SCENARIO_EXIT(p0: Entity, p1: Vector3, p2: i32) -> bool { unsafe { invoke::<bool>(0x6D68EE83B9C7FCBD, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SPHERE_DEFENSIVE_AREA(p0: Entity, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: bool) { unsafe { invoke::<()>(0x8C68B7FB62CEAE5C, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_SWEAT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA69C82E0D84FBFA0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_TARGET_LOSS_RESPONSE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x67DC25B5F8FC46F8, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xEE484EF528851B79, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_UPPER_BODY_DAMAGE_ONLY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xAA6EFD3E734DAAC3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_USING_ACTION_MODE(p0: Entity, p1: bool, p2: i32) { unsafe { invoke::<()>(0x1F04AC9828A5330A, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_WETNESS_ENABLED_THIS_FRAME(p0: Entity) { unsafe { invoke::<()>(0xF84ACFE64AB7A1B6, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_WETNESS_HEIGHT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x2DA8E55FBB349BB8, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_POP_CONTROL_SPHERE_THIS_FRAME(p0: Vector3, p1: f32, p2: f32) { unsafe { invoke::<()>(0xC8DA141170B917D8, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RAGDOLL_BLOCKING_FLAGS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x988D727BD996A138, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RELATIONSHIP_BETWEEN_GROUPS(p0: i32, p1: u32, p2: u32) { unsafe { invoke::<()>(0xC8A5C85240DA1476, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_RELATIONSHIP_GROUP_AFFECTS_WANTED_LEVEL(p0: u32, p1: bool) { unsafe { invoke::<()>(0x72B764C3DFEE0542, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x5E3FC76785AA9EBC, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_SCRIPTED_ANIM_SEAT_OFFSET(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD9020AF1FD9C13AF, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_CANCEL_SEARCH() { unsafe { invoke::<()>(0x6B8D5607011B5ABA, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_GET_NUM_SEARCH_RESULTS() -> i32 { unsafe { invoke::<i32>(0x73BB503D59CA3EE4, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_GET_SEARCH_RESULT(p0: i32, p1: u64, p2: u64, p3: u64) { unsafe { invoke::<()>(0x380A916FD7F381C5, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_IS_SEARCH_ACTIVE() -> bool { unsafe { invoke::<bool>(0x69FFE0A1C398AF96, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_IS_SEARCH_COMPLETE() -> bool { unsafe { invoke::<bool>(0xCD5AC2445A790414, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_IS_SEARCH_FAILED() -> bool { unsafe { invoke::<bool>(0x57F5E86D0BBA2172, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SPAWNPOINTS_START_SEARCH(p0: Vector3, p1: f32, p2: f32, p3: i32, p4: f32, p5: i32, p6: f32, p7: f32) { unsafe { invoke::<()>(0x6F52AD9BD206FC73, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TIME_SINCE_PED_LAST_SHOT(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x38D4FA96D7A2C93A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PED_TO_GROUP_OF_PED(p0: Entity, p1: Entity, p2: bool, p3: bool) { unsafe { invoke::<()>(0xC753288C9B024633, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PED_TRAIT(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x5002B783FE5F3AED, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_MELEE_ACTION_TYPES_ON_PED(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x75691FE93672D757, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_MELEE_ACTION_TYPE_ON_PED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x66E4AFB22913D6D9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_PED_MELEE_ACTION_TYPE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x934298353F8068EE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_PED_MELEE_ACTION_TYPES(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x4370DDF79A0D1F61, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_CLAIM_PERSCHAR(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xCFA7227120B4BF6D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_PED_PICK_UP_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xFA97E4101A5D2F1E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_PED_SMELL_PED(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x421D6E6469061F64, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CHECK_PED_COVER_STATUS(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x6428F39CE8F198F5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_ALL_PED_DAMAGE_DECALS_BY_ZONE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFDF5C2281251A7EC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_AREA_OF_DEAD_PEDS(p0: Vector3, p1: f32, p2: bool, p3: bool, p4: bool) { unsafe { invoke::<()>(0x13EF4B1E67AE2185, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_BUDDY_BLIP_NAME(p0: Entity) { unsafe { invoke::<()>(0xAB23D30A68850FA4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR(p0: Entity) { unsafe { invoke::<()>(0x7C2F08A9C0A19B60, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_INPUT_TRIGGER_EFFECT(p0: u32) { unsafe { invoke::<()>(0x3C57127C15FAD15A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_BRAWLING_FLAG(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xCF589DFC76C97EBE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_DAMAGE_PACK(p0: Entity, p1: u32, p2: bool) { unsafe { invoke::<()>(0xD34A375954DCB0DA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_FACIAL_IDLE_FOR_SCRIPT(p0: Entity) { unsafe { invoke::<()>(0xCFD4D778F92C407C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_MAX_MOVE_BLEND_RATIO(p0: Entity) { unsafe { invoke::<()>(0x213B0A1D34B279B2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_MELEE_ACTION(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x759F299DA10575C2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_MOVE_RATE_OVERRIDE(p0: Entity) { unsafe { invoke::<()>(0xA61F8F084BE6748A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_NAV_SETTINGS(p0: Entity) { unsafe { invoke::<()>(0x67CE305FCA5A9DD2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_SWEAT(p0: Entity) { unsafe { invoke::<()>(0xEBD9415696ACCF5C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_TRAITS(p0: Entity) { unsafe { invoke::<()>(0xBE805B0AA4322FE8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PERSCHAR_OUTFIT(p0: i32, p1: i32) { unsafe { invoke::<()>(0x2D409706ACA59955, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_POPULATION_TIME_OVERRIDE() { unsafe { invoke::<()>(0x3063EDA694C26A7B, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_POP_CONTROL_SPHERE() { unsafe { invoke::<()>(0x02A77F5F1904E205, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_REGISTERED_TARGETS(p0: Entity) { unsafe { invoke::<()>(0x07956039D15A7F34, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_GROUP_WITH_PARAMS(p0: u64, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xA43BF4BA172830DA, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_CREATE_PED_ASYNC(p0: u64, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: bool, p6: u64, p7: u64, p8: i32, p9: bool, p10: u64, p11: u64, p12: i32) -> u64 { unsafe { invoke::<u64>(0x84FAC91ED5FE7B56, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DEACTIVATE_CONTROL_CONTEXT(p0: i32) -> bool { unsafe { invoke::<bool>(0xB02B860C01D73770, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_PERSISTENT_CHARACTER(p0: u32) { unsafe { invoke::<()>(0x06270AD55E098FD2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_PLAYER_CONTROLS_WITH_REASON(p0: i32) { unsafe { invoke::<()>(0x72B00F2F7F2ACB0B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_PLAYER_LOOK_CONTROLS_WITH_REASON(p0: i32) { unsafe { invoke::<()>(0x0B8F0D65765931F0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_PLAYER_CONTROLS_WITH_REASON(p0: i32) { unsafe { invoke::<()>(0xB715BE854CEFEE53, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_PLAYER_LOOK_CONTROLS_WITH_REASON(p0: i32) { unsafe { invoke::<()>(0x0A7E1E76CA3769B7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_PED_DOWNED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xCE9DC6B2D62696E0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ACTIVE_CONTROL_CONTEXT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x47E1A0E4C2A8730C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CURRENT_DEFENSE_AGAINST_PLAYERS_MODIFIER(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x28911C5889C05756, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GUARD_PED_BEHAVIOUR(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xD2089D29DD0ED348, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GUARD_PED_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x8D4CF3094A393F5F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INPUT_HANDLE(p0: u32) -> u64 { unsafe { invoke::<u64>(0xA1607A446D5B2865, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OWNER_OF_PERSCHAR(p0: Entity, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0xC50B713D7C403882, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_BLACKBOARD_INT(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0xEA39920003C072AF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_BLACKBOARD_SCRIPT_HASH(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x6816C417B7191100, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_BLACKBOARD_SCRIPT_TIME(p0: Entity, p1: i32) -> u32 { unsafe { invoke::<u32>(0x4DDFB6DC7BD01457, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_COMBAT_GOAL(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xBF2AA3CD5056E70C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_DEFAULT_VITAL_MAX(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x5F561C8939A0B416, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PED_DESIRED_HEADING(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x14F8F79AA4FE3262, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_DIRTINESS(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xE9FD50E9639E69CC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_DRUNK_LEVEL(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xBC408BA01CA9B0AA, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PED_GROUP_LEADER(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x73E621B80D6D9247, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_HAD_ROBBERY_MEMORY_RECENTLY(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x8576510E08CD8533, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_HAS_CARRIABLE_BAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x9B018BA07C9BDEA3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_HEALTH_STATE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x7B4746AD264EF619, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_HEEL_HEIGHT(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x42FC214F767259A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_LAST_DAMAGER(p0: Entity, p1: u64) -> Entity { unsafe { invoke::<Entity>(0x1A1EA23ED253F291, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_MOVEMENT_MODE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xC70D608404473FE8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_NOISE_RANGE(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x239BA7AE13BF1BFB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_PERSONALITY(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xD7A983AE08CAD2D6, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PED_SWEAT(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x3EBFABE9D5A7677E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_UNDERWATER_TIME(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x086F818A033CB95F, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PED_UNDERWATER_TIME_REMAINING(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x25E96F6F9C85BA19, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_PED_VITAL(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x8A0D044446E8FB87, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_PED_VITAL_MAX(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x9B2B5774602469A3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PED_WETNESS_AMOUNT(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x4C68AA237855126A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_NAME_LABEL(p0: i32) -> i32 { unsafe { invoke::<i32>(0x45651669594B90BA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_POSITION(p0: Entity) -> Vector3 { unsafe { invoke::<Vector3>(0x637CD35DA1190333, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_SCHEDULE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x71BFC8A6314BF498, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_VEHICLE(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x082EBA7007218EAB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_POINT_BEHIND_PED(p0: Entity, p1: f32) -> Vector3 { unsafe { invoke::<Vector3>(0xEF631C3EEEA7FB66, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PUBLIC_TRANSPORT_PLAYER_IS_IN(p0: bool, p1: bool) -> Entity { unsafe { invoke::<Entity>(0x3F087225A764EE54, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_STORED_PED_VITAL(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xF377EDDFD1720842, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GIVE_PARACHUTE_TO_PED(p0: Entity, p1: bool, p2: u32) { unsafe { invoke::<()>(0xECDECAA4EBA97F19, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_BUDDY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB35BDC5ED8786CF9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PED_BEEN_ON_SCREEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x57EBCFE1329660B8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PED_RECEIVED_EVENT_RECENTLY(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x07451A88ADFCFC70, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PED_ROBBERY_MEMORY(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x9F5C423BCDBE8347, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IGNORE_CONTROL_UNTIL_RELEASED(p0: i32, p1: u32) { unsafe { invoke::<()>(0xDD8467BEF78551EA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_BLOODY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE63EAC6E775AA9B4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_CONTROL_CONTEXT_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0xCAFD8DEBD7A755B7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_DYED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x97604F3347D5F23A, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PED_AIMING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4A3021953243129D, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PED_AIMING_WEAPON(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFD2A24DE2B008690, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_AI_BEHAVIOUR_BLOCKED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xA5A0127C4208D043, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_BRAWLING_FLAG_SET(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x103436A0113B31BA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_DOWNED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8056C6514B649B62, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_GESTURING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4983A0AA5394A213, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_HOTWIRING_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xEC62D94C3159124C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_IN_A_PLANNING_GROUP(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBF558117C8A3D062, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PED_IN_TRANSPORT_TYPE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x24A8C3D71998EF09, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_RESPONDING_TO_ANY_EVENT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0743EC0CBF36EAA5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_RUNNING_AI_BEHAVIOUR(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x5342057DE5A227FD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_STANDING_ON_ENTITY(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x10D1FB2EFD7EC52E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_STEALING_CURRENT_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xEA1AD4B9D17F9CB9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_STEALING_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xBE80DABA3149E5B4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_TARGETTING_ANYTHING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x15E6BC7F1F299128, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_TARGETTING_ENTITY(p0: Entity, p1: Entity, p2: bool) -> bool { unsafe { invoke::<bool>(0x85BB783A449A3082, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_IS_PED_USABLE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x2E7315027B8AAD03, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_PED_INTO_VEHICLE(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xACC25696A15377DC, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_DOOR_FLAG_CALLBACK(p0: u64, p1: u64) { unsafe { invoke::<()>(0x399E0B206844DDFF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_DOOR_LATCH_CALLBACK(p0: u64, p1: u64) { unsafe { invoke::<()>(0xF0959BCF3DE80019, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_DOOR_OPEN_RATIO_CALLBACK(p0: u64, p1: u64) { unsafe { invoke::<()>(0x313A665390F9BECD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_DOOR_USED_CALLBACK(p0: u64, p1: u64) { unsafe { invoke::<()>(0x8D486C72956C89A0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_PEDS_IN_AREA_AS_TARGETS(p0: Entity, p1: Vector3, p2: f32, p3: i32, p4: bool) { unsafe { invoke::<()>(0x582CE5FAC780410F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_PED_ENTITY_OF_INTEREST(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x5EBF4ADCC6B66A5A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_PERSCHAR_OWNERSHIP(p0: Entity, p1: i32, p2: i32, p3: i32, p4: i32) -> bool { unsafe { invoke::<bool>(0x56F4844DF08DFD65, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PED_EVENT_CALLBACK(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x30F42CC01F24E325, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PED_FROM_GROUP_OF_PED(p0: Entity, p1: Entity, p2: bool, p3: bool) { unsafe { invoke::<()>(0xF3043095112DFF9F, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PED_STAY_OUT_AREA(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x55F58B62FE399A9B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_WORLD_BLIP_GROUP_TAG(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x35AA1A4E49E43CEA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_PED_RAGDOLL(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x54B629567F80CD9A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0x102CF7460E47B459, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_BRAWLING_STYLE(p0: Entity) { unsafe { invoke::<()>(0x1634B203627201D2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x93FD186DEF384C9D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_DRUNKNESS(p0: Entity) { unsafe { invoke::<()>(0x11F9F41C1A1C8E20, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_MAX_HEALTH(p0: Entity) { unsafe { invoke::<()>(0x2DBA2FFFBC28D8D8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_MAX_HEALTH_STATE(p0: Entity) { unsafe { invoke::<()>(0xB81803F7C1D71069, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_MELEE_RANGE_OVERRIDE(p0: Entity) { unsafe { invoke::<()>(0x70B54640DE6D2450, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_MIN_HEALTH_STATE(p0: Entity) { unsafe { invoke::<()>(0x54D7E080B8E64ED9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_PERCEPTION_SET(p0: Entity) { unsafe { invoke::<()>(0xF83F8C7E731618B1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PED_SIGHT_PERCEPTION(p0: Entity) { unsafe { invoke::<()>(0x48726646BBCF10AC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_TOTAL_PED_DAMAGE_FROM_AI(p0: Entity) { unsafe { invoke::<()>(0xE6FAEF125DAE0161, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REVIVE_DOWNED_PED(p0: Entity) { unsafe { invoke::<()>(0x645D354421E46E97, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENABLE_BUDDY_BLIP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xBF113FA5B6CEF325, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GUARD_PED_STATE(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x575318448FBD32EA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_BLACKBOARD_SCRIPT_TIME(p0: Entity, p1: i32, p2: i32, p3: bool) { unsafe { invoke::<()>(0xA65DE3A60F3447F0, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_BRAWLING_FLAG(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xA57AD1B55EB4E1D8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_CAN_BE_TARGETED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x7407071E26401238, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_COMBAT_GOAL(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x8CC3E571D2F493D1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_COMBAT_PROFILE(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x65906998C42CE8FF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_CYLINDER_DEFENSIVE_AREA(p0: Entity, p1: Vector3, p2: f32, p3: f32, p4: bool, p5: bool, p6: bool) { unsafe { invoke::<()>(0x82DFA1E171C31EAE, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_CONFIG(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xC1ADE66288E969C9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_DEALT_ALWAYS_LETHAL_FOR_TYPE(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x2C5522121E4C41F8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_DEALT_FOR_TYPE(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x382010F8E2E729CB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_DEALT_FOR_WEAPON_GROUP(p0: Entity, p1: u32, p2: f32) { unsafe { invoke::<()>(0x4D29D2CF663C93A0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_TEMPLATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x762C1D88D60CAC6E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_TYPE_TAKEN_ALWAYS_LETHAL(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE25769A7AD5DB275, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_TYPE_TAKEN_MODIFIER(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x3E81CFC1C0233E07, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xBB571B3FB0D89FC1, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DEFENSIVE_AREA_FROM_SCRIPT_AREA(p0: Entity, p1: i32, p2: bool, p3: bool) { unsafe { invoke::<()>(0xCC6FFA99B91E0EFC, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DISTRACTED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3AF3ADE13DC2D490, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_FACIAL_IDLE_FOR_SLOT(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x59791CA11BEAE9E6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_FORCED_ALERTNESS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x42048AA32DF5BD8A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_HEALTH_CONFIG(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x3A50383585BB93AA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_INATTENTIVE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF06F288995004337, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_KNOCKOUTS_LEFT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEBAC1F71D1A4A2E0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_MAX_HEALTH_STATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFACA287A3CDA126B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_MELEE_AI_BEHAVIOUR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x0B0B2E48F90A640D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_MELEE_RANGE_OVERRIDE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x3C237D14184A9CF6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_MIN_ALERTNESS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x9BA014F6206A6627, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_MIN_HEALTH_STATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xD4284D0DB6C62766, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_MOVEMENT_MODE(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xD1E1C64DF6DEA04F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_NAV_SETTINGS(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xEE6A12B8EBB94842, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_PERCEPTION_SET(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x6B61356A2F44E035, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PED_ROBBER_ENABLED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x0309AB028BDB9FDC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SIGHT_PERCEPTION(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x98BD55FC51470162, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_STANDING_ON_VEHICLE(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x1CE39AED1B36A1F5, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_SET_PED_VITAL(p0: Entity, p1: f32, p2: i32) { unsafe { invoke::<()>(0xC3357AF4A6E5DEC9, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_WEAPON_DAMAGE_MODIFIER(p0: Entity, p1: u32, p2: f32) { unsafe { invoke::<()>(0x8260873322470EBB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PERSCHAR_DEAD(p0: Entity) { unsafe { invoke::<()>(0x98EC55ADF4C56654, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PERSCHAR_MODEL(p0: u32, p1: u64) { unsafe { invoke::<()>(0xB5A5A173743AAAFC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PERSCHAR_PERMANENTLY_DEAD(p0: Entity) { unsafe { invoke::<()>(0xA21A9B863500F9D0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PERSCHAR_POSITION(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x15D53BB6A6385290, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PERSCHAR_VEHICLE(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xF390851D9963DA7B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PERSCHAR_VEHICLE_MODEL(p0: i32, p1: u64) { unsafe { invoke::<()>(0xB8BE88D853EF6F30, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POPULATION_TIME_OVERRIDE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x30C5016110C16335, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_MELEE_ACTION_TYPES_ON_PED(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x0C6A7F2CD96BA89A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_MELEE_ACTION_TYPE_ON_PED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xE938BD84E5FBA373, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_PED_MELEE_ACTION_TYPE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x5117488EEC420EA9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_PED_MELEE_ACTION_TYPES(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x9DE5C2D4763927E9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAS_PED_KILLED_BY_STEALTH(p0: Entity) -> bool { unsafe { invoke::<bool>(0x588E4FFF067FF55E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAS_PED_KILLED_BY_TAKEDOWN(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC638CB8380F71D9F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAS_PED_KNOCKED_OUT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x153112DE9E89808C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAS_PED_SKELETON_UPDATED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1F007AA6EE4B663E, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x00B9ADCF9CDA1D8F(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x00B9ADCF9CDA1D8F, &[&p0, &p1]) } }
@@ -5585,247 +5587,247 @@ pub mod PED {
     #[inline] pub fn _0xFE4BBB412D32DD2E() { unsafe { invoke::<()>(0xFE4BBB412D32DD2E, &[]) } }
     /// unnamed
     #[inline] pub fn _0xFEFB9B03C69ACE9A(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFEFB9B03C69ACE9A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_PED_STAY_OUT_VOLUME(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x84CC840F164E97AD, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_SCENARIO_BLOCKING_VOLUME(p0: i32, p1: bool, p2: i32) -> i32 { unsafe { invoke::<i32>(0x1A24ECD6B3C636A5, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ARE_ALL_AMBIENT_PED_RESERVATIONS_READY() -> bool { unsafe { invoke::<bool>(0x6C11AB8DA1BDF00D, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ATTACH_VOLUME_TO_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: Vector3, p4: i32, p5: bool) { unsafe { invoke::<()>(0x7587D23F83FF303B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CAN_PED_HEAR_TARGET_PED(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x5C4FE9FEF1561534, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CHANGE_PED_STAMINA(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x3F1794613C2B48AB, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_PED_COMBAT_STYLE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xD7CD496F877EA03A, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_PED_COMBAT_STYLE_MOD(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x32834DC6E05ECD34, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_PED_DESIRED_LOCO_MOTION_TYPE(p0: Entity) { unsafe { invoke::<()>(0x2705DD77A70824A4, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _COMPUTE_PED_MOVE_BLEND_RATIO_FOR_MAX_SPEED(p0: Entity, p1: f32) -> f32 { unsafe { invoke::<f32>(0xF9862919B940D57E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DETACH_VOLUME_FROM_ENTITY(p0: i32, p1: Entity) { unsafe { invoke::<()>(0xE41AC3D7E6368A47, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _FAKE_SET_PED_LOCO_INJURED(p0: Entity, p1: bool, p2: f32) { unsafe { invoke::<()>(0xA7167B7E74C34F7E, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _FORCE_PED_DEATH(p0: Entity, p1: Entity, p2: u32) { unsafe { invoke::<()>(0xA2BACC75E3178AAF, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ACCURACY_AGAINST_LOCAL_PLAYER_MODIFIER(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xA68945DD236D8C26, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0FCD5772D974C514, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CARRIER_AS_HUMAN(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x3720BA1186BBC2A9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CARRIER_AS_PED(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x21FFB32BF647C197, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_FIRST_ENTITY_PED_IS_CARRYING(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xB0D3D66927F932D5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_GROUP_FORMATION(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xFF836F94EC5E4F9E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_IS_PED_IN_DISPUTE_WITH_PED(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xEDFEB46DCCEAAF4D, &[&p0, &p1]) } }
     /// verified-high
     #[inline] pub fn _GET_NUM_FREE_SLOTS_IN_PED_POOL() -> u32 { unsafe { invoke::<u32>(0x356EA71DCEC88712, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_NUM_RESERVED_AMBIENT_PEDS_DESIRED() -> u32 { unsafe { invoke::<u32>(0x9E355B979D21B90F, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_NUM_RESERVED_AMBIENT_PEDS_READY() -> u32 { unsafe { invoke::<u32>(0x887E6440A3E97AAD, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_BLACKBOARD_BOOL(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x67D296BAB670D188, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_BLACKBOARD_FLOAT(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xEE704BA1A91A72B2, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_BLACKBOARD_HASH(p0: Entity, p1: i32) -> u32 { unsafe { invoke::<u32>(0x4406F5C340A186E4, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_BRAWLING_STYLE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xBBA013AE1394A641, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_COMBAT_ATTRIBUTE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x91D61B1C33D4DFA6, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_DAMAGE_CLEANLINESS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x0174F4B57710012A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_DEFENSIVE_VOLUME(p0: Entity, p1: bool) -> i32 { unsafe { invoke::<i32>(0xF87CC96410D19078, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_DRUNKNESS(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xB965429790489BBD, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_GRAPPLER(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x9DD62CE82F48514A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_GRAPPLE_STYLE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xF0290C1C8AC4EA52, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_HAS_INTERACTED_WITH_PLAYER(p0: Entity, p1: i32, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0xBB4954CB6B81BC0A, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_HAS_SIMPLE_PLAYER_MEMORY_CHANGED(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x90E268493C66A2C6, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_HEIGHT(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x8DEE048BE2B6E330, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_INTERACTION_PERSONALITY(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x4507736D2852C381, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_LAST_DROPPED_HAT(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x625203BDE08EB185, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_MAX_STAMINA(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x49EC11AA34BD501D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_REGISTER_PROP(p0: Entity, p1: i32, p2: bool) -> Entity { unsafe { invoke::<Entity>(0x743FFF14B2F2D1C2, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_SEEING_RANGE(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x9D606DF3D4562840, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_STAMINA(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x76C5574A88A5E358, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_STAMINA_DEPLETION_MULTIPLIER(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xA65F76A47DA0922A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_STAMINA_RECHARGE_MULTIPLIER(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x09CB540F1897814D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_TOTAL_PED_DAMAGE_FROM_AI(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xD60941296D371535, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_PED_BEEN_SHOVED_RECENTLY(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x9EC01035D60317DA, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_PED_EMOTIONAL_PRESET_LOADED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xD96A260621C6FB4D, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_PED_SHOT_RECENTLY(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x94781DCF48244D67, &[&p0, &p1]) } }
     /// old name, now PED::VI_IS_BLOODY
     #[inline] pub fn _IS_ANIMAL_SKINNED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE63EAC6E775AA9B4, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_CLIMBING_LADDER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4972AD4AA69BCBDB, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_COWERING(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x0A8FE2EB4F79373F, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_DRUNK(p0: Entity) -> bool { unsafe { invoke::<bool>(0x10E774DDAF0EDB19, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_INTIMIDATED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x47C1D415A88864AA, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_IN_NAVIGABLE_WATER(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE6F8F3C623772F98, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_IN_POINT(p0: Entity, p1: Vector3, p2: f32, p3: bool) -> bool { unsafe { invoke::<bool>(0xAF04EE80F87F8954, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_LEADING_ANY_GROUP(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x185F1F0E6E889F30, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_USING_ACTION_MODE_2(p0: Entity) -> bool { unsafe { invoke::<bool>(0x518ED3FC144DF729, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_VISIBILITY_TRACKED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x17786714AEFDCF83, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_SCENARIO_BLOCKING_AREA_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0x144626C96E5A0634, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_APPLY_SPEECH_RELATIONSHIP(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x87B5595CE1FE8BFB, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_CLEAR_LOCO_MOTION(p0: Entity) { unsafe { invoke::<()>(0xD45080B26CA3091B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_EMOTIONAL_PRESET_LOCO_MOTION(p0: Entity, p1: i32, p2: Entity, p3: i32, p4: i32) { unsafe { invoke::<()>(0xB74A8687554FAF25, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_REMOVE_SPEECH_RELATIONSHIP(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x21F60CB9D4B31E8F, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_SET_SIMPLE_PLAYER_MEMORY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xCBD9917D3B6B3895, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_WAS_KILLED_BY_HEADSHOT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xCA87839BF9056B37, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_MOTION_TYPE_ASSET(p0: u32, p1: Entity) { unsafe { invoke::<()>(0xBB6F93202184D4BE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PED_BLACKBOARD_BOOL(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xACC865CD59098413, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PED_BLACKBOARD_FLOAT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xE47FDF45BEEE761A, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PED_BLACKBOARD_HASH(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xBDEA986FF1E8C879, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PED_BLACKBOARD_INT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x587EC1987E48ABD7, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PED_EMOTIONAL_PRESET(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFE57DAA503C454E7, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_PED_STAY_OUT_VOLUME(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x2D24BE0AF354BFB3, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_TARGET(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xC2735C01B8F8163D, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REQUEST_MOTION_TYPE_ASSET(p0: u32, p1: Entity) { unsafe { invoke::<()>(0x656E61FC0815DAF4, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REQUEST_PED_EMOTIONAL_PRESET(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x52E66EA0A3C3AA15, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RESERVE_AMBIENT_PEDS(p0: i32) { unsafe { invoke::<()>(0x2570FD4B126A7D4C, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RESERVE_AMBIENT_PEDS_TOTAL(p0: i32) { unsafe { invoke::<()>(0xE01E29BB0FF71F45, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RESET_PED_STAMINA(p0: Entity) { unsafe { invoke::<()>(0x38FC39F2C9AEC500, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RESTORE_PED_STAMINA(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x76405DE098A97F2F, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ACCURACY_AGAINST_LOCAL_PLAYER_MODIFIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xE899752C3DD99559, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x1DF591DA54F2AAC0, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_CURRENT_DEFENSE_AGAINST_PLAYERS_MODIFIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x02B214F5F961220E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_FORMATION_AUTO_ASSIGN_POSITION(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xDFBB931DB8709466, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_HEALTH_RECHARGE_MULTIPLIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x57C5EAAF21E4E6F8, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_ACTIVATE_WOUND_EFFECT(p0: Entity, p1: i32, p2: i32, p3: Vector3, p4: Vector3, p5: f32) { unsafe { invoke::<()>(0x18E46995002AB260, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_ACTIVE_PLAYER_TYPE(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x378F4D204D7A52F1, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_BLACKBOARD_BOOL(p0: Entity, p1: i32, p2: bool, p3: i32) { unsafe { invoke::<()>(0xE734F08A346BFE06, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_BLACKBOARD_FLOAT(p0: Entity, p1: i32, p2: f32, p3: i32) { unsafe { invoke::<()>(0xB0141D42BC83F724, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_BLACKBOARD_HASH(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x30E9A1F2589D3629, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_BLACKBOARD_INT(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0xB3C09450A0ACFEF3, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_BRAWLING_STYLE(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xD7732A927457C33B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_CAN_BE_LASSOED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x20881BB60296BC49, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_COMBAT_ATTRIBUTE_HASH(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xBE1B8DA3428AAFFE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_COMBAT_BEHAVIOUR(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x8F444F566DC75C26, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_COMBAT_STYLE(p0: Entity, p1: u32, p2: i32, p3: f32) { unsafe { invoke::<()>(0x8BC575A37533FAF9, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_COMBAT_STYLE_MOD(p0: Entity, p1: u32, p2: f32) { unsafe { invoke::<()>(0x5917EB1574E171CA, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_DAMAGE_CLEANLINESS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFE57F85A8AD78DFE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_DEFENSIVE_SPHERE_ATTACHED_TO_ENTITY(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: bool, p5: bool) { unsafe { invoke::<()>(0x9BF4C613E7ABDE83, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_DESIRED_LOCO_MOTION_TYPE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x13334B63760A1852, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_DESIRES_GROUP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9985AF28452D5CEE, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_DRUNKNESS(p0: Entity, p1: bool, p2: f32) { unsafe { invoke::<()>(0xA4FB052CBF9330AA, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_HEADSHOT_DAMAGE_MULTIPLIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xDC4745A9D456E737, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_HEALTH_CONFIG(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xFC4BC5C80947D031, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_INCAPACITATION_FLAGS(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x307E45B8298490C4, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_INTERACTION_PERSONALITY(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xF8EFA055DB37D109, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_MELEE_ACTION(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xC8E38BF83B750BDF, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_PERSONALITY(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x52D2DBC84749BCF1, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_RAGDOLL_BONE_SCALE(p0: Entity, p1: i32, p2: Vector3) { unsafe { invoke::<()>(0x703C39E53E856B33, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_VOICE_VOLUME(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xDBD39D942FA529E0, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_WETNESS_AMOUNT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x8F175D3406300A44, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PLAYER_GREET_DISABLED_FOR_PED(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xEAC984ABE6E8C3C0, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_REMOVE_PED_NETWORKED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x0AA5AD4EC65D03A5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_STAGED_PED_FLAG(p0: Entity) { unsafe { invoke::<()>(0x45F42D03FD7184C4, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_STAMINA_DEPLETION_MULTIPLIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x7A276DB410A5C2DD, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_STAMINA_RECHARGE_MULTIPLIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xC5754B5BCBA36066, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_TOTAL_PED_DAMAGE_FROM_AI(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x46EC379F8C4906F8, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SHOOT_TRIGGER_AT_COORDS(p0: Entity, p1: Vector3, p2: bool, p3: f32, p4: i32, p5: f32) -> Entity { unsafe { invoke::<Entity>(0xEAAB194FB3A80D82, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TOGGLE_PLAYER_PED_FLINCH(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0xD4EBCC4AF61C873A, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UNRESERVE_AMBIENT_PEDS(p0: i32) { unsafe { invoke::<()>(0x859AE38E82B18F59, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UPDATE_PED_WOUND_EFFECT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x726EE0B6994E3488, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _WARP_PED_OUT_OF_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0x44C88ED01F49E127, &[&p0]) } }
 }
 
@@ -5835,49 +5837,49 @@ pub mod PERSCHAR {
     #[inline] pub fn VI_GET_PERSCHAR_CHARACTER_HASH(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xE14D40F7F7B2B95D, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_PERSISTENT_CHARACTER(p0: u32) -> Entity { unsafe { invoke::<Entity>(0xCFF4391AEED220A9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_PERSISTENT_CHARACTER(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x9A7C26AEB0891C98, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DELETE_PERSCHAR(p0: Entity) { unsafe { invoke::<()>(0xB2A0083F03883A4B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _FORCE_DESPAWN_PERSCHAR(p0: Entity) { unsafe { invoke::<()>(0x093C2D7884DFB077, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _FORCE_SPAWN_PERSCHAR(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x88668B8DF3523C56, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PERSCHAR_INDEX_FROM_PED_INDEX(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xC2AFEF69CD5E1C47, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PERSCHAR_MODEL_NAME(p0: u32) -> u32 { unsafe { invoke::<u32>(0x39FE8C2E5FF208F9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PERSCHAR_OUTFIT(p0: u32) -> u32 { unsafe { invoke::<u32>(0x8213FCAC2369AA2B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PERSCHAR_PED_INDEX(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x9351E011CE38F58E, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PERSISTENT_CHARACTER_DEAD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x59F8BD2814674C73, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PERSISTENT_CHARACTER_VALID(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6ECCAA0C7FF20C03, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RESET_PERSCHAR_SCHEDULE(p0: u32) { unsafe { invoke::<()>(0x6D32BF9374BBD8C5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RETASK_PERSISTENT_CHARACTER(p0: Entity) { unsafe { invoke::<()>(0x8023FCE99CE32D28, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REVIVE_PERSCHAR(p0: Entity) -> bool { unsafe { invoke::<bool>(0x687EADEAB6573D32, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PERSCHAR_OUTFIT(p0: u32, p1: u32) { unsafe { invoke::<()>(0x12E2F421D207632D, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PERSCHAR_SCHEDULE(p0: u32, p1: i32) { unsafe { invoke::<()>(0x513A2986E7829A0C, &[&p0, &p1]) } }
 }
 
 pub mod PHYSICS {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ACTIVATE_PHYSICS(p0: Entity) { unsafe { invoke::<()>(0x0F1DF8CF8EFCEE52, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BREAK_ENTITY_GLASS(p0: Entity, p1: Vector3, p2: f32, p3: Vector3, p4: f32, p5: i32, p6: bool) { unsafe { invoke::<()>(0x091CF70CD19B72E9, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CGOFFSET(p0: Entity) -> Vector3 { unsafe { invoke::<Vector3>(0x585CC9ED7DEB5B4A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_BREAKING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9DF182A4A313E57B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_FRAG_DAMAGE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xDE3E9304FE45C512, &[&p0, &p1]) } }
 }
 
@@ -5885,399 +5887,399 @@ pub mod PLAYER {
     use super::*;
     /// verified-medium
     #[inline] pub fn CLEAR_PLAYER_WANTED_LEVEL(p0: Entity) { unsafe { invoke::<()>(0x6D738559B1B46693, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DISABLE_PLAYER_FIRING(p0: u64, p1: bool) { unsafe { invoke::<()>(0x2A060376D68F6D60, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY(p0: Entity, p1: u64) -> u32 { unsafe { invoke::<u32>(0xC4007492FEC69C85, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xF47CF152597E83EE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MAX_WANTED_LEVEL() -> i32 { unsafe { invoke::<i32>(0x1D4867B52FB3052E, &[]) } }
     /// verified-medium
     #[inline] pub fn GET_PLAYERS_LAST_VEHICLE() -> Entity { unsafe { invoke::<Entity>(0xF4F4E615D069188D, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PLAYER_INDEX() -> i32 { unsafe { invoke::<i32>(0x26A8372BB81C7A4F, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PLAYER_INTERACTION_TARGET_ENTITY(p0: i32, p1: u64, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x3CD0DB1EC11E0857, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PLAYER_PED(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x2DFE46C8D8A0DAA1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PLAYER_TARGET_ENTITY(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x6637598F5199C222, &[&p0, &p1]) } }
     /// verified-medium
     #[inline] pub fn GET_PLAYER_WANTED_LEVEL(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xF6740262543ACD06, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_TIME_SINCE_PLAYER_DROVE_AGAINST_TRAFFIC(p0: i32) -> i32 { unsafe { invoke::<i32>(0x7BEA0023BBB4007C, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_TIME_SINCE_PLAYER_DROVE_ON_PAVEMENT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x67F00F0822E9711A, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_TIME_SINCE_PLAYER_HIT_PED(p0: i32) -> i32 { unsafe { invoke::<i32>(0xA165B007F6008060, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_TIME_SINCE_PLAYER_HIT_VEHICLE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x344BA8917949F47F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WANTED_LEVEL_THRESHOLD(p0: i32) -> i32 { unsafe { invoke::<i32>(0x708270F8E4E5C4CA, &[&p0]) } }
     /// old name, now PLAYER::VI_GET_PED_WITNESSED_CRIME
     #[inline] pub fn GIVE_PLAYER_RAGDOLL_CONTROL(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_PLAYER_BEING_ARRESTED(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x9C3A7C8B37E7C516, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_PLAYER_BEING_ARRESTED_C7F3() -> bool { unsafe { invoke::<bool>(0xC7F3EAEFAB7558ED, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_DEAD(p0: i32) -> bool { unsafe { invoke::<bool>(0x98670C68D163C034, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_FREE_AIMING(p0: i32) -> bool { unsafe { invoke::<bool>(0xB41E31626C906982, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_FREE_AIMING_AT_ENTITY(p0: i32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x978EC2DA73983EE3, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_PLAYER_ONLINE() -> bool { unsafe { invoke::<bool>(0xBD224F14ACBC17C1, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_PLAYING(p0: i32) -> bool { unsafe { invoke::<bool>(0x93551A734004CA67, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_TARGETTING_ANYTHING(p0: i32) -> bool { unsafe { invoke::<bool>(0xF06CA07CB9FA3991, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_TARGETTING_ENTITY(p0: i32, p1: Entity, p2: bool) -> bool { unsafe { invoke::<bool>(0xE9977585D8076023, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_TELEPORT_ACTIVE() -> bool { unsafe { invoke::<bool>(0x787C014AF7A11514, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_WANTED_LEVEL_GREATER(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xDBCDB3C91E3F52B3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SPECIAL_ABILITY_ACTIVE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x82569A0F4E9DDC34, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_SPECIAL_ABILITY_ENABLED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xA062B76B21937A68, &[&p0, &p1]) } }
     /// verified-medium
     #[inline] pub fn PLAYER_PED_ID() -> Entity { unsafe { invoke::<Entity>(0x6471F11FF69D8A77, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_SCRIPT_FIRE_POSITION() { unsafe { invoke::<()>(0x35DECF1A3B15507B, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REPORT_CRIME(p0: u64) { unsafe { invoke::<()>(0xF787567009FC7988, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REPORT_POLICE_SPOTTED_PLAYER(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x05963394343308C0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_PLAYER_ARREST_STATE(p0: Entity) { unsafe { invoke::<()>(0x3CE0E8AFED6E86CE, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_PLAYER_INPUT_GAIT(p0: i32) { unsafe { invoke::<()>(0x4D8B7D649E5D1135, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_WANTED_LEVEL_DIFFICULTY(p0: Entity) { unsafe { invoke::<()>(0x7174F351F9D2EB0E, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_AIR_DRAG_MULTIPLIER_FOR_PLAYERS_VEHICLE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x17B625E9A259AFF0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME(p0: Entity) { unsafe { invoke::<()>(0x8192C08DE98AD255, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(p0: Entity) { unsafe { invoke::<()>(0xD0E214F52A3E6759, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_DISABLE_AMBIENT_MELEE_MOVE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xE34DDDDEB5DCE9F9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_EVERYONE_IGNORE_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x76DA47ADCB9CF589, &[&p0, &p1]) } }
     /// verified-high
     #[inline] pub fn SET_MAX_WANTED_LEVEL(p0: i32) { unsafe { invoke::<()>(0x11DC91E6D75B42D3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_FORCED_AIM(p0: i32, p1: bool, p2: Entity, p3: i32, p4: bool, p5: bool) { unsafe { invoke::<()>(0x514D02F02A033E99, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(p0: i32, p1: f32) { unsafe { invoke::<()>(0x14308F2177663DBB, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_MODEL(p0: i32, p1: u32, p2: bool) { unsafe { invoke::<()>(0x895CEAF912BFC7FF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_SIMULATE_AIMING(p0: i32, p1: bool) { unsafe { invoke::<()>(0x7E33202D1FBB8210, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_TARGETING_MODE(p0: i32, p1: bool) { unsafe { invoke::<()>(0xBFE18CFD29956BE0, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_POLICE_IGNORE_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3CDC5451252F7504, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_WANTED_LEVEL_DIFFICULTY(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x6A7ECA88BD1256CE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SIMULATE_PLAYER_INPUT_GAIT(p0: i32, p1: f32, p2: i32, p3: f32, p4: bool, p5: bool) { unsafe { invoke::<()>(0xBDD3BCAA05F3F9C3, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_PLAYER_TELEPORT(p0: i32, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: bool, p6: bool, p7: bool, p8: bool) { unsafe { invoke::<()>(0xA12259A42077DD3A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_PLAYER_TELEPORT() { unsafe { invoke::<()>(0xB99FE417F7A7479E, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SUPPRESS_CRIME_THIS_FRAME(p0: Entity, p1: u32, p2: i32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x2A828C7687AE881B, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UPDATE_PLAYER_TELEPORT(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x8D34043E3C6231B9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_HIGHLIGHT(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xB25C555AF7717B77, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_HIGHLIGHT_WITH_SETTINGS(p0: u64) -> u32 { unsafe { invoke::<u32>(0x2C9D74213EE6EBC6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_AXIS_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x8A98AA610C184525, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x19FD7C058006B8CD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_CANCEL_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x5223E33416987939, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_CLEANUP_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x738CECCD5D3E098C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_END_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x40CFD84F380A3AC0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_FROM_SETTINGS(p0: u64, p1: u64) -> i32 { unsafe { invoke::<i32>(0x43248C3614268FBD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_MASH_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x3E19E6E89A725429, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_START_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x9F9B421BBF06A4A4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PROTAGONIST_STATE_REASON(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xD9EE36D7A7D55161, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0x5960D85E51D7D4E1, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_CHARGE_SPECIAL_ABILITY(p0: Entity, p1: i32, p2: f32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x8C63A2329E25363C, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_DISPATCH_SPAWN_BLOCKING_AREAS() { unsafe { invoke::<()>(0x3A33291F0FB70F9A, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x99F1DCCA3222B48B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_INTERACT_OPTION(p0: i32, p1: Vector3, p2: Entity, p3: Vector3, p4: bool, p5: bool, p6: i32, p7: bool) -> i32 { unsafe { invoke::<i32>(0x80354D9FD1E3C19F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_INTERACT_PROMPT(p0: u32, p1: Vector3, p2: Entity, p3: Vector3, p4: bool, p5: bool, p6: i32, p7: bool, p8: bool) -> i32 { unsafe { invoke::<i32>(0x4C941FA2C85614FE, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_INTERACT_PROMPT_FROM_SETTINGS(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: u64, p14: u64, p15: u64, p16: u64, p17: u64) -> i32 { unsafe { invoke::<i32>(0xD3CF049D2B06083D, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15, &p16, &p17]) } }
     /// verified-descriptive
     #[inline] pub fn VI_CREATE_OUTFIT_COLLECTION() -> i32 { unsafe { invoke::<i32>(0xF3C87E2F9F2FF6B1, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_PHOTO_MODE_LIGHT(p0: i32) -> u32 { unsafe { invoke::<u32>(0xF29380B47E3A6801, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0xE269CCAD7058F5EE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_INTERACT_PROMPT(p0: i32) { unsafe { invoke::<()>(0xEE180F2C60D99935, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_ENTITY_BONE_HAVE_JOINT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x36281907A619C964, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_INTERACT_OPTION_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xBF3072E0CFFAE89E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_INTERACT_PROMPT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x930F936E10AE013E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0x1E2183CFA8476A5B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_INTERACT_PROMPT(p0: i32) { unsafe { invoke::<()>(0x2BE0C75F0255927C, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_FILL_PLAYER_SPECIAL_ABILITY_PART(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xFBAEC2554BC03245, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORGET_PLAYER_DISCOVERED_CHARACTER_NAME(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xC4ED6B529523720E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DISCOVERABLE_NAME_HASH_FROM_POPULATION_SET(p0: u32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x57CE93EFA49B9295, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_LEADS_RELATIONSHIP_LEVEL() -> u32 { unsafe { invoke::<u32>(0x1042FF45EADB37E1, &[]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_LEADS_RELATIONSHIP_VALUE() -> f32 { unsafe { invoke::<f32>(0x90E741FD01D39097, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_WITNESSED_CRIME(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X(p0: i32) -> f32 { unsafe { invoke::<f32>(0xEF7E0783BE5A240B, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X(p0: i32) -> f32 { unsafe { invoke::<f32>(0x4A845CCF34305926, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE(p0: i32) -> f32 { unsafe { invoke::<f32>(0x31E7474CF5A25DAC, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE(p0: i32) -> f32 { unsafe { invoke::<f32>(0xFCF65A8A1F781AF0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET(p0: i32) -> i32 { unsafe { invoke::<i32>(0x4433B5071F5FDAB2, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_PLAYERS_LAST_VEHICLE_B() -> Entity { unsafe { invoke::<Entity>(0x4696A1E656B0C1F5, &[]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_PLAYER_CHARACTER_HASH(p0: i32) -> i32 { unsafe { invoke::<i32>(0x6BB683FC651CCE47, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xCB46515410D66217, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROTAGONIST_ACTION_LEVEL(p0: u32) -> i32 { unsafe { invoke::<i32>(0x6FD083FFCF8D1155, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROTAGONIST_ACTION_SCORE(p0: i32) -> f32 { unsafe { invoke::<f32>(0xDBC5FD94E329B1B7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RELATIONSHIP_SETTING(p0: i32) -> i32 { unsafe { invoke::<i32>(0x3BD829C2732F126A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RELATIONSHIP_STAGE() -> i32 { unsafe { invoke::<i32>(0x079CC8ACD422F8FD, &[]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_SECONDARY_PLAYER_PED() -> Entity { unsafe { invoke::<Entity>(0xDA47D31E9BE29968, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HIDE_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0x5CFF2D77BF7C43F5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_INTERACT_OPTION_AVAILABLE(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x127634E91716C1A1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_INTERACT_OPTION_DISABLED(p0: i32) -> bool { unsafe { invoke::<bool>(0x8BA5CC8DCA89ED52, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_INTERACT_OPTION_HIDDEN(p0: i32) -> bool { unsafe { invoke::<bool>(0x3960C73EA0A64600, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_OBJECT_JOINT_BROKEN(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x6289CDECA0F87635, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_OBJECT_JOINT_LOCKED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xC7AE675388554FF1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PLAYER_IN_AMBIENT_INSPECT(p0: i32) -> bool { unsafe { invoke::<bool>(0x07A98578D6B1A671, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PLAYER_IN_ANY_ARREST_STATE() -> bool { unsafe { invoke::<bool>(0x379D9C2ABBEBA368, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_POINT_IN_PARKING_LOT(p0: Vector3, p1: bool) -> bool { unsafe { invoke::<bool>(0xE05F82BA56E21D23, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_RELATIONSHIP_STAGE_BELOW_TWO() -> bool { unsafe { invoke::<bool>(0xBFAB5EA7388E1A98, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_RELATIONSHIP_STAGE_ONE() -> bool { unsafe { invoke::<bool>(0x2B97DF47AF6EA711, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_RELATIONSHIP_STAGE_THREE() -> bool { unsafe { invoke::<bool>(0x0250A25D02FF11AC, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SECONDARY_PLAYER_ACTIVE() -> bool { unsafe { invoke::<bool>(0x11826210DD9800F0, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_ASSIGNED_TO_PARKING_LOT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF7EA3C00D74A1F86, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_IN_PARKING_SPACE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4C2A12F35187DD87, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOCK_OBJECT_JOINT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x5C99C16D0BAD88EF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOCK_RELATIONSHIP() { unsafe { invoke::<()>(0x792FBBF0DA35D0F9, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_MARK_INTERACT_OPTION_AS_OBJECTIVE_BY_NAME(p0: u32) { unsafe { invoke::<()>(0xF4450B5400C2BB2D, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_RAISE_PLAYER_WANTED_LEVEL(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x88C97E5E37D82C5F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REFILL_PARKING_LOT(p0: i32) { unsafe { invoke::<()>(0xD19125F05C349A7D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_OBJECT_JOINT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x1A909A105245CF7D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_AMBIENT_AVOIDANCE_IN_RANGE(p0: i32, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0x58ECF63BF0556EC8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_AVOIDANCE_RESTRICTION_FROM_AREA(p0: i32) { unsafe { invoke::<()>(0x33E6427C2AD626D6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ENTITY_HIGHLIGHT(p0: u64) { unsafe { invoke::<()>(0x0F47A25C1177B3F4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0x00F6E2618E1D85F7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_BY_SLOT(p0: i32, p1: u32) { unsafe { invoke::<()>(0x3F46B351D9994B21, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x9AFBCFD872BA77EC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_CANCEL_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x49C4F0018C4927CC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_CLEANUP_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x85D46A373AFC11FC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_MASH_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x1398B9B9FEC0649D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_MODIFIER(p0: i32, p1: u32) { unsafe { invoke::<()>(0xCFA33217B89C90E4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_OPTION_START_CALLBACK(p0: i32, p1: u64) { unsafe { invoke::<()>(0x9CC6DDA5C7E2C82E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_PROMPT(p0: i32) { unsafe { invoke::<()>(0xD00BBC05BA38C563, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_PROMPT_ILO_MODIFIER(p0: i32, p1: u32) { unsafe { invoke::<()>(0x19029EC4DFC9512D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_INTERACT_PROMPT_MODIFIER(p0: i32, p1: u32) { unsafe { invoke::<()>(0xF0A78BF97A818BD1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_OUTFIT_FOR_MODEL(p0: u64, p1: i32, p2: u64, p3: i32) -> u64 { unsafe { invoke::<u64>(0xF5232E6708E87849, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_OUTFIT_FOR_PED(p0: Entity, p1: i32, p2: u64, p3: i32) -> u64 { unsafe { invoke::<u64>(0x0D705C30D6E46F42, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_WORLD_CHANGE_SET(p0: i32) -> bool { unsafe { invoke::<bool>(0x5F1FCCF0AE7A57DB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_CHARACTER_OUTFIT_SLOT(p0: i32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0xA70D7ED4A603BE28, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_RESET_PLAYER_SPECIAL_ABILITY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x5C6F8422C801AE63, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_PLAYER_UI_PROMPT_FOR_PED(p0: i32, p1: Entity) { unsafe { invoke::<()>(0xA99AE56F6F8C13AB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CHARACTER_NAME_DISCOVERY_DISABLED(p0: bool) { unsafe { invoke::<()>(0xE51744387071BD00, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CHARACTER_NAME_MESSAGES_ENABLED(p0: bool) { unsafe { invoke::<()>(0xA9E47CBABF8E33DD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CHARACTER_RELATIONSHIP_VALUE(p0: u32, p1: i32) { unsafe { invoke::<()>(0x33D253FD995F1CE2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DISABLE_WANTED_INCIDENT_AFTERMATH(p0: i32, p1: bool) { unsafe { invoke::<()>(0x8A31B74018B9ED44, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_OPTION_LABEL(p0: i32, p1: i32) { unsafe { invoke::<()>(0x6377BDA09140EF83, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_OPTION_ORDER_PRIORITY(p0: i32, p1: i32) { unsafe { invoke::<()>(0xD4F9C2B334B25C21, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_OPTION_TEXT(p0: i32, p1: u64) { unsafe { invoke::<()>(0xDA932CAEE92F54FB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_PROMPT_ILO(p0: i32, p1: u32) { unsafe { invoke::<()>(0x476D759F624BD885, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_PROMPT_NAME_LABEL(p0: i32, p1: i32) { unsafe { invoke::<()>(0x095E71ED26659C90, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_PROMPT_SECOND_NAME_LABEL(p0: i32, p1: i32) { unsafe { invoke::<()>(0xA8EB713BC9EADFD5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_PROMPT_TEXT(p0: i32, p1: u64) { unsafe { invoke::<()>(0x9D082B7562BFD308, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_SET_LEADS_RELATIONSHIP_VALUE(p0: i32, p1: i32) { unsafe { invoke::<()>(0xE511D254B392363D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_OBJECT_JOINT_TARGET_RATIO(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0xD83F573FD2C90F1C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PARKING_LOTS_ENABLED_IN_SPHERE(p0: Vector3, p1: f32, p2: bool) { unsafe { invoke::<()>(0x9BC489587F2FAA6A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PARKING_LOT_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xC049EED3DA515380, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PARKING_LOT_FULLNESS_OVERRIDE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x3EE8264B24D69DA8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PARKING_LOT_SECTION_ENABLED(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x9A558B3E4F762C70, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_POPULATION_SCALE(p0: f32) { unsafe { invoke::<()>(0x78EDA3613BACC1C1, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X(p0: i32, p1: f32) { unsafe { invoke::<()>(0x68AB1A770D784686, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_Y(p0: i32, p1: f32) { unsafe { invoke::<()>(0xBC6DD5B70B37AD93, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X(p0: i32, p1: f32) { unsafe { invoke::<()>(0x83F2E001054E1B01, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_Y(p0: i32, p1: f32) { unsafe { invoke::<()>(0xDCB62106D19F9F6E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_CHARACTERS_ONLY(p0: i32, p1: bool) { unsafe { invoke::<()>(0x8472E3D7B337BF50, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_COLOR(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x35C71FAC24C9D519, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x58ED5B3D7759DB80, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x7F915646B0FA53CA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_DIRECTION(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xC0BACCE30B51C3D2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xE998671F8936516F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY(p0: i32, p1: bool) { unsafe { invoke::<()>(0xFD87F42BFDE69021, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_HEIGHT(p0: i32, p1: f32) { unsafe { invoke::<()>(0xF01696A418381024, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_INTENSITY(p0: i32, p1: f32) { unsafe { invoke::<()>(0x30C8ED8D2018A988, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_MARKER_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x6FA839AEDCE7E1F0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_POSITION(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x6DE1B7DFF88BCCBE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_PRESET(p0: i32, p1: i32) { unsafe { invoke::<()>(0x0321DB0FF7E8A7FE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_RANGE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x7EB0DE33FDE2E64E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_RIGHT_VECTOR(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x36689205015F57C6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_TYPE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x878AF648126F5AA0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_PHOTO_MODE_LIGHT_WIDTH(p0: i32, p1: f32) { unsafe { invoke::<()>(0x96E1A749575028DD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_MODE_SELECTED_LIGHT(p0: i32) { unsafe { invoke::<()>(0x52D6F505B13A14A4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_FORCED_AIM_AT_COORD(p0: i32, p1: Vector3, p2: bool, p3: bool) { unsafe { invoke::<()>(0x255C369E30953857, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_SWITCH_PED(p0: Entity) { unsafe { invoke::<()>(0x105DBD64EA6217F7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_UNDERWATER_BREATH_PERCENT(p0: i32, p1: f32) { unsafe { invoke::<()>(0x16CA1E254AE061BD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_USING_ACTION_MODE(p0: bool) { unsafe { invoke::<()>(0x34F56E76DC3AA7C8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_WAYPOINT_TO_BLIP(p0: i32, p1: i32) { unsafe { invoke::<()>(0x0CC0B6F6B3F609C7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_WAYPOINT_TO_COORD(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x6D028598F91FEBEC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PROTAGONIST_ACTION_SCORE(p0: u32, p1: f32) { unsafe { invoke::<()>(0x4FA3A918D3A62600, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_RELATIONSHIP_STAGE(p0: i32) { unsafe { invoke::<()>(0x3F29BC097139E9E0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SPECIAL_ABILITY_CHARGE_FRACTION(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0x74C5D2DAF356C98E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_PARKED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xB38E458478468B1A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WANTED_INCIDENT_CAN_BE_EVADED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xA60F156AFF14261A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0xD54B365970D5FA20, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SNAP_OBJECT_JOINT_TO_RATIO(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0xE0D1FF3D2AB4AA5C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_INTERACT_OPTION(p0: i32) { unsafe { invoke::<()>(0x9D6986B2C94D16FD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNLOCK_OBJECT_JOINT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xF9576EEE796A546A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_HEADING(p0: i32, p1: Vector3, p2: Entity, p3: bool, p4: i32, p5: f32, p6: Vector3) { unsafe { invoke::<()>(0x1347937AA833A71A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_TARGET(p0: i32, p1: Vector3, p2: Entity, p3: i32) { unsafe { invoke::<()>(0xB4C04754C63F26C5, &[&p0, &p1, &p2, &p3]) } }
     /// old name, now PLAYER::VI_REMOVE_INTERACT_OPTION
     #[inline] pub fn _0x00F6E2618E1D85F7(p0: i32) { unsafe { invoke::<()>(0x00F6E2618E1D85F7, &[&p0]) } }
@@ -7085,121 +7087,121 @@ pub mod PLAYER {
     #[inline] pub fn _0xFFE8FBF09FF2555D(p0: u64, p1: i32) { unsafe { invoke::<()>(0xFFE8FBF09FF2555D, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xFFF1E79D2F051FFC(p0: i32, p1: f32) { unsafe { invoke::<()>(0xFFF1E79D2F051FFC, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET(p0: i32, p1: i32) { unsafe { invoke::<()>(0xBDA0EE0E3985B6EF, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CONSTRUCTED_DISCOVERED_CHARACTER_NAME(p0: u32, p1: i32, p2: u32) -> u32 { unsafe { invoke::<u32>(0xDC3E99DC717BEE65, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP(p0: i32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0x84F88E65F88D0782, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PLAYER_FREE_AIM_CLOSEST_ENTITY(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x13EB5E998516C3BA, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PLAYER_FREE_FOCUSING(p0: i32) -> bool { unsafe { invoke::<bool>(0xF8F71B7DE5AE4019, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _MODIFY_INFINITE_TRAIL_VISION(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x4FA3C27CD75EC409, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _MODIFY_PLAYER_UI_PROMPT(p0: i32, p1: u32, p2: i32, p3: bool) { unsafe { invoke::<()>(0x0F91BE31F8AE2B9E, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _MODIFY_PLAYER_UI_PROMPT_FOR_PED(p0: i32, p1: Entity, p2: u32, p3: i32, p4: bool) { unsafe { invoke::<()>(0x0658B9CA5C24C812, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_AI_PLAYER_DEFENSE_MODIFIER_AGAINST_AI(p0: i32, p1: f32) { unsafe { invoke::<()>(0x6C50D96D6EBF8E00, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_DISABLE_PLAYER_WANTED_LEVEL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xC6E004E4798B2EC7, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_MAX_WANTED_LEVEL_2(p0: i32) { unsafe { invoke::<()>(0xEA51341D15921F32, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PLAYER_CAN_PICKUP_HAT(p0: i32, p1: bool) { unsafe { invoke::<()>(0x109F8E3B535BA223, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PLAYER_DEAD_EYE_AURA_BY_HASH(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0xD7A5B49889717E51, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PLAYER_DEFENSE_TYPE_MODIFIER(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x1AC032FA6C0B6635, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP(p0: i32, p1: i32, p2: u32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x920468BD6B92B932, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PLAYER_LOCAL_ACCURACY_FLOOR_MODIFIER(p0: i32, p1: f32) { unsafe { invoke::<()>(0x04319582B1596E77, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_SHOW_INFO_CARD(p0: i32, p1: bool) { unsafe { invoke::<()>(0x4C0C8FDC23977D64, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_SPECIAL_ABILITY_TYPE(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x5FA523DCFF45CCC2, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SPECIAL_ABILITY_SET_ACTIVATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xD4EA5753445EBFF9, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SPECIAL_ABILITY_SET_DISABLED(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x10FE878A519C8447, &[&p0, &p1, &p2]) } }
 }
 
 pub mod POPULATION {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DISABLE_AMBIENT_ROAD_POPULATION(p0: bool, p1: bool) { unsafe { invoke::<()>(0x577DA37A39233D5C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ENABLE_AMBIENT_ROAD_POPULATION() { unsafe { invoke::<()>(0x1ADD715E436F420B, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NUM_MODELS_IN_POPULATION_SET(p0: u32) -> u32 { unsafe { invoke::<u32>(0x2F1B8A9B5E1CE8E1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_MODEL_NAME_IN_POPULATION_SET(p0: u32, p1: i32) -> u32 { unsafe { invoke::<u32>(0xCC48EC61C1505E3A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_VEHICLE_PROP_SETS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xA95B3C2418E398C3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SECONDARY_PLAYER_CHARACTER_HASH() -> i32 { unsafe { invoke::<i32>(0xD619914E19AA62DD, &[]) } }
     /// old name, now POPULATION::VI_GET_NUM_VEHICLE_PROP_SETS
     #[inline] pub fn _0xA95B3C2418E398C3(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xA95B3C2418E398C3, &[&p0]) } }
     /// old name, now POPULATION::VI_GET_SECONDARY_PLAYER_CHARACTER_HASH
     #[inline] pub fn _0xD619914E19AA62DD() -> i32 { unsafe { invoke::<i32>(0xD619914E19AA62DD, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_AMBIENT_AVOIDANCE_RESTRICTION(p0: i32, p1: u32, p2: i32, p3: u32, p4: u32, p5: u32, p6: i32, p7: bool) { unsafe { invoke::<()>(0x6B1BD1794A92BE59, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_AMBIENT_AVOIDANCE_RESTRICTION(p0: i32) { unsafe { invoke::<()>(0xF4D6BEFD8B3D4C23, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xBFE6D77B08B1ECB0, &[&p0, &p1]) } }
 }
 
 pub mod PROPSET {
     use super::*;
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_PROP_SET_FOR_VEHICLE(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x65D1A91527F0506E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DELETE_PROP_SET(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xAA26284BA753E8C5, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ENTITIES_FROM_PROP_SET(p0: Entity, p1: i32, p2: u32, p3: bool, p4: bool) -> i32 { unsafe { invoke::<i32>(0x9F01F96A8C7D8E49, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_VEHICLE_PROP_SET(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x9FD7FC1A31D53290, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_PROP_SET_LOADED_2(p0: u32) -> bool { unsafe { invoke::<bool>(0xB29582692F6F5410, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REQUEST_PROP_SET_2(p0: u32) -> bool { unsafe { invoke::<bool>(0xA70C535418D0A6E6, &[&p0]) } }
 }
 
 pub mod SCRIPT {
     use super::*;
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn DOES_SCRIPT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xA30F4C78C1697E9D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_SCRIPT_WITH_NAME_HASH_EXIST(p0: u32) -> bool { unsafe { invoke::<bool>(0x609D7D7B5CB1768B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_HASH_OF_THIS_SCRIPT_NAME() -> u32 { unsafe { invoke::<u32>(0xA3D9B69F43D36D80, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ID_OF_THIS_THREAD() -> i32 { unsafe { invoke::<i32>(0x9410969FAAADA3CB, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_THREAD_ACTIVE(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x27059BE8B91651C9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_THREAD_EXIT_REQUESTED() -> bool { unsafe { invoke::<bool>(0x1CF8044161B109EA, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID() -> i32 { unsafe { invoke::<i32>(0x817C8283C31C04E9, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SCRIPT_THREAD_ITERATOR_RESET() { unsafe { invoke::<()>(0x232797B2C6C7D147, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_NO_LOADING_SCREEN(p0: bool) { unsafe { invoke::<()>(0x55FC706AA347CEA9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED(p0: u32) { unsafe { invoke::<()>(0x9837C9E1AF8DC5EA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SHUTDOWN_LOADING_SCREEN() { unsafe { invoke::<()>(0x7779252003E86281, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TERMINATE_THREAD(p0: i32) { unsafe { invoke::<()>(0xBF15E5AD7812AD51, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_AREA_COORDS(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xF77F6F37AB9B41BA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_ROBBERY_ELEMENTS(p0: u32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x6A1E5D2F30F2398B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ROBBERY_ELEMENT_DATA(p0: u32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xE4F7CE1717B715B2, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_SCRIPT_AREA_BY_NAME(p0: i32) -> i32 { unsafe { invoke::<i32>(0x2C024B662D58A645, &[&p0]) } }
@@ -7221,13 +7223,13 @@ pub mod SCRIPT {
     #[inline] pub fn VI_GET_SCRIPT_VEHICLE_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0xEB4FCC8E8A932C82, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_IS_POINT_IN_AREA(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x0EC7D28323E8FF56, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_ROBBERY_LOCATION(p0: u32, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0xEF59D745E01C1081, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_ENTITY_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x9C8B8128C3FA0054, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_PROP_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x81A8462CE17BB2C0, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_VEHICLE_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x926D3FF8C25A2A61, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x03ED278E087DC09F(p0: u32, p1: u64, p2: bool) { unsafe { invoke::<()>(0x03ED278E087DC09F, &[&p0, &p1, &p2]) } }
@@ -7251,25 +7253,25 @@ pub mod SCRIPT {
     #[inline] pub fn _0xE4F7CE1717B715B2(p0: u32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xE4F7CE1717B715B2, &[&p0, &p1, &p2]) } }
     /// old name, now SCRIPT::VI_RESET_ROBBERY_LOCATION
     #[inline] pub fn _0xEF59D745E01C1081(p0: u32, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0xEF59D745E01C1081, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_HASH_OF_THREAD(p0: i32) -> u32 { unsafe { invoke::<u32>(0xCA4D7C2F8DB34762, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REQUEST_THREAD_EXIT(p0: i32) { unsafe { invoke::<()>(0xA8529B93821B9BCE, &[&p0]) } }
 }
 
 pub mod SHAPETEST {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SHAPE_TEST_RESULT(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64, p5: bool) -> u32 { unsafe { invoke::<u32>(0xAEF704E212175383, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(p0: Vector3, p1: Vector3, p2: i32, p3: Entity, p4: i32) -> i32 { unsafe { invoke::<i32>(0x5CE1AA79C886F927, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_SHAPE_TEST_BOX(p0: Vector3, p1: Vector3, p2: Vector3, p3: i32, p4: i32, p5: Entity, p6: i32) -> i32 { unsafe { invoke::<i32>(0x3BBFE2E701B99E9D, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_SHAPE_TEST_CAPSULE(p0: Vector3, p1: Vector3, p2: f32, p3: i32, p4: Entity, p5: i32) -> i32 { unsafe { invoke::<i32>(0x7075537FD7A862E4, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_SHAPE_TEST_LOS_PROBE(p0: Vector3, p1: Vector3, p2: i32, p3: Entity, p4: i32) -> i32 { unsafe { invoke::<i32>(0xC22B06F181160A27, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_SHAPE_TEST_SWEPT_SPHERE(p0: Vector3, p1: Vector3, p2: f32, p3: i32, p4: Entity, p5: i32) -> i32 { unsafe { invoke::<i32>(0xF608CDCF55A4837C, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// unnamed
     #[inline] pub fn _0x0D8AD85198086247(p0: u64) { unsafe { invoke::<()>(0x0D8AD85198086247, &[&p0]) } }
@@ -7285,149 +7287,149 @@ pub mod SHAPETEST {
 
 pub mod STATS {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CHAL_IS_GOAL_ACTIVE(p0: u32, p1: u32) -> bool { unsafe { invoke::<bool>(0x68691478FB253C6D, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CHAL_MISSION_IS_GOAL_COMPLETE(p0: u32, p1: u32) -> bool { unsafe { invoke::<bool>(0x964F8E147088502A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_GET_BOOL(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x518C0B70EE4A192D, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STAT_ID_GET_DATE(p0: u64, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x870F945DF6893C47, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_GET_FLOAT(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x63953AB228519363, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_GET_INT(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x37FD10C1898043D5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_IS_VALID(p0: u64) -> bool { unsafe { invoke::<bool>(0xE368BC003B701E68, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_SET_BOOL(p0: u64, p1: bool) -> bool { unsafe { invoke::<bool>(0xCD98285EC4AEF8CA, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_SET_FLOAT(p0: u64, p1: f32) -> bool { unsafe { invoke::<bool>(0xEF3A1097B7E42095, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STAT_ID_SET_INT(p0: u64, p1: i32) -> bool { unsafe { invoke::<bool>(0x6A19A1115B220A20, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STAT_IS_PLAYER_VEHICLE_ABOVE_OCEAN() -> bool { unsafe { invoke::<bool>(0xA9D50FC8EDC2D109, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STAT_ID_GET_INT64(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0xA2198AE3A7ABEE4B, &[&p0, &p1]) } }
     /// old name, now STATS::VI_STAT_ID_GET_INT64
     #[inline] pub fn _0xA2198AE3A7ABEE4B(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0xA2198AE3A7ABEE4B, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xFE12A1B36E5B0A71(p0: u64, p1: i32) { unsafe { invoke::<()>(0xFE12A1B36E5B0A71, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _STAT_ID_INCREMENT_FLOAT(p0: u64, p1: f32) { unsafe { invoke::<()>(0x5C29F6C6B5B81C71, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _STAT_ID_INCREMENT_INT(p0: u64, p1: i32) { unsafe { invoke::<()>(0xFB320DA195FE7B16, &[&p0, &p1]) } }
 }
 
 pub mod STREAMING {
     use super::*;
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ALLOW_PLAYER_SWITCH_DESCENT() { unsafe { invoke::<()>(0xD0C1413D14AC9171, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ALLOW_PLAYER_SWITCH_OUTRO() { unsafe { invoke::<()>(0xD40E14D34DE9A5BE, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ALLOW_PLAYER_SWITCH_PAN() { unsafe { invoke::<()>(0x444D4E68C11F28C9, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_FOCUS() { unsafe { invoke::<()>(0x1B6C104179335083, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_HD_AREA() { unsafe { invoke::<()>(0xB1AD8D7227C4DDBC, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_ANIM_DICT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xF280EAF2AC80BB34, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_NUMBER_OF_STREAMING_REQUESTS() -> u32 { unsafe { invoke::<u32>(0x5E5F5D677AF55278, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_ANIM_DICT_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0xFF64BF35D8009017, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn HAS_ANIM_SET_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0xAA54B6477A470FBA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_CLIP_SET_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x25E33C4DE0DC2949, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn HAS_COLLISION_FOR_MODEL_LOADED(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0xAF22F749C8DEC91C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_MODEL_LOADED(p0: u32) -> bool { unsafe { invoke::<bool>(0x622A2E49ED7C4747, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_NAMED_PTFX_ASSET_LOADED(p0: u32) -> bool { unsafe { invoke::<bool>(0x6EC70A299A448D0D, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IPL_GROUP_SWAP_IS_ACTIVE() -> bool { unsafe { invoke::<bool>(0x0F62045B14D3B3B1, &[]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_IPL_ACTIVE_HASH(p0: u64) -> bool { unsafe { invoke::<bool>(0xEF42C48328864646, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_LOAD_SCENE_ACTIVE() -> bool { unsafe { invoke::<bool>(0x3888A0D530BA20AF, &[]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn IS_LOAD_SCENE_LOADED() -> bool { unsafe { invoke::<bool>(0xA3F8F868F6F608E4, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_A_PED(p0: u32) -> bool { unsafe { invoke::<bool>(0x292E82253C0F6216, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_A_VEHICLE(p0: u32) -> bool { unsafe { invoke::<bool>(0xD21824F5CAB09D98, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_IN_CDIMAGE(p0: u32) -> bool { unsafe { invoke::<bool>(0x8E930071290C4928, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_VALID(p0: u32) -> bool { unsafe { invoke::<bool>(0xF848F103C6D37271, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_SWITCH_IN_PROGRESS() -> bool { unsafe { invoke::<bool>(0xAD6886E212DF34E0, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn NEW_LOAD_SCENE_START(p0: Vector3, p1: Vector3, p2: f32, p3: i32) -> bool { unsafe { invoke::<bool>(0x1C49648FC78528B6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn NEW_LOAD_SCENE_START_SPHERE(p0: Vector3, p1: f32, p2: i32) -> bool { unsafe { invoke::<bool>(0x40D0E830AEC0755A, &[&p0, &p1, &p2]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn NEW_LOAD_SCENE_STOP() { unsafe { invoke::<()>(0x63C1863CA574FEE6, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_ANIM_DICT(p0: i32) { unsafe { invoke::<()>(0xAC5CC2B9B89CEBAF, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_ANIM_SET(p0: i32) { unsafe { invoke::<()>(0x8FBDCB9F60CB7219, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_CLIP_SET(p0: i32) { unsafe { invoke::<()>(0x1183290F7E805E4E, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_IPL(p0: u64) { unsafe { invoke::<()>(0x4BFEB469A5C1A308, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_NAMED_PTFX_ASSET(p0: u32) { unsafe { invoke::<()>(0x61E37E5D0DF7997D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_ADDITIONAL_COLLISION_AT_COORD(p0: Vector3) { unsafe { invoke::<()>(0xAF2E76B07C5728E9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_ANIM_DICT(p0: i32) { unsafe { invoke::<()>(0xCDE06B4B579D5D52, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_CLIP_SET(p0: i32) { unsafe { invoke::<()>(0x857DFED91089EE4A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_COLLISION_AT_COORD(p0: Vector3) { unsafe { invoke::<()>(0x9D5FCC36F5C8DF0E, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REQUEST_COLLISION_FOR_MODEL(p0: u32) { unsafe { invoke::<()>(0x8C866061FC2240D2, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn REQUEST_IPL_HASH(p0: u64) { unsafe { invoke::<()>(0x85651925A68983A5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_MODEL(p0: u32, p1: bool) { unsafe { invoke::<()>(0x9DB903CF05D701C5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_NAMED_PTFX_ASSET(p0: u32) { unsafe { invoke::<()>(0x43F2B1700D4DCAC4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_FOCUS_ENTITY(p0: Entity) { unsafe { invoke::<()>(0x70B42CF66AA5122A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_FOCUS_POS_AND_VEL(p0: Vector3, p1: Vector3) { unsafe { invoke::<()>(0x99BABF1DDA091077, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_HD_AREA(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x05CA34B247746FA5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_MODEL_AS_NO_LONGER_NEEDED(p0: u32) { unsafe { invoke::<()>(0xD742B065B5269106, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PLAYER_SWITCH_OUTRO(p0: Vector3, p1: Vector3, p2: f32, p3: f32, p4: i32) { unsafe { invoke::<()>(0xC13AA2AD9E8B21B2, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ALLOW_PLAYER_SWITCH_ESTABLISHING_SHOT() { unsafe { invoke::<()>(0x92EB55352A36EB37, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ALLOW_PLAYER_SWITCH_TO_CONTINUE() { unsafe { invoke::<()>(0x05E8F916B13E5B9F, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_STORE_VEHICLE_IN_PROPERTY(p0: i32, p1: Entity, p2: bool, p3: u64) -> bool { unsafe { invoke::<bool>(0x96C24F740576EE02, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_ROAD_NODE_FLAG_IN_AREA(p0: i32, p1: i32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0xE1B0BCC79A07F917, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_ROAD_NODE_FLAG_IN_VOLUME(p0: i32, p1: i32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0x1C5FD52FA5B1E5BE, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_ANIM_REQUEST_FOR_ENTITY_LOADED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x40685E48ED5D7DE5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_ROBBER_FLAG_SET(p0: Entity, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x3666A6F0D1E16AE4, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_FOCUS_SET() -> bool { unsafe { invoke::<bool>(0x81BF65AC657CD72E, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ROBBERY_LOCATION_ALARM_ACTIVE(p0: u32) -> bool { unsafe { invoke::<bool>(0xBB37C9E0E033A2A5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ROBBERY_ELEMENT_DATA(p0: u32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x2E10519A07E5E22B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_AREA_SCENARIO_BLOCKING(p0: i32, p1: i32) { unsafe { invoke::<()>(0x307E2A711E175731, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x02D2C54BC7F55EA8() { unsafe { invoke::<()>(0x02D2C54BC7F55EA8, &[]) } }
@@ -7495,19 +7497,19 @@ pub mod STREAMING {
     #[inline] pub fn _0xE1B0BCC79A07F917(p0: i32, p1: i32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0xE1B0BCC79A07F917, &[&p0, &p1, &p2, &p3]) } }
     /// unnamed
     #[inline] pub fn _0xFD5D0406E0A81C8A(p0: i32, p1: bool) { unsafe { invoke::<()>(0xFD5D0406E0A81C8A, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_SCENARIO_TYPE_LOADED(p0: u32, p1: bool) -> bool { unsafe { invoke::<bool>(0xD1BF6B5B6BD836B2, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_MODEL_AN_OBJECT(p0: u32) -> bool { unsafe { invoke::<bool>(0xF3059961D8B11E46, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_SCENARIO_ASSET(p0: u32) -> bool { unsafe { invoke::<bool>(0x35A5067AB1222616, &[&p0]) } }
 }
 
 pub mod SYSTEM {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_THIS_THREAD_PRIORITY(p0: i32) { unsafe { invoke::<()>(0x0D120D5EBD49A211, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn START_NEW_SCRIPT_WITH_NAME_HASH(p0: u32, p1: u64, p2: i32, p3: u64) -> u32 { unsafe { invoke::<u32>(0x5ACCC56D14E3983C, &[&p0, &p1, &p2, &p3]) } }
     /// unnamed
     #[inline] pub fn _0x0DBE8AFEE93E1FA1(p0: u64) { unsafe { invoke::<()>(0x0DBE8AFEE93E1FA1, &[&p0]) } }
@@ -7517,533 +7519,533 @@ pub mod SYSTEM {
 
 pub mod TASK {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn ADD_FLEE_TARGET_PED(p0: Entity, p1: Entity, p2: f32) { unsafe { invoke::<()>(0x7DB69A82C6DC136A, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES(p0: i32, p1: i32) { unsafe { invoke::<()>(0x48E9D1E42AFFD287, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CAN_START_ITEM_INTERACTION(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x09D93418D2E643B2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_SECONDARY_TASK(p0: Entity) { unsafe { invoke::<()>(0x06DF28F8E8931309, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_TASKS(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xE9500D321E10C3ED, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_TASKS_IMMEDIATELY(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x834CDF67555CB075, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_SEQUENCE_TASK(p0: u64) { unsafe { invoke::<()>(0x63B77273C7BEBDD1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLOSE_SEQUENCE_TASK(p0: i32) { unsafe { invoke::<()>(0x619C9F34C618D436, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_SCENARIO_POINT_HASH(p0: Entity, p1: u32, p2: Vector3, p3: f32, p4: u64, p5: f32, p6: bool) -> Entity { unsafe { invoke::<Entity>(0xBE24A75E6B48BA31, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY(p0: Entity, p1: Entity, p2: u32, p3: Vector3, p4: f32, p5: u64, p6: f32, p7: bool) -> Entity { unsafe { invoke::<Entity>(0x658BF9B286B54EC8, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CUFF_PED(p0: Entity) { unsafe { invoke::<()>(0x69182E8B867EFC85, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn DOES_SCENARIO_POINT_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x69186B2E7BEB8A53, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS(p0: Entity, p1: Entity, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0xAAE34B2F8AF34C8E, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ENABLE_SWITCH_PAUSE_BEFORE_DESCENT() { unsafe { invoke::<()>(0x634900612E798E5C, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn FIND_SCENARIO_OF_TYPE_HASH(p0: Vector3, p1: u32, p2: f32, p3: bool, p4: bool) -> Entity { unsafe { invoke::<Entity>(0x068F2E6F0ACC2970, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ACTIVE_VEHICLE_MISSION_TYPE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x1A12B354ACB51459, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_IS_CARRIABLE_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBC363069F33018D4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_IS_TASK_ACTIVE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x3855BEAA4F89FCCE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_IS_WAYPOINT_RECORDING_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x5FF9C3A234B17417, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ITEM_INTERACTION_ITEM_ID(p0: Entity, p1: bool) -> u32 { unsafe { invoke::<u32>(0x442FF77C7FBBDA3B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_ITEM_INTERACTION_STATE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x390A1492955C235D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NAVMESH_ROUTE_DISTANCE_REMAINING(p0: Entity, p1: u64, p2: u64) -> u32 { unsafe { invoke::<u32>(0x238B29D2390A3F43, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_NAVMESH_ROUTE_RESULT(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xC7D5F0579CD17CE0, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_DESIRED_MOVE_BLEND_RATIO(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x357AEC127AE82B59, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_WAYPOINT_PROGRESS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xAFFE1F6BD8DF5558, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SCENARIO_POINTS_IN_AREA(p0: Vector3, p1: f32, p2: u64) -> i32 { unsafe { invoke::<i32>(0x1421E34ACBA13C48, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SCRIPTED_COVER_POINT_COORDS(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x03D5C17AA6B5EFD7, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SCRIPT_TASK_STATUS(p0: Entity, p1: u32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x79CD772A880E4147, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_SEQUENCE_PROGRESS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x01E1CACCFF56FEF3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_WAYPOINT_PROGRESS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x03991EA667DB3007, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_WAYPOINT_TARGET_POINT(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x7461A442BE949D53, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WAYPOINT_DISTANCE_ALONG_ROUTE(p0: i32, p1: i32) -> f32 { unsafe { invoke::<f32>(0x789C1B685A4896FA, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MOVE_BLEND_RATIO_RUNNING(p0: f32) -> bool { unsafe { invoke::<bool>(0xFE6656C62B279C93, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_MOVE_BLEND_RATIO_SPRINTING(p0: f32) -> bool { unsafe { invoke::<bool>(0x0567EB1DDB5D528B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_ACTIVE_IN_SCENARIO(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x7D37D33C55ECA06B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_BEING_ARRESTED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xBA0129776F5F60C5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_CUFFED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x436EF97A8B1AA64C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_EXITING_SCENARIO(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xFF376882F3C34D19, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_GETTING_UP(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0D0FF113D58B1E2A, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_IN_WRITHE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD91829BF21492ADE, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RUNNING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE890D75D3AD79003, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_RUNNING_TASK_ITEM_INTERACTION(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x0742F4121381B7F0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_SPRINTING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD3F03E97A81BA832, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_STILL(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1070FE7F53D6DAC1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_STRAFING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD21B81F61BA480DD, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_WALKING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD464F8E521B3E7B4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xC23A649B1FC4C0D2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_VEHICLE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x15D679730AECB6BC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn MAKE_OBJECT_NOT_CARRIABLE(p0: Entity) { unsafe { invoke::<()>(0xD6F67CB29840312D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn OPEN_SEQUENCE_TASK(p0: u64) { unsafe { invoke::<()>(0xD9461ED4177AB5BC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PED_HAS_USE_SCENARIO_TASK(p0: Entity) -> bool { unsafe { invoke::<bool>(0x37863328D6A1C331, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn PLAY_ENTITY_SCRIPTED_ANIM(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xB818030E885E113A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_COVER_POINT(p0: i32) { unsafe { invoke::<()>(0xC276E8EA51D7836D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_WAYPOINT_RECORDING(p0: i32) { unsafe { invoke::<()>(0x5E3DA23700E474B5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_WAYPOINT_RECORDING(p0: i32) { unsafe { invoke::<()>(0x4D84A86D611049D1, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DRIVE_TASK_CRUISE_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x82CE26F7A3647B42, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DRIVE_TASK_DRIVING_STYLE(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x827750982531E41C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DRIVE_TASK_MAX_CRUISE_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x460F48B9BFB5A556, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_MOUNTED_WEAPON_TARGET(p0: Entity, p1: Entity, p2: Entity, p3: Vector3) { unsafe { invoke::<()>(0xD392D44633276DE6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_NEW_WAYPOINT(p0: f32, p1: f32, p2: f32, p3: i32) { unsafe { invoke::<()>(0x43D5F41AED047FF0, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_NEXT_DESIRED_MOVE_STATE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xF8608BD96BB7A1E7, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_DESIRED_MOVE_BLEND_RATIO(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x8E96ED3AE167D537, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_SEQUENCE_TO_REPEAT(p0: i32, p1: i32) { unsafe { invoke::<()>(0x5BE1B518A738F30C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xC9F2CE183399A553, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x5341B1229C649BD0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_ANIM_PLAYBACK(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x2DC73A2E11F7366D, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_ANIM_TASK(p0: Entity, p1: i32, p2: i32, p3: f32) { unsafe { invoke::<()>(0x2BF15FF56800C95E, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ACHIEVE_HEADING(p0: Entity, p1: f32, p2: i32) { unsafe { invoke::<()>(0x6780E0C26C46C5C8, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ANIMAL_ALERTED(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xD0373A9A68626CC8, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn TASK_ANIMAL_UNALERTED(p0: Entity, p1: i32, p2: i32, p3: bool, p4: bool) { unsafe { invoke::<()>(0xA301E31ADE02065D, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ARREST_PED(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xE87A8D4E0C465875, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_BARK(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0xC94D0C0D7C403E07, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_BOAT_MISSION(p0: Entity, p1: Entity, p2: Entity, p3: Entity, p4: Vector3, p5: i32, p6: f32, p7: u32, p8: f32, p9: i32) { unsafe { invoke::<()>(0xED8319C0EA379FEC, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_CARRIABLE(p0: Entity, p1: u32, p2: Entity, p3: u32, p4: i32) { unsafe { invoke::<()>(0x0CA3380A0F4B08A6, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_CLEAR_DEFENSIVE_AREA(p0: Entity) { unsafe { invoke::<()>(0xCE2E6E826A593B95, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_CLEAR_LOOK_AT(p0: Entity) { unsafe { invoke::<()>(0x4E646976F07FB0E2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_CLIMB(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xBCAEED0E7626033D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_CLIMB_LADDER(p0: Entity, p1: f32, p2: bool, p3: bool, p4: f32, p5: bool, p6: Vector3) { unsafe { invoke::<()>(0xD7A5C7EB49367806, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_COMBAT_ANIMAL_CHARGE_PED(p0: Entity, p1: Entity, p2: u64, p3: bool) { unsafe { invoke::<()>(0x30660C9711C55BEB, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_COMBAT_ANIMAL_WARN(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0x8499F169069F0C2A, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_COMBAT_HATED_TARGETS(p0: Entity, p1: Vector3, p2: f32, p3: i32, p4: i32, p5: i32, p6: i32, p7: f32) { unsafe { invoke::<()>(0x5D642A687E7D4A9E, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_COMBAT_HATED_TARGETS_AROUND_PED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA7C52ECA04D493C8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_COMBAT_PED(p0: Entity, p1: Entity, p2: u32, p3: i32, p4: i32, p5: i32) { unsafe { invoke::<()>(0xF8453B7B0E991B7B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_CONFRONT(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x20A33A96C5D5DF8E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_COWER(p0: Entity, p1: i32, p2: Entity, p3: i32) { unsafe { invoke::<()>(0x716F71EAC14E0161, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_DRIVE_BY(p0: Entity, p1: Entity, p2: Entity, p3: Vector3, p4: f32, p5: i32, p6: bool, p7: u32) { unsafe { invoke::<()>(0xD88C5E8ED0750F17, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_DUCK(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x679453DC5EB4A040, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ENTER_ANIM_SCENE(p0: Entity, p1: u64) -> u64 { unsafe { invoke::<u64>(0xF9BD99BB3DCD64FD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_ENTER_VEHICLE(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: f32, p5: i32) { unsafe { invoke::<()>(0xB92F63573DF1AF55, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn TASK_EVASIVE_ANIM(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xE43164F7A0DD6D91, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_EVERYONE_LEAVE_VEHICLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4B46DD8D806C96E5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLEE_COORD(p0: Entity, p1: Vector3, p2: i32, p3: u64) { unsafe { invoke::<()>(0x40B49B1BA7BD7DB7, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLEE_COORD_VIA(p0: Entity, p1: Vector3, p2: Vector3, p3: i32, p4: u64) { unsafe { invoke::<()>(0x82DA150AC6F1F496, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLEE_PED(p0: Entity, p1: Entity, p2: i32, p3: u64) { unsafe { invoke::<()>(0x9202831602BAE8A5, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLEE_PED_VIA(p0: Entity, p1: Entity, p2: Vector3, p3: i32, p4: u64) { unsafe { invoke::<()>(0xEF1B30E2A7FD1F06, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLYING_CIRCLE(p0: Entity, p1: f32, p2: Vector3, p3: f32, p4: f32) { unsafe { invoke::<()>(0x404713338D66876C, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLY_AWAY(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xA5C3D6831795AC84, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FLY_TO_COORD(p0: Entity, p1: f32, p2: Vector3, p3: bool, p4: bool) { unsafe { invoke::<()>(0x6258DFBD29303D2A, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FOLLOW_NAV_MESH_TO_COORD(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xB1BB46ECEA2C5862, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FOLLOW_PAVEMENT_TO_COORD(p0: Entity, p1: u64, p2: u64, p3: u64, p4: u64) { unsafe { invoke::<()>(0xB18F2271E4EB8ABE, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_FOLLOW_POINT_ROUTE(p0: Entity, p1: Entity, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64) { unsafe { invoke::<()>(0x11DECFABEA00D8D0, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FOLLOW_TO_OFFSET_OF_ENTITY(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: i32, p5: f32, p6: bool, p7: bool, p8: bool, p9: bool, p10: bool) { unsafe { invoke::<()>(0xCA847381CFB51BD1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED(p0: Entity, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64) { unsafe { invoke::<()>(0x3E6435ADF303EC14, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_FORCE_MOTION_STATE(p0: Entity, p1: u32, p2: bool) { unsafe { invoke::<()>(0x0010E854B0FA91E5, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_GOTO_ENTITY_OFFSET(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32, p5: f32, p6: i32) { unsafe { invoke::<()>(0x021421D81C64B00B, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_GOTO_ENTITY_OFFSET_XY(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32, p5: f32, p6: f32, p7: i32) { unsafe { invoke::<()>(0xD49F6A56CC71810A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_STRAIGHT_TO_COORD(p0: Entity, p1: f32, p2: f32, p3: f32, p4: f32, p5: u64, p6: i32, p7: u64, p8: f32, p9: f32, p10: i32) { unsafe { invoke::<()>(0xB0E190742894A84B, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_STRAIGHT_TO_COORD_RELATIVE_TO_ENTITY(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: i32, p5: i32) { unsafe { invoke::<()>(0x1FBF2ED19E1C9F48, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD(p0: Entity, p1: Vector3, p2: Vector3, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32) { unsafe { invoke::<()>(0xE14CCE035AAAB87F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_ANY_MEANS(p0: Entity, p1: Vector3, p2: f32, p3: Entity, p4: bool, p5: u32, p6: f32) { unsafe { invoke::<()>(0x8705C177A43BB734, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS(p0: Entity, p1: Vector3, p2: f32, p3: Entity, p4: bool, p5: u32, p6: f32, p7: f32, p8: f32, p9: i32, p10: f32) { unsafe { invoke::<()>(0x3024E436E22BA061, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED(p0: Entity, p1: Vector3, p2: f32, p3: Entity, p4: bool, p5: u32, p6: f32, p7: f32, p8: f32, p9: i32, p10: f32, p11: f32, p12: u64) { unsafe { invoke::<()>(0xACE584FD471329E0, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD(p0: Entity, p1: Vector3, p2: Vector3, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32, p8: Entity) { unsafe { invoke::<()>(0xC7A4753FEECEA54C, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_WHILE_AIMING_AT_ENTITY(p0: Entity, p1: Vector3, p2: Entity, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32, p8: Entity) { unsafe { invoke::<()>(0x152651B84D5E9BBB, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_ENTITY(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32) { unsafe { invoke::<()>(0x14F2E77D95F8EDBA, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32) { unsafe { invoke::<()>(0x48C6231AFB8FE7CD, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY(p0: Entity, p1: Entity, p2: Entity, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32) { unsafe { invoke::<()>(0x2CADEF1668B9A779, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GRAPPLE(p0: u64) -> i32 { unsafe { invoke::<i32>(0x310515848865D005, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GUARD_ASSIGNED_DEFENSIVE_AREA(p0: Entity, p1: Vector3, p2: f32, p3: f32, p4: i32) { unsafe { invoke::<()>(0x420677642D5DF811, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_GUARD_CURRENT_POSITION(p0: Entity, p1: f32, p2: f32, p3: bool) { unsafe { invoke::<()>(0x8D1C034BB5A75B85, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_HANDS_UP(p0: Entity, p1: i32, p2: Entity, p3: i32, p4: i32) { unsafe { invoke::<()>(0x865806EF0D154CE6, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_HELI_CHASE(p0: Entity, p1: Entity, p2: Vector3) { unsafe { invoke::<()>(0xC72F525F537C4E24, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_HELI_MISSION(p0: Entity, p1: Entity, p2: Entity, p3: Entity, p4: Vector3, p5: i32, p6: f32, p7: f32, p8: f32, p9: i32, p10: f32, p11: i32, p12: Vector3, p13: Vector3) { unsafe { invoke::<()>(0x785D414B252FD61E, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_INVESTIGATE(p0: Entity, p1: Vector3, p2: u64, p3: i32) { unsafe { invoke::<()>(0xF2D80404A37AEBAB, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_JUMP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFB1F984EF51BF79E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_KNOCKED_OUT(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xF5B6A5D706FBD80F, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_LEAVE_ANY_VEHICLE(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xC090DDB8AFB2AB20, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_LEAVE_VEHICLE(p0: Entity, p1: Entity, p2: i32, p3: Entity, p4: u64, p5: i32) { unsafe { invoke::<()>(0x5B6F41FD2C24319E, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_MELEE(p0: u64) -> i32 { unsafe { invoke::<i32>(0x4C72E4F5B7D3662F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_OPEN_VEHICLE_DOOR(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: f32) { unsafe { invoke::<()>(0x5B775F9D69A86E56, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PARACHUTE(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x68117E542D0E3AC3, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PAUSE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x4F356FBD18C5D992, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PERFORM_SEQUENCE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x26F275C4A545C679, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PERFORM_SEQUENCE_FROM_PROGRESS(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x8CFDCB0F76DDE4E9, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PERSISTENT_CHARACTER(p0: Entity) { unsafe { invoke::<()>(0x42763C27BC6E8FF3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PLANE_MISSION(p0: Entity, p1: Entity, p2: Entity, p3: Entity, p4: Vector3, p5: i32, p6: f32, p7: f32, p8: f32, p9: i32, p10: Vector3, p11: Vector3) { unsafe { invoke::<()>(0xAB17C477DC8FC32E, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_PLANE_TAXI(p0: Entity, p1: Entity, p2: Vector3, p3: Vector3, p4: f32) { unsafe { invoke::<()>(0xBF6EE7295731A94A, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_PLANT_BOMB(p0: Entity, p1: Vector3, p2: i32) { unsafe { invoke::<()>(0x77F8B2C300962D33, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_POLICE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xA3F46D34A1C2DB17, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_COVER(p0: Entity, p1: Vector3, p2: i32, p3: bool, p4: f32, p5: bool, p6: bool, p7: i32, p8: bool, p9: bool, p10: bool) { unsafe { invoke::<()>(0x941E0131BE8DC6C1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(p0: u64) { unsafe { invoke::<()>(0x776285A45FA0C0DF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_MELEE(p0: u64) { unsafe { invoke::<()>(0x789001C6E3932EB5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_RAPPEL_FROM_HELI(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xED06E9B6F696C4FC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_REACT(p0: Entity, p1: Entity, p2: Vector3, p3: u32, p4: f32, p5: f32, p6: i32) { unsafe { invoke::<()>(0x6DF1E48F3B3CD3CE, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_RELOAD_WEAPON(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA94632D29D2D6E90, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SEEK_CLEAR_LOS_TO_ENTITY(p0: Entity, p1: Entity, p2: f32, p3: f32, p4: f32) { unsafe { invoke::<()>(0x9773DF5B7280D59C, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x677CE2966F2DEA9E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SET_SPHERE_DEFENSIVE_AREA(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0x74AD565B6CC3F9AE, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SHOCKING_EVENT_REACT(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x27C7F9A4BADBE634, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn TASK_SHOOT_WITH_WEAPON(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xD675188DF7556A17, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0x4259BC148557FDF6, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SKY_DIVE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x1AC94F5F9FE8C930, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_STAND_STILL(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x126CE6A66E641EC1, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_START_SCENARIO_AT_POSITION(p0: Entity, p1: u32, p2: Vector3, p3: f32, p4: i32, p5: bool, p6: bool, p7: i32, p8: f32, p9: bool) { unsafe { invoke::<()>(0xCB50C32EB2E09E03, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_START_SCENARIO_IN_PLACE_HASH(p0: Entity, p1: u32, p2: i32, p3: bool, p4: u32, p5: f32, p6: bool) { unsafe { invoke::<()>(0xEDD6EAB0ADB4ABC9, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_SWAP_FISHING_BAIT(p0: Entity, p1: i32, p2: u64) { unsafe { invoke::<()>(0x58D8DD25D3D753CF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_TURN_PED_TO_FACE_COORD(p0: Entity, p1: Vector3, p2: i32) { unsafe { invoke::<()>(0xF53C7A8EE2256CF5, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_TURN_PED_TO_FACE_ENTITY(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32, p5: f32) { unsafe { invoke::<()>(0xEEACAC53A52DC2BF, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_TURN_TO_FACE_CLOSEST_PED(p0: Entity, p1: f32, p2: f32, p3: i32) { unsafe { invoke::<()>(0x2422C90D7BE86BE6, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_USE_NEAREST_SCENARIO_CHAIN_TO_COORD(p0: Entity, p1: Entity, p2: f32, p3: i32, p4: bool, p5: bool, p6: bool) { unsafe { invoke::<()>(0x818FD74C6025E4C2, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_USE_NEAREST_SCENARIO_TO_COORD(p0: Entity, p1: Vector3, p2: f32, p3: i32, p4: bool, p5: bool, p6: bool, p7: bool) { unsafe { invoke::<()>(0x9991D4F1CDD40215, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_USE_NEAREST_SCENARIO_TO_COORD_WARP(p0: Entity, p1: Vector3, p2: f32, p3: i32, p4: bool, p5: bool, p6: bool, p7: bool) { unsafe { invoke::<()>(0xC094893CA71D1F0D, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_USE_SCENARIO_POINT(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: bool, p5: bool, p6: u32, p7: bool, p8: f32, p9: bool, p10: bool) { unsafe { invoke::<()>(0xB4957DE3332519CD, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_AIM_AT_COORD(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x07BB43F0BB83E161, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_AIM_AT_PED(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xD4F74F681BE77AA6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_CHASE(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xFC9C4CACC3F7571C, &[&p0, &p1, &p2]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: f32, p5: u32, p6: bool) { unsafe { invoke::<()>(0x69A0F5D6F7600D04, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_DRIVE_TO_COORD(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: i32, p5: u32, p6: i32, p7: f32, p8: f32) { unsafe { invoke::<()>(0x9A6288581D5D55D0, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_DRIVE_TO_DESTINATION(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: u32, p5: i32, p6: f32, p7: f32, p8: bool, p9: bool) { unsafe { invoke::<()>(0xEBCABA7C80DBE5F2, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_DRIVE_WANDER(p0: Entity, p1: Entity, p2: f32, p3: u32, p4: bool) { unsafe { invoke::<()>(0x62CC82FFB7FEBD6A, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_ESCORT(p0: Entity, p1: Entity, p2: Entity, p3: i32, p4: f32, p5: u32, p6: f32) { unsafe { invoke::<()>(0xA0CFDBFFF0591B48, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_FOLLOW(p0: Entity, p1: Entity, p2: Entity, p3: f32, p4: u32, p5: i32, p6: bool) { unsafe { invoke::<()>(0xF9D91C4903ABA560, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_GOTO_NAVMESH(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: u32, p5: f32) { unsafe { invoke::<()>(0xC3101D11E6A5114E, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_MISSION(p0: Entity, p1: Entity, p2: Entity, p3: i32, p4: f32, p5: u32, p6: f32, p7: f32, p8: bool) { unsafe { invoke::<()>(0x10C943219A6BD81F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_MISSION_COORS_TARGET(p0: Entity, p1: Entity, p2: Vector3, p3: i32, p4: f32, p5: u32, p6: f32, p7: f32, p8: bool) { unsafe { invoke::<()>(0x88CE073C0F50DF55, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_MISSION_PED_TARGET(p0: Entity, p1: Entity, p2: Entity, p3: i32, p4: f32, p5: u32, p6: f32, p7: f32, p8: bool) { unsafe { invoke::<()>(0x0EA29A856BABAD72, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_PARK(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: i32, p5: f32, p6: bool) { unsafe { invoke::<()>(0x9715C8B1F0C1CB16, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_SHOOT_AT_COORD(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0x2C636492AE6F8691, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_SHOOT_AT_PED(p0: Entity, p1: Entity, p2: f32) { unsafe { invoke::<()>(0x778DEB27EF54EF84, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_VEHICLE_TEMP_ACTION(p0: Entity, p1: Entity, p2: i32, p3: i32) { unsafe { invoke::<()>(0x4CC61ED63BD62311, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WALK_AWAY(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xE197A706FB530538, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WANDER_AND_CONVERSE_WITH_PED(p0: Entity, p1: Entity, p2: bool, p3: bool) { unsafe { invoke::<()>(0xF78CE8CD753892EB, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WANDER_IN_AREA(p0: Entity, p1: Vector3, p2: f32, p3: f32, p4: f32, p5: bool) { unsafe { invoke::<()>(0x5C5F0CEA1FABCB93, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WANDER_IN_VOLUME(p0: Entity, p1: i32, p2: f32, p3: f32, p4: bool) { unsafe { invoke::<()>(0x884D7BDB6025E978, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WANDER_STANDARD(p0: Entity, p1: f32, p2: i32) { unsafe { invoke::<()>(0xD8B095E444631F88, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WANDER_SWIM(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x74380FC4AD815C24, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TASK_WARP_PED_INTO_VEHICLE(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xEE3A097B6582F6EB, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UNCUFF_PED(p0: Entity) { unsafe { invoke::<()>(0x707803B098BF90D3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UPDATE_TASK_HANDS_UP_DURATION(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x876C37CB56703502, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn UPDATE_TASK_SWEEP_AIM_POSITION(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x2018D503E01EC7B9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn USE_WAYPOINT_RECORDING_AS_ASSISTED_MOVEMENT_ROUTE(p0: i32, p1: bool, p2: f32, p3: f32, p4: bool, p5: bool, p6: bool) { unsafe { invoke::<()>(0x94EF6A4AA5CAC471, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE74F4F76B292CF54, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x1F5BCE28EDE0FA6C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn VEHICLE_WAYPOINT_PLAYBACK_PAUSE(p0: Entity) { unsafe { invoke::<()>(0x8C99943A75B1953C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn VEHICLE_WAYPOINT_PLAYBACK_RESUME(p0: Entity) { unsafe { invoke::<()>(0x87C62B6D23FB0355, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(p0: Entity) { unsafe { invoke::<()>(0x2D7B769CA314DA58, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_CLEAR_HUD_MESSAGE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x028F05B3DB4CB0FA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_DESIRED_MOVE_BLEND_RATIO(p0: Entity) { unsafe { invoke::<()>(0xE0B32438927A18FF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_TASKS_WITH_OPTIONS(p0: Entity, p1: bool, p2: bool, p3: bool, p4: bool, p5: bool) { unsafe { invoke::<()>(0x73B08EDD443F0130, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_SCRIPT_TASK(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xA270090D76B26A72, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_VEHICLE_TASKS_TERTIARY(p0: Entity) { unsafe { invoke::<()>(0x6C140CF048131153, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLOSE_FLOATING_MENU() { unsafe { invoke::<()>(0x147BAA06E0592E15, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FIND_VEHICLE_NODE(p0: u64) -> i32 { unsafe { invoke::<i32>(0x079672557DDCDDD8, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_HUD_MESSAGE_STATUS(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0x333B03B7D4BE2E66, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ITEM_INTERACTION_ITEM_AMOUNT(p0: Entity, p1: bool) -> i32 { unsafe { invoke::<i32>(0x8E62ADF720093A6E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ITEM_INTERACTION_ITEM_MAX_AMOUNT(p0: Entity, p1: bool) -> i32 { unsafe { invoke::<i32>(0x31226DE2E6DC2476, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LOOK_AT_STATUS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x7B1CA18912F391E0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OBJECT_ITEM_ID(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5EBD4F93250CD485, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_ITEM_INTERACTION_OBJECT(p0: Entity, p1: bool) -> Entity { unsafe { invoke::<Entity>(0xF7643302E64BE4F1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_PUSHED_ENTITY(p0: Entity, p1: bool) -> Entity { unsafe { invoke::<Entity>(0xBE6D5ABED21E81D5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_SEQUENCE_LENGTH(p0: i32) -> i32 { unsafe { invoke::<i32>(0xC76D69C0D24A8814, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_PUSHING_ENTITY(p0: Entity) -> bool { unsafe { invoke::<bool>(0x715BFA1C508041A0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_BUDDY_DRIVING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBCC93DCE29E0A883, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_DRIVING_TO_DESTINATION(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB3BF6B4F52778969, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_OPEN_FLOATING_MENU(p0: Vector3, p1: f32, p2: i32) { unsafe { invoke::<()>(0x99E3B31A96BBCDB7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FLOATING_MENU_SELECTED_ENTRY(p0: i32) { unsafe { invoke::<()>(0x2C6E0E183E98C78F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HELI_FACE_TARGET(p0: Entity, p1: bool, p2: f32, p3: Vector3, p4: Entity, p5: f32, p6: f32) { unsafe { invoke::<()>(0x54D905CE96338FCF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HELI_FACE_TARGET_OFFSET(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xE94D8ED728CDA515, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_JUNCTION_OVERRIDE_BLOCKED_ENTRANCE(p0: i32, p1: Vector3, p2: i32) -> bool { unsafe { invoke::<bool>(0x257073C642C90323, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_JUNCTION_OVERRIDE_FOR_ENTRANCE(p0: i32, p1: Vector3, p2: i32) -> bool { unsafe { invoke::<bool>(0xC8F712EF944356CC, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_TEMP_ACTION(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x54FFAD20089058F9, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_PUSHING_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0xC5915E096167EC72, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_DOG_CONFRONT(p0: Entity, p1: Entity, p2: bool, p3: f32, p4: f32, p5: f32) { unsafe { invoke::<()>(0x204C99396C7344D9, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_FLEE_COORD_VIA_WITH_OPTIONS(p0: Entity, p1: Vector3, p2: i32, p3: Vector3, p4: u64, p5: f32, p6: i32, p7: Entity) { unsafe { invoke::<()>(0x1DA56D83E2C2BCFF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_FLEE_COORD_WITH_OPTIONS(p0: Entity, p1: Vector3, p2: i32, p3: u64, p4: f32, p5: i32, p6: Entity) { unsafe { invoke::<()>(0xE66892DEEDA3D25F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_FLEE_PED_ADVANCED(p0: Entity, p1: Entity, p2: i32, p3: u64, p4: f32, p5: i32, p6: Entity) { unsafe { invoke::<()>(0xEEA36FAE7FABEB0A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_FLEE_PED_VIA_WITH_OPTIONS(p0: Entity, p1: Entity, p2: i32, p3: Vector3, p4: u64, p5: f32, p6: i32, p7: Entity) { unsafe { invoke::<()>(0x6387B378476E7A0A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_FOLLOW_AND_CONVERSE_WITH_PED(p0: Entity, p1: Entity, p2: bool, p3: bool, p4: f32, p5: f32, p6: u64, p7: f32, p8: f32, p9: f32, p10: f32, p11: i32, p12: Entity) { unsafe { invoke::<()>(0x18C6D4AAB7600333, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_FOLLOW_ENTITY_WHILE_AIMING_AT_ENTITY(p0: Entity, p1: Entity, p2: Entity, p3: bool, p4: i32, p5: f32, p6: f32, p7: i32) { unsafe { invoke::<()>(0xEBD307C0D2ACD155, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_GO_TO_ENTITY_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32) { unsafe { invoke::<()>(0x2532048ECA2A8720, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_HELI_GO_TO_COORD(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0x7A6DF518FE8F00DA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_INVESTIGATE_WITH_SETTINGS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x1787362C8E3DD9D5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_LOOK_AT(p0: Entity, p1: u64, p2: u64, p3: i32, p4: bool, p5: i32, p6: u64) { unsafe { invoke::<()>(0x794E332BFAC1C285, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_PICK_UP_ENTITY(p0: Entity, p1: Entity, p2: i32, p3: f32) { unsafe { invoke::<()>(0x1379A0B8ED06694C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_RAPPEL_DOWN_ROPE(p0: Entity, p1: Entity, p2: Vector3, p3: u64, p4: Entity) { unsafe { invoke::<()>(0x8F32D78F7BC2CA1D, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_SET_PED_MOVEMENT_MODE(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x19790927DA74AB5D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_SHARK_ATTACK(p0: Entity, p1: Entity, p2: bool, p3: f32) { unsafe { invoke::<()>(0x590A808DDABEEE4A, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_APPROACH_COORD(p0: Entity, p1: Vector3, p2: f32, p3: i32, p4: i32, p5: f32) { unsafe { invoke::<()>(0x49303FCBD8C84B2C, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_APPROACH_ENTITY(p0: Entity, p1: Entity, p2: f32, p3: i32, p4: i32, p5: f32) { unsafe { invoke::<()>(0xA295A3E7493C5D63, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_BUDDY_DRIVE(p0: Entity, p1: i32, p2: Vector3, p3: f32, p4: u32) { unsafe { invoke::<()>(0xB79C24D385DE0363, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_GOTO_COORD(p0: Entity, p1: Entity, p2: Vector3, p3: u32) { unsafe { invoke::<()>(0xA6DB2A5168DC59AD, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_GOTO_COORD_AT_SPEED(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: i32) { unsafe { invoke::<()>(0xFC3DA909062674AE, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_GOTO_ENTITY(p0: Entity, p1: Entity, p2: Entity, p3: i32) { unsafe { invoke::<()>(0xD580563EA0D2737B, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_GOTO_TARGET(p0: Entity, p1: Entity, p2: Entity, p3: f32, p4: u32, p5: f32) { unsafe { invoke::<()>(0x6031E80E0CB40FCC, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_MISSION_ENTITY(p0: Entity, p1: Entity, p2: Entity, p3: i32, p4: u32, p5: i32, p6: f32, p7: f32) { unsafe { invoke::<()>(0x8D23E81F25D0258C, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_PUSH(p0: Entity, p1: Entity, p2: bool, p3: f32) { unsafe { invoke::<()>(0x5BECFEAEC355D2C9, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_TEMP_ACTION_WITH_FLAGS(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: bool, p5: bool) { unsafe { invoke::<()>(0x393BD1B3CEC6C703, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_WANDER_IN_SCRIPT_AREA(p0: Entity, p1: i32, p2: f32, p3: f32, p4: bool) { unsafe { invoke::<()>(0xDC0D9CA87A56EFA0, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_TASK_LEAD_PED(p0: Entity, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: u64, p14: u64, p15: u64, p16: u64, p17: bool) { unsafe { invoke::<()>(0xC554E190C71CC675, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15, &p16, &p17]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_GET_IS_AIMING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF2C2773992B8F9D5, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_GET_IS_PAUSED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2BC0FE348FEC8A58, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_OVERRIDE_SPEED(p0: Entity, p1: f32, p2: bool, p3: f32, p4: bool) { unsafe { invoke::<()>(0x0587717A8282D4B8, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_PAUSE(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x55F9012AF0CBDAB9, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_RESUME(p0: Entity, p1: bool, p2: i32, p3: i32) { unsafe { invoke::<()>(0xB3AB82D2DBB08F37, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_START_AIMING_AT_PED(p0: Entity, p1: Entity, p2: bool, p3: f32) { unsafe { invoke::<()>(0x83C662D6DF1CCF6C, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_START_SHOOTING_AT_COORD(p0: Entity, p1: Vector3, p2: bool, p3: u32, p4: f32) { unsafe { invoke::<()>(0x3362498EFA85DA30, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_START_SHOOTING_AT_ENTITY(p0: Entity, p1: Entity, p2: bool, p3: u32, p4: f32) { unsafe { invoke::<()>(0xE3EE692DB50BA708, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_START_SHOOTING_AT_PED(p0: Entity, p1: Entity, p2: bool, p3: u32, p4: f32) { unsafe { invoke::<()>(0xF07C6F2318F45846, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING(p0: Entity) { unsafe { invoke::<()>(0x14471D15B8105FBF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(p0: Entity) { unsafe { invoke::<()>(0x4ED2F7FF9A6627CB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_RECORDING_GET_CLOSEST_WAYPOINT(p0: i32, p1: Vector3, p2: u64, p3: i32, p4: i32) -> bool { unsafe { invoke::<bool>(0xF7E0789049D65D67, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_RECORDING_GET_COORD(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xA36F4C9ED04768BF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_RECORDING_GET_NUM_POINTS(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xFE5F8DCBACBCACD3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn WAYPOINT_RECORDING_GET_SPEED_AT_POINT(p0: i32, p1: i32) -> f32 { unsafe { invoke::<f32>(0x43CC5356FFA9DD51, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x004EEA922F2370BD(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x004EEA922F2370BD, &[&p0, &p1]) } }
@@ -8363,743 +8365,745 @@ pub mod TASK {
     #[inline] pub fn _0xF7643302E64BE4F1(p0: Entity, p1: bool) -> Entity { unsafe { invoke::<Entity>(0xF7643302E64BE4F1, &[&p0, &p1]) } }
     /// old name, now TASK::VI_TASK_VEHICLE_GOTO_COORD_AT_SPEED
     #[inline] pub fn _0xFC3DA909062674AE(p0: Entity, p1: Entity, p2: Vector3, p3: f32, p4: i32) { unsafe { invoke::<()>(0xFC3DA909062674AE, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_FLEE_TARGET_COORDS(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0x312C8DA5170E5A4B, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_VEHICLE_TASKS(p0: Entity) { unsafe { invoke::<()>(0x7283AAD6EBE439B3, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLEAR_VEHICLE_TASKS_SECONDARY(p0: Entity) { unsafe { invoke::<()>(0xF5A0B2E8145DF7E1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DELETE_SCENARIO_POINT(p0: u64) { unsafe { invoke::<()>(0xB0A5FD7C7E6B7201, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _DOES_SCENARIO_GROUP_EXIST_HASH(p0: u32) -> bool { unsafe { invoke::<bool>(0xC965D763891674AD, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_HOLD_TO_REEL_SETTING_ENABLED() -> i32 { unsafe { invoke::<i32>(0x705AD601A6AD205C, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_ITEM_INTERACTION_ENTITY_FROM_PED(p0: Entity, p1: u32) -> Entity { unsafe { invoke::<Entity>(0x58EB2497FA5FEFF1, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_USING_SCENARIO_POINT(p0: u64, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xAC964F1DA459A66A, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCENARIO_POINT_COORDS(p0: Entity, p1: bool) -> Vector3 { unsafe { invoke::<Vector3>(0xDE9F8FD657BAD22C, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCENARIO_POINT_ENTITY(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x1682C3978B98E9A1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCENARIO_POINT_HEADING(p0: Entity, p1: bool) -> f32 { unsafe { invoke::<f32>(0xB4557A3C46C158E7, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCENARIO_POINT_PED_IS_USING(p0: Entity, p1: bool) -> Entity { unsafe { invoke::<Entity>(0x90ADCA6520866CCA, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCENARIO_POINT_TYPE(p0: u64, p1: i32) -> u32 { unsafe { invoke::<u32>(0x5197855056DBAF4A, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCENARIO_POINT_TYPE_PED_IS_USING(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xAA78625DD2FA8E44, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_SCRIPT_TASK_ACTION_TIME(p0: Entity, p1: u32) -> f32 { unsafe { invoke::<f32>(0xDA0746BD58EF23A2, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_TASK_COMBAT_READY_TO_SHOOT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE26C9985A159AA0F, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_REQUESTED_CARRIABLE_CONFIG_LOADED(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x7B5833A6470AD5C0, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_ARRESTING_ANY_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2AD242DA563387A9, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_LOOKING_AT_COORD(p0: Entity, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x1C090F3BAF70AFAC, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_SCENARIO_POINT_ACTIVE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA9FF9AF6F33C92BE, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_SCENARIO_POINT_FLAG_SET(p0: u64, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xD047F9AF7A963C72, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _PED_IS_IN_SCENARIO_BASE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7648196AFD1444C6, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REQUEST_CARRIABLE_CONFIG(p0: u32, p1: Entity) { unsafe { invoke::<()>(0xB91E61D3008BA4FC, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_FISHING_BAIT(p0: Entity, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x9C1989D664F3805F, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ITEM_INTERACTION_STATE(p0: Entity, p1: u32, p2: f32) { unsafe { invoke::<()>(0xCAC66A344CAC8F2A, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_SCENARIO_GROUP_ENABLED_HASH(p0: u32, p1: bool) { unsafe { invoke::<()>(0x9154773266DA1224, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_SCENARIO_POINT_ACTIVE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFB06C111111B7D6C, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_SCENARIO_POINT_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x3DEEA2CBA50E6493, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_BOARD_VEHICLE(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: f32, p5: i32) { unsafe { invoke::<()>(0x7C8340831AC2E852, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_DISEMBARK_VEHICLE(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: f32, p5: i32) { unsafe { invoke::<()>(0x4A5BE6D558397AB4, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_FORCE_FIRE_AT_ENTITY_WHILE_AIMING(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: bool) { unsafe { invoke::<()>(0xCE08AD99DBE913D0, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_GUARD_DEFENSIVE_AREA(p0: Entity, p1: i32, p2: Entity, p3: f32, p4: f32, p5: i32) { unsafe { invoke::<()>(0x89453293E0364CC6, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_INTIMIDATED_2(p0: Entity, p1: Entity, p2: i32, p3: bool, p4: bool, p5: bool, p6: bool, p7: bool) -> bool { unsafe { invoke::<bool>(0xE88E5D776CC533E5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_JUMP_2(p0: Entity, p1: Vector3, p2: Entity) { unsafe { invoke::<()>(0xEC828DAB6EF7CEFC, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_KNOCKED_OUT_SET_DURATION(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x1E908484004ADF5C, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_KNOCKED_OUT_SET_TUNING(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x3CE6C12574E0209C, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_PERFORM_SEQUENCE_2(p0: Entity, p1: i32, p2: f32, p3: f32) { unsafe { invoke::<()>(0x6291CF62B03F5079, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_COORDS(p0: Entity, p1: Entity, p2: Entity, p3: Vector3, p4: Vector3, p5: i32, p6: bool, p7: u64, p8: bool, p9: bool, p10: i32, p11: bool, p12: bool, p13: bool) { unsafe { invoke::<()>(0x460656842075A7AA, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_START_SCENARIO_IN_PLACE_2(p0: Entity, p1: Entity, p2: u64, p3: i32, p4: bool, p5: f32, p6: bool) { unsafe { invoke::<()>(0xD3102DEA56E81C60, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_VEHICLE_ADD_NEXT_DESTINATION(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x143AE814E2EDA7EB, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_VEHICLE_DRIVE_TO_COORD_2(p0: Entity, p1: Vector3, p2: f32, p3: i32, p4: i32, p5: f32, p6: f32) { unsafe { invoke::<()>(0x04EFA25D0FEF70FE, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_VEHICLE_DRIVE_TO_DESTINATION_2(p0: Entity, p1: Vector3, p2: f32, p3: u32, p4: i32, p5: f32, p6: f32) { unsafe { invoke::<()>(0x2C331D45C6EF8C46, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TASK_VEHICLE_DRIVE_TO_POINT_2(p0: Entity, p1: Vector3, p2: f32, p3: f32, p4: u32) { unsafe { invoke::<()>(0xE17418369ADB5767, &[&p0, &p1, &p2, &p3, &p4]) } }
 }
 
 pub mod TXD {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_STREAMED_TXD_EXIST(p0: u32) -> bool { unsafe { invoke::<bool>(0x883D2D2F45FE9C4D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_STREAMED_TXD_LOADED(p0: u32) -> bool { unsafe { invoke::<bool>(0xEAF6001B418DA6E2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_STREAMED_TXD(p0: u32, p1: bool) { unsafe { invoke::<()>(0x4B9BA7B224E42F80, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_STREAMED_TXD_AS_NO_LONGER_NEEDED(p0: u32) { unsafe { invoke::<()>(0x089D534D7DCD0C82, &[&p0]) } }
 }
 
 pub mod UIAPPS {
     use super::*;
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CLOSE_ALL_UIAPPS() -> bool { unsafe { invoke::<bool>(0xDCF3A5ED52848F08, &[]) } }
 }
 
 pub mod UIEVENTS {
     use super::*;
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn EVENTS_UI_IS_PENDING(p0: u32) -> bool { unsafe { invoke::<bool>(0x9C0D08DD9812A586, &[&p0]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn EVENTS_UI_PEEK_MESSAGE(p0: u32, p1: u64) -> bool { unsafe { invoke::<bool>(0x0D8086C86FDC8EFC, &[&p0, &p1]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn EVENTS_UI_POP_MESSAGE(p0: u32) { unsafe { invoke::<()>(0x0B7137C67175DC96, &[&p0]) } }
 }
 
 pub mod UILOG {
     use super::*;
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UILOG_CLEAR_CACHED_OBJECTIVE() { unsafe { invoke::<()>(0xD884BE07200F2BE8, &[]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UILOG_PRINT_CACHED_OBJECTIVE(p0: i32) { unsafe { invoke::<()>(0x2138E9FF1666FAAD, &[&p0]) } }
 }
 
 pub mod UNLOCK {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UNLOCK_IS_UNLOCKED(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x49FBF18A3B499F38, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn UNLOCK_IS_VISIBLE(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x8A50F6947A775EB4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNLOCK_IS_VALID(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0xA690DB2A8556E584, &[&p0, &p1]) } }
     /// old name, now UNLOCK::VI_UNLOCK_IS_VALID
     #[inline] pub fn _0xA690DB2A8556E584(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0xA690DB2A8556E584, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UNLOCK_IS_LOOTABLE(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xF99FAF219940E681, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _UNLOCK_IS_NEW(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x855B62159BBE9945, &[&p0, &p1]) } }
 }
 
 pub mod VEHICLE {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn ARE_ANY_VEHICLE_SEATS_FREE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xA5E49BD65F5BDBAF, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ARE_PLANE_CONTROL_PANELS_INTACT(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x5D6E3ED8190FB1A0, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ARE_WINGS_OF_PLANE_INTACT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4563A26F481C4259, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn ATTACH_CONTAINER_TO_HANDLER_FRAME_WHEN_LINED_UP(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x3834F382E4AF4596, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn ATTACH_VEHICLE_TO_TRAILER(p0: Entity, p1: Entity, p2: f32) { unsafe { invoke::<()>(0x7423906E9A963923, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn BRING_VEHICLE_TO_HALT(p0: Entity, p1: f32, p2: i32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x61CD95DFD9F4170F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_ALL_TRAINS() { unsafe { invoke::<()>(0x7A0E80085CEDF5EC, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_MISSION_TRAIN(p0: u64) { unsafe { invoke::<()>(0xF8174A8FF2C9CF04, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_VEHICLE(p0: u64) { unsafe { invoke::<()>(0x73B58F071DF56F62, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn EXPLODE_VEHICLE(p0: Entity, p1: bool, p2: bool, p3: Entity) { unsafe { invoke::<()>(0x13A896288A231261, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_VEHICLE(p0: Vector3, p1: f32, p2: u32, p3: i32) -> Entity { unsafe { invoke::<Entity>(0xC9BAE7E4AD0BA2FC, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_DRIVER_OF_VEHICLE(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x9C8175D8D69C4A3E, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_ENTITY_ATTACHED_TO_CARGOBOB(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x6F01E9E1DD20E629, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_ENTITY_ATTACHED_TO_TOW_TRUCK(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xC0A55E5736330E13, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_LANDING_GEAR_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xE0A329F24C24000F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_LAST_PED_IN_VEHICLE_SEAT(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x011502588BA7C4E6, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_NUMBER_OF_VEHICLE_COLOURS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xED2A9000E44053EB, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_NUMBER_OF_VEHICLE_DOORS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x187C68171888220C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_IN_VEHICLE_SEAT(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x8F49AC9944BF22DD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_TRAIN_CARRIAGE(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xB3246CD32F04F6C5, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_ACCELERATION(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xD4D958DC886674C1, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn GET_VEHICLE_ATTACHED_TO_CARGOBOB(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xA6C187F86AE53D5F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_BODY_HEALTH(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x81CC3E91BDEEC47A, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_CAUSE_OF_DESTRUCTION(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x0B586D9EFBE0BE69, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_CLASS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xB9A1D69F41F0839E, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_CLASS_FROM_NAME(p0: u64) -> u32 { unsafe { invoke::<u32>(0x295D8BE7A3545C70, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_COLOURS(p0: Entity, p1: u64, p2: u64) { unsafe { invoke::<()>(0x9CD285459F2C40F9, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_DIRT_LEVEL(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x08DEC77710F86AAA, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_DOORS_LOCKED_FOR_PLAYER(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xBE533EC3A71E2B6E, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_DOOR_ANGLE_RATIO(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x098A5D55219FEBD4, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_DOOR_LOCK_STATUS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB0DB962C379802EB, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_ENGINE_HEALTH(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xBC4DDF7E6F240053, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn GET_VEHICLE_ENVEFF_SCALE(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xC69FD0AC27EBDCDC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_ESTIMATED_MAX_SPEED(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x6EAD60F401AD0CBB, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_INDIVIDUAL_DOOR_LOCK_STATUS(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0xE972168150B97EF6, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_IS_DUMMY(p0: u64) -> bool { unsafe { invoke::<bool>(0x34EC359184E16AE4, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_LAYOUT_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xB9DE77E58B70307F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xEA19D1F9563AA0E3, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_MODEL_NUMBER_OF_SEATS(p0: u32) -> i32 { unsafe { invoke::<i32>(0x00C5E83C65A878C9, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_NUMBER_OF_PASSENGERS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x8832864DA60C0E9A, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_NUM_OF_BROKEN_LOOSEN_PARTS(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x44D7211106D733B8, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_NUM_OF_BROKEN_OFF_PARTS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x0C94A506AA60A6C2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_PETROL_TANK_HEALTH(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x92AF6741E1A564CA, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_PLATE_TYPE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x326D86CE4371B078, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_TRAILER_VEHICLE(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x613CF8BE307985DC, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_TYRES_CAN_BURST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x04A118052839F2CC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED() -> bool { unsafe { invoke::<bool>(0xA1E703CED8FE2FE2, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_VEHICLE_ASSET_LOADED(p0: u64) -> bool { unsafe { invoke::<bool>(0xB436EC3746CA0CEA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn INSTANTLY_FILL_VEHICLE_POPULATION() { unsafe { invoke::<()>(0xCFD94ED0E00FF24B, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_BOAT_ANCHORED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9189233313C710AC, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_ENTITY_ATTACHED_TO_HANDLER_FRAME(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x1248DF544D54C642, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_ENTRY_POINT_FOR_SEAT_CLEAR(p0: Entity, p1: Entity, p2: i32, p3: bool, p4: bool) -> bool { unsafe { invoke::<bool>(0x0B5C14A87F22334D, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_HELI_PART_BROKEN(p0: Entity, p1: bool, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x573F05454566636A, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_BOAT(p0: u32) -> bool { unsafe { invoke::<bool>(0xA48BC4EA86630383, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_CAR(p0: u64) -> bool { unsafe { invoke::<bool>(0x53852E42645E00E9, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_HELI(p0: u64) -> bool { unsafe { invoke::<bool>(0x6241EB3F464A92E9, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_JETSKI(p0: u64) -> bool { unsafe { invoke::<bool>(0xB9874E62FB539C94, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_PLANE(p0: u64) -> bool { unsafe { invoke::<bool>(0x535078529427C5E3, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_QUADBIKE(p0: u64) -> bool { unsafe { invoke::<bool>(0xEAFCEB0E8164EABF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_TRAIN(p0: u32) -> bool { unsafe { invoke::<bool>(0x3E120E8B03F73707, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_TURRET_SEAT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x8E42F445123DFA25, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_ALARM_ACTIVATED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBADBA0A62170658B, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn IS_VEHICLE_ATTACHED_TO_TRAILER(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC427798F0A4DD78D, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn IS_VEHICLE_A_CONVERTIBLE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x4393C2F18484220C, &[&p0, &p1]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_DOOR_DAMAGED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x1CCF9BB8A9653CFA, &[&p0, &p1]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_DOOR_FULLY_OPEN(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xC3856EF8851E6EEB, &[&p0, &p1]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_DRIVEABLE(p0: Entity, p1: bool, p2: bool) -> bool { unsafe { invoke::<bool>(0xF09D8C864792D64E, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_EXTRA_TURNED_ON(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xDAE82BAE3137EEBD, &[&p0, &p1]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_IN_BURNOUT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x03F9F3B7C0AFD657, &[&p0]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x385DDBAAFFBA5AB1, &[&p0, &p1]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_ON_ALL_WHEELS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD69AB11FF2A2EE6A, &[&p0]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_SEARCHLIGHT_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x75184D8663916D1F, &[&p0]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_SEAT_FREE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x355B131B1FAD3E4E, &[&p0, &p1]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_SIREN_AUDIO_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC32047AEEAF9E21B, &[&p0]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_SIREN_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2BD8340A7E0612F6, &[&p0]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_SPRAYABLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x72A056E47F0055EC, &[&p0]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_STOLEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x14E9193CDDCCA2CF, &[&p0]) } }
-    /// corroborated
-    #[inline] pub fn IS_VEHICLE_STOPPED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8CECADBE873CCEE5, &[&p0]) } }
-    /// inferred-medium
-    #[inline] pub fn IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA6F8F9EADD35F464, &[&p0]) } }
     /// inferred-high
+    #[inline] pub fn IS_VEHICLE_DOOR_DAMAGED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x1CCF9BB8A9653CFA, &[&p0, &p1]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_DOOR_FULLY_OPEN(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xC3856EF8851E6EEB, &[&p0, &p1]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_DRIVEABLE(p0: Entity, p1: bool, p2: bool) -> bool { unsafe { invoke::<bool>(0xF09D8C864792D64E, &[&p0, &p1, &p2]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_EXTRA_TURNED_ON(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xDAE82BAE3137EEBD, &[&p0, &p1]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_IN_BURNOUT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x03F9F3B7C0AFD657, &[&p0]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x385DDBAAFFBA5AB1, &[&p0, &p1]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_ON_ALL_WHEELS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD69AB11FF2A2EE6A, &[&p0]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_SEARCHLIGHT_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x75184D8663916D1F, &[&p0]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_SEAT_FREE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x355B131B1FAD3E4E, &[&p0, &p1]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_SIREN_AUDIO_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC32047AEEAF9E21B, &[&p0]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_SIREN_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2BD8340A7E0612F6, &[&p0]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_SPRAYABLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x72A056E47F0055EC, &[&p0]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_STOLEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x14E9193CDDCCA2CF, &[&p0]) } }
+    /// corroborated, not checked in game
+    #[inline] pub fn IS_VEHICLE_STOPPED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8CECADBE873CCEE5, &[&p0]) } }
+    /// inferred-medium, not checked in game
+    #[inline] pub fn IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA6F8F9EADD35F464, &[&p0]) } }
+    /// inferred-high, not checked in game
     #[inline] pub fn IS_VEHICLE_STUCK_ON_ROOF(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7A7FC329F4A12926, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_VEHICLE_STUCK_TIMER_UP(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x6C6AFC3AE54568AC, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_TYRE_BURST(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x0522993D57192214, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_WEAPON_DISABLED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8153E3B13D5ED0D2, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_VEHICLE_WINDOW_INTACT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xC1FA4ED3F186EF59, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_WRECKED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x3F617F44825B0699, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn LOWER_FORKLIFT_FORKS(p0: Entity) { unsafe { invoke::<()>(0x5B0D1BD10525D76C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn MODIFY_VEHICLE_TOP_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x8B353295CA526C73, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_VEHICLE_ASSET(p0: u64) { unsafe { invoke::<()>(0xA4C70A527775B198, &[&p0]) } }
     /// old name, now VEHICLE::VI_REMOVE_STORED_VEHICLE
     #[inline] pub fn REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA(p0: i32) { unsafe { invoke::<()>(0xBCFFB9AACDAD9EAE, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_VEHICLE_STUCK_CHECK(p0: Entity) { unsafe { invoke::<()>(0x52D51748927C61DD, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_VEHICLE_UPSIDEDOWN_CHECK(p0: Entity) { unsafe { invoke::<()>(0x90DCE48DDC4A0657, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REMOVE_VEHICLE_WINDOW(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEA0D220E8BA0EA5D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_VEHICLE_ASSET(p0: u32, p1: i32) { unsafe { invoke::<()>(0xB9F054C57E5EA7EE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn REQUEST_VEHICLE_HIGH_DETAIL_MODEL(p0: Entity) { unsafe { invoke::<()>(0x742DDCA87B47E108, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn RESET_VEHICLE_STUCK_TIMER(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x70827749DCD674B9, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn RESET_VEHICLE_WHEELS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2D591A002FDD2F1D, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ROLL_DOWN_WINDOW(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x295C2A6C00FD3840, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ROLL_DOWN_WINDOWS(p0: Entity) { unsafe { invoke::<()>(0x96BAA334B9DDFC73, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ROLL_UP_WINDOW(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xDA11EA31D6B94BA3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x12821C6072CDCF5F, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ALL_VEHICLE_GENERATORS_ACTIVE() { unsafe { invoke::<()>(0x775FD3DBC2A69191, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA(p0: Vector3, p1: Vector3, p2: bool, p3: bool) { unsafe { invoke::<()>(0x62AF3F33444ECB04, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0xFA3FF61B2CBDA50C, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BOAT_ANCHOR(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFA46D9A65154FBB0, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_BOAT_DISABLE_AVOIDANCE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xC680D1B468E61AB3, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BOAT_IGNORE_LAND_PROBES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5CFCF7E3AD0088ED, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xAAF295601CD9EACD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BOAT_REMAINS_ANCHORED_WHILE_PLAYER_IS_DRIVER(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xFA65C858D7988E0C, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_BOAT_SINKS_WHEN_WRECKED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5FEE15E29D592CE8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CAN_ADJUST_GROUND_CLEARANCE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x12BF570B582320B2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_RANDOM_TRAINS_THIS_FRAME(p0: bool) { unsafe { invoke::<()>(0x178990082BD779FC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_SUPERDUMMY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2646BDFDE8E92878, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_VEHICLE_ENGINE_FIRES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xD4F946A12EB911A0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5DFFE3EBA86A0418, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DISABLE_VEHICLE_PETROL_TANK_FIRES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xE64FB50048F67954, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x36FC48F69C23E0DD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xBDD07FB3F7E04629, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ENABLE_VEHICLE_SLIPSTREAMING(p0: bool) { unsafe { invoke::<()>(0x20D901CF8C0E1B09, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_FORCE_HD_VEHICLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEDCA3A43F7A24C2B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xE1E235938071D4EC, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_HELI_BLADES_FULL_SPEED(p0: Entity) { unsafe { invoke::<()>(0xEF04CB3267A60B06, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_HELI_BLADES_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA8495F4E84092CC4, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED(p0: u64, p1: bool) { unsafe { invoke::<()>(0xB64B641744189B7C, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_MISSION_TRAIN_COORDS(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0xADCBB200795B4854, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0xC729E2B501205689, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RANDOM_BOATS(p0: bool) { unsafe { invoke::<()>(0xB1C924780BB2BB92, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RANDOM_TRAINS(p0: bool) { unsafe { invoke::<()>(0x817D5675EEA93911, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x6F1E15F3E06E2BBB, &[&p0]) } }
     /// old name, now VEHICLE::VI_SET_VEHICLE_DRIVING_SPEED_LIMIT
     #[inline] pub fn SET_SPECIAL_FLIGHT_MODE_RATIO(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x097595D7B800F25D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRAIN_CRUISE_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x169486C3FEFDE14D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRAIN_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x0833504420459440, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_TRAIN_STOPS_FOR_STATIONS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x55E0FF6EBE7D3FC8, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_TRANSFORM_RATE_FOR_ANIMATION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x99464807E038E5FF, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_ACTIVE_DURING_PLAYBACK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xCEE10C4718B0D4AD, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_ACTIVE_FOR_PED_NAVIGATION(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x10F7701F2CDFDC59, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x313396396BBC68B5, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_ACT_AS_IF_HIGH_SPEED_FOR_FRAG_SMASHING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x17DF6BE4854EEE0A, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x0598EEF1F76C2504, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_ALARM(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xAF1B44ADE11A2AB3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x957CF746EDBF17A6, &[&p0, &p1]) } }
     /// old name, now VEHICLE::VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS
     #[inline] pub fn SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON_SYNCED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x330984446DA4D737, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_AUTOMATICALLY_ATTACHES(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xE326BD21AFECAB6A, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_BODY_HEALTH(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x0D73985FAA33551B, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_BRAKE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x7DC679BC88D6D0F1, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_BRAKE_LIGHTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x50DA6AD7E0691AF6, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_BURNOUT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x59D3075D3CDA5945, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BE_TARGETTED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4BB523E9FADAB45F, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BE_USED_BY_FLEEING_PEDS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x1BB2A2C634077DA9, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x17EEABE3B407ECE5, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BREAK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4B9B99EE3A1262A6, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_DEFORM_WHEELS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x62DC67671EB57C32, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_ENGINE_MISSFIRE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xBC58A442E1F84703, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_LEAK_OIL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x00D76C63BC94B752, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_LEAK_PETROL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x0FF237CD046BCD0F, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_CHEAT_POWER_INCREASE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xAD41E5E73182066B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x03D84ECC9F9C8B14, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DIRT_LEVEL(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x116EA2F58A73CB9F, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_DISABLE_HEIGHT_MAP_AVOIDANCE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4BBD850EEB898E4A, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_DISABLE_TOWING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3D4DCE627CB666A2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOORS_LOCKED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xF8A2AA2669087595, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x56B70723DC7E6882, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER(p0: u64, p1: u64, p2: u64, p3: bool) { unsafe { invoke::<()>(0x047290F0CA65715E, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOORS_SHUT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA4EE0DA55B00329B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOOR_BROKEN(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x5E39287F699930DF, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOOR_CONTROL(p0: Entity, p1: i32, p2: i32, p3: f32) { unsafe { invoke::<()>(0x457EB1302A80EF14, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOOR_LATCHED(p0: Entity, p1: i32, p2: bool, p3: bool, p4: bool) { unsafe { invoke::<()>(0x14CED5C3F9075DFD, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOOR_OPEN(p0: Entity, p1: i32, p2: bool, p3: bool) { unsafe { invoke::<()>(0x5B98DBEDAAF31C6D, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_DOOR_SHUT(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE02F15F695C3DB46, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_ENGINE_CAN_DEGRADE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x58E3D977B71B3EC8, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_ENGINE_HEALTH(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x74B9AB107423A466, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_ENGINE_ON(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x3465D18749B305EB, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_EXCLUSIVE_DRIVER(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xC46B9C49394640ED, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x989E1E5C5BFD6C63, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_EXTENDED_REMOVAL_RANGE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xDC8C912209CD9763, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_FIXED(p0: Entity) { unsafe { invoke::<()>(0x562E51A9867EED7D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_FORWARD_SPEED(p0: Entity, p1: f32, p2: bool) { unsafe { invoke::<()>(0x60ED09180606D50B, &[&p0, &p1, &p2]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_FRICTION_OVERRIDE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x080B82B65DBB2DCF, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_FULLBEAM(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9408EC238C9C66B2, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_GRAVITY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x588ADBCC60B33179, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_HANDBRAKE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3B1668EF6E41AE51, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x12C6863A44A5C057, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_MUTED_SIRENS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA8F21F3C1960BF50, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_STRONG_AXLES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5BA55E03DADDAC37, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFD75FA0D36FC7AA1, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_INDICATOR_LIGHTS(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x1561A233A564614A, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x6A33BF09560E28AE, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_INFLUENCES_WANTED_LEVEL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x02AFE25D3E7BD0BF, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_INTERIORLIGHT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x0A0EB658A09199B2, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_IS_CONSIDERED_BY_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x93A7DA1AAB7FF2C7, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_IS_RACING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8B9E8081D61EC556, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_IS_STOLEN(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x200DA36593CD037E, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x17C5DC7CEAB64580, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_LIGHTS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x6AD351829D60F5F1, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_LIGHT_MULTIPLIER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xD5CB7CBD91099B78, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x79114035708A6BE3, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_LOD_MULTIPLIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x615133F0A0A1D4E4, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_MAX_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD264EE6C33562751, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_MODEL_IS_SUPPRESSED(p0: u32, p1: bool) { unsafe { invoke::<()>(0x7991D342A806DA20, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_MOD_KIT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x3A33F4F946FA55EE, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_NEEDS_TO_BE_HOTWIRED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEF7185CF3B34C7C6, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_NOT_STEALABLE_AMBIENTLY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA654094DF6368F51, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_ON_GROUND_PROPERLY(p0: Entity, p1: bool, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0xFE1F80AD8D9CCCDA, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_OUT_OF_CONTROL(p0: Entity, p1: bool, p2: bool, p3: Entity) { unsafe { invoke::<()>(0x6F3C6EA75E7D4D13, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_PETROL_TANK_HEALTH(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x1C4136B3954D6E71, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_PROVIDES_COVER(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x70E8DE0B9AD8EDB8, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_SHOOT_AT_TARGET(p0: Entity, p1: Entity, p2: Entity, p3: bool, p4: bool) { unsafe { invoke::<()>(0x99A4C19248641873, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// inferred-high
     #[inline] pub fn SET_VEHICLE_SIREN(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x1B9107B9A2DDFF65, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x1F7F88DEDC5C5479, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_STEER_BIAS(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x1611B03C7B2551EE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xB7AF8A9837B1EC7B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_STRONG(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x36077FC254CEAAEA, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_TOW_TRUCK_ARM_POSITION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x175210AED6D16017, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_TYRES_CAN_BURST(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xCAEF901A142F5B16, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_TYRE_BURST(p0: Entity, p1: i32, p2: bool, p3: f32) { unsafe { invoke::<()>(0x7EBEF0D1E7E88C8D, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_TYRE_FIXED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xE96DF8FD94B93678, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_UNDRIVEABLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8EC5D56B9177B454, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_WHEELS_CAN_BREAK(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFD8A04887C6EC83B, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8654434E3B9D386C, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_WHEELIE_ENABLED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8FB505306D7A104C, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SKIP_TIME_IN_PLAYBACK_RECORDED_VEHICLE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xAB0EAE71BC5183FC, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn STOP_BRINGING_VEHICLE_TO_HALT(p0: Entity) { unsafe { invoke::<()>(0x0225E7D183F9CCF4, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STOP_PLAYBACK_RECORDED_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0x528B413D75A2E3E8, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SUPPRESS_NEONS_ON_VEHICLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2D3301DFFC5A2B99, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TRACK_VEHICLE_VISIBILITY(p0: Entity) { unsafe { invoke::<()>(0x868063AAEC38E430, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_CREATE_VEHICLE_ASYNC(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: i32) -> u64 { unsafe { invoke::<u64>(0xE964952958DEF7B3, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_VEHICLE_LIGHT(p0: Entity, p1: i32, p2: bool, p3: i32, p4: i32) { unsafe { invoke::<()>(0x322DBCF7D628E999, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// old name, now VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL
     #[inline] pub fn VI_GET_VEHICLE_BODY_HEALTH_FRACTION(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x67DBA2EBEC606795, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_CONDITION(p0: Entity, p1: bool) -> f32 { unsafe { invoke::<f32>(0x1721E2C44D50D142, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_CUSTOM_NAME_LABEL(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xC5FDA9F7CD48D9FF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_GET_VEHICLE_DEFORMATION_LEVEL(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x67DBA2EBEC606795, &[&p0]) } }
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_FRONT_OR_REAR_POSITION(p0: Entity, p1: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x81289C2011ED8A5D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL(p0: Entity, p1: u64, p2: u64) { unsafe { invoke::<()>(0x9D3825FF88C2ACF0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_MAKE_LABEL(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xB64AF11F02C23FA3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_MODEL_FOR_VARIANT(p0: i32) -> u64 { unsafe { invoke::<u64>(0x745232A5EAF4CDBF, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_MODEL_MAKE_LABEL(p0: u64) -> u32 { unsafe { invoke::<u32>(0xC25D404CF77FA2CD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_MODEL_MAKE_TEXTURE(p0: u64, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x71BAF6DA5F71A88F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_NAMED_PART_LIST(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xC08ADF8833F50C7F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_NAME_LABEL(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x987CB4E695EEC1BF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_NAME_LABEL_FOR_VARIANT(p0: i32) -> u32 { unsafe { invoke::<u32>(0xA81D93C14400F82A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_SLOT(p0: i32) -> i32 { unsafe { invoke::<i32>(0xAC7E989CA0303B7A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_TOWING_VEHICLE(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x4A445400B6B64704, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_EVENT_COORDS(p0: Entity) -> Vector3 { unsafe { invoke::<Vector3>(0x80FEFC7717285E68, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_AMMO_TYPE_NON_LETHAL(p0: i32) -> bool { unsafe { invoke::<bool>(0x15E60C8CAACBDB32, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_PLANE_AILERON_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x22DE892D5313DC2E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_PLANE_ELEVATOR_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x07B4887FF02E094C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_PLANE_RUDDER_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8753EB13DE77F4FC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_PLANE_WING_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBA26F0546829725B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_PLANE_WING_TIP_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7B709051A1569264, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_VEHICLE_ON_TRAILER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6740619AD7787698, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_BIG_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x3B8DE6D73078E050, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_BOAT_IGNORING_LAND_PROBES(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4F69C0F97CCD0A35, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_CURRENT_PED_WEAPON_IN_GROUP(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xC981A23D29869D65, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VALID_WORLD_EVENT_ID(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0FD8AD026B6D9320, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_ANY_TYRE_MISSING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF6EEA69D3C3FC26A, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_VEHICLE_ATTACHED_AS_TRAILER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1595C752D7F33290, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_ATTACHED_TO_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xCF8C9C9D77880E7A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_HANDBRAKE_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2BDACD959D4223F0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_INDICATOR_LIGHT_ON(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x72108D977846C5D0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_NICE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9C80E5122448EE26, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_VEHICLE_REVERSING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x065EEE33E7F82B83, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_SETUP_FOR_MODEL(p0: u64, p1: i32) -> bool { unsafe { invoke::<bool>(0x68495DFA15517D68, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_VEHICLE_UNDRIVEABLE(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xD1B461FC37233075, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WORLD_EVENT_ALLOWED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4CA90C91B5999C20, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_STORED_VEHICLE(p0: i32) { unsafe { invoke::<()>(0xBCFFB9AACDAD9EAE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESTORE_VEHICLE_CONDITION(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x14E5F2782BB15189, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_SCRIPT_AREA(p0: i32, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x72BB4D8B509D51E6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BOAT_ANCHOR_FORCED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xEE1A7C2D94AC0B47, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DRIVE_TASK_LATERAL_OFFSET(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xE692876F0EBD24C2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FISHING_ROD_STRAIN(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x73406ED11F4030B6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FLASHLIGHT_ON(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF293FF178DF6CD4B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GLOBAL_WATER_LEVEL_OFFSET(p0: f32) { unsafe { invoke::<()>(0x0E6AB09603F21411, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ONCOMING_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x48E24B3273B0167D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PARKED_VEHICLE_DENSITY_LIMIT(p0: f32) { unsafe { invoke::<()>(0xE0650B81A99AC517, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SPORTS_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE56DFA02B0C7B1A4, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SPORTS_OVERRIDES(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x96FB48A4A6113751, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SPORTS_TARGET_COORDS(p0: Entity, p1: Vector3) { unsafe { invoke::<()>(0x6A27F4C73C40C1A5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SPORTS_TARGET_ENTITY(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x1782B2A3176DB5F1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SPORTS_TARGET_HEADING(p0: Entity, p1: f32, p2: bool) { unsafe { invoke::<()>(0x2190BED3ECEB9AE7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x330984446DA4D737, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_ARM_JOINT_POSITION(p0: Entity, p1: i32, p2: f32) { unsafe { invoke::<()>(0xE385B1084ABE6B63, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_BRAKE_AMOUNT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA1F1DEE0AEDBD5CF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_DENSITY_LIMIT(p0: f32) { unsafe { invoke::<()>(0x5500241FDEFFE663, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_DIGGER_ARM_POSITION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD1C9210493224FBF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_DOORS_LOCKED_FOR_PED(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0x88EA2F09E464074E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_DRIVING_SPEED_LIMIT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x097595D7B800F25D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_HAZARD_LIGHTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x88638E3B8C6873BA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_LIGHT_MODE(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x4F5D183C846CFE99, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_MIN_FUEL_FRACTION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x6B5AE56CDDA2D72A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_MIN_MAX_GEAR(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xAD1695F626AD9EE8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_PITCH_BIAS(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x112FE25D2FF11EC7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_ROLL_BIAS(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x67096786675FFCB9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_SEARCHLIGHT(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x656F4E4D7BF52DB0, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_SIREN_LIGHT_MODE(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x23E82748BCEE97B8, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_WEAPON_ACTIVE_AT_COORDS(p0: Entity, p1: i32, p2: u32, p3: Vector3, p4: bool, p5: bool, p6: bool) { unsafe { invoke::<()>(0xA7EA74E43F9AD851, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_EVENT_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x5860304CCB943C5F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_EVENT_CREATE_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x266536A8D986F4B2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_EVENT_KIND_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xE92A63AAFC1B8176, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_EVENT_STATE(p0: i32, p1: i32) { unsafe { invoke::<()>(0xDC187D6CAD049810, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_EVENT_TYPE_COOLDOWN(p0: i32, p1: i32) { unsafe { invoke::<()>(0xF93F240A8AF21800, &[&p0, &p1]) } }
     /// old name, now VEHICLE::SET_VEHICLE_CAN_LEAK_OIL
     #[inline] pub fn _0x00D76C63BC94B752(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x00D76C63BC94B752, &[&p0, &p1]) } }
@@ -9303,7 +9307,7 @@ pub mod VEHICLE {
     #[inline] pub fn _0x67096786675FFCB9(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x67096786675FFCB9, &[&p0, &p1]) } }
     /// old name, now VEHICLE::VI_IS_ANY_VEHICLE_ON_TRAILER
     #[inline] pub fn _0x6740619AD7787698(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6740619AD7787698, &[&p0]) } }
-    /// old name, now VEHICLE::VI_GET_VEHICLE_BODY_HEALTH_FRACTION
+    /// old name, now VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL
     #[inline] pub fn _0x67DBA2EBEC606795(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x67DBA2EBEC606795, &[&p0]) } }
     /// old name, now VEHICLE::VI_IS_VEHICLE_SETUP_FOR_MODEL
     #[inline] pub fn _0x68495DFA15517D68(p0: u64, p1: i32) -> bool { unsafe { invoke::<bool>(0x68495DFA15517D68, &[&p0, &p1]) } }
@@ -9569,71 +9573,71 @@ pub mod VEHICLE {
     #[inline] pub fn _0xFED1D54B28B0B6C3(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFED1D54B28B0B6C3, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xFFE64C367C8FF442(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFFE64C367C8FF442, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_NUM_CARS_FROM_TRAIN_CONFIG(p0: u32) -> u32 { unsafe { invoke::<u32>(0xA357B0379CABDC2A, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_TRAIN_CAR(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x5E32AF5A98E5F836, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_TRAIN_CARRIAGE_TRAILER_NUMBER(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x3CED96829F482E23, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_TRAIN_MODEL_FROM_TRAIN_CONFIG_BY_CAR_INDEX(p0: u32, p1: i32) -> u32 { unsafe { invoke::<u32>(0x60660F2A720A095E, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HAS_TRAIN_LOADED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2AF6DFA142C3B5D1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_BOAT_GROUNDED(p0: Entity, p1: f32, p2: f32) -> bool { unsafe { invoke::<bool>(0x89DD2F14CF2794D4, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_VEHICLE_BROUGHT_TO_HALT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFC25F193BFBAD843, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_VEHICLE_DOOR_BROKEN(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xFD52CBFD168644A9, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_ALL_VEHICLE_GENERATORS_DISABLED_FOR_VOLUME(p0: i32, p1: bool, p2: bool) { unsafe { invoke::<()>(0x0F2D2B4ABDB00346, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_CARGO_COMPARTMENT_OPEN(p0: Entity, p1: bool, p2: bool, p3: i32) { unsafe { invoke::<()>(0x962F0852091C2C77, &[&p0, &p1, &p2, &p3]) } }
     /// inferred-high
     #[inline] pub fn _SET_LONGARM_CARRY_LIMIT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x8534B36C6846E0EF, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_TRAIN_DESTRUCTION_ENABLED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x866F7F5FF81D1DE1, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_TRAIN_LEAVE_STATION(p0: Entity) { unsafe { invoke::<()>(0x88B978908781BCB8, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_VEHICLE_MUD_LEVEL(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x9B34CD75B2EA1B68, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_VEHICLE_ROAD_LINK_FORCED(p0: Entity, p1: Vector3, p2: Vector3) { unsafe { invoke::<()>(0x29FD7AC33D19D987, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_VEHICLE_WET_LEVEL(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x9042E078A5544F60, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _TRIGGER_TRAIN_WHISTLE(p0: Entity, p1: i32, p2: bool, p3: bool) { unsafe { invoke::<()>(0x9CA33D4D301EDD13, &[&p0, &p1, &p2, &p3]) } }
 }
 
 pub mod VOLUME {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CREATE_VOLUME_AGGREGATE() -> i32 { unsafe { invoke::<i32>(0x2ED60EF9A6090A3E, &[]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DELETE_VOLUME(p0: i32) { unsafe { invoke::<()>(0xA3B9C5ACBC079810, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn DOES_VOLUME_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x124CCD5C6D5872F4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VOLUME_COORDS(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xC59D079908F0FFFE, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VOLUME_LOCK_REQUEST_STATUS(p0: i32) -> i32 { unsafe { invoke::<i32>(0xBA0A7DFD4CC59FBC, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VOLUME_ROTATION(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xEB76EEDDE798A436, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_VOLUME_SCALE(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xBE922981C1D5DA4D, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_POINT_IN_VOLUME(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0xEF3A3F140DA958AD, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VOLUME_COORDS(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x9EA3CC21ABE47A89, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VOLUME_ROTATION(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0xE4A90FBE5F830E4D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_VOLUME_SCALE(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x3BF81DC25B916742, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VOLUME_LOCK_FROM_REQUEST(p0: i32) -> u32 { unsafe { invoke::<u32>(0x48D47A74CAE28E47, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VOLUME_LOCK_OF_ENTITY(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xBE72557D090ABB82, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VOLUME_OWNER(p0: i32, p1: Entity, p2: bool) { unsafe { invoke::<()>(0xAA1583712AD20CFC, &[&p0, &p1, &p2]) } }
     /// old name, now VOLUME::VI_GET_VOLUME_LOCK_FROM_REQUEST
     #[inline] pub fn _0x48D47A74CAE28E47(p0: i32) -> u32 { unsafe { invoke::<u32>(0x48D47A74CAE28E47, &[&p0]) } }
@@ -9645,159 +9649,157 @@ pub mod VOLUME {
     #[inline] pub fn _0xD9EA41BA8BC5573A(p0: i32, p1: i32) { unsafe { invoke::<()>(0xD9EA41BA8BC5573A, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xF3A2846480287202(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xF3A2846480287202, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _ADD_BOUNDS_TO_AGGREGATE_VOLUME(p0: i32, p1: i32) { unsafe { invoke::<()>(0x7D72588C91F2C3C0, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_ANTI_GRIEF_VOLUME(p0: u32, p1: Vector3, p2: Vector3, p3: Vector3, p4: bool) -> i32 { unsafe { invoke::<i32>(0xEA99CA4EF14873D4, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_SPEED_VOLUME(p0: u64, p1: Vector3, p2: Vector3, p3: Vector3, p4: u64, p5: u64, p6: u64, p7: bool, p8: bool) -> i32 { unsafe { invoke::<i32>(0x51891F834418971C, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _CREATE_VOLUME_BY_HASH(p0: u32, p1: Vector3, p2: Vector3, p3: Vector3) -> i32 { unsafe { invoke::<i32>(0xE5062379AFDFDD05, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_VOLUME_BOUNDS(p0: i32, p1: u64, p2: u64) { unsafe { invoke::<()>(0x0D239F60A8C8E665, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_VOLUME_LOCK_REQUEST_VALID_2(p0: i32) -> bool { unsafe { invoke::<bool>(0x594E7932095759AD, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _MODIFY_VOLUME_LOCK_LOCATION(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x48F1C0CF13BC3D00, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _RELEASE_LOCK_VOLUME(p0: i32, p1: i32) { unsafe { invoke::<()>(0x1BB6E1EE02013391, &[&p0, &p1]) } }
 }
 
 pub mod WATER {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WATER_HEIGHT(p0: Vector3, p1: u64) -> bool { unsafe { invoke::<bool>(0xD77EC09603574DC0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WATER_HEIGHT_NO_WAVES(p0: Vector3, p1: u64) -> bool { unsafe { invoke::<bool>(0x5D9D3FC0230C96F5, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_CALMED_WAVE_HEIGHT_SCALER(p0: f32) { unsafe { invoke::<()>(0x72311B09CC69CACF, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn TEST_VERTICAL_PROBE_AGAINST_ALL_WATER(p0: Vector3, p1: i32, p2: u64) -> u32 { unsafe { invoke::<u32>(0xE1CEBD1DD4CBAE05, &[&p0, &p1, &p2]) } }
 }
 
 pub mod WEAPON {
     use super::*;
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn CLEAR_PED_LAST_WEAPON_DAMAGE(p0: Entity) { unsafe { invoke::<()>(0x39A0971BF78270B4, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_BEST_PED_SHORTARM_GUID(p0: Entity, p1: u64, p2: bool, p3: bool) { unsafe { invoke::<()>(0xB83308C90AD426B4, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_BEST_PED_WEAPON(p0: Entity, p1: bool, p2: bool) -> u32 { unsafe { invoke::<u32>(0x7477751D7B7C1671, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CURRENT_PED_VEHICLE_WEAPON(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x32C7CD23EFE8A7D4, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CURRENT_PED_WEAPON(p0: Entity, p1: u64, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0x465FE2ABC5781BB4, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_CURRENT_PED_WEAPON_ENTITY_INDEX(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x650F4A03C4C6F56C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MAX_AMMO(p0: Entity, p1: u64, p2: u32) -> bool { unsafe { invoke::<bool>(0x85DF36CC23E9EDD3, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_MAX_AMMO_IN_CLIP(p0: Entity, p1: u32) -> i32 { unsafe { invoke::<i32>(0x15769D055C723003, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_AMMO_BY_TYPE(p0: Entity, p1: u32) -> i32 { unsafe { invoke::<i32>(0xAA86B93EC62DDFCE, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_AMMO_TYPE_FROM_WEAPON(p0: Entity, p1: u32) -> u32 { unsafe { invoke::<u32>(0xCD94608B80152C74, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_PED_WEAPON_GUID_AT_ATTACH_POINT(p0: Entity, p1: u64, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0xA71ADD9A96D61DDE, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WEAPONTYPE_GROUP(p0: u32) -> u32 { unsafe { invoke::<u32>(0xAE6600DA1235EB35, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn GET_WEAPON_OBJECT_FROM_PED(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x4BFA2EE339598764, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_WEAPON_OBJECT_TINT_INDEX(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xCBF8B37FBB89EB79, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn HAS_PED_GOT_WEAPON(p0: Entity, p1: u32, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0x770BD74372134FD0, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn HAS_VEHICLE_GOT_PROJECTILE_ATTACHED(p0: Entity, p1: Entity, p2: u32, p3: i32) -> bool { unsafe { invoke::<bool>(0xB82FF7B0B35A7223, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn HIDE_PED_WEAPON_FOR_SCRIPTED_CUTSCENE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x68F53F867A8BBED0, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_ARMED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xF5C1568E3496F097, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_CARRYING_WEAPON(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x2BD74AAD0D65E791, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_PED_WEAPON_READY_TO_SHOOT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0D0D98B647F35D6B, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_A_GUN(p0: u32) -> bool { unsafe { invoke::<bool>(0x114246A28FA41D68, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_MELEE_WEAPON(p0: u32) -> bool { unsafe { invoke::<bool>(0x2BDFBF256A6C7C23, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_PISTOL(p0: u32) -> bool { unsafe { invoke::<bool>(0xCE1125492239B0A1, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_WEAPON_REPEATER(p0: u32) -> bool { unsafe { invoke::<bool>(0x4FF564622CF523FA, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_REVOLVER(p0: u32) -> bool { unsafe { invoke::<bool>(0xA57DCD443DED0E2F, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_RIFLE(p0: u32) -> bool { unsafe { invoke::<bool>(0x81403BDFF57DCE84, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_SHOTGUN(p0: u32) -> bool { unsafe { invoke::<bool>(0xB1316A2A38AC79E8, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn IS_WEAPON_VALID(p0: u32) -> bool { unsafe { invoke::<bool>(0xA30CCB4C6C838EE9, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn LOWER_CONVERTIBLE_ROOF(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2B04D92D74EB602D, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn MAKE_PED_DROP_WEAPON(p0: Entity, p1: bool, p2: i32, p3: bool, p4: bool) -> Entity { unsafe { invoke::<Entity>(0x1AFD2C98310B39A2, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn MAKE_PED_RELOAD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x008104EC861E1AEE, &[&p0]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_ALLOW_ANY_WEAPON_DROP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9827464987FCF387, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_AMMO_IN_CLIP(p0: Entity, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x29A34B68232D56CB, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CURRENT_PED_VEHICLE_WEAPON(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x3D3C62558A3AA67C, &[&p0, &p1]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CURRENT_PED_WEAPON(p0: Entity, p1: u32, p2: bool, p3: i32, p4: bool, p5: bool, p6: i32) { unsafe { invoke::<()>(0xAB6883F352096D4D, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_CURRENT_PED_WEAPON_BY_GUID(p0: Entity, p1: u64, p2: bool, p3: i32, p4: bool, p5: bool, p6: i32) { unsafe { invoke::<()>(0xC2A86DC7ED046A01, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_AMMO_BY_TYPE(p0: Entity, p1: u32, p2: i32, p3: u32) { unsafe { invoke::<()>(0xEE189281A02E1E0F, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_PED_CHANCE_OF_FIRING_BLANKS(p0: Entity, p1: f32, p2: f32) { unsafe { invoke::<()>(0x6DD4FCE4589628AC, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CURRENT_WEAPON_VISIBLE(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x0212658FF8DA5B33, &[&p0, &p1, &p2, &p3]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_DROPS_INVENTORY_WEAPON(p0: Entity, p1: u32, p2: Vector3, p3: bool) { unsafe { invoke::<()>(0xFF803F19DF75E777, &[&p0, &p1, &p2, &p3]) } }
-    /// guide-order-conflict
+    /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_PED_DROPS_WEAPONS_WHEN_DEAD(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE2E62E57B89518D3, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PED_INFINITE_AMMO(p0: Entity, p1: bool, p2: u32) { unsafe { invoke::<()>(0x293DE5FCF74F740B, &[&p0, &p1, &p2]) } }
-    /// corroborated
+    /// corroborated, not checked in game
     #[inline] pub fn SET_PED_INFINITE_AMMO_CLIP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x494358BE0455E1F9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_ARE_PED_WEAPONS_DISABLED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x1DCC2C16FEAFF6BF, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_CREATE_WORLD_ITEM_ASYNC(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: u64, p14: u64, p15: u64, p16: u64, p17: u64, p18: u64, p19: i32) -> u64 { unsafe { invoke::<u64>(0x369B62E9F091CA37, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15, &p16, &p17, &p18, &p19]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_BEST_PED_WEAPON_GUID_IN_GROUP(p0: Entity, p1: u64, p2: u32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x5BA70317CD6A8746, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CURRENT_PED_WEAPON_GUID(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xC498B5E24B6DE1D7, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn VI_GIVE_ITEM_TO_PED_ASYNC(p0: Entity, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: i32) -> u64 { unsafe { invoke::<u64>(0xF6B90B9A3B4F8493, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PED_IN_OR_ON_BOAT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF73BB8B4588F1292, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PED_WEAPON_VISIBLE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xF7B925104D03C73F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_A_TOOL(p0: i32) -> bool { unsafe { invoke::<bool>(0xB83C8C83636098C5, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_CAMERA(p0: i32) -> bool { unsafe { invoke::<bool>(0x23E46AC6F4B2895F, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_LAUNCHER(p0: i32) -> bool { unsafe { invoke::<bool>(0xC6F47CEF4B193234, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_SMG(p0: i32) -> bool { unsafe { invoke::<bool>(0xA3A19F618E10F58D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WEAPON_SPEARGUN(p0: i32) -> bool { unsafe { invoke::<bool>(0x265C17461535BA26, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_SPORTS(p0: i32) -> bool { unsafe { invoke::<bool>(0xC76FC0DF746C020C, &[&p0]) } }
-    /// inferred-descriptive
-    #[inline] pub fn VI_IS_WEAPON_STUN_GUN(p0: i32) -> bool { unsafe { invoke::<bool>(0xDC355DE13BB7DFB8, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_THROWN_NOT_SPORTS(p0: i32) -> bool { unsafe { invoke::<bool>(0xD1DAA875D0BA4118, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_MAKE_PED_DROP_WEAPON_BY_GUID(p0: Entity, p1: u64, p2: bool, p3: bool) -> Entity { unsafe { invoke::<Entity>(0x857FC6ADF8EBF50C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_FIRES_BLANKS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x74A4D9418BADF123, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xB97496400434A90C, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x0BBE7D0D80981DB3(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x0BBE7D0D80981DB3, &[&p0, &p1]) } }
@@ -9845,7 +9847,7 @@ pub mod WEAPON {
     #[inline] pub fn _0xC76FC0DF746C020C(p0: i32) -> bool { unsafe { invoke::<bool>(0xC76FC0DF746C020C, &[&p0]) } }
     /// old name, now WEAPON::VI_IS_WEAPON_THROWN_NOT_SPORTS
     #[inline] pub fn _0xD1DAA875D0BA4118(p0: i32) -> bool { unsafe { invoke::<bool>(0xD1DAA875D0BA4118, &[&p0]) } }
-    /// old name, now WEAPON::VI_IS_WEAPON_STUN_GUN
+    /// unnamed
     #[inline] pub fn _0xDC355DE13BB7DFB8(p0: i32) -> bool { unsafe { invoke::<bool>(0xDC355DE13BB7DFB8, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0xDCA728E5A6798C28(p0: i32) -> bool { unsafe { invoke::<bool>(0xDCA728E5A6798C28, &[&p0]) } }
@@ -9855,2371 +9857,2377 @@ pub mod WEAPON {
     #[inline] pub fn _0xF7B925104D03C73F(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xF7B925104D03C73F, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xFE84299D7CB33EB1(p0: i32) -> bool { unsafe { invoke::<bool>(0xFE84299D7CB33EB1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_AMMO_IN_CLIP_BY_INVENTORY_UID(p0: Entity, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x767F0AE99870FF7A, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_AMMO_IN_PED_WEAPON_FROM_GUID(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0xDE0AE69BB7DC0EC5, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_AMMO_RECOMMENDED_TYPE_FOR_WEAPON(p0: u32) -> u32 { unsafe { invoke::<u32>(0x70CEED7D1368EFE5, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_BEST_PED_WEAPON_IN_GROUP(p0: Entity, p1: u32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0x6718391760986D62, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_BEST_PED_WEAPON_IN_INVENTORY(p0: Entity, p1: bool, p2: u64, p3: bool) { unsafe { invoke::<()>(0xEB3717478467AFF9, &[&p0, &p1, &p2, &p3]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CURRENT_AMMO_TYPE_FROM_GUID(p0: Entity, p1: u64) -> u32 { unsafe { invoke::<u32>(0xA9A929595062E985, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_CURRENT_PED_WEAPON_AMMO_TYPE(p0: Entity, p1: Entity) -> u32 { unsafe { invoke::<u32>(0xCAA011EC8184E65B, &[&p0, &p1]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_DEFAULT_UNARMED_WEAPON_HASH(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x12D191DEF700EF66, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GET_PED_CURRENT_HELD_WEAPON(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xA8FED2547BDA3A0F, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _GIVE_WEAPON_COLLECTION_TO_PED(p0: Entity, p1: u32, p2: u32) { unsafe { invoke::<()>(0x338DA2FB7665FB50, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _HIDE_PED_WEAPONS(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x21C39C1303337791, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_PED_CURRENT_WEAPON_HOLSTERED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x272EFAD142263DCA, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_BINOCULARS(p0: u32) -> bool { unsafe { invoke::<bool>(0x895EAD2037ACDCF1, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_KIT(p0: u32) -> bool { unsafe { invoke::<bool>(0x57AB07049545284F, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_KIT_2(p0: u32) -> bool { unsafe { invoke::<bool>(0x6B750F9DB61BFB7C, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_KNIFE(p0: u32) -> bool { unsafe { invoke::<bool>(0x936EE6A686D1C108, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_ONE_HANDED(p0: u32) -> bool { unsafe { invoke::<bool>(0x478505F826AA011B, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_SILENT(p0: u32) -> bool { unsafe { invoke::<bool>(0xF5C837D4A7F62435, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_SNIPER(p0: u32) -> bool { unsafe { invoke::<bool>(0x7BFB8D1A95299AB7, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_THROWABLE(p0: u32) -> bool { unsafe { invoke::<bool>(0xED257DEECF183E94, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _IS_WEAPON_TWO_HANDED(p0: u32) -> bool { unsafe { invoke::<bool>(0x130C62FEFAA9162D, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REFILL_AMMO_IN_CURRENT_PED_WEAPON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x543FAA0BF5D54848, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_ALL_PED_AMMO(p0: Entity) { unsafe { invoke::<()>(0x14344DEBE47C3F21, &[&p0]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _REMOVE_WEAPON_FROM_PED_BY_GUID(p0: Entity, p1: u64, p2: u32) -> i32 { unsafe { invoke::<i32>(0x6E7EEB7AAE3C48EA, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_AMMO_TYPE_FOR_PED_WEAPON(p0: Entity, p1: u32, p2: u32) { unsafe { invoke::<()>(0xADC7CC1D3363BC6C, &[&p0, &p1, &p2]) } }
-    /// guide
+    /// guide, not checked in game
     #[inline] pub fn _SET_PED_WEAPON_ATTACH_POINT_VISIBILITY(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xA3F368F3981DE533, &[&p0, &p1, &p2]) } }
 }
 
 pub mod _UNNAMED {
     use super::*;
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ADD_VEHICLE_STUCK_CHECK_WITH_WARP(p0: Entity, p1: f32, p2: i32, p3: bool, p4: bool, p5: bool, p6: i32) { unsafe { invoke::<()>(0xF68C07BB40B1A8E9, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ADD_VEHICLE_UPSIDEDOWN_CHECK(p0: Entity) { unsafe { invoke::<()>(0x3A60943E38F056FC, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn ARE_ALL_VEHICLE_WINDOWS_INTACT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x21198AC5880B28AC, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn ATTACH_VEHICLE_TO_TOW_TRUCK(p0: Entity, p1: Entity, p2: u64, p3: Vector3) { unsafe { invoke::<()>(0x0E6ECF1C245613A7, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn AUDIO_IS_SCRIPTED_MUSIC_PLAYING() -> bool { unsafe { invoke::<bool>(0xAB5BBB5919FF09E0, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn BLIP_SIREN(p0: Entity) { unsafe { invoke::<()>(0x73BC36E97F8814A2, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CONTROL_LANDING_GEAR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEA900015AEBAFFA7, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn CREATE_PICK_UP_ROPE_FOR_CARGOBOB(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x47C77FC1BD0B5A74, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DETACH_ROPE_FROM_ENTITY(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x1DB5772CAD83C547, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DETACH_VEHICLE_FROM_TRAILER(p0: Entity) { unsafe { invoke::<()>(0xC2AA01AE86445C34, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn DOES_TEXT_LABEL_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x8BA6C1B45C849525, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DOES_VEHICLE_HAVE_ROOF(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1D786AA96BCE2FAF, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn DOES_VEHICLE_HAVE_SEARCHLIGHT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE92BFD6718D9FDC2, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8D195A833E7B9681, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn EXPLODE_PROJECTILES(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x2A22DD533106013E, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn FREEZE_RADIO_STATION(p0: i32) { unsafe { invoke::<()>(0xEC7A2C2F79854901, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY(p0: Entity) -> Vector3 { unsafe { invoke::<Vector3>(0xC4BEC4FE44FB40C6, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_CONVERTIBLE_ROOF_STATE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xB0FD0B996326BA85, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_CURRENT_TRACK_PLAY_TIME(p0: i32) -> f32 { unsafe { invoke::<f32>(0xC5B48E0FBDE625BF, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID() -> i32 { unsafe { invoke::<i32>(0x92C93F43E72CA7D7, &[]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(p0: u64) -> i32 { unsafe { invoke::<i32>(0x18E48FD30685E9FA, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_HELI_TAIL_ROTOR_HEALTH(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xD47F7ED518D78418, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn GET_IDEAL_PLAYER_SWITCH_TYPE(p0: Vector3, p1: Vector3) -> u32 { unsafe { invoke::<u32>(0xD301044DAD16B74D, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn GET_IS_VEHICLE_ENGINE_RUNNING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD33613CFE552CF8A, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_LODSCALE() -> f32 { unsafe { invoke::<f32>(0xA2BA141A894AAF2E, &[]) } }
     /// old name, now _UNNAMED::VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL
     #[inline] pub fn GET_MAKE_NAME_FROM_VEHICLE_MODEL(p0: u64) -> u64 { unsafe { invoke::<u64>(0x0ED48AFE8A2DE9E3, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_MAXIMUM_NUMBER_OF_PHOTOS() -> i32 { unsafe { invoke::<i32>(0x199A58B6202B1C44, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_MAX_AMMO_BY_TYPE(p0: Entity, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x8CB2BC12796D1755, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_RATIO_OF_CLOSEST_POINT_ON_LINE(p0: Vector3, p1: Vector3, p2: Vector3, p3: bool) -> f32 { unsafe { invoke::<f32>(0xC1E9863F280D9A9B, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64) -> u32 { unsafe { invoke::<u32>(0xCB8BC0376085ADD5, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_AREA_OCCUPIED(p0: Vector3, p1: Vector3, p2: bool, p3: bool, p4: bool, p5: bool, p6: bool, p7: Entity, p8: bool) -> bool { unsafe { invoke::<bool>(0x89DB83537C66BE27, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_FLASH_LIGHT_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x338BA50A44ED0EE7, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_SEAT_WARP_ONLY(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xB24186B0315E971B, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_STUNT_JUMP_IN_PROGRESS() -> bool { unsafe { invoke::<bool>(0xDF426314DCD4B02A, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn IS_SWITCH_READY_FOR_DESCENT() -> bool { unsafe { invoke::<bool>(0x7E8A1661E70C1641, &[]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn IS_THIS_MODEL_A_BICYCLE(p0: u64) -> bool { unsafe { invoke::<bool>(0xD7CA5AE9D45F5198, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-high
     #[inline] pub fn IS_THIS_MODEL_A_BIKE(p0: u64) -> bool { unsafe { invoke::<bool>(0xDEDA33888CCE42E0, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn LOCK_RADIO_STATION_TRACK_LIST(p0: i32, p1: i32) { unsafe { invoke::<()>(0x22D9B7EEC3D13712, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn LOG10(p0: f32) -> f32 { unsafe { invoke::<f32>(0x9E8C7CE1C021404F, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn PLAY_BINK_MOVIE(p0: i32) { unsafe { invoke::<()>(0xA5016779EEC949E3, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn PROCESS_ENTITY_ATTACHMENTS(p0: Entity) { unsafe { invoke::<()>(0xB3184092721004CE, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn RAISE_CONVERTIBLE_ROOF(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x7B979FB614C5499E, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn RELEASE_BINK_MOVIE(p0: i32) { unsafe { invoke::<()>(0x1F33DC2C833FD48B, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_ALL_PROJECTILES_OF_TYPE(p0: u32, p1: bool) { unsafe { invoke::<()>(0x2E5EA8FE0EB8929E, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn REMOVE_PICK_UP_ROPE_FOR_CARGOBOB(p0: Entity) { unsafe { invoke::<()>(0xB556764C21EF8306, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_AMBIENT_VOICE_NAME_HASH(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x86D46EAE7127A875, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BIKE_ON_STAND(p0: Entity, p1: f32, p2: f32) { unsafe { invoke::<()>(0x796B354617DD1CEB, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_BLIP_SCALE_2D(p0: i32, p1: f32, p2: f32) -> bool { unsafe { invoke::<bool>(0xD46FFD61197283D9, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_CINEMATIC_CAM_SHAKE_AMPLITUDE(p0: f32) { unsafe { invoke::<()>(0x353680C7EFF988BE, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_NIGHTVISION(p0: bool) { unsafe { invoke::<()>(0x2F40D851A5AE175E, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SET_PLAYER_SHORT_SWITCH_STYLE(p0: i32) { unsafe { invoke::<()>(0x9F92467B100B1FDC, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn SMASH_VEHICLE_WINDOW(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x6E20D1C36CF323AE, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn START_VEHICLE_ALARM(p0: Entity) { unsafe { invoke::<()>(0x8CE5AE8F25EDCFF7, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STOP_BINK_MOVIE(p0: i32) { unsafe { invoke::<()>(0x2A7CF556B27DD496, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STOP_PLAYER_SWITCH() { unsafe { invoke::<()>(0xF96536DD12A0B022, &[]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn STOP_SCRIPT_GLOBAL_SHAKING(p0: bool) { unsafe { invoke::<()>(0x06AE570AB66D82EB, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING(p0: Entity, p1: Entity, p2: i32, p3: u32, p4: i32, p5: i32, p6: i32, p7: f32, p8: bool, p9: f32, p10: bool, p11: i32, p12: f32, p13: i32, p14: Entity, p15: u64, p16: i32, p17: f32, p18: bool, p19: f32, p20: f32) { unsafe { invoke::<()>(0x24E30812CEDC0559, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15, &p16, &p17, &p18, &p19, &p20]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn UNFREEZE_RADIO_STATION(p0: i32) { unsafe { invoke::<()>(0xC84DC8F4AF232CC2, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn UNLOCK_RADIO_STATION_TRACK_LIST(p0: i32, p1: i32) { unsafe { invoke::<()>(0x244BE52884A66C63, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ACTIVATE_BLOCKING_TAG(p0: i32) -> i32 { unsafe { invoke::<i32>(0xA2BD4F18E965537B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ACTIVATE_CONTROL_CONTEXT(p0: u32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x57C08508BA6108A5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ACTIVATE_CONTROL_CONTEXT_WITH_VALUE(p0: u32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0xFCF521ABE199E7EF, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ANIM_EVENT_CALLBACK(p0: Entity, p1: i32, p2: u64) -> Entity { unsafe { invoke::<Entity>(0x51ABEE187023A594, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ANIM_EVENT_SPAN_CALLBACK(p0: Entity, p1: i32, p2: u64) -> Entity { unsafe { invoke::<Entity>(0x47AD80BB81FD40B6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ANTI_GRIEF_VOLUME(p0: i32) { unsafe { invoke::<()>(0xEAB275276BE6456D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_AREA_TAG(p0: i32, p1: i32) { unsafe { invoke::<()>(0x8077C1877E7F2923, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_AVOIDANCE_RESTRICTION_TO_AREA(p0: i32, p1: u32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32) { unsafe { invoke::<()>(0x041DB127F268CA75, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_BLOCKING_TAG_LINK(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xB08642659114809D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_COMPONENT_TO_SCRIPT_AREA(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xD83ECC83805F6A82, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_COMPOUND_POINT(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x9F0DA767C013CCBF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_COVER_POINT(p0: i32, p1: Vector3, p2: f32, p3: i32, p4: i32, p5: i32, p6: bool) -> i32 { unsafe { invoke::<i32>(0x8C811EE775562FF5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ELEVATOR_REQUEST(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x7B2271320C996713, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_HEAT(p0: Entity, p1: u64, p2: u64) -> u64 { unsafe { invoke::<u64>(0x034AA91DFBAF133D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_ILO_MODIFIER(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x0B4FE790A3F92FF0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_TAG(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xCB597BC119FC3BCE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_TO_INVISIBLE_STORAGE(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0xE949D65FD9A8E239, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_ENTITY_TO_VOLUME_LOCK(p0: i32, p1: Entity) { unsafe { invoke::<()>(0x46D70CF796A253D2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_FACTION_COMPOUND(p0: i32, p1: i32) { unsafe { invoke::<()>(0x8637ED34701B9A10, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION(p0: i32, p1: u32) -> i32 { unsafe { invoke::<i32>(0xA484B343073ABC02, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_OPTION_MODIFIER(p0: i32, p1: u32) { unsafe { invoke::<()>(0x48226A6B6C29437C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_PROMPT_ILO_MODIFIER(p0: i32, p1: u32) { unsafe { invoke::<()>(0x916477ADD9DAFE41, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_INTERACT_PROMPT_MODIFIER(p0: i32, p1: u32) { unsafe { invoke::<()>(0xCD4EDA6803090AFB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_NAMED_FLAG(p0: u64) -> u32 { unsafe { invoke::<u32>(0xDB9375109C264048, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_NAVMESH_BLOCKING_TO_AREA(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xDE33FBD1D032C36C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PED_DRUNKNESS(p0: Entity, p1: f32, p2: f32) { unsafe { invoke::<()>(0xD7FEAF17C2AFD118, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PED_EVENT_CALLBACK(p0: Entity, p1: i32, p2: u64) -> u64 { unsafe { invoke::<u64>(0xD0524070845C8EA8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PED_STAY_OUT_AREA(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x439346CDFF90167A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS(p0: i32, p1: Vector3, p2: u32, p3: u64, p4: u64, p5: Vector3, p6: Entity, p7: i32, p8: f32) { unsafe { invoke::<()>(0xB7A6FCE3C95BF442, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS_WITH_ANGLES(p0: i32, p1: Vector3, p2: u32, p3: u64, p4: u64, p5: Vector3, p6: Entity, p7: i32, p8: f32) { unsafe { invoke::<()>(0x1F402CF6851761F3, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_ENTITY(p0: i32, p1: Entity, p2: u32, p3: u64, p4: u64, p5: bool, p6: Vector3, p7: Entity, p8: i32, p9: f32, p10: Vector3) { unsafe { invoke::<()>(0x53B7109E57A7520A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_ENTITY_WITH_ANGLES(p0: i32, p1: Entity, p2: u32, p3: u64, p4: u64, p5: bool, p6: Vector3, p7: Entity, p8: i32, p9: f32, p10: Vector3) { unsafe { invoke::<()>(0x1C4C804DE367770C, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_PROTAGONIST_ACTION(p0: i32, p1: i32, p2: Entity) { unsafe { invoke::<()>(0x708516B9C4A33070, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_SAVE_APPLIED_CALLBACK(p0: u64, p1: i32) { unsafe { invoke::<()>(0x06553FFF8EA70F66, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_STORED_VEHICLE(p0: Entity, p1: bool) -> u32 { unsafe { invoke::<u32>(0xB06B500DCD937238, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_TEMPORARY_STORED_VEHICLE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x7C4A420DE0927E91, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_VEHICLE_MODIFIER(p0: Entity, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64) { unsafe { invoke::<()>(0x15A392F3BE10012F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
     /// verified-descriptive
     #[inline] pub fn VI_ADD_VEHICLE_PART(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xF8D9720AB9633C40, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_VOLUME_TO_AREA(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x8D0258883745CB4F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADD_WORLD_BLIP_GROUP_TAG(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x415DC3BF59158479, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ADJUST_POINT_ABOVE_GROUND(p0: u64) -> bool { unsafe { invoke::<bool>(0x616CFD8D8EC964A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ALLOW_PERSCHAR_SPAWN(p0: Entity) { unsafe { invoke::<()>(0x21705E64B07E152E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ANIMPOSTFX_PLAY(p0: i32, p1: i32) { unsafe { invoke::<()>(0x5EB9148687FC9B77, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_CHARACTER_OUTFIT_SLOT(p0: i32, p1: u32, p2: bool) { unsafe { invoke::<()>(0xD6F4C201E1AFE58E, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_APPLY_ITEM_TO_PED(p0: Entity, p1: u64, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0x33E80177B03DA5B6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_RELATIONSHIP_EVENT(p0: i32) { unsafe { invoke::<()>(0x7242767019B55A14, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_RELATIONSHIP_EVENT_OF_KIND(p0: u32, p1: i32) { unsafe { invoke::<()>(0x47843B2F01E68D8C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_SCRIPT_SECTION_CHANGES(p0: bool) { unsafe { invoke::<()>(0xD061D7EC020433E7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_STORED_VEHICLE(p0: Entity, p1: i32, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0x0BD67FB8D7739376, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_TEMPORARY_STORED_VEHICLE(p0: Entity, p1: i32, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0x0C9944B00BBAAA5B, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_APPLY_VEHICLE_SETUP(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x6641A3E95C5A9BCF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_PEDS_IN_SCRIPT_ARRAY_USABLE(p0: u32, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0xC7B5F53167C01BB2, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_PLANE_AILERONS_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF775565A7369F548, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_PLANE_ELEVATORS_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1D91856CFCC36D71, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_PLANE_RUDDERS_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x5BC35F59B5296BF2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_PLANE_WING_TIPS_BROKEN(p0: Entity) -> bool { unsafe { invoke::<bool>(0x203C27638DCA7EED, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_ALL_VEHICLE_LIGHT_PARTS_BROKEN(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x79CE36F6A8616FA2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_HELI_PARTS_INTACT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xDB6F2B9CDDEE9300, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_MELEE_ACTION_TYPES_BLOCKED_ON_PED(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x6598E15722018E76, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_PEDS_BUDDIES(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xAB7822DC01A10F2D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_PED_MELEE_ACTION_TYPES_BLOCKED(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x184592ADA7D46AFB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_VECTORS_NEAR(p0: Vector3, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x1D0555307B605F8A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ARE_VEHICLE_PROP_SETS_LOADED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBEC8F63383D6598D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ATTACH_AREA_TO_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: bool, p4: bool, p5: i32) -> bool { unsafe { invoke::<bool>(0x4A67294CC5D220DF, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ATTACH_AREA_TO_ENTITY_BOUNDS(p0: i32, p1: Entity, p2: bool, p3: bool, p4: i32) -> bool { unsafe { invoke::<bool>(0x12E3B40F13CFCC30, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ATTACH_CARRIABLE_TO_ENTITY(p0: Entity, p1: Entity, p2: u32, p3: i32, p4: bool) { unsafe { invoke::<()>(0x7732FA1794976637, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ATTACH_ENTITY_TO_TOWING_VEHICLE(p0: Entity, p1: Entity, p2: bool, p3: i32, p4: i32) { unsafe { invoke::<()>(0xDF5BB823580520A2, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ATTACH_VEHICLE_TO_TOWING_VEHICLE(p0: Entity, p1: Entity, p2: i32) { unsafe { invoke::<()>(0x239E7047ECACEBD3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLIP_SET_ENTITY(p0: i32, p1: Entity, p2: i32, p3: i32, p4: bool) -> i32 { unsafe { invoke::<i32>(0x62918CED7CBC0752, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_INTERIOR_ENTITY_SET(p0: i32, p1: i32) { unsafe { invoke::<()>(0x26FA619ECE2C18F9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_PED_AI_BEHAVIOUR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEB91589DF2AD15B8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x485DD97F8E207DDE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BLOCK_PERSCHAR_SPAWN(p0: Entity) { unsafe { invoke::<()>(0x418F643703392472, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BREAK_OFF_ENTITY_PART(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x6794003CE830F2E7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BRING_VEHICLE_TO_HALT_FOR_PED(p0: Entity, p1: Entity, p2: f32, p3: i32, p4: bool, p5: bool, p6: i32) { unsafe { invoke::<()>(0x12F6388599A76A09, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_BRING_VEHICLE_TO_HALT_MS(p0: Entity, p1: f32, p2: i32, p3: bool, p4: bool) { unsafe { invoke::<()>(0xCC88631CFFBC6758, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_PED_CARRY_MORE_BAGS(p0: Entity) -> bool { unsafe { invoke::<bool>(0x350ECDB6FA14F4AE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_PED_CHANGE_SELFIE_POSE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6B3565F08B6C6D72, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_PED_USE_MOBILE_PHONE(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x6F1311684178A291, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CAN_PED_USE_WEAPON_GUID(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x080ED752EDC9FB6E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_CAN_WEAPON_BE_HOLSTERED(p0: i32) -> bool { unsafe { invoke::<bool>(0xA8D6909BDF987ECD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CHANGE_PARTNER_SELFIE_EXPRESSION(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x53FA6326711A0183, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_CHANGE_PLAYER_PED(p0: i32, p1: Entity, p2: bool, p3: bool, p4: bool) -> bool { unsafe { invoke::<bool>(0x0AB768C90340657C, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLAIM_PERSCHAR(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x57C323B6CFB9608F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_AMBIENT_VEHICLE_RANGE_MULTIPLIER() { unsafe { invoke::<()>(0x3210EACB106ACAB4, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_AREA_TAGS(p0: i32) { unsafe { invoke::<()>(0x36D9BB332F527F59, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_CHARACTER_CLOTHING_SLOT(p0: i32, p1: i32) { unsafe { invoke::<()>(0x43B461B03BE025BF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_COMPOUND_POINTS(p0: i32) { unsafe { invoke::<()>(0x107BB423DDF436EA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_COMPOUND_STATE(p0: i32) { unsafe { invoke::<()>(0xBAE671650F1973DD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_COMPOUND_STATE_FLAGS(p0: i32, p1: i32) { unsafe { invoke::<()>(0xED8DCFCD7DCDCE0C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_DOOR_ENTITY_FLAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x93AB182059BE0264, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_DOOR_SLOT_FLAGS(p0: u64, p1: bool) { unsafe { invoke::<()>(0xADC134C21B0AB75D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_ELEVATOR_REQUESTS(p0: i32) { unsafe { invoke::<()>(0x21E712425D4C26DC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_ENTITY_HEAT(p0: Entity, p1: i32, p2: Entity) { unsafe { invoke::<()>(0x86C2F731EA528E4D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_FACTION_HOSTILE(p0: i32) { unsafe { invoke::<()>(0x22F9E65651D3EEE8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_FLOATING_MENU() { unsafe { invoke::<()>(0x868B9264EC2C9BAA, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_FORCED_THIRD_PERSON_VIEW_MODE() { unsafe { invoke::<()>(0x94C7B901D0D198CD, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_FORCED_VEHICLE_LIGHT(p0: Entity, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x7DA10FE89C13A666, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_GLOBAL_COMPOUND_FLAGS(p0: i32) { unsafe { invoke::<()>(0xC907A21587638C98, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_HEAT_CAUSED_BY_ENTITY(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x18C604751D80CE34, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_HEAT_FOR_FACTION(p0: Entity, p1: i32, p2: Entity) { unsafe { invoke::<()>(0xD2E370F78B14A944, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_JUNCTION_OVERRIDE(p0: i32) { unsafe { invoke::<()>(0xC49EC99CF953A24B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_MINIMAP_FIXED_HEIGHT() { unsafe { invoke::<()>(0x753BCCE42C0D4080, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_OBJECTIVE_TEXT() { unsafe { invoke::<()>(0xACE77ABDA781F87A, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PARKED_VEHICLE_DENSITY_LIMIT() { unsafe { invoke::<()>(0xEDDCDDDD92A5C845, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PARKING_LOT(p0: i32) { unsafe { invoke::<()>(0x8C2CE1A84EECE381, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PARKING_LOT_AT_COORDS(p0: Vector3) { unsafe { invoke::<()>(0x1C8DAE92414C774E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PARKING_LOT_FULLNESS_OVERRIDE(p0: i32) { unsafe { invoke::<()>(0xE79FE3E332369F3B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PARKING_LOT_SECTION(p0: i32, p1: i32) { unsafe { invoke::<()>(0xD4FAA52DC6CF1944, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PARKING_SPACE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0x9873BFAF9451F639, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_COMBAT_GOAL(p0: Entity) { unsafe { invoke::<()>(0x879D40B162C2AFA6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_INTERACTION(p0: Entity) { unsafe { invoke::<()>(0xD26887942AEDDDC6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_SOLO_SELFIE_POSE(p0: Entity) { unsafe { invoke::<()>(0x9969DAA0EF7B46F3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_SPORTS_OVERRIDES(p0: Entity) { unsafe { invoke::<()>(0x99C31C733F25BFC5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PED_SPORTS_TARGET(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x1C20467F01ED5D89, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PHOTO_CAPTURED_CALLBACK() { unsafe { invoke::<()>(0x093061ED44F74207, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PLAYER_FORCED_AIM_TARGET(p0: i32, p1: bool) { unsafe { invoke::<()>(0xA029F63007796864, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// old name, now _UNNAMED::VI_CLEAR_PROMPT_TEXT_FOR_ENTITY
     #[inline] pub fn VI_CLEAR_PROMPT_LIST_FOR_ENTITY(p0: Entity) { unsafe { invoke::<()>(0x3A650F2D87854D7D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_CLEAR_PROMPT_TEXT_FOR_ENTITY(p0: Entity) { unsafe { invoke::<()>(0x3A650F2D87854D7D, &[&p0]) } }
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_PROP_CONTAINER(p0: Entity) { unsafe { invoke::<()>(0x765B9BD2CFF1E0E3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_REPORTED_CRIMES(p0: Entity, p1: i32, p2: bool, p3: bool) { unsafe { invoke::<()>(0xA69A47FF7FACE4E7, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_SCRIPT_ENTITY_CALLBACK() { unsafe { invoke::<()>(0x2C29F2791C7BBDAD, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_SCRIPT_TIMER(p0: u64) { unsafe { invoke::<()>(0x6E17E8E6D54EB2D2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_SCRIPT_VOLUME_OF_OBJECTS(p0: i32, p1: u64) { unsafe { invoke::<()>(0xCE775B6F898FBB90, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_SLOW_WETNESS_OVERRIDE() { unsafe { invoke::<()>(0x3A56D3FE817FF82F, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_UI_APP_EVENT_CALLBACK(p0: i32, p1: i32) { unsafe { invoke::<()>(0x9C29E2041DC3644D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_VEHICLE_AVOIDANCE_OVERRIDE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x6619251BCEC81237, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_VEHICLE_DENSITY_LIMIT() { unsafe { invoke::<()>(0xC4AD19D8F7614287, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_VEHICLE_DRIVING_SPEED_LIMIT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x5A75DDC1186C4668, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_WORLD_BLIP_GROUP_ENTITY() { unsafe { invoke::<()>(0x42E6BD7968107E3E, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_WORLD_BLIP_GROUP_FLAG(p0: i32, p1: i32) { unsafe { invoke::<()>(0xC663AE0D5D968A80, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_WORLD_BLIP_GROUP_TAGS(p0: i32) { unsafe { invoke::<()>(0x9BFDBBCCD9146AD2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLEAR_WORLD_BLIP_TYPE_FLAG(p0: i32, p1: i32) { unsafe { invoke::<()>(0xAE2AA13AB3174218, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLONE_PED_ASYNC(p0: Entity, p1: bool, p2: bool, p3: u64, p4: bool, p5: u64, p6: i32) -> u64 { unsafe { invoke::<u64>(0x8028290CFD9E5C58, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CLOSE_DOOR(p0: u64, p1: bool, p2: i32) { unsafe { invoke::<()>(0xA1F27C0D57E673AA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_ARRAY_COUNT(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0x2041CB14F92D92CD, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_BOOL(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0x9DF3B998E4196A44, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_FLOAT(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0xE05824820DC40D83, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_HASH(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0xD33450A27D183474, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_HASH_FROM_ARRAY(p0: i32, p1: i32, p2: i32, p3: i32, p4: u64) -> bool { unsafe { invoke::<bool>(0x85D9F0FEF9001AA5, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_INT(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0xC6F3CEE762B06AB9, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_DATA_VECTOR(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0x04B2C374EA2D9616, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_CATEGORY_GET_TEXT_HASH(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xF137BF05682CC249, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_ARRAY_COUNT(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xEAF7737205D063EB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_BOOL(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xD166358DFD9E1589, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_FLOAT(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x9E7143820E68C2C3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_HASH(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x3812C7965DE32F7B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_HASH_FROM_ARRAY(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0xC7ABD23857DB9E83, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_INT(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x5701BA0F71F4A5FB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_DATA_VECTOR(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x34C0078901D1C621, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_GET_RECORD(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB1C45259EB284998, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COLLECTABLE_INCREMENT_NUM_FOUND_WITH_FLAG(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x412701E11D67D939, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COMMIT_COMPOUND_OBJECTIVE_PROGRESS(p0: i32, p1: i32) { unsafe { invoke::<()>(0x468C4356AD8674E6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CONVERT_CLOCK_TIME_TO_SUN_TIME(p0: i32, p1: i32, p2: i32) -> f32 { unsafe { invoke::<f32>(0xE0770B51E335258D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COPY_OUTFIT_TO_CHARACTER_SLOT(p0: i32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0xFE3B247C095DE5E5, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_COPY_PED_OUTFIT_TO_COLLECTION(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xB50C7619AE6B8700, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_COUNT_PEDS_IN_GROUP_IN_COMBAT_WITH_TARGET(p0: Entity, p1: i32, p2: u32) -> i32 { unsafe { invoke::<i32>(0x70B3CB8CB7AB82B1, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_CAM_DATA_HANDLER() -> u64 { unsafe { invoke::<u64>(0x15235934F23A5F99, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_COMPOUND_SNAPSHOT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xA95AF82C238B2A71, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_ENTITY_CAM_DATA_HANDLER() -> u64 { unsafe { invoke::<u64>(0x78F783259F24AAFF, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_LETTERBOX_HANDLER() -> u64 { unsafe { invoke::<u64>(0xC0D92276715AAD62, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_CREATE_MEDICAL_INCIDENT_FOR_PED(p0: Entity, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x4E6568CC610F8304, &[&p0, &p1, &p2]) } }
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_OBJECT_FROM_SETTINGS_ASYNC(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: u64, p14: u64, p15: i32) -> u64 { unsafe { invoke::<u64>(0x5E25DF8A99A4AFA9, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_OBJECT_NO_OFFSET_ASYNC(p0: u64, p1: Vector3, p2: bool, p3: bool, p4: u64, p5: bool, p6: i32, p7: u64, p8: i32) -> u64 { unsafe { invoke::<u64>(0x62D7F2A8EC299D67, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_CREATE_PHOTO_MODE_LIGHT() -> u32 { unsafe { invoke::<u32>(0x11368BCD95E31E73, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_PICKUP_WITH_ROTATION(p0: u32, p1: Vector3, p2: Vector3, p3: u32, p4: i32, p5: i32, p6: bool, p7: u64, p8: i32, p9: f32, p10: Entity, p11: i32) -> Entity { unsafe { invoke::<Entity>(0x81F5674876E7FB8D, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCENARIO_REGION_ON_VEHICLE(p0: Entity, p1: i32, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x50B18F26E9C848CF, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_AREA(p0: i32, p1: u64, p2: u64) -> u32 { unsafe { invoke::<u32>(0x3B648C6FCA9BB8DD, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_AREA_BY_NAME(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x75E00FA63758A428, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_CARRIABLE_BY_NAME(p0: u32, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x146B1CD1E0D9C3C3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_ENTITIES_FROM_LIST(p0: u32, p1: i32, p2: i32, p3: u64, p4: u64, p5: u64, p6: u64) { unsafe { invoke::<()>(0xB8EC41AD9BE24AB8, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_ENTITY_BY_NAME(p0: u32, p1: u32, p2: i32) { unsafe { invoke::<()>(0x61E8027667A9FFC6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_PED_BY_NAME(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x71F7D7BC499601A7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_PERSCHAR_BY_NAME(p0: u32, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0xC7A809F88942CC76, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_PICKUP_BY_NAME(p0: u32, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x10EBE15121CAB32A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_PROP_BY_NAME(p0: u32, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x9ED008F5E359FFF8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_SECTION_AREAS(p0: i32) { unsafe { invoke::<()>(0xD5CD19991353BE92, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_SECTION_AREAS_BY_TAGS(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64) { unsafe { invoke::<()>(0xDC8F68C62E75DBC2, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_SECTION_ENTITIES(p0: i32, p1: i32) { unsafe { invoke::<()>(0x83B0DF0FFCBE9C28, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_SECTION_ENTITIES_BY_TAGS(p0: u32, p1: i32, p2: u64, p3: u64, p4: u64, p5: u64) { unsafe { invoke::<()>(0x8AA8F2901B2AADEC, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_TRAIN_BY_NAME(p0: u32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x1970F7D08DCC69EC, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_VEHICLE_BY_NAME(p0: u32, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x50309267421BFAA2, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SCRIPT_WEAPON_PICKUP_BY_NAME(p0: u32, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x82C436D9CF2D9600, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SETUP_FROM_STORED_VEHICLE(p0: i32, p1: i32, p2: u64) -> u32 { unsafe { invoke::<u32>(0x07F708582FFBA237, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_SETUP_FROM_TEMPORARY_STORED_VEHICLE(p0: i32) -> u32 { unsafe { invoke::<u32>(0xECAB6CD21D966CC2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_TEXT_WITH_VALUES(p0: i32, p1: i32, p2: u64) -> u64 { unsafe { invoke::<u64>(0x2383CE86E9D52467, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_TRAIN_ASYNC(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: i32) -> u64 { unsafe { invoke::<u64>(0xD726B338CE1546BF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_CREATE_WORLD_EVENT(p0: Entity, p1: u64, p2: u64, p3: bool, p4: bool) -> i32 { unsafe { invoke::<i32>(0x03029916C19AE4B1, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_ADD_DATA_FLOAT_BY_HASH(p0: i32, p1: i32, p2: f32) -> u32 { unsafe { invoke::<u32>(0xC3856A76111FE6C8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_REGISTER_EVENT_CALLBACK(p0: u32, p1: u64) { unsafe { invoke::<()>(0x6798EC4CB000A1CB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_REGISTER_SCRIPT_OBJECT(p0: i32, p1: u64) { unsafe { invoke::<()>(0xA6F162820AC173A1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_UNREGISTER_EVENT(p0: u32) { unsafe { invoke::<()>(0x373CB2F4F4390173, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_UNREGISTER_EVENT_CALLBACK(p0: u32, p1: u64) { unsafe { invoke::<()>(0xEA985A67AAF84F7A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_UNREGISTER_SCRIPT_OBJECT(p0: u64) { unsafe { invoke::<()>(0x74EC2C525D399F5C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DATABINDING_UNREGISTER_SCRIPT_OBJECT_BY_ID(p0: i32) { unsafe { invoke::<()>(0xEB1A870A7237E037, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DEACTIVATE_BLOCKING_TAG(p0: i32) { unsafe { invoke::<()>(0xEB6E2CA502645108, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DECOR_SET_INT64(p0: Entity, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xC7E1919B2766AE15, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_COMPOUND_SNAPSHOT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x79A0E2D3F1CB9FAA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_ROPE(p0: u64) { unsafe { invoke::<()>(0xCF5F787E2ABF6876, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_SCRIPT_AREA(p0: i32) -> i32 { unsafe { invoke::<i32>(0x375442F85CEAD890, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_SCRIPT_ENTITY_BY_NAME(p0: u32) { unsafe { invoke::<()>(0xC181F49F6446A4A6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_SCRIPT_ENTITY_IN_SECTION(p0: u32, p1: u32) { unsafe { invoke::<()>(0x245E17293069B62F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DELETE_VIEW_VOLUME_AFTER_TIME(p0: u64, p1: f32) { unsafe { invoke::<()>(0x08E7C6BC9F842D48, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DEREGISTER_BLOCKING_TAG_CALLBACKS(p0: i32) { unsafe { invoke::<()>(0xAC78197D136FD94B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DETACH_AREA_FROM_ENTITY(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x2C7BE5A3FA68CDEF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DETACH_ENTITY_FROM_ANY_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFDC3FF6D4426BD55, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DETACH_ENTITY_FROM_VEHICLE(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x91753F641F5D1848, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DETACH_VEHICLE_FROM_CARRIER(p0: Entity) { unsafe { invoke::<()>(0xC6FD67CD328ED51C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DETACH_VEHICLE_FROM_VEHICLE(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x52217E13FD005437, &[&p0, &p1]) } }
-    /// inferred-descriptive
-    #[inline] pub fn VI_DISABLE_LAW_INCIDENTS_THIS_FRAME() { unsafe { invoke::<()>(0x6BB683296837DCDB, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME() { unsafe { invoke::<()>(0x6BB683296837DCDB, &[]) } }
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_PED_WEAPONS(p0: Entity, p1: bool, p2: i32) { unsafe { invoke::<()>(0x91C88489A4B3C205, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_SCENARIO_POINTS_IN_RADIUS(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x6BD9D020BE9E9B7C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_SCRIPT_AREA(p0: i32) { unsafe { invoke::<()>(0xED7D18ACFB48139F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DISABLE_SHOCKING_EVENTS(p0: bool) { unsafe { invoke::<()>(0x9E6374B199417259, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_DYNAMIC_MAP_SCENE_EXIST(p0: u32) -> bool { unsafe { invoke::<bool>(0xB10C245BE06C34AA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_ENTITY_HIGHLIGHT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xC1E644041A135A95, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_EVENT_TRACKER_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8E6BEA54E2E4BB72, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_EVENT_TRACKER_SLOT_EXIST(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x2AD891B27C2BC0F0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_LOCAL_PHOTO_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xE93AD17DEBD1246F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_OUTFIT_EXIST(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x28E82D6395957260, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_OUTFIT_PIECE_EXIST(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xE1E167B6AC1CD34E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_DOES_PED_HAVE_ROBBER_COMPONENT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6048892F1BEB51B4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_SCRIPT_ENTITY_HAVE_TAG(p0: i32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0xE5E82BF5CFC982B5, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_SCRIPT_ENTITY_HAVE_TAG_BY_NAME(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xF0F51573FDBB2B13, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_SCRIPT_SECTION_EXIST(p0: u32) -> bool { unsafe { invoke::<bool>(0xED2B2554E328B4B2, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_DOES_SHOP_OFFER_ITEM(p0: i32, p1: i32, p2: i32, p3: i32, p4: i32) -> bool { unsafe { invoke::<bool>(0xD790C2F4B1F419C5, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_TEXT_BLOCK_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xCF71285B5BAF0D63, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_VEHICLE_HAVE_ALL_TAGS(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x3FAFC54A40461B2E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_VEHICLE_HAVE_ANY_TAG(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x1A15286F2D390FFA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_DOES_VEHICLE_HAVE_DOOR(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x668E1BDBC2DA5019, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_DOES_VEHICLE_HAVE_LIGHT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xFC9D0AD97D30A03C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_VEHICLE_HAVE_TOWING_COMPONENT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF6534AAD44D4B5D5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x59FFCC19B9968A8C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_VIEW_VOLUME_EXIST(p0: u64) -> bool { unsafe { invoke::<bool>(0x17DD3CABB194332B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_WORLD_BLIP_GROUP_DATA_HAVE_TAG(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xF14DCB878CEA7BD8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_WORLD_BLIP_GROUP_HAVE_TAG(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x2DA75B0B6ABD5FFE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DOES_WORLD_EVENT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x7C9005E835A5EA6D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_DO_VOLUMES_OVERLAP(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xE5FF2A5FBF08962C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EASE_VALUE_BETWEEN_RANGES(p0: i32, p1: f32, p2: f32, p3: f32, p4: f32, p5: f32) -> f32 { unsafe { invoke::<f32>(0x4957A61D1C70F2DF, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_PED_WEAPONS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xF3EC1BE581569450, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_PERSISTENT_CHARACTER(p0: u32) { unsafe { invoke::<()>(0x3329A2F9532FE6AC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ENABLE_SCRIPT_AREA(p0: i32) { unsafe { invoke::<()>(0x6C8431D01F4F5EDA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EVENT_DID_ANY_OCCUR_BETWEEN_PEDS(p0: Entity, p1: Entity, p2: u64, p3: bool) -> bool { unsafe { invoke::<bool>(0x210599E39B0BDC4B, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EVENT_FIND_ALL_BETWEEN_PEDS(p0: Entity, p1: Entity, p2: u64, p3: u64, p4: bool) -> bool { unsafe { invoke::<bool>(0x700BCB9543335057, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EVENT_FLUSH_EVENT_TRACKER(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFF97598CE5A3A2CA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EVENT_FLUSH_PED_EVENT_TRACKERS(p0: Entity) { unsafe { invoke::<()>(0x727BF12A5A3630B2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EVENT_REMOVE_PED_SCRIPT_AGGRO(p0: Entity) { unsafe { invoke::<()>(0xC3552586DCA41B1C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_EVENT_SET_PED_SCRIPT_AGGRO(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x29EE980A60D27C04, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FIND_SCRIPT_ARRAY_NAME_IN_SECTION_BY_TAGS(p0: u32, p1: u32, p2: u64, p3: u64, p4: u64, p5: u64) -> i32 { unsafe { invoke::<i32>(0x61DE3301D84733A6, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_CINEMATIC_CAM(p0: bool, p1: bool) { unsafe { invoke::<()>(0xD505EC79F6B13A40, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_FIRST_PERSON_VIEW(p0: bool, p1: f32, p2: f32) { unsafe { invoke::<()>(0x85DD325BCE8D9E28, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// old name, now _UNNAMED::VI_CREATE_MEDICAL_INCIDENT_FOR_PED
     #[inline] pub fn VI_FORCE_LAW_ON_PED(p0: Entity, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x4E6568CC610F8304, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_RADIO_TRACK(p0: i32, p1: i32) { unsafe { invoke::<()>(0x998A94AA11CD5714, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_SPAWN_PERSCHAR_ASYNC(p0: Entity, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0x6938061DC7C7076C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_THIRD_PERSON_VIEW(p0: bool) { unsafe { invoke::<()>(0x4A6B5CCCEFA7811A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORCE_THIRD_PERSON_VIEW_MODE(p0: i32) { unsafe { invoke::<()>(0x45F06CF45EEF51DA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_FORGET_CRIMES_OF_PED(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x308436E3C5EA8917, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ALL_PED_WEAPONS(p0: Entity) -> u64 { unsafe { invoke::<u64>(0xD809B4AB263B9F59, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ALL_PROPERTIES() -> u64 { unsafe { invoke::<u64>(0x0AA0D35B0AD89469, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ALL_STORED_VEHICLES(p0: u64, p1: bool) { unsafe { invoke::<()>(0xFDD11D31045E5532, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ANGLE_BETWEEN_VECTORS(p0: Vector3, p1: Vector3) -> f32 { unsafe { invoke::<f32>(0x7C8AC0F560017D7F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ANIM_SCENE_FROM_ID(p0: Entity) -> u64 { unsafe { invoke::<u64>(0x9537FF710F2109A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ANIM_SCENE_WITH_NAME(p0: i32) -> u64 { unsafe { invoke::<u64>(0x873F10C9063A3585, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_AREA_BOUNDS(p0: i32, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x6C016EBB332ED942, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_AREA_BY_NAME(p0: i32) -> i32 { unsafe { invoke::<i32>(0x07DF407B3A0722FF, &[&p0]) } }
-    /// inferred-descriptive
-    #[inline] pub fn VI_GET_AREA_INT_VALUE(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x81EB895A8F9063D0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_GET_AREA_HASH_VALUE(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x81EB895A8F9063D0, &[&p0, &p1, &p2]) } }
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_AREA_NAME(p0: i32) -> i32 { unsafe { invoke::<i32>(0x17FA81CF6B917402, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_AREA_RADIUS(p0: i32) -> f32 { unsafe { invoke::<f32>(0x8F093A0F13461EC2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_BUDDIES(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0xABF64623D443A26C, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK(p0: u32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x5BEA2E0B99571F5A, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_CHARACTER_ID_FROM_RECORD_HASH(p0: i32) -> i32 { unsafe { invoke::<i32>(0x0CDE8ACB5D22736D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CHARACTER_OUTFIT_SLOT(p0: u32, p1: bool) -> i32 { unsafe { invoke::<i32>(0x191BF9A5317725A0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CLOCK_TIME_FROM_SUN_TIME(p0: f32, p1: u64, p2: u64, p3: u64) { unsafe { invoke::<()>(0x55043C6DE50EE2DD, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CLOSEST_ELEVATOR(p0: Vector3) -> u32 { unsafe { invoke::<u32>(0x48E254F24539F00A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CLOSEST_POINT_IN_AREA(p0: i32, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x454974AD8F840A43, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CLOSEST_WORLD_BLIP_GROUP(p0: Vector3, p1: f32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x19AE747E17A5C889, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CLOSEST_WORLD_BLIP_GROUP_BY_STATE(p0: Vector3, p1: f32, p2: i32, p3: bool) -> i32 { unsafe { invoke::<i32>(0xD55CEF67E43D72EB, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CLOSEST_WORLD_BLIP_GROUP_WITH_FLAGS(p0: Vector3, p1: f32, p2: i32, p3: i32, p4: i32) -> i32 { unsafe { invoke::<i32>(0xC805F4D4FABB1B87, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COLLECTABLES_IN_CATEGORY(p0: i32, p1: i32, p2: u32) -> u64 { unsafe { invoke::<u64>(0x7BF294AA422DDE1A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_COOLDOWN_END_TIME(p0: i32) -> i32 { unsafe { invoke::<i32>(0x5CF9E36084F43F80, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_COUNTER(p0: i32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0xE96C16314B175F9B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_DEFINITION(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x05F23D92E3E4FE8D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_STATES(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xAC82BA573EF4F584, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_COMPOUND_VALUE(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xE7175C2A1C48FDFE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CONTROL_CONTEXT_SLOT(p0: u32) -> i32 { unsafe { invoke::<i32>(0xBB1B5FAE4489DB07, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_CROSS_PRODUCT(p0: Vector3, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x06F98A13115019C0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CURRENT_MAP_STATE_CONFIG(p0: i32) -> u32 { unsafe { invoke::<u32>(0xD27A19DCD53DA5DB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CURRENT_SEASON() -> i32 { unsafe { invoke::<i32>(0xA8DEA12430B4DBDA, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CURRENT_SEASON_PART() -> i32 { unsafe { invoke::<i32>(0x3F3ACBCC0677FAF4, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_CURRENT_TRACK_DURATION(p0: i32) -> f32 { unsafe { invoke::<f32>(0xBD161DCEA2827A85, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_DAY_FROM_EPOCH_SECONDS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x8D85DF810E9C5634, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_DEFAULT_GAME_MODE() -> i32 { unsafe { invoke::<i32>(0x97A994169AF43049, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DESIRED_MAP_STATE_CONFIG(p0: i32) -> u32 { unsafe { invoke::<u32>(0x13280013DA93A704, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DIFFERENCE_BETWEEN_EPOCH_SECONDS(p0: i32, p1: i32, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64) { unsafe { invoke::<()>(0x96963E57B68D659A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DIFFERENCE_BETWEEN_EPOCH_SECONDS_AS_TOTALS(p0: i32, p1: i32, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64) { unsafe { invoke::<()>(0xCBC750F428797FB8, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DIFFERENCE_FROM_CURRENT_EPOCH_SECONDS(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64) { unsafe { invoke::<()>(0xB900CCD4D815908B, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DISCOVERABLE_NAME_HASH_FROM_MODEL(p0: u64) -> i32 { unsafe { invoke::<i32>(0xDA2DD28D9463378A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DISTANCE_BETWEEN_VECTORS(p0: Vector3, p1: Vector3) -> f32 { unsafe { invoke::<f32>(0x4449261FC4102397, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DOOR_ID_FROM_ENTITY(p0: Entity) -> u64 { unsafe { invoke::<u64>(0x00D31BCE46639701, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_DOOR_ID_FROM_NAME_HASH(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB8F41C8FCC445A9F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DOOR_OPEN_RATIO(p0: u64) -> f32 { unsafe { invoke::<f32>(0x568293CB26F4DBBC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DOOR_TARGET_OPEN_RATIO(p0: u64) -> f32 { unsafe { invoke::<f32>(0xA35FFAE3A19190C1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DOT_PRODUCT(p0: Vector3, p1: Vector3) -> f32 { unsafe { invoke::<f32>(0xABF30063C8C9F685, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DRIVER_SEAT_OF_VEHICLE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x6CAB093019D8AB2F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_DYNAMIC_MAP_SCENE_BOOL(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x421665A2B8669A5F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_EASED_VALUE(p0: i32, p1: f32) -> f32 { unsafe { invoke::<f32>(0x9A87E367ADB62BA4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_EASED_VALUE_IN_RANGE(p0: i32, p1: f32, p2: f32, p3: f32) -> f32 { unsafe { invoke::<f32>(0x1D77FD96640D7676, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ELEVATOR_DOOR_OPEN_RATIO(p0: i32) -> f32 { unsafe { invoke::<f32>(0x94EEF9AB986182A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ELEVATOR_ENTITY(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x4AA9A66CA9376574, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ELEVATOR_FLOOR(p0: i32) -> u32 { unsafe { invoke::<u32>(0x3E6850828449100F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ELEVATOR_FLOOR_POSITION(p0: i32) -> f32 { unsafe { invoke::<f32>(0x313893F4A8CE6F55, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ELEVATOR_STATE(p0: i32) -> u32 { unsafe { invoke::<u32>(0x69E55D6C3357A17E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ELEVATOR_TARGET_FLOOR(p0: i32) -> u32 { unsafe { invoke::<u32>(0xD14839772D837F40, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITIES_IN_SCRIPT_AREA(p0: i32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x9EB040991466AE6B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_ATTACHED_TO_VEHICLE(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xFE34BDA9FCF6B6B6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_DAMAGE_BY_WEAPON(p0: Entity, p1: u32, p2: i32) -> f32 { unsafe { invoke::<f32>(0x0576C0D444F18393, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_LOOT_MONEY(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xFAEE8DE190FD4A1A, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_ENTITY_RADIO_STATION(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x383462BD52AD0E50, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_RADIO_TRACK_ARTIST(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x4561E0BA4D1CE9CA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_RADIO_TRACK_TITLE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x2698153DBC2B0B9A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_RADIO_VOLUME(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x93D7D93C96518E53, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_RENDERTARGET_NAME(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x0966BC4A9F574FC6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTITY_RENDERTARGET_RENDER_ID(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x05DB53CE80F94EE6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ENTRY_POINT_POSITION_FOR_SEAT(p0: Entity, p1: Entity, p2: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xBB2C8FCDBC316DF1, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_EVENT_DATA(p0: i32, p1: i32, p2: u64, p3: i32) -> i32 { unsafe { invoke::<i32>(0xB43C52820BB931FC, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_EVENT_TYPES(p0: i32, p1: u64, p2: Entity) -> bool { unsafe { invoke::<bool>(0x5C5835CC943D0D9B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_FISHING_ROD_LURE_ENTITY(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x516CCA3A3FB37DC3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GPS_ROUTE_ENABLED(p0: i32) -> bool { unsafe { invoke::<bool>(0xA6B3CD9B125884DC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GPS_ROUTE_LENGTH(p0: i32) -> f32 { unsafe { invoke::<f32>(0x8831E3130CC3E2F3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GPS_ROUTE_POINT(p0: i32, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0xD60E129B40A3CD50, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_GPS_ROUTE_POINT_COUNT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x5A9D873E78161EBA, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_GPS_SETTING(p0: i32) -> i32 { unsafe { invoke::<i32>(0x8DF6C5F2C685DE34, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_HELD_ITEM_IN_ATTACH_SLOT(p0: Entity, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0xD53C9847DDA58665, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_HELD_ITEM_IN_LEFT_HAND(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x2479A6CCC3FDE36C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_HELD_ITEM_IN_RIGHT_HAND(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xE50CC3D9642FC865, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_HOUR_FROM_EPOCH_SECONDS(p0: i32) -> i32 { unsafe { invoke::<i32>(0xBF3452B158BC08F6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION(p0: i32, p1: u32) -> i32 { unsafe { invoke::<i32>(0xE6BEECFBD2FD1986, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_BY_ID(p0: i32, p1: u32) -> i32 { unsafe { invoke::<i32>(0xBBCCC7479BF59946, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_BY_INDEX(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xCA41C9B9C49CCCF3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_CONTROL(p0: i32) -> i32 { unsafe { invoke::<i32>(0x53D9A003883D029E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_CONTROL_VALUE(p0: i32) -> f32 { unsafe { invoke::<f32>(0xADD262B0CC2E22FE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_CONTROL_VALUE_BY_NAME(p0: i32, p1: u32) -> f32 { unsafe { invoke::<f32>(0xEDC25D1410AB9091, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_HOLD_PROGRESS(p0: i32) -> f32 { unsafe { invoke::<f32>(0x78981250A8645F75, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_MASH_PROGRESS(p0: i32) -> f32 { unsafe { invoke::<f32>(0x1B7E4CAC5E23FB0F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_OPTION_PROGRESS(p0: i32) -> f32 { unsafe { invoke::<f32>(0xBF38FE57EEE3BFBE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INTERACT_PROMPT_SCRIPT_ID(p0: i32) -> i32 { unsafe { invoke::<i32>(0xCF9B81F4F8A39054, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INVENTORY_ID_FROM_HASH(p0: u32) -> i32 { unsafe { invoke::<i32>(0xE31904351FEC1B2A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INVENTORY_ITEM_FOR_ENTITY(p0: Entity, p1: u64, p2: u64) { unsafe { invoke::<()>(0x55B7A478431ADA8F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_INVENTORY_TRANSACTION_ITEM(p0: i32, p1: i32, p2: i32, p3: u64) -> bool { unsafe { invoke::<bool>(0x0328E842CB0780BF, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_IS_WORLD_BLIP_GROUP_SUPPRESSED(p0: i32) -> bool { unsafe { invoke::<bool>(0xD1BBE23BA6FE756F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ITEM_FOR_VEHICLE_PART(p0: i32) -> i32 { unsafe { invoke::<i32>(0x84DF289BC5755C43, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ITEM_FOR_VEHICLE_SETUP(p0: i32) -> i32 { unsafe { invoke::<i32>(0xE3D22B2FE484F784, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ITEM_FOR_VEHICLE_VARIANT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x3B68CCEB6494CEB8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_JOINT_TYPE(p0: Entity, p1: i32) -> u32 { unsafe { invoke::<u32>(0x1E2C169EA3892D5A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_JUNCTION_AT_COORDS(p0: Vector3, p1: u64) -> bool { unsafe { invoke::<bool>(0x59B3347D71B7FBF2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_LAW_AREA_AT_COORDS(p0: Vector3) -> u32 { unsafe { invoke::<u32>(0x59419E5A4F5129FB, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_LAW_AREA_OF_PED(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xDF23DD34C99FFEF8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LAW_FACTION_IN_FORCE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x9AB9EA8A6F0865EC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LISTENER_FOR_SCRIPTED_CONVERSATION_LINE(p0: i32, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x9170E0AFEAD12E4A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL(p0: u64) -> u64 { unsafe { invoke::<u64>(0x0ED48AFE8A2DE9E3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_MAP_DATA_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0x80C6E1F184E0E32E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_MAP_ENTITY_BY_ID(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x6E175F50E7EE34E6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_MAP_ENTITY_BY_NAME_HASH(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x3E87DBFD88373C07, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_MAX_AMMO_IN_CLIP_BY_INVENTORY_UID(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0x8110F5FB7875F2D7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_MESSAGE_THREAD(p0: i32, p1: u64) -> u64 { unsafe { invoke::<u64>(0x83680C18D6BD6BBF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_MINUTE_FROM_EPOCH_SECONDS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x07AE058BDDD392EC, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_MONTH_FROM_EPOCH_SECONDS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x352E720374F7BCBC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NAMED_COOLDOWN_END_TIME(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xF26BBB12D65832CF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NOISE_AT_COORDS(p0: Vector3) -> f32 { unsafe { invoke::<f32>(0x527163D2EBCE5901, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_ADDED_COMPOUND_OBJECTIVES(p0: i32) -> u32 { unsafe { invoke::<u32>(0x3AD0964A4EA29E71, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_CARRIED_BAGS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x0A39FD3BB0CC7794, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_COMPLETED_COMPOUND_OBJECTIVES(p0: i32) -> u32 { unsafe { invoke::<u32>(0x8FEF5D9811B475D3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_COMPOUND_POINTS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x3A0AF4C29C855645, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_ENTITIES_IN_GROUP(p0: i32, p1: i32, p2: u64) -> u32 { unsafe { invoke::<u32>(0xE692F121AA0A2CCA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUMBER_OF_WORLD_BLIPS_IN_GROUP(p0: i32) -> u32 { unsafe { invoke::<u32>(0x04B1499DB603A82E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_INTERACT_OPTIONS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x446DD3A2601305CF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_UNUSABLE_PEDS_IN_SCRIPT_ARRAY(p0: u32, p1: i32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x0EECA5B3CCE76195, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_USABLE_PEDS_IN_SCRIPT_ARRAY(p0: u32, p1: i32, p2: bool) -> i32 { unsafe { invoke::<i32>(0xBCC17A4FCD6A1581, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_NUM_WORLD_BLIP_GROUP_TAGS(p0: i32) -> u32 { unsafe { invoke::<u32>(0x90B4E77CC07D8C75, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OBJECT_JOINT_RATIO(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x2E1C42EE7BB4BCA2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OUTFIT_PIECE_BASE_TAG_VALUES(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xE5F387B05E55867B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OUTFIT_PIECE_GROUP(p0: i32) -> i32 { unsafe { invoke::<i32>(0xDD880D8F2B9452E2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OUTFIT_PIECE_KIND(p0: i32) -> i32 { unsafe { invoke::<i32>(0x8AF34C79C135154E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OUTFIT_PIECE_KINDS(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x1BA1123A4512B84D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_OUTFIT_PIECE_TAG_VALUES(p0: u64, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xEE7226110FF2DCC4, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARKING_LOT_AT_COORDS(p0: Vector3, p1: bool) -> i32 { unsafe { invoke::<i32>(0xE8A7CD184204D724, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARKING_LOT_IN_SPHERE(p0: Vector3, p1: f32, p2: bool) -> i32 { unsafe { invoke::<i32>(0x521CC3260FDCB250, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARKING_LOT_SECTION_AT_COORDS(p0: Vector3, p1: i32) -> i32 { unsafe { invoke::<i32>(0xA3C873D702F76FFD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARKING_SPACE_AT_COORDS(p0: Vector3, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0xA329CEFA3BB3FA7B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARKING_SPACE_COORDS(p0: i32, p1: i32, p2: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x86E980AF00D63A34, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PARKING_SPACE_DIRECTION(p0: i32, p1: i32, p2: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xFDE11307F8943145, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PEDS_NEAR_POINT(p0: Vector3, p1: f32, p2: i32) { unsafe { invoke::<()>(0x8B9AAE89F3C6D24C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_ACTIVE_AI_BEHAVIOUR_NODE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x2242CB248FB41555, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_AMMO_TYPES(p0: Entity) -> u64 { unsafe { invoke::<u64>(0x71442C4A7E303719, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PED_DAMAGE_DEALT_FOR_TYPE(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xF5F81D30CBD8EC18, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xF2068B9D18FB0D3D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_DEFENSIVE_AREA_SCRIPT_AREA(p0: Entity, p1: bool) -> u32 { unsafe { invoke::<u32>(0x1B308158B82E9C5D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_INFINITE_AMMO(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x6C87037D8038A882, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_INFINITE_AMMO_ALL_WEAPONS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBA8D5AFA8221D032, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_OUTFIT_PIECE_IN_GROUP(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x8822848B713C385E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_OWNER_OF_ENTITY(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x2DAFA3BA20273F5A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_PHONE_ITEM_INTERACTION(p0: Entity, p1: i32) -> u32 { unsafe { invoke::<u32>(0x1DC671CA5DD91A31, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_PHONE_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xA0567FFC02A30D36, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_POPULATION_SCALE() -> f32 { unsafe { invoke::<f32>(0x5EB85DCA9490F214, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_SPORTS_FLAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xBC06F313686F26B2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_SPORTS_OBJECT(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x4B9A8E71926063E3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_SPORTS_OVERRIDES(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x05EEB529A39B2789, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_SPORTS_STATE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xF380A6478D1C5B1B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_VEHICLE_WEAPONS(p0: Entity, p1: Entity, p2: u64) -> bool { unsafe { invoke::<bool>(0x7F0389929C8724FE, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PED_WEAPON_GUID_IN_GROUP(p0: Entity, p1: u64, p2: u32, p3: bool) { unsafe { invoke::<()>(0x9BAAB367846C7BE1, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_SCHEDULE_ENTRY(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x36D5CFBB96879B6A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PERSCHAR_SCHEDULE_ENTRY_COORDS(p0: Entity, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x55F1D23C9ED49CB5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_COLOR(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0xE8F471CCECC1DDA3, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_COUNT() -> u32 { unsafe { invoke::<u32>(0x5C24185C34EB3087, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_HEIGHT(p0: i32) -> f32 { unsafe { invoke::<f32>(0xB2CAE6886EA68034, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_POSITION(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x37BAD22ED3EDE178, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET_COUNT() -> u32 { unsafe { invoke::<u32>(0x93E605BB2CA1AE3F, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET_ICON(p0: i32) -> u64 { unsafe { invoke::<u64>(0x7ED12AA35AEFA0C9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET_INTENSITY_CURVE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x97A19F4DC914609B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET_LABEL(p0: i32) -> i32 { unsafe { invoke::<i32>(0xFBA93D8672D24441, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET_MAX_INTENSITY(p0: i32) -> f32 { unsafe { invoke::<f32>(0xF4B208C4B724634B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET_TOOLTIP(p0: i32) -> i32 { unsafe { invoke::<i32>(0x8869149D210074DD, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_RANGE(p0: i32) -> f32 { unsafe { invoke::<f32>(0x67EC1C807B7699DB, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_TYPE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x56FE0B2B53CD3EE7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_WIDTH(p0: i32) -> f32 { unsafe { invoke::<f32>(0x0C1B0CE52D9F9DE1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PLAYER_FREE_AIM_BONE(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x71A21D7AE3FF7F6C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PLAYER_PROTAGONIST_HASH() -> u32 { unsafe { invoke::<u32>(0x726FFB7950D1EB82, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PLAYER_SCRIPTED_SWITCH_STATE() -> i32 { unsafe { invoke::<i32>(0xCED1E23992A1AA21, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_POINT_ON_WAYPOINT_RECORDING(p0: i32, p1: f32, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0x996762451A138FFA, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_POINT_SEARCH_RESULTS(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xC4E5FA0D5FF2E6A0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// old name, now _UNNAMED::VI_GET_POSIX_TIME_SECONDS
     #[inline] pub fn VI_GET_POSIX_TIME_MS() -> u32 { unsafe { invoke::<u32>(0x0067EE82A39D21CF, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
+    #[inline] pub fn VI_GET_POSIX_TIME_SECONDS() -> u32 { unsafe { invoke::<u32>(0x0067EE82A39D21CF, &[]) } }
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_COMMS_DATA(p0: i32, p1: i32, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0xED88418E78E0E0C3, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_CONTENT_TAGS(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x5113626BDE76A7FC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_DATA(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x9C2D28FB1F9C1F71, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_FREE_PARKING_LOCATION(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xE88811CD02DE54CE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_FREE_PARKING_SPOT_COUNT(p0: i32, p1: bool) -> u64 { unsafe { invoke::<u64>(0x89DBDF4C7826D5EE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_INTERACTION_DATA(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x7054A6E64AD67658, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_LOCATION_DATA(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xD87F2B4C6BC8E907, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROPERTY_META_DATA(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x0BBFCA70F8D303A0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_PROP_CONTAINER_ENTITIES(p0: Entity) -> u64 { unsafe { invoke::<u64>(0x4CE7928F8528FBC5, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_PROTAGONIST_HASH_FROM_PED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x2169896E21509C68, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RADIO_STATION_CURRENT_TRACK(p0: i32) -> i32 { unsafe { invoke::<i32>(0x82C12348BE8EF532, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_RANDOM_FLOAT() -> f32 { unsafe { invoke::<f32>(0xB6FFECAB2549FE11, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RANDOM_VEHICLE_FROM_POPULATION_SET(p0: i32, p1: u64, p2: u64) { unsafe { invoke::<()>(0x132937CB80C520A3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_RELATIVE_TRANSFORM(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> u64 { unsafe { invoke::<u64>(0xC6DF776D9053B4A3, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ROBBERY_LOCATION_DATA(p0: u32, p1: u64) -> bool { unsafe { invoke::<bool>(0x31A680B23ADA811A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ROBBERY_LOCATION_DATA_BY_INDEX(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x28615A54F6695440, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ROBBERY_LOCATION_NEAR_COORDS(p0: Vector3, p1: f32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0x9CC1940246AC4957, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_ROBBERY_LOCATION_OF_PED(p0: Entity, p1: bool) -> u32 { unsafe { invoke::<u32>(0x916768C5DC5526AD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCENARIO_BLOCKING_AREA_VOLUME(p0: i32) -> i32 { unsafe { invoke::<i32>(0x4BB3B03E90B90753, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCENARIO_POINTS_IN_VOLUME(p0: i32, p1: u64, p2: u32, p3: bool, p4: bool, p5: bool, p6: bool) { unsafe { invoke::<()>(0xD0C86B82471DEC2F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCENARIO_POINTS_ON_ENTITY(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0x100615D94FDC6AED, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCENARIO_POINT_COLLECTABLE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xAFE15833077E8610, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCENARIO_POINT_COLLECTABLE_ROTATION(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x19D25903B1E4B747, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCENARIO_POINT_POPULATION_SET(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xDA0E3E5D29E9B856, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_SCENARIO_POINT_USE_DURATION(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x4A471F8B5A8B1353, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCHEDULE_FOR_PED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5026F2526045E63E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_AMBIENT_SPEECH_RESULT(p0: i32) -> i32 { unsafe { invoke::<i32>(0xEB2F15F6F8C0A648, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_AMBIENT_SPEECH_STATE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x9818AC1135F0161E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_CONVERSATION_DATA_LINE_COUNT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x51CEE2CDCBA34CD2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_CONVERSATION_PLAY_LINE_COUNT(p0: i32) -> i32 { unsafe { invoke::<i32>(0x70389ECAE656117C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_CONVERSATION_PLAY_STATE(p0: i32) -> u32 { unsafe { invoke::<u32>(0xEABE5875CDD97EE6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPTED_CONVERSATION_STATE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x61728345F34C2E6E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_AREAS_WITH_SPAWN_OPTIONS(p0: u64) -> u32 { unsafe { invoke::<u32>(0xDF64CD687F057374, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_AREA_FACTION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x8D0C84EEE94B8C82, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_AREA_PLACEMENT_BY_NAME(p0: u32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0x92CC222DF2B386FC, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ARRAY_IN_SECTION(p0: i32, p1: i32) -> u64 { unsafe { invoke::<u64>(0xE9E2F6F6EAE70607, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ARRAY_IN_SECTION_BY_TAG(p0: i32, p1: i32, p2: u32) -> u64 { unsafe { invoke::<u64>(0x31CF9DDB420738AB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ARRAY_IN_SECTION_BY_TAGS(p0: u32, p1: i32, p2: u64, p3: u64, p4: u64, p5: u64) -> u64 { unsafe { invoke::<u64>(0xE24247AF5B247C26, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ARRAY_NAME_OF_ENTITY_BY_NAME(p0: i32) -> i32 { unsafe { invoke::<i32>(0x0556C8FC52328DC2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ARRAY_SIZE_IN_SECTION(p0: u32, p1: u32) -> i32 { unsafe { invoke::<i32>(0x3BDA92CAF145DB56, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ARRAY_VIEW_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x38FC5EA0A8D3624D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_CARRIABLE_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x6F91CCCA2BDFBA5F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_CLASS_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0x57DDE4CA53308CAD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ENTITY_NAME(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xF6C8012824E056C7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ENTITY_STATE_BY_NAME(p0: u32) -> i32 { unsafe { invoke::<i32>(0xFD77B05549D19534, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_ENTITY_TAGS(p0: i32, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x30C707A4C482EF90, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_EVENT_NAME_HASH(p0: u64) -> i32 { unsafe { invoke::<i32>(0x71824647B793C743, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_FIELD_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0xC301F0251E3B2F53, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_METHOD_NAME_HASH(p0: u64) -> i32 { unsafe { invoke::<i32>(0x32B7558ED047F5E5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_PED_PLACEMENT_BY_NAME(p0: u32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0x347FA2EDFFEA438B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_PERSCHAR_HANDLE_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x29BD103B42C45009, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_PERSCHAR_PLACEMENT_BY_NAME(p0: u32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0xEEDDBDF1A91D70A6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_PICKUP_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0xDBBC3614D6BAB0FA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_POSITION_AND_ROTATION_BY_NAME(p0: i32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0x52E4BD2C3639D638, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_POSITION_BY_NAME(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xA84D8DCE8C50DBB3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_PROPERTY_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0xD37EFD1FF61FC00A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_PROP_PLACEMENT_BY_NAME(p0: u32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0xD8EC7AB144E0E2FC, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_SCENARIO_POINT_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x0C201D841C5F1050, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_SCENARIO_POINT_PLACEMENT_BY_NAME(p0: u32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x03E9775F2B4218A4, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_SECTION_INDEX(p0: u32) -> i32 { unsafe { invoke::<i32>(0xF79AD226796B2023, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_SECTION_NAMES_BY_TAGS(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64) -> u64 { unsafe { invoke::<u64>(0x99933F39324E25B7, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_SECTION_POSITION_AND_ROTATION_BY_NAME(p0: i32, p1: i32, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0x425D8DB2F85D0FDD, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_SECTION_POSITION_BY_NAME(p0: i32, p1: i32, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0x530F84B8F3334ACC, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_THREAD_HANDLE(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x6FBAC3921B05138F, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_SCRIPT_TIME_SCALE() -> f32 { unsafe { invoke::<f32>(0xAC6FA54338A21472, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_TRAIN_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x5A9ADD7EA74AAD19, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_VEHICLE_PLACEMENT_BY_NAME(p0: u32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0x6D35B9EE98B2FDA3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SCRIPT_WEAPON_PICKUP_BY_NAME(p0: u32) -> Entity { unsafe { invoke::<Entity>(0x478CCB452B238A2B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SPEAKER_FOR_SCRIPTED_CONVERSATION_LINE(p0: i32, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x169B4BAFDAB4FDBE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_SPEAKER_HASH_FOR_SCRIPTED_CONVERSATION_LINE(p0: i32, p1: i32) -> u32 { unsafe { invoke::<u32>(0x0982690E6B551B14, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_STATUS_OF_DELETE_LOCAL_PHOTO(p0: i32) -> u32 { unsafe { invoke::<u32>(0x9608BA7361EBD265, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_STORED_VEHICLE_KEEPS_DAMAGE(p0: i32) -> bool { unsafe { invoke::<bool>(0xD5388D88F2465FEB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_TOTAL_NUMBER_OF_COMPOUND_OBJECTIVES(p0: i32) -> u32 { unsafe { invoke::<u32>(0xA41BBA6BCF0EC57E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_TXD_NAME_HASH(p0: u64) -> u64 { unsafe { invoke::<u64>(0x3B786C0D6288906E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_UI_NAME_HASH(p0: u64) -> i32 { unsafe { invoke::<i32>(0x79CCE2275741E1B9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_COLOR_RGB(p0: i32, p1: u64, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0xCC9674C536710C5C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_CONTROL_INPUT(p0: Entity, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x2FB102F52A8CC950, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_DAMAGE(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xC26C7E69CF94CBB1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_ENABLED_PARTS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x6701043B76F92249, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_IN_TRAILER_SLOT(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x46BF6C6691559A1D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_LIGHT_MODE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x869C1F4818C690F1, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_MODEL_YEAR(p0: u64) -> i32 { unsafe { invoke::<i32>(0xE88BDD93351703EB, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_MUD_LEVEL(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x0A701377E82B5CF3, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_NUMBER_OF_GEARS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5480F51BCA4DD119, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART(p0: Entity, p1: i32) -> i32 { unsafe { invoke::<i32>(0x5F92584040AFFA8B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PARTS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xA94B764BC661FD57, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PARTS_FOR_SLOT(p0: Entity, p1: i32, p2: u64) { unsafe { invoke::<()>(0xE51D7285C47A12D1, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PARTS_FOR_SLOT_WITH_FLAGS(p0: Entity, p1: i32, p2: u64, p3: u64) { unsafe { invoke::<()>(0x0E0FD900737C79F8, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PARTS_OF_TYPE(p0: Entity, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0x6E0B2C1768B0DA7B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_DAMAGE(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x3AF90116C7183177, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_DAMAGE_RATIO(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x5D3957FD8E8CFC2D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_HEALTH(p0: Entity, p1: u32) -> f32 { unsafe { invoke::<f32>(0x93C629215C54A852, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_ID_FROM_NAME(p0: Entity, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x282FA1C2890CEA5F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_MAX_DAMAGE(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x127FAA37E18754BC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_PROPERTY(p0: Entity, p1: i32, p2: u32) -> u64 { unsafe { invoke::<u64>(0x3A3276E85EA2736E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_SET_PARTS(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x8C34ACCDBCC0A7F5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_SET_REQUIRED_PARTS(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x505F442D9B201ACE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_PART_SLOTS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x2E5604C482904422, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VEHICLE_RADIO_STATION_INDEX(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x33D8038EC5429B60, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_SCRIPT_TASK_STATUS(p0: Entity, p1: i32, p2: bool) -> u32 { unsafe { invoke::<u32>(0x4A9663B789EF56CA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_SEAT_COUNT(p0: Entity, p1: bool) -> i32 { unsafe { invoke::<i32>(0xD592797508A108A0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_SETUPS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC16C62D9131B10A7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_SETUPS_FOR_MODEL(p0: u64, p1: u64) { unsafe { invoke::<()>(0x4FB74118B6329EAD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_SETUP_RECIPES_FOR_MODEL(p0: u64, p1: u64) { unsafe { invoke::<()>(0x0681EF3CF8D7BDD6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_STORED_AT_PROPERTY_LOCATION(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x6A0BD979BF17687F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_VARIANT(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xDE8970004F3DF5DE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_WHEELS_CAN_BREAK(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB2A7B40FB307E3DD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_VEHICLE_WHEEL_COUNT(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x3FFEBA819F9FD60A, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_GET_VOLUME_TYPE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x842F0FB46148CDC9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_INCIDENT_BY_PLAYER(p0: Entity, p1: i32, p2: bool) -> i32 { unsafe { invoke::<i32>(0xC6083B9EAAA46238, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_INCIDENT_COORDS(p0: i32, p1: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x0AD17D3FEACC4526, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_INCIDENT_INFO(p0: i32, p1: u64, p2: bool) -> bool { unsafe { invoke::<bool>(0x0D1C6CB33404B6AE, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_INCIDENT_INNER_RADIUS(p0: i32) -> f32 { unsafe { invoke::<f32>(0xA738577037841648, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_INCIDENT_RADIUS(p0: i32) -> f32 { unsafe { invoke::<f32>(0xCB05E36A4C6A877F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_INNER_RADIUS_FOR_LEVEL(p0: i32, p1: bool, p2: bool, p3: bool) -> f32 { unsafe { invoke::<f32>(0xCBFBC5628262AF10, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WANTED_RADIUS_FOR_LEVEL(p0: i32, p1: bool, p2: bool, p3: bool) -> f32 { unsafe { invoke::<f32>(0x920A74A242761CEA, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEAPON_ENTITY_AMMO_TYPE(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xE7792AAFEEF5A851, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEAPON_HASH_FROM_GUID(p0: Entity, p1: u64) -> i32 { unsafe { invoke::<i32>(0xDCE05283B904C370, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEATHER_TYPE_BACKGROUND(p0: i32) -> u64 { unsafe { invoke::<u64>(0x12BE9A65F39CEAC2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEATHER_TYPE_ICON(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB01E03C4CC699E96, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WEATHER_TYPE_ICON_NIGHT(p0: i32) -> u64 { unsafe { invoke::<u64>(0x4BDD7280D3CBCA51, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_COORDS(p0: i32, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x47BC079321F54746, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_FROM_BLIP(p0: i32) -> u64 { unsafe { invoke::<u64>(0xA959FDDA343677C8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_GROUP_ATTRIBUTE(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xD4D69ABE605E6C2A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_GROUP_BLIP(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x8292BC7DDD7DFB5C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_GROUP_COORDS(p0: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x46672075B8E14E2E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_GROUP_FROM_BLIP(p0: i32) -> i32 { unsafe { invoke::<i32>(0xF57F32D06A5B1F7F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_GROUP_TAG(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0xFA14CE15C4BEBA70, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_INDEX(p0: i32, p1: i32) -> i32 { unsafe { invoke::<i32>(0x583F7E82D7AEF40D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_BLIP_NAME(p0: u64) -> i32 { unsafe { invoke::<i32>(0x7C18D4585F0BA630, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_EVENT_FLAGS(p0: Entity) -> u32 { unsafe { invoke::<u32>(0xC2FB115B1654CE7E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_EVENT_FROM_ID(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x21B255C247FD2A6A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GET_WORLD_EVENT_ID(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xCF9E785D13044A44, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_GIVE_WEAPON_COLLECTION_TO_PED_ASYNC(p0: Entity, p1: u32, p2: u32, p3: u64, p4: i32) -> u64 { unsafe { invoke::<u64>(0xCAC8B3FE410DB19E, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GRANT_AWARD_TO_INVENTORY(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0xD164F9540BA81328, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_BULLET_IMPACTED_IN_SCRIPT_AREA(p0: i32, p1: bool, p2: bool) -> bool { unsafe { invoke::<bool>(0x7A04DDFF3F92707F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_GAME_SHAPE_LAYER_LOADED(p0: i32, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x7A6B9C85D0AEC247, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_LAW_LOST_SIGHT_OF_PLAYER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x67F550CEA2069617, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PED_EVENT_HAPPENED_WITHIN_TIME(p0: Entity, p1: i32, p2: f32, p3: i32) -> bool { unsafe { invoke::<bool>(0x220A0FCDC8825C4C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PED_ROOM_FOR_WEAPON(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xD682BA28A7788719, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_HAS_PED_SCRIPT_TASK(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB178F8B7600A064D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_PLANNING_GROUP_OBJECTIVE_FINISHED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x5CA5CEF4405ADB37, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_SCRIPTED_VEHICLE_ROUTE_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x48218A70BA2B8590, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_SCRIPT_SECTION_LOADED(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0xCF9EA4775A01F6EF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HAS_SPACE_FOR_TRAIN_CONFIG(p0: i32) -> bool { unsafe { invoke::<bool>(0x45D0C48719C61BB6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HIDE_PED_HELD_ITEMS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4C1B2FDA9FA72AB4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HIDE_PED_HELD_ITEMS_IN_ATTACH_SLOTS(p0: Entity, p1: u64, p2: bool) { unsafe { invoke::<()>(0xD3DC4A2C27EBE4E7, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_HIT_POOL_CUE_BALL(p0: i32, p1: f32, p2: f32, p3: f32, p4: Entity) { unsafe { invoke::<()>(0x18CF65CAE4C1D544, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INSERT_FLOATING_MENU_ENTRY(p0: u64, p1: u64, p2: bool, p3: bool, p4: bool, p5: i32) { unsafe { invoke::<()>(0xD508CB8181F36F94, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INSERT_FLOATING_MENU_ENTRY_WITH_ONE_TEXT(p0: u64, p1: bool, p2: bool, p3: bool, p4: i32) { unsafe { invoke::<()>(0x3D12B03B73A11760, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_COLLECTION_ADD_CHANGE(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0x3478D513180FEE2F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_COMMIT_ITEM_COLLECTION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x0F6ED769F4BE5742, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_CREATE_ITEM_COLLECTION(p0: i32, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x63DA4F4BDF9233AA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_DELETE_ITEM_COLLECTION(p0: i32) -> bool { unsafe { invoke::<bool>(0x9BD7612F1564857B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_DOES_COLLECTION_CONTAIN_ITEM(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xDF7F8024FCA558F1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_GET_ACTUAL_COLLECTION(p0: i32) -> i32 { unsafe { invoke::<i32>(0x1D700EA3D8997483, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_GET_SLOT_ITEM_GUID(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x1CBF7518D855D957, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_GET_SPECIAL_COLLECTION(p0: i32) -> i32 { unsafe { invoke::<i32>(0xCB42F8FF25FC62F2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_IS_COLLECTION_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0x59AA21A0E6CDE74E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_IS_USING_MISSION_INVENTORY() -> bool { unsafe { invoke::<bool>(0xFDF92E7C584EED5A, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_SET_CALLBACK_FOR_TRANSACTION(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xCF585BE8C3E5AD49, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVENTORY_TRANSFER_ITEM(p0: i32, p1: i32, p2: u64, p3: u64, p4: u64, p5: i32, p6: u64) -> bool { unsafe { invoke::<bool>(0x7145869C1D7EF209, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVERSE_TRANSFORM(p0: Vector3, p1: Vector3) -> u64 { unsafe { invoke::<u64>(0x7E150FA21ADC5E1F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_INVERSE_TRANSFORM_POINT(p0: Vector3, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x74B68D0A64C21EB3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ANY_PED_IN_SCRIPT_ARRAY_USABLE(p0: u32, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x6E372E2F4153D4BB, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_IS_AWARD_GIVEN_TO_INVENTORY(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x97EF00AE2929FDB1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_CACHED_OBJECTIVE_SHOWN() -> bool { unsafe { invoke::<bool>(0xAD391AC84969651A, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_EXTRA_FLAG_SET(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xF526872B6EA7D86B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_FLAG_SET(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xCF5DB566FA7A2231, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_OBJECTIVE_ADDED(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xD86239668556F644, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_OBJECTIVE_COMPLETE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x2F2C2DDB1F188FC5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_OBJECTIVE_COMPLETION_COMMITTED(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x90D0F9EF97816486, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COMPOUND_STATE_ACTIVE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x8BAF5C1B28EA8D8D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_COORD_IN_WANTED_SEARCH_RADIUS(p0: Entity, p1: Vector3, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x6F76FDF36D014BBC, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_DOOR_FLAG_SET(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x582304C39FD40485, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_DOOR_FULLY_OPEN(p0: u64, p1: f32) -> bool { unsafe { invoke::<bool>(0x53E6C6D4AD58F0D5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_DOOR_LOCKED(p0: u64) -> bool { unsafe { invoke::<bool>(0x3ADEA79DDF95AD81, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_DESTROYED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB2170824FAB89C21, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_IN_ELEVATOR(p0: i32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x692C9A9B3B0DACE6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_IN_SCRIPT_ARRAY(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x262848AD7AC0EF83, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_PART_BROKEN_OFF(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xD336C4798690C1D2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ENTITY_RADIO_ON(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x2D6C7D8A73506B74, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_FACTION_KNOWN(p0: i32) -> bool { unsafe { invoke::<bool>(0xFB1B5082EDF64AA7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_FACTION_OF_TYPE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x59C5FD2519E6ADD4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_FLASHLIGHT_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0EDAF24C4F42011D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_INTERACT_OPTION_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0xBBCAC00C33D6CC3C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_INTERIOR_ENTITY_SET_BLOCKED(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xAB6E5C88EE520CAC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_INTIMIDATED_PED_IN_STATE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xAE84EAB9CE6D3355, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ITEM_INTERACTION_LOADED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xB9F2DF547214DCD0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_LANDING_GEAR_INTACT(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB3E191FB51F0E95F, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_LAW_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x1A222320871FDED3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_LEAD_PED_WAITING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7CB0E71ADB135764, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_MAP_STATE_CHANGING(p0: u32, p1: bool) -> bool { unsafe { invoke::<bool>(0x6D433D5A67282592, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_MEMORY_SAVE_VALID(p0: i32) -> bool { unsafe { invoke::<bool>(0xAF10CDDE830690ED, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_MUDDY(p0: Entity) -> bool { unsafe { invoke::<bool>(0x20FE5344A5BD5052, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_NAMED_FLAG_SET(p0: u32) -> bool { unsafe { invoke::<bool>(0xD0D3FDB70A5FEE95, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_NIGHT_TIME() -> bool { unsafe { invoke::<bool>(0xB7F7404E9EBEE732, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_OBJECT_BEING_CARRIED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xF8BC94CEA4A8CD35, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_OBJECT_CARRIED_BY_PED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x744F16C49CD74411, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_IS_OUTFIT_LOOK_LOADED(p0: u64, p1: i32) -> bool { unsafe { invoke::<bool>(0xFCB8DFE9665755DB, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_OUTFIT_PIECE_SEPARATE_FROM_OUTFIT(p0: i32) -> bool { unsafe { invoke::<bool>(0xF56CB563EE229030, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PARTNER_SELFIE_POSE_AVAILABLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x954E99E9B5AD21EC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PART_USABLE_ON_VEHICLE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x2A3EF9B7C56C783A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PAST_CLOCK_EPOCH_SECONDS(p0: i32) -> bool { unsafe { invoke::<bool>(0xC2141194B0CD85A4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_AWARE_OF_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xEB9DFBFC193F747E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_CARRYING_ANYTHING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xEBAC5302B9E1929D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_CARRYING_OBJECT(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x5697258FFD8CB9AF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_DRIVING_VEHICLE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x98D2B14C164B654D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_IN_ITEM_INTERACTION(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7030AF245D52AA90, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_IN_STEALTH(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x62F1DE37E51C3AF3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PED_PAIN_AUDIO_DISABLED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC02AB9DC172DC0E7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_RUNNING_TASK_BUDDY_INTERACTION(p0: Entity) -> bool { unsafe { invoke::<bool>(0x28F0B909D4C23165, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_SUPPRESSED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2BFDD4D201674F42, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_WANTED_BY_LAW_TYPE(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0xA2DB9D3C520E55C6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_WEARING_OUTFIT_TAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xEF6490AA6C162BBA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PED_WEARING_TAG(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x71047516D733B7C2, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PERSCHAR_OWNED_BY_THREAD(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x9AD9ECF1F2C77EED, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PERSISTENT_CHARACTER_ENABLED(p0: i32) -> bool { unsafe { invoke::<bool>(0x948B09AA2AC2853C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x39740738427EBD93, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PHOTO_MODE_LIGHT_CHARACTERS_ONLY(p0: i32) -> bool { unsafe { invoke::<bool>(0xC9FF06A12F33D1D1, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PHOTO_MODE_LIGHT_ENABLED(p0: i32) -> bool { unsafe { invoke::<bool>(0x9C19A5E2E977D6C3, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY(p0: i32) -> bool { unsafe { invoke::<bool>(0xA5D62948F380AB65, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PHOTO_MODE_LIGHT_PRESET_INTENSITY_SCALED_BY_SIZE(p0: i32) -> bool { unsafe { invoke::<bool>(0xE3CE3A8A20411C7B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PLANNING_GROUP_VALID(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4209689154932E5E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PLAYER_ON_ASSISTED_MOVEMENT_ROUTE() -> bool { unsafe { invoke::<bool>(0x16D2DC408C14D10D, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PLAYER_SWITCH_WAITING_TO_CONTINUE() -> bool { unsafe { invoke::<bool>(0x9BBE0965B5E99A20, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_POINT_IN_FACTION_HEAT_AREA(p0: Vector3, p1: i32) -> bool { unsafe { invoke::<bool>(0x81FC72D73621E286, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_POINT_IN_VOLUME_LOCK(p0: Vector3, p1: bool, p2: u32, p3: i32) -> bool { unsafe { invoke::<bool>(0x038E89DC55611D55, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_POINT_SEARCH_DONE(p0: i32) -> bool { unsafe { invoke::<bool>(0xC64DAA4BCC4151FA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_PROP_CONTAINER_LOADING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFEF0D2BC94A9ADF9, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_PUBLIC_TRANSPORT_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x5410392A22E7E34D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_ROPE_ATTACHED_TO_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0x735F65F2E91F7748, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SCENARIO_FLAG_SET(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xCAE602E79CABC8C5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SCENARIO_POINT_IN_USE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x33332A5EA41F82F3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SCORE_TIMER_TARGET_TIME_VISIBLE() -> bool { unsafe { invoke::<bool>(0x606094A750936A9A, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SCRIPT_DATA_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x13EDF6655820CE6F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SCRIPT_ENTITY_IN_SECTION_READY(p0: u32, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x7C576EEA9CAD3220, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SCRIPT_PED_USABLE_BY_NAME(p0: u32, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x562C7EF61621054C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_SWITCH_READY_FOR_PAN() -> bool { unsafe { invoke::<bool>(0xA927CEBDEDC50CFB, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_TEXT_BLOCK_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0xDBAB40D05DCF1C47, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_TRACKED_ENTITY_PERCENT_VISIBLE(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0xDD4B49BEFF1901C9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_TRACKED_POINT_READY(p0: i32) -> bool { unsafe { invoke::<bool>(0xA998F96C4C70F6A3, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_TRANSPORT_EMPTY(p0: Entity) -> bool { unsafe { invoke::<bool>(0x22214561CB1D710E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_BUDDY_DRIVE_FINISHED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB3B4C0C5D125F2C1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_LIGHT_FORCED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x4D649D5A69C1BD17, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_LIGHT_ON(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x67AB7A0838693A63, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_ON_GROUND(p0: Entity) -> bool { unsafe { invoke::<bool>(0x27E7B33B0CC9215F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_ON_TOP_OF_VEHICLE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xEE4205B1CDCE0A87, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_SCRIPT_TASK_ACTIVE(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x43C713462465671F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WANTED_INCIDENT_IN_AFTERMATH(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xF0A0B942B6F71A39, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WANTED_INCIDENT_PLAYER_SEEN(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x6FD10A05F266475D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WANTED_LEVEL_BLOCKED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x607BEC74A4846816, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEAPON_A_FISHING_ROD(p0: i32) -> bool { unsafe { invoke::<bool>(0x1BBEF7CF5A536B85, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_IS_WEATHER_FROZEN() -> bool { unsafe { invoke::<bool>(0x538F38AD956F1774, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WEATHER_OVERRIDDEN() -> bool { unsafe { invoke::<bool>(0x9E97248D209BAC99, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WORLD_BLIP_GROUP_ENABLED(p0: i32) -> bool { unsafe { invoke::<bool>(0xABB2FEE2751F2952, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_WORLD_BLIP_GROUP_FLAG_SET(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x1F246A04BDDA99AE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG(p0: i32, p1: Entity, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x3B4847F6025E2FB2, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LAUNCH_ENTITY_TO_POINT(p0: Entity, p1: Vector3, p2: f32) -> f32 { unsafe { invoke::<f32>(0x0F04157E0D2A0329, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LERP_VECTOR(p0: f32, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x41BD4E31917C5AEF, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOAD_ITEM_INTERACTION(p0: Entity, p1: i32, p2: i32, p3: i32) -> i32 { unsafe { invoke::<i32>(0x5D521227FB0FD2B6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOCK_MISSION_NEWS_STORY(p0: u32) { unsafe { invoke::<()>(0xB678156C2721AF31, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_LOCK_RADIO_STATION(p0: i32) { unsafe { invoke::<()>(0x4F4A39ADD16BF546, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_MAKE_PED_REPORT_CRIME(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x9D19D207FE70CF28, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_MOVE_CHARACTER_CLOTHING_SLOT(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xD6D2DC0371BFC197, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_MULTIPLY_TRANSFORMS(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> u64 { unsafe { invoke::<u64>(0xD48FDE10275D4C71, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_MULTIPLY_TRANSFORMS_WITH_SCALE(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: Vector3) -> u64 { unsafe { invoke::<u64>(0xB58652BD3DB0AEAE, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_NORMALIZE_VECTOR(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x25FF7C675A285834, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_OVERRIDE_LOD_SCALE_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0x903D65451CCA559A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_DOES_FILE_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9E8EDC53B061C128, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_FIND_CHILD(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x989C88F1B5DBE932, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_CHILDREN(p0: i32, p1: i32, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0x27562CE5E8973564, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_BOOL(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x8FC37BBA67E67836, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_FLOAT(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x8FB1D17D678986D9, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_HASH(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x3D4A679EFA8D90BC, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_INT(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x1883A66F05E02502, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_INT64(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0xBC20BCC96319F611, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_TEXT(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x8D855A807AA0B5BB, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PARSEDDATA_GET_ENTRY_VECTOR(p0: i32, p1: i32, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0x393274A71CE3067D, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PAUSE_BINK_MOVIE(p0: i32) { unsafe { invoke::<()>(0xC8E7BC3D89BC19D4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PAUSE_SCRIPT_TIMER(p0: i32) { unsafe { invoke::<()>(0x22659BE4BEDD26A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PED_CLEAR_SIMPLE_PLAYER_MEMORY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x302FF9A2AA99315B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PED_SET_EVENT_RECEIVED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFE37866B9CC07C4C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PED_SET_INTERACTED_WITH_PLAYER(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0xCA84E292EA0B8CD3, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PREPARE_PED_FLEE_FROM_COORD(p0: Entity, p1: Vector3, p2: bool, p3: bool) { unsafe { invoke::<()>(0x2DD645A598C57886, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_PREPARE_POOL_TABLE(p0: i32, p1: bool) { unsafe { invoke::<()>(0x0C684A9E1350568E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_BETWEEN_VECTORS(p0: Vector3, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x53DA6DDBC0DADAA4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_FROM_AXIS_ANGLE(p0: Vector3, p1: f32) -> Vector3 { unsafe { invoke::<Vector3>(0x83BA93D87006F38E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_FROM_ROTATION(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x81850B13F1D13E85, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_FROM_ROTATION_XYZ(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x5E0BCBEB228DF00B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_INVERSE(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xD428C97CC219B340, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_QUATERNION_LOOK_AT(p0: Vector3, p1: Vector3, p2: i32, p3: i32, p4: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x61E0D6465AD78AFB, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_QUATERNION_LOOK_AT_KEEP_UP(p0: Vector3, p1: Vector3, p2: Vector3, p3: i32, p4: i32, p5: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x7640533B8ABF1655, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_MULTIPLY(p0: Vector3, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xE3C343F66DED7D96, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_NLERP(p0: f32, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xAE4D2A87E110B846, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_ROTATE_VECTOR(p0: Vector3, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xEF69383F9A5F5FEC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_ROTATE_VECTOR_INVERSE(p0: Vector3, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xC8A929793818F6BF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_SLERP(p0: f32, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x94B7B94C14707DBF, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_TO_ROTATION(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x75D7EF05B2C9D30B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUATERNION_TO_ROTATION_XYZ(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xB228F1A9A107367F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_BINK_MOVIE(p0: i32, p1: i32, p2: i32, p3: f32, p4: f32, p5: bool) -> i32 { unsafe { invoke::<i32>(0xE0FCB7D6D18D9593, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_CLEAR_MEMORY_SAVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x9A57564FCCB72942, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_ENTITY_COORDS_AND_HEADING(p0: Entity, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0x15BCF836160842C5, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_ENTITY_COORDS_NO_OFFSET(p0: Entity, p1: Vector3, p2: bool, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0x8A3BB2FCB3507760, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_PLACE_ENTITY_ON_GROUND_PROPERLY(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFBAFD3343AD46B39, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_QUEUE_RESTORE_MEMORY_SAVE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x067CE418333A1B8A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REFILL_PED_WEAPON_CLIP(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xBAC7810A17F0FD26, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REFRESH_VIEW_VOLUME(p0: u64) { unsafe { invoke::<()>(0x2FAD4E388F044CC2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_BLOCKING_TAG_CALLBACKS(p0: i32, p1: u64, p2: u64) { unsafe { invoke::<()>(0x074EB246A5DC4D0B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_CAMERA_EVENT_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x34A1259D3B92244B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_ENTITY_DAMAGE_CALLBACK(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xF6EC0E721D91F1EA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REGISTER_SCENARIO_CALLBACK(p0: u64, p1: u64, p2: i32) { unsafe { invoke::<()>(0x0E65466DBDACA6B2, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_CREDITS(p0: i32) -> bool { unsafe { invoke::<bool>(0x65093F2D88251388, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_DYNAMIC_MAP_SCENE_REQUEST(p0: u32, p1: i32) { unsafe { invoke::<()>(0x684AEED2590D8249, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_ELEVATOR(p0: i32) { unsafe { invoke::<()>(0x56A85F0636EC3719, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_ENTITY_VISIBILITY_TRACKING(p0: Entity) { unsafe { invoke::<()>(0x1F0EAFD4F24BE2A6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_GAME_SHAPE_LAYER(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xB0584804833510A0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_MAP_STATE_CONFIG_REQUEST(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE52EA7D1124F58AF, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_OUTFIT(p0: u64, p1: i32) { unsafe { invoke::<()>(0x73D9CF64D8561193, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_POSTFX_BY_STACKHASH(p0: i32) { unsafe { invoke::<()>(0xDF7A164CC7262AF0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_TEXT_BLOCK(p0: i32) { unsafe { invoke::<()>(0xB256518B77DAB261, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RELEASE_WORLD_CHANGE_SET(p0: i32) { unsafe { invoke::<()>(0x3CFD57A79D6877CE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ALL_PARTICLE_FX() { unsafe { invoke::<()>(0x4660FB5C51610A71, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ALL_PROJECTILES_FROM_PED(p0: Entity) { unsafe { invoke::<()>(0x3D5E3D9C92683648, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ALL_WORLD_EVENTS() { unsafe { invoke::<()>(0x8220BB95272A44A8, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_AMBIENT_VEHICLES_OF_KIND(p0: i32) { unsafe { invoke::<()>(0x7AF79158288C46A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ANIM_EVENT_CALLBACK(p0: Entity, p1: i32, p2: Entity) { unsafe { invoke::<()>(0x82DF070BC4BF6B97, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ANIM_EVENT_SPAN_CALLBACK(p0: Entity, p1: i32, p2: Entity) { unsafe { invoke::<()>(0xE742272164C8B8F5, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ANTI_GRIEF_VOLUME(p0: i32) { unsafe { invoke::<()>(0xBB479BFA6AEB504A, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_AREA_TAG(p0: i32, p1: i32) { unsafe { invoke::<()>(0x09E3FC0CC35714E5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_AUDIO_EVENT_CALLBACK(p0: i32) { unsafe { invoke::<()>(0x24CC9013A3AFB4F1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_BLOCKING_TAG_LINK(p0: i32, p1: i32) { unsafe { invoke::<()>(0x98681D8AAD9781C2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_CARRIABLES_FROM_PED(p0: Entity, p1: i32, p2: bool, p3: i32) { unsafe { invoke::<()>(0x6476C36EF626339C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_CLOTHING_FROM_PED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xD91AA37E72B91618, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_COMPOUND_COUNTERS(p0: i32, p1: i32) { unsafe { invoke::<()>(0xD0D6F56EB6EA0DB8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_DECISION_MAKER_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0xB5420FA979ACD641, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ENTITY_FOOTPATH_TRAIL(p0: Entity) { unsafe { invoke::<()>(0x35D23FD0882C75F8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ENTITY_FROM_INVISIBLE_STORAGE(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0x59133F0C1378BF4F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ENTITY_TAG(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xECD17734BC92760C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_ENTITY_TRACKING_TRAILS(p0: Entity) { unsafe { invoke::<()>(0x28C3B21AA7D91029, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_FLOATING_MENU_ENTRY(p0: i32) { unsafe { invoke::<()>(0x88FE6F8BBBDA6E46, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_KNOCKED_OUT_STATE(p0: Entity) { unsafe { invoke::<()>(0x604D19A4CFF22B27, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_NAMED_FLAG(p0: u32) -> bool { unsafe { invoke::<bool>(0x622C67FF3C2BDB16, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_NAMED_FLAG_BY_ID(p0: i32) -> bool { unsafe { invoke::<bool>(0xB82973D8CEC7B558, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_NAVMESH_BLOCKING_FROM_AREA(p0: i32) { unsafe { invoke::<()>(0x289C5B70BC28D030, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PARACHUTE_FROM_PED(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0x85733301156C236F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PED_FROM_ALL_PLANNING_GROUPS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9F1FFE9FE0A16300, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PED_FROM_PLANNING_GROUP(p0: Entity, p1: Entity, p2: bool) { unsafe { invoke::<()>(0xAEE011216AFA9AF6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PED_TRAIT(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x8D7996B61B2A921B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PICK_UP_GADGET_FROM_AIRCRAFT(p0: Entity) { unsafe { invoke::<()>(0xA8BD90BA1AD47A73, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PIECE_FROM_OUTFIT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x015459341C6A1F83, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PIECE_WITH_TAG_FROM_OUTFIT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xE046A2B252AF148F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PIECE_WITH_TAG_VALUE_FROM_OUTFIT(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xE9714D059B583460, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_POINT_SEARCH(p0: i32) { unsafe { invoke::<()>(0xBF7F799A6B0EEE29, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_PROTAGONIST_STATE_REASON(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xCCFB5B184D9361EA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_RADIO_CALLBACK(p0: i32) { unsafe { invoke::<()>(0xFDCAF8B7B65A82CA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_RENDERTARGETS_FROM_ENTITY(p0: Entity) { unsafe { invoke::<()>(0x6CEAB8DEDA79634D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_SCENARIO_BLOCKING_VOLUME(p0: i32) { unsafe { invoke::<()>(0xC82C0A5EEAC6E363, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_SCRIPT_SECTION(p0: i32, p1: bool, p2: bool) { unsafe { invoke::<()>(0x30A139CBBDC97C89, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_STATE_REASON_FROM_ALL_PROTAGONISTS(p0: i32, p1: i32) { unsafe { invoke::<()>(0x7BAA80094083D246, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_TEMPORARY_STORED_VEHICLE(p0: i32) { unsafe { invoke::<()>(0x18E5C2204FFA7A1F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_VEHICLES_FROM_GENERATORS_IN_SCRIPT_AREA(p0: i32) { unsafe { invoke::<()>(0xAFF59058E3078CB7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REMOVE_VEHICLE_MODIFIER(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xA6B7FAA17851B238, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_REMOVE_VEHICLE_PART(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xBAF45734DD937C4E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_CREDITS(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0xCC7D7FF6B1E2AA87, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_DELETE_LOCAL_PHOTO(p0: i32) -> bool { unsafe { invoke::<bool>(0x3F61A01D97F4E87F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_DYNAMIC_MAP_SCENE(p0: u32, p1: i32, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0xAAFE785D7DF794DE, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_GAME_SHAPE_LAYER(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x7191C011FD1040FD, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_ITEM_INTERACTION_CLIPS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xFF89AC1327885E72, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_MAP_STATE_CONFIG(p0: i32, p1: i32, p2: i32, p3: i32, p4: bool, p5: bool, p6: f32, p7: i32) { unsafe { invoke::<()>(0xEB259A73699446F5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_MODEL_ASYNC(p0: u64, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0x8D3BF9249A7145EE, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_OUTFIT_ASYNC(p0: i32, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0x7CB2C44217AD78A0, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_PTFX_ASSET_ASYNC(p0: i32, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0x7C6958A17E7DE0FA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_SCENARIO_ASSET(p0: Entity, p1: u32, p2: i32, p3: i32) -> i32 { unsafe { invoke::<i32>(0x1E5C6769E414BD3C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_SCRIPT_ASYNC(p0: i32, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0xC1D326E309B1F532, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_SCRIPT_ENTITY_IN_SECTION(p0: u32, p1: u32) -> bool { unsafe { invoke::<bool>(0x93A628ADC1909628, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_SCRIPT_SECTION(p0: i32, p1: i32) { unsafe { invoke::<()>(0x75549F1970AC6ACD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_TEXT_BLOCK(p0: i32) -> bool { unsafe { invoke::<bool>(0x0AEFBBF666EBA88C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_TEXT_BLOCK_ASYNC(p0: i32, p1: u64, p2: i32) -> u64 { unsafe { invoke::<u64>(0x42687BA33EC86A16, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_REQUEST_VOLUME_LOCK(p0: u64) -> u32 { unsafe { invoke::<u32>(0xABC5EDE96572F653, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_ALL_COMPOUNDS() { unsafe { invoke::<()>(0x8CC2E8FC66770666, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_ATTRIBUTE_BASE_RANK(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x89BDC75BE9528797, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_ENTITY_HEALTH(p0: Entity) { unsafe { invoke::<()>(0x522F748218065DE1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_INTERACT_OPTION_LABEL(p0: i32) { unsafe { invoke::<()>(0xBF64780B15DB456B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_INTERACT_OPTION_TEXT(p0: i32) { unsafe { invoke::<()>(0x9D88EF5E0845B08C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_INTERACT_PROMPT_ILO(p0: i32) { unsafe { invoke::<()>(0xF93FE5615A3D1926, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_INTERACT_PROMPT_NAME_LABEL(p0: i32) { unsafe { invoke::<()>(0xD918A29DFF970F1C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_INTERACT_PROMPT_SECOND_NAME_LABEL(p0: i32) { unsafe { invoke::<()>(0x6AF9F7BD3763C8DE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_LONGARM_CARRY_LIMIT(p0: i32) -> bool { unsafe { invoke::<bool>(0xE099B0504524EC04, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_MINIMAP_ZONE() { unsafe { invoke::<()>(0xA880E58B7A250B3F, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_VEHICLE_DIRT(p0: Entity) { unsafe { invoke::<()>(0x64F3F1110638A77E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_WORLD_BLIP_COORDS(p0: u64) { unsafe { invoke::<()>(0xEBBF995F42C62BAA, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESTART_SCRIPT_TIMER(p0: i32) { unsafe { invoke::<()>(0x5DC1B8E8C7FA6938, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SELECT_NEXT_PARTNER_SELFIE_POSE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6ACBD6952CABDC9E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SELECT_PREVIOUS_PARTNER_SELFIE_POSE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x024B350665F335D4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SEND_DYNAMIC_MAP_SCENE_EVENT(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x79E95F6C9DC103FC, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SEND_ELEVATOR_TO_FLOOR(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0x44237F5568BF8AB6, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SEND_EVENT_TO_ROBBERY_ELEMENT(p0: u32, p1: i32, p2: i32, p3: Entity, p4: Entity, p5: u32) { unsafe { invoke::<()>(0xDE5C317E1F242342, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_AMBIENT_VEHICLES_OF_KIND_ENABLED(p0: bool, p1: i32) { unsafe { invoke::<()>(0xBEF170AE2373F20A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_AREA_COORDS(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xBB4A9EAB2204A5D7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_AREA_SHAPE(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0x14CD904C595AE9FD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_AUDIO_FLAG_BY_ID(p0: i32, p1: bool) { unsafe { invoke::<()>(0x0B980F3A6C922340, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BINK_MOVIE_ON_ENTITY(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xB385BE27CFC70B7A, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BINK_MOVIE_ON_MAP_ENTITY(p0: u64, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x8355B9036B837360, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BINK_MOVIE_ON_PINNED_MAP_ENTITY(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0xE309B60C1D5C5EFE, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
     #[inline] pub fn VI_SET_BLIP_LABEL(p0: i32, p1: i32) { unsafe { invoke::<()>(0xDDBB343E2839E45E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BLIP_NAME(p0: i32, p1: u64) { unsafe { invoke::<()>(0x6D506409F43F5177, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BLOCKING_TAG_OWNER_TO_THIS_SCRIPT(p0: i32) { unsafe { invoke::<()>(0x3018DD44F15019DC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_BUDDY_BLIP_NAME(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x13066B13F0A0EA11, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CACHED_OBJECTIVE(p0: u64) { unsafe { invoke::<()>(0xBB8C275AF34A2E1E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CAMERA_ZOOM_AMOUNT(p0: f32) { unsafe { invoke::<()>(0xFA5A25197421F11B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CHARACTER_CLOTHING_SLOT(p0: i32, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x0FE70805F79483CA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_CHARACTER_OUTFIT_SLOT(p0: u32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0xBCDD1890C94DD6E5, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_COUNTER(p0: i32, p1: i32, p2: i32, p3: i32) { unsafe { invoke::<()>(0x8BB3AB79D08FB71F, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_COMPOUND_USED_ELEMENTS(p0: i32, p1: i32) { unsafe { invoke::<()>(0xBC2126ECAD47C890, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DAY_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0xC3A458699A45079D, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DECISION_MAKER_MODIFIER(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x7E61DEB7D20A1709, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DOOR_ENTITY_FLAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xCE912BD152B1B563, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DOOR_FLAG(p0: u64, p1: u64, p2: bool) { unsafe { invoke::<()>(0xE7B4FE10ADC1E3B8, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DOOR_OPEN_RATIO(p0: u64, p1: f32, p2: bool, p3: i32) { unsafe { invoke::<()>(0xD86113579EC79365, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DRIVER_SEAT_OF_VEHICLE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x1A527EDDB4568D2F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_DRIVING_STYLE_FOR_VEHICLE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xF695BB46F6B5FD33, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ELEVATOR_DOORS_HELD_CLOSED(p0: i32, p1: i32, p2: bool, p3: f32, p4: i32, p5: bool) { unsafe { invoke::<()>(0xE383B9CDB834430B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ELEVATOR_DOORS_HELD_OPEN(p0: i32, p1: i32, p2: bool, p3: f32, p4: i32, p5: bool) { unsafe { invoke::<()>(0xC2C63EA7453EAD41, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ELEVATOR_HELD_MOVING(p0: i32, p1: i32, p2: bool, p3: f32, p4: i32) { unsafe { invoke::<()>(0x5AA9D48EB12EA410, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ELEVATOR_SPEED(p0: i32, p1: f32) { unsafe { invoke::<()>(0x51F5238905C9A639, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_CARRIABLE_CONFIG(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x489EE2373C24DB9B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_INTERACTION_DATA(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x12066AC5987D965F, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ENTITY_TINT_INDEX(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x65813967860DE210, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_EPOCH_SECONDS_FROM_DATE(p0: u64, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32) { unsafe { invoke::<()>(0x484E801B01B4B2DF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FACTION_HOSTILE(p0: i32, p1: u64) { unsafe { invoke::<()>(0xC3939178C5E11AA9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FACTION_HOSTILE_CAUSE(p0: i32, p1: i32) { unsafe { invoke::<()>(0xAD448C4FA59E71C8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FACTION_HOSTILE_CHARACTERS(p0: i32, p1: i32) { unsafe { invoke::<()>(0xFC0CDB7461436D3E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FACTION_HOSTILE_START_TIME(p0: i32, p1: i32) { unsafe { invoke::<()>(0x4390F967CB756C77, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FACTION_KNOWN(p0: i32) { unsafe { invoke::<()>(0xC6C58556C9D87144, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_FISHING_ROD_FISH_PULL(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD24BF2C8F2E87588, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GAMEPLAY_CAM_FIRST_PERSON(p0: bool) { unsafe { invoke::<()>(0xF800DCFF50A3EC2B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GAMEPLAY_CAM_HEADING(p0: f32, p1: f32, p2: bool) { unsafe { invoke::<()>(0x224E1DBA852E7778, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GAMEPLAY_CAM_HEADING_AND_PITCH(p0: f32, p1: f32, p2: f32, p3: bool) { unsafe { invoke::<()>(0xE18B647351886512, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GAMEPLAY_CAM_RELATIVE_HEADING_AND_PITCH_OVER_TIME(p0: f32, p1: f32, p2: f32) { unsafe { invoke::<()>(0x9DE5429C2D9AB686, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GLOBAL_AUDIO_VARIABLE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x449EEE1BC16C2223, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_GLOBAL_COMPOUND_FLAGS(p0: i32) { unsafe { invoke::<()>(0x052867662CC3A791, &[&p0]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_GPS_SETTING_OVERRIDE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x54F8BB06CCFEB1E8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HOUR_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0xCE7502732F028AF2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_CENTRAL_MESSAGE_HEADER_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xE0C9334B1869D755, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_CENTRAL_MESSAGE_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xA3F41E9C9B19696D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_CENTRAL_PROGRESS_METER_VALUE(p0: f32) { unsafe { invoke::<()>(0x2393355D4F340732, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_CENTRAL_PROGRESS_METER_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x0A0B3C3BB7F62F27, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_CENTRAL_ROUND_TIME(p0: i32) { unsafe { invoke::<()>(0xF9C7B0603C5413B9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_CENTRAL_ROUND_TIME_FORMAT(p0: i32) { unsafe { invoke::<()>(0xAB3E6B51C60B5BE5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_COUNTDOWN_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xB819FB65FCC30E80, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_MINI_GOLF_SCOREBOARD_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x63DCA37ACEEB4F2E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_MINI_SCOREBOARD_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xCFD6BFD1A35A78BB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_POSITION_CURRENT(p0: i32) { unsafe { invoke::<()>(0x5D7C108BC74F3DF9, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_POSITION_TOTAL(p0: i32) { unsafe { invoke::<()>(0xA13EF22DF0391F39, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_POSITION_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xAFF208DDC8B4C431, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_HUD_SCOREBOARD_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xE315A1D13DBC3C79, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_IDLE_CAMERA_DISABLED(p0: bool) { unsafe { invoke::<()>(0xB1C4929E3F0CECF8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INPUT_TRIGGER_EFFECT(p0: u32, p1: u32) { unsafe { invoke::<()>(0x5E0E983A5EDC26DE, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INTERACT_OPTION_PROGRESS(p0: i32, p1: f32) { unsafe { invoke::<()>(0xE333698E8BDBB680, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_INVENTORY_ITEM_FOR_ENTITY(p0: i32, p1: Entity, p2: u64) { unsafe { invoke::<()>(0x9B10D2F10DC7C11E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_JUNCTION_OVERRIDE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x921B8B8F86AFFA74, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_LEAD_PED_FORCE_WAIT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xB6B00B5C2A0CCECA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_LIGHTS_RANGE_FOR_ENTITY(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x448FEFF7E78952C7, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_LOOT_MONEY_FOR_ENTITY(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xBBBABB267446647A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_MATERIAL_VECTOR_FOR_ENTITY(p0: Entity, p1: i32, p2: i32, p3: Vector3) { unsafe { invoke::<()>(0x81DAE8386FD92B07, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_MINUTE_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0xB973BE8AF0D5B150, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_MONTH_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0x7C6034E238A3B554, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_NAMED_COOLDOWN_END_TIME(p0: i32, p1: i32) { unsafe { invoke::<()>(0x558F3B7015323155, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_NULL_CONV_PED(p0: i32, p1: i32, p2: bool) { unsafe { invoke::<()>(0xE356E82339B11C92, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_NUM_OBJECTIVE_STEPS(p0: i32) { unsafe { invoke::<()>(0xBC671A895B9B396C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_OBJECTIVE_STEP_STATE(p0: i32, p1: i32) { unsafe { invoke::<()>(0xDF8AF69AD9259531, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_OBJECTIVE_TEXT(p0: u64) { unsafe { invoke::<()>(0x839E2CE34F6E837D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_OCEAN_STATE_OVERRIDE(p0: i32, p1: bool) { unsafe { invoke::<()>(0x077EC09603F21411, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PARTICLE_FX_NON_LOOPED_EVOLUTION(p0: i32, p1: f32) { unsafe { invoke::<()>(0x0AD4C346F4CD486B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_ACCURACY_PROFILE(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x9B68CBAF97FBC591, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x58A5FA329C21404B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DAMAGE_DEALT_ALWAYS_LETHAL_FOR_WEAPON_GROUP(p0: Entity, p1: u32, p2: bool) { unsafe { invoke::<()>(0x5A3D1D7221172CF5, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_DISABLED_INTERACTIONS(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x4B82B05DFBDE3A99, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_HEALTH_RECHARGE_LIMIT(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xDAF07979EB8FCFB3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_ITEM_INTERACTION_STATE(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x40E8B892FB88FC97, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_PHONE_STATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xC0E4642E65478112, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_PHONE_STATE_WITH_TIME(p0: Entity, p1: i32, p2: bool, p3: f32) { unsafe { invoke::<()>(0x5014CBD0304182E2, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_PLAYER_INTERACTION_COOLDOWN(p0: Entity, p1: i32, p2: u32) { unsafe { invoke::<()>(0xBCFB5D1318C82A0E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SHOOT_RATE_FOR_TIME(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x8667064CC3AD657D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SHOT_DAMAGE_TEMPLATE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x1484A0E459DAA87E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PED_SOLO_SELFIE_POSE(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x76570C38C86DF1F3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PHOTO_CAPTURED_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x37CE04C68AA1A8A0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_SWITCH_END_ENTITY(p0: Entity) { unsafe { invoke::<()>(0xD15286CB50E94803, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_PLAYER_SWITCH_END_POSITION(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x288922A148E0F895, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POOL_BALL_COORDS(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x70B8F3167CBC667E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POOL_BALL_ENTITY(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x031736BF9126F80D, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POOL_CUE_ANGLE(p0: i32, p1: f32) { unsafe { invoke::<()>(0x412FBFBBAD843E28, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POOL_CUE_BALL_HIT_OFFSET(p0: i32, p1: f32) { unsafe { invoke::<()>(0xFBEE0B72DA4A38F0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POOL_TABLE_ENTITY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xC8F5969A8EA2F52B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POWER_GRID_ENABLED(p0: u32, p1: bool) { unsafe { invoke::<()>(0x7CCAEC052B6D8675, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_POWER_GRID_GROUP_ENABLED(p0: u32, p1: u32, p2: bool) { unsafe { invoke::<()>(0xB8D9D4CC1D4995AA, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_RADIO_VOLUME_BY_NAME(p0: i32, p1: f32) -> bool { unsafe { invoke::<bool>(0xC7AD452EE867FB7E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ROAD_NODE_FLAG_IN_AREA(p0: i32, p1: i32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0x6879640220779097, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ROAD_NODE_FLAG_IN_VOLUME(p0: i32, p1: i32, p2: bool, p3: bool) -> u32 { unsafe { invoke::<u32>(0x8028CA454FC6BBFA, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_ROBBERY_LOCATION_FLAGS(p0: u32, p1: u64) { unsafe { invoke::<()>(0xABADDE9E489FCD2A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_SET_SCENARIO_POINT_USE_DURATION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA8D808BA0CA20D9C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_HAS_LEFT_ELEMENTS(p0: bool) { unsafe { invoke::<()>(0xA863083947C9A379, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_HAS_RIGHT_ELEMENTS(p0: bool) { unsafe { invoke::<()>(0x3762FC4AB11922A4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_PRIMARY_SCORE(p0: i32) { unsafe { invoke::<()>(0xAC9301077972357B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_PRIMARY_SCORE_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x5CDF5DE5F3CFF660, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_PRIMARY_TIME(p0: i32) { unsafe { invoke::<()>(0xA99153DE76E59E09, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_PRIMARY_TIME_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x0FEB1DD85C7F7C88, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_SECONDARY_TIME_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x9C03F8DA7678F4D7, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_TARGET_SCORE(p0: i32) { unsafe { invoke::<()>(0x878D83ABCF43CA9F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_TARGET_SCORE_VISIBLE(p0: bool) { unsafe { invoke::<()>(0x59C0A44CFA888289, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_TARGET_TEXT(p0: i32) { unsafe { invoke::<()>(0xBE8B351153531D78, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_TARGET_TIME(p0: i32) { unsafe { invoke::<()>(0x3588A5F8928F688C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_TARGET_TIME_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xFACDF60F3AFA851B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_TARGET_TROPHY_RANK(p0: i32) { unsafe { invoke::<()>(0x2BD60A8B614B9930, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCORE_TIMER_VISIBLE(p0: bool) { unsafe { invoke::<()>(0xFFA7F63EF8C094CD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPTED_CONVERSATION_VARIATION(p0: i32, p1: i32) { unsafe { invoke::<()>(0x46272AFABF3599A5, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_CARRIABLE_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0xF57E4F527589A7B8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_ENTITY_AS_NO_LONGER_NEEDED_BY_NAME(p0: u32) { unsafe { invoke::<()>(0x4709248C3D8E6098, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_ENTITY_AS_NO_LONGER_NEEDED_IN_SECTION(p0: u32, p1: i32) { unsafe { invoke::<()>(0xC18C8131B14C7EA1, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_ENTITY_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x925DAE1ED40BB5A1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_ENTITY_DELETE_ON_SECTION_REMOVAL(p0: i32, p1: bool) { unsafe { invoke::<()>(0x86F40BC640AB7F07, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_GLOBAL_SHAKE_AMPLITUDE(p0: f32) { unsafe { invoke::<()>(0xCD53FC8437702511, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_SCENARIO_POINT_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0xBFF72BC0132D011F, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_TIMER(p0: i32, p1: u64, p2: i32, p3: i32) -> u32 { unsafe { invoke::<u32>(0x7F60561B4C0BEB25, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_WEAPON_PICKUP_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0xB9CEA79AAB8FE916, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SECOND_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0xAF864E5A1784B7A6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_SLOW_WETNESS_OVERRIDE(p0: f32) { unsafe { invoke::<()>(0x6A9F030D8D984D25, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_STORED_VEHICLE_KEEPS_DAMAGE(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0xBEDBDBFD91A69E2E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_THIRD_PERSON_VIEW_MODE(p0: i32) { unsafe { invoke::<()>(0x9A7EE6A1D6661AD0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_THREAD_SCRIPT_SECTION(p0: i32, p1: i32) { unsafe { invoke::<()>(0x1739EA0648CE27FD, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_UI_APP_EVENT_CALLBACK(p0: i32, p1: i32, p2: u64) { unsafe { invoke::<()>(0x5CD6498ACC3ED36E, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_AVOIDANCE_OVERRIDE(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0xADABD80B915ED8C2, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_CARGO_REMOVED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x573F8825B35ADF1C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_CONTROL_INPUT(p0: Entity, p1: u64, p2: f32, p3: i32) { unsafe { invoke::<()>(0x67ECBD982B3D09A5, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_CONTROL_INPUT_INT(p0: Entity, p1: u64, p2: i32, p3: i32) { unsafe { invoke::<()>(0xB400FB7162A3A5BE, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_DRIVING_STYLE_RATIOS(p0: Entity, p1: f32, p2: f32, p3: f32) { unsafe { invoke::<()>(0x1B9C1D158B720C17, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_FIXED_AND_REMOVE_FX(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xE645C63385285F13, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_FUEL_FRACTION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x27AF2B2CB362AC7B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_PARTS_OF_TYPE_DAMAGE(p0: Entity, p1: u32, p2: f32, p3: bool, p4: bool, p5: Entity, p6: i32) { unsafe { invoke::<()>(0xAE3C5DD8D5A27CA5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_PART_DAMAGE(p0: Entity, p1: i32, p2: f32, p3: bool, p4: bool, p5: Entity, p6: i32) { unsafe { invoke::<()>(0x7D6D6C67FD875D32, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_PART_FIXED(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x39BF898F1305D8F6, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_PART_PROPERTY(p0: Entity, p1: u32, p2: u32, p3: u64) -> bool { unsafe { invoke::<bool>(0x610E49FFC0081A6C, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_STUCK_TIME_LIMIT(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x1AD3930C68CFA872, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VEHICLE_TOP_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA647587907CCC565, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_VIEW_VOLUME_KIND(p0: u64, p1: i32) { unsafe { invoke::<()>(0xCA35EE86ED344EC8, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WANTED_INCIDENT_DISPATCH_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0x37C62CA51CFFFBFF, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WANTED_INCIDENT_ESCAPE_TIMER_PAUSED(p0: i32, p1: bool) { unsafe { invoke::<()>(0xD7E57470B7F6F964, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_BLIP_COORDS(p0: u64, p1: Vector3) { unsafe { invoke::<()>(0xD888AA4834E08439, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_BLIP_GROUP_ENABLED(p0: i32, p1: bool) { unsafe { invoke::<()>(0x480014E54CD33903, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_BLIP_GROUP_ENTITY(p0: u64, p1: Entity) { unsafe { invoke::<()>(0x65F45909812A5248, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_BLIP_GROUP_FLAG(p0: i32, p1: i32) { unsafe { invoke::<()>(0xF7049FB4CE6EA969, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_BLIP_GROUP_SUPPRESSED(p0: i32, p1: bool) { unsafe { invoke::<()>(0x4B5929AFD4A6BC22, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_WORLD_BLIP_TYPE_FLAG(p0: i32, p1: i32) { unsafe { invoke::<()>(0x46CAAF7F04EBA75E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SET_YEAR_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0x323021395B59566A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_HELD_ITEMS(p0: u64) { unsafe { invoke::<()>(0x7B825B109C4BF96D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_HINT_MESSAGE(p0: u64) -> u32 { unsafe { invoke::<u32>(0x5E66DD02E54CC35C, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_NEXT_CREDITS_PAGE(p0: i32) -> bool { unsafe { invoke::<bool>(0xD89EAB9077B010AB, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_PED_HELD_ITEMS(p0: Entity) { unsafe { invoke::<()>(0xCAFC7CEBDD4BECF4, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_SCORE_MESSAGE(p0: u64) -> u32 { unsafe { invoke::<u32>(0x980649006A81A193, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_SUBTITLE(p0: i32, p1: i32, p2: i32) { unsafe { invoke::<()>(0xE20766938C210BCF, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_TITLE_MESSAGE(p0: u64) -> u32 { unsafe { invoke::<u32>(0x8087DCA1216118D5, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SHOW_TWO_TEXT_MESSAGE(p0: u64) -> u32 { unsafe { invoke::<u32>(0xE03ED5F3CF89BE78, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SOUND_VEHICLE_HORN(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x73018455AC002583, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SOUND_VEHICLE_HORN_PATTERN(p0: Entity, p1: u32) { unsafe { invoke::<()>(0x78E49D9AE5D899D9, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SPLIT_EPOCH_SECONDS_TO_DATE(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64) { unsafe { invoke::<()>(0xB0C7B08B39252AA9, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_CREDITS(p0: i32) -> bool { unsafe { invoke::<bool>(0xC05AC6E32BFBAC7F, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_START_FREE_ROAM_AUTOSAVE() -> bool { unsafe { invoke::<bool>(0xC558FB942845F764, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_GPS_ROUTE(p0: u64) { unsafe { invoke::<()>(0x4099BB3CF947ADCE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_ITEM_INTERACTION(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xABA16E88DDC31078, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_NAMED_COOLDOWN(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0xF99B968CFED35C94, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PARTNER_SELFIE_POSE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9D116AD25640C507, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_POINT_SEARCH(p0: u64) -> u32 { unsafe { invoke::<u32>(0x4194D89441A3EFEF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_POOL_GAME() -> u64 { unsafe { invoke::<u64>(0x55BA386B4D608246, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PTFX_LOOPED_AT_COORD(p0: i32, p1: Vector3, p2: Vector3, p3: f32, p4: bool, p5: bool, p6: bool, p7: bool, p8: i32) -> i32 { unsafe { invoke::<i32>(0x98DF1D7AC33CD18C, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PTFX_LOOPED_ON_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: Vector3, p4: f32, p5: bool, p6: bool, p7: bool, p8: bool, p9: i32) -> i32 { unsafe { invoke::<i32>(0x5841BD5608DDAE5F, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PTFX_LOOPED_ON_ENTITY_BONE(p0: i32, p1: Entity, p2: i32, p3: Vector3, p4: Vector3, p5: f32, p6: bool, p7: bool, p8: bool, p9: bool, p10: i32) -> i32 { unsafe { invoke::<i32>(0x4F8D9BFB6F7973B3, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PTFX_NON_LOOPED_AT_COORD(p0: i32, p1: Vector3, p2: Vector3, p3: f32, p4: bool, p5: bool, p6: bool, p7: bool, p8: i32) -> i32 { unsafe { invoke::<i32>(0xAEF262DAD70A4BA1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PTFX_NON_LOOPED_ON_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: Vector3, p4: f32, p5: bool, p6: bool, p7: bool, p8: bool, p9: i32) -> i32 { unsafe { invoke::<i32>(0xECCBF9DEA3198DF7, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_PTFX_NON_LOOPED_ON_ENTITY_BONE(p0: i32, p1: Entity, p2: i32, p3: Vector3, p4: Vector3, p5: f32, p6: bool, p7: bool, p8: bool, p9: bool, p10: i32) -> i32 { unsafe { invoke::<i32>(0x57CE79C1E5D77DA6, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_START_ROBBERY_AT_LOCATION(p0: u32, p1: u64) { unsafe { invoke::<()>(0x7D3B78487CB9A23B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STAT_ACTIVATE_GROUP(p0: u32) { unsafe { invoke::<()>(0xA0384CDFEE91C91E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STAT_DEACTIVATE_GROUP(p0: u32) { unsafe { invoke::<()>(0x382F441F14BAC41F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STAT_IS_GROUP_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x964673CA0A45364F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_CINEMATIC_CAM() { unsafe { invoke::<()>(0x2C3F3E766539A5C9, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_CREDITS(p0: i32) -> bool { unsafe { invoke::<bool>(0xD37D3779046E96A2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_PED_ITEM_INTERACTION(p0: Entity, p1: bool, p2: bool, p3: bool) -> Entity { unsafe { invoke::<Entity>(0x32E3EBB80583BA39, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_PED_SPORTS(p0: Entity) { unsafe { invoke::<()>(0x16CFD25ABCDDB94E, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_POOL_GAME(p0: i32) { unsafe { invoke::<()>(0x25FB18B92A6F2FE1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_ROBBERY_AT_LOCATION(p0: i32) { unsafe { invoke::<()>(0xB01C41F816321FF0, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_SCRIPTED_PED_AMBIENT_SPEECH(p0: i32) { unsafe { invoke::<()>(0x70D3D70B236C0F6B, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STOP_VEHICLE_HORN(p0: Entity) { unsafe { invoke::<()>(0xF11E7CCD193A47CC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_STORE_VEHICLE_CONDITION(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x22F74E670A7452D6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SUBTRACT_FROM_EPOCH_SECONDS(p0: u64, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32) { unsafe { invoke::<()>(0xE464B64A5E486E31, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SUBTRACT_SECONDS_FROM_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0x14C14198DE653C4E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SUPPRESS_GUNSHOT_EVENTS_NEXT_FRAME() { unsafe { invoke::<()>(0xAC6DFA7D490B7DAE, &[]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SWAP_VEHICLE_DRIVER_AND_PASSENGER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x7582F73F5741F1F4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SWITCH_PLAYER_TO_CHARACTER(p0: u32, p1: bool, p2: bool, p3: bool, p4: u64, p5: i32) -> u64 { unsafe { invoke::<u64>(0xA0A1CFBB9A79C349, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_SWITCH_SCRIPT_SECTION(p0: i32, p1: i32, p2: u64, p3: u64, p4: u64, p5: u64) { unsafe { invoke::<()>(0xF65641B2394B19A1, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_CROWD_CONTROL(p0: Entity, p1: Entity, p2: i32, p3: i32) { unsafe { invoke::<()>(0x71AFD7922C6D05A4, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_ENTER_PUBLIC_TRANSPORT(p0: u64) -> bool { unsafe { invoke::<bool>(0x9FB305D8317CB29F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_EXIT_SCENARIO(p0: Entity, p1: bool, p2: Vector3) { unsafe { invoke::<()>(0x6F9534D741E19A55, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_PEDS_IN_AREA_WALK_AWAY(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x109B805CBD34042B, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_TRANSPORT_FOLLOW_WAYPOINT_RECORDING_ADVANCED(p0: Entity, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: f32, p7: bool, p8: f32, p9: bool, p10: i32, p11: f32, p12: f32, p13: Entity, p14: u64, p15: f32, p16: f32, p17: bool, p18: f32, p19: f32, p20: i32) { unsafe { invoke::<()>(0x1DDE51CFFBE2E856, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15, &p16, &p17, &p18, &p19, &p20]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_USE_MOBILE_PHONE(p0: Entity, p1: bool, p2: i32, p3: f32, p4: bool, p5: u64, p6: bool) { unsafe { invoke::<()>(0x2EFDEBB5CEDC5AA1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_USE_MOBILE_PHONE_WITH_OPTIONS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x540105F37D54FE21, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_ADVANCED(p0: Entity, p1: Entity, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: u64, p9: u64, p10: u64, p11: u64, p12: u64, p13: u64) { unsafe { invoke::<()>(0x34E64E76400AF82E, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TASK_WANDER_WITH_MOVE_SETTINGS(p0: Entity, p1: u64, p2: f32, p3: i32) { unsafe { invoke::<()>(0x4ADD532BD741B248, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TRANSFORM_POINT_BY_QUATERNION(p0: Vector3, p1: Vector3, p2: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x16DA34BADFD445EB, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// verified-descriptive
     #[inline] pub fn VI_TRANSFORM_POINT_WITH_SCALE(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x28BFE725421EEFC9, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TRIGGER_ROBBERY_LOCATION_ALARM(p0: u32, p1: Entity) { unsafe { invoke::<()>(0x458EBEB961382E0A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TRY_GET_WORLD_EVENT_TYPE(p0: Entity, p1: u64, p2: u64, p3: u64) -> bool { unsafe { invoke::<bool>(0x0D46664DF32F38CB, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TURN_OFF_ENTITY_RADIO(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0xE762788D92177600, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TURN_OFF_PLAYER_RADIO(p0: bool) { unsafe { invoke::<()>(0xCCF4C8D984F88D22, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TURN_OFF_RADIO_BY_NAME(p0: i32) -> bool { unsafe { invoke::<bool>(0xAAF5D19F69153025, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TURN_ON_ENTITY_RADIO(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x31B01D2DA84EFE7B, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TURN_ON_PLAYER_RADIO(p0: bool) -> bool { unsafe { invoke::<bool>(0x5F757FE3CEA9DC72, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_TURN_ON_RADIO_BY_NAME(p0: i32) -> bool { unsafe { invoke::<bool>(0xAAC8A97B64B0F9E2, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_FIELD_CHANGED(p0: u64) { unsafe { invoke::<()>(0x635B9DBEC306DF1D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_FIELD_CHANGED_WITH_ID(p0: i32, p1: u64) { unsafe { invoke::<()>(0x329EE9EE5730DA8C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_CLEARED(p0: u64) { unsafe { invoke::<()>(0xE8F92156D811AA3F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_CLEARED_WITH_ID(p0: i32, p1: u64) { unsafe { invoke::<()>(0x94A25E5BB1EDF88E, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_ITEM_ADDED(p0: u64) { unsafe { invoke::<()>(0xBDA2D65CB47B15BE, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_ITEM_ADDED_AT_INDEX(p0: u64, p1: i32) { unsafe { invoke::<()>(0x8B6E7A69382F1CE0, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_ITEM_ADDED_WITH_ID(p0: i32, p1: u64) { unsafe { invoke::<()>(0x11C13DD5C42EF056, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_ITEM_REMOVED(p0: u64, p1: i32) { unsafe { invoke::<()>(0xB780F85471953647, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_LIST_ITEM_REMOVED_WITH_ID(p0: i32, p1: u64, p2: i32) { unsafe { invoke::<()>(0x48F7582B86E94FA9, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_NOTIFY_OBJECT_CHANGED(p0: u64) { unsafe { invoke::<()>(0x507C851CDE6B95C6, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UI_PROMPT_SET_HOLD_MODE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x8790E747CED66069, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_INTERIOR_ENTITY_SET(p0: i32, p1: i32) { unsafe { invoke::<()>(0x7A3440DE25F038B4, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_PED_AI_BEHAVIOUR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x14D76F7A8AFEFF04, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNBLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x79532B92071E7FE2, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNLOAD_ITEM_INTERACTION(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x93245F0797E99747, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNLOCK_RADIO_STATION(p0: i32) { unsafe { invoke::<()>(0xEE3CB3E2D33ED8E3, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNLOCK_SET_NEW(p0: i32, p1: bool, p2: i32) { unsafe { invoke::<()>(0x8BC6A2173E689D38, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNMARK_INTERACT_OPTION_AS_OBJECTIVE_BY_NAME(p0: u32) { unsafe { invoke::<()>(0x110A18B434463D0D, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNPAUSE_SCRIPT_TIMER(p0: i32) { unsafe { invoke::<()>(0x282F8C103DA27291, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_CAMERA_EVENT_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x10793BF8FF8B4B75, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_DOOR_FLAG_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x281B084452BF53D8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_DOOR_LATCH_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x8508E2CB3193B91F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_DOOR_OPEN_RATIO_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x7D23A5EF4A67E1DF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_DOOR_USED_CALLBACK(p0: u64) { unsafe { invoke::<()>(0xCBD31FB762AAE2C8, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_ENTITY_DAMAGE_CALLBACK(p0: Entity) -> bool { unsafe { invoke::<bool>(0x6033F30EB6812EBD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_PED_ENTITY_OF_INTEREST(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0xF2BC1ABE7FE3E12A, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_SCENARIO_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x5D7F2C20F8505C79, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_SIGNAL(p0: i32) { unsafe { invoke::<()>(0xD103E595AE436C39, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_SIGNAL_TRIGGER(p0: i32) { unsafe { invoke::<()>(0xFE4F0E7CBEA7E1B1, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_SIGNAL_TRIGGER_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x3C7EE4BEEE8AD7EC, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_SIGNAL_TRIGGER_GROUP(p0: i32) { unsafe { invoke::<()>(0x8B892584415E06FD, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNREGISTER_SIGNAL_TRIGGER_GROUP_CALLBACK(p0: u64) { unsafe { invoke::<()>(0x8F6C949BE6E14A40, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNWATCH_ENTITIES_FOR_AREA_TAGS(p0: i32) { unsafe { invoke::<()>(0x52A5345C81531C7F, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNWATCH_ENTITY_FOR_AREA_TAGS(p0: i32, p1: Entity) { unsafe { invoke::<()>(0x7BC0BE6506CAE7AA, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNWATCH_ENTITY_IN_SCRIPT_AREA(p0: i32, p1: i32) { unsafe { invoke::<()>(0x3354F168955D6D0C, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UNWATCH_TAGGED_ENTITIES_FOR_AREA_TAGS(p0: i32) { unsafe { invoke::<()>(0x3CC4845128E435CF, &[&p0]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_FLOATING_MENU_ENTRY_ENABLED(p0: bool, p1: i32) { unsafe { invoke::<()>(0x9D63480FCE794239, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_FLOATING_MENU_ENTRY_FIRST_TEXT(p0: u64, p1: i32) { unsafe { invoke::<()>(0x0F8F552D681885A3, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_FLOATING_MENU_ENTRY_SECOND_TEXT(p0: u64, p1: i32) { unsafe { invoke::<()>(0x42233A4468AF2D55, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_PED_MOVE_ENTITY(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x7E9A4699512D1E93, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_PED_MOVE_SETTINGS(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x8852786E0E699005, &[&p0, &p1]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_UPDATE_STORED_VEHICLE(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x2D38D84FA78DE555, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WARP_SCRIPT_ENTITY_TO_SECTION_PLACEMENT(p0: u32, p1: u32, p2: i32) { unsafe { invoke::<()>(0xB3B3ABAD40F11A62, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WARP_SCRIPT_ENTITY_TO_SECTION_PLACEMENT_ASYNC(p0: u32, p1: u32, p2: i32, p3: u64, p4: i32) -> u64 { unsafe { invoke::<u64>(0x8BA8C1C246006184, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WARP_SCRIPT_ENTITY_TO_SECTION_PLACEMENT_WITH_CALLBACK(p0: i32, p1: i32, p2: i32, p3: u64) { unsafe { invoke::<()>(0xCA5E5AA9990D1B5D, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WATCH_ENTITY_FOR_AREA_TAG(p0: i32, p1: Entity, p2: f32, p3: i32, p4: f32, p5: f32, p6: f32) { unsafe { invoke::<()>(0x73AF5F856B551240, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WATCH_ENTITY_IN_SCRIPT_AREA(p0: i32, p1: i32, p2: i32, p3: Entity, p4: i32) { unsafe { invoke::<()>(0x3416604EA3AAF407, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WATCH_TAGGED_ENTITIES_FOR_AREA_TAG(p0: i32, p1: i32, p2: f32, p3: i32, p4: f32, p5: f32, p6: f32) { unsafe { invoke::<()>(0x9347F6ECD4C10884, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// inferred-descriptive
+    /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_WRAP_ANGLE(p0: f32) -> f32 { unsafe { invoke::<f32>(0x90F8BA5B0E2D4FCE, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x0027EED4D15D9B32() { unsafe { invoke::<()>(0x0027EED4D15D9B32, &[]) } }
@@ -12227,7 +12235,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x002A59EEA87021CF(p0: u32) { unsafe { invoke::<()>(0x002A59EEA87021CF, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x004F03956E95666E(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x004F03956E95666E, &[&p0]) } }
-    /// old name, now _UNNAMED::VI_GET_POSIX_TIME_MS
+    /// old name, now _UNNAMED::VI_GET_POSIX_TIME_SECONDS
     #[inline] pub fn _0x0067EE82A39D21CF() -> u32 { unsafe { invoke::<u32>(0x0067EE82A39D21CF, &[]) } }
     /// unnamed
     #[inline] pub fn _0x00C44276B5567FED(p0: u32, p1: u32) -> bool { unsafe { invoke::<bool>(0x00C44276B5567FED, &[&p0, &p1]) } }
@@ -13507,7 +13515,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x3A56D3FE817FF82F() { unsafe { invoke::<()>(0x3A56D3FE817FF82F, &[]) } }
     /// old name, now _UNNAMED::ADD_VEHICLE_UPSIDEDOWN_CHECK
     #[inline] pub fn _0x3A60943E38F056FC(p0: Entity) { unsafe { invoke::<()>(0x3A60943E38F056FC, &[&p0]) } }
-    /// old name, now _UNNAMED::VI_CLEAR_PROMPT_LIST_FOR_ENTITY
+    /// old name, now _UNNAMED::VI_CLEAR_PROMPT_TEXT_FOR_ENTITY
     #[inline] pub fn _0x3A650F2D87854D7D(p0: Entity) { unsafe { invoke::<()>(0x3A650F2D87854D7D, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x3A69476C51AFF0C9(p0: i32) -> bool { unsafe { invoke::<bool>(0x3A69476C51AFF0C9, &[&p0]) } }
@@ -13925,7 +13933,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x4DF095208267EDC3(p0: i32) { unsafe { invoke::<()>(0x4DF095208267EDC3, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x4E5018D56E5FBB01() -> u64 { unsafe { invoke::<u64>(0x4E5018D56E5FBB01, &[]) } }
-    /// old name, now _UNNAMED::VI_FORCE_LAW_ON_PED
+    /// old name, now _UNNAMED::VI_CREATE_MEDICAL_INCIDENT_FOR_PED
     #[inline] pub fn _0x4E6568CC610F8304(p0: Entity, p1: i32, p2: i32) -> i32 { unsafe { invoke::<i32>(0x4E6568CC610F8304, &[&p0, &p1, &p2]) } }
     /// unnamed
     #[inline] pub fn _0x4E8B8FB65B80AA74(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4E8B8FB65B80AA74, &[&p0]) } }
@@ -14543,7 +14551,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x6B577B79D6CBA4DA(p0: Entity, p1: Entity, p2: i32) -> i32 { unsafe { invoke::<i32>(0x6B577B79D6CBA4DA, &[&p0, &p1, &p2]) } }
     /// unnamed
     #[inline] pub fn _0x6B68A1623F0CEE1E(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x6B68A1623F0CEE1E, &[&p0, &p1, &p2]) } }
-    /// old name, now _UNNAMED::VI_DISABLE_LAW_INCIDENTS_THIS_FRAME
+    /// old name, now _UNNAMED::VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME
     #[inline] pub fn _0x6BB683296837DCDB() { unsafe { invoke::<()>(0x6BB683296837DCDB, &[]) } }
     /// unnamed
     #[inline] pub fn _0x6BC62C6CCDC75E99(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x6BC62C6CCDC75E99, &[&p0]) } }
@@ -15011,7 +15019,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x81CFD7C096D67A69(p0: i32) -> bool { unsafe { invoke::<bool>(0x81CFD7C096D67A69, &[&p0]) } }
     /// old name, now _UNNAMED::VI_SET_MATERIAL_VECTOR_FOR_ENTITY
     #[inline] pub fn _0x81DAE8386FD92B07(p0: Entity, p1: i32, p2: i32, p3: Vector3) { unsafe { invoke::<()>(0x81DAE8386FD92B07, &[&p0, &p1, &p2, &p3]) } }
-    /// old name, now _UNNAMED::VI_GET_AREA_INT_VALUE
+    /// old name, now _UNNAMED::VI_GET_AREA_HASH_VALUE
     #[inline] pub fn _0x81EB895A8F9063D0(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x81EB895A8F9063D0, &[&p0, &p1, &p2]) } }
     /// old name, now _UNNAMED::VI_CREATE_PICKUP_WITH_ROTATION
     #[inline] pub fn _0x81F5674876E7FB8D(p0: u32, p1: Vector3, p2: Vector3, p3: u32, p4: i32, p5: i32, p6: bool, p7: u64, p8: i32, p9: f32, p10: Entity, p11: i32) -> Entity { unsafe { invoke::<Entity>(0x81F5674876E7FB8D, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
@@ -17883,8 +17891,8 @@ pub mod _UNNAMED {
     #[inline] pub fn _0xFF97598CE5A3A2CA(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xFF97598CE5A3A2CA, &[&p0, &p1]) } }
     /// old name, now _UNNAMED::VI_SET_SCORE_TIMER_VISIBLE
     #[inline] pub fn _0xFFA7F63EF8C094CD(p0: bool) { unsafe { invoke::<()>(0xFFA7F63EF8C094CD, &[&p0]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn _REMOVE_ALL_PED_WEAPONS_OF_CATEGORY(p0: Entity, p1: i32, p2: u64) { unsafe { invoke::<()>(0xB6BD7F776A5B4AEC, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// inferred-medium, not checked in game
     #[inline] pub fn _REMOVE_PED_WEAPONS_OF_TYPE(p0: Entity, p1: i32, p2: u64) { unsafe { invoke::<()>(0xEA2BB98924C11E6C, &[&p0, &p1, &p2]) } }
 }

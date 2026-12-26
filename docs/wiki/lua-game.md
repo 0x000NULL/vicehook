@@ -289,7 +289,7 @@ The game eases exposure in over 1 to 2 s. The view and the values are given back
 
 ## Game fields
 
-ViceHook knows some numbers inside the game by name, such as a car's engine speed or how much snow lies.
+ViceHook knows some numbers inside the game by name, such as a car's engine speed or the world's snow level.
 
 | Function | What it does |
 |---|---|
@@ -311,6 +311,7 @@ end)
 - [The game's functions and fields](cpp-engine.md) has every name, its unit and its values.
 - ViceHook finds the fields in the game's code, so most keep working after a game update. When it can't find one you get nil and the reason.
 - A write is the raw value. The game's own checks don't run, so a bad one can crash the game.
+- `weather.snow_level` is stored and reads back, but we haven't seen it change the picture in build 1.0.2.1.
 
 ## Loose files
 

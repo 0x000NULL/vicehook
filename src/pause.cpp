@@ -93,10 +93,6 @@ int g_focused = -1;
 bool g_listNew;  // the last list found was not the one before it
 void* g_listNode;  // the pause list's panel when it was last found (a pointer to compare, never followed outside the probe)
 uint64_t g_page;  // our alert page's handle, 0 when none
-// pauseMenuClose from a row's function: only noted here, and sent by hkRoute after the function has returned. Set for the
-// length of that function and on its thread only, so a note can never close a later menu.
-thread_local bool t_inRowFn = false, t_closeAsked = false;
-std::atomic<bool> g_closeSent{false};  // a close went out from another thread: the focus we know of may be of a menu that is gone
 ULONGLONG g_pageClosedAt;  // when the page last closed (tick): the A that closed it can reach the list's router too, and must not open the page again
 
 // ---- alert pages of plugins (alertOpen)
@@ -190,7 +186,7 @@ bool probeAndInsert(void* element, int wanted) {
         for (int i = 0; i < 6; i++)
             if (!firstChild(kids[i])) return false;
         // The parsed nodes don't carry the row's name, so the file says it: the layout is in a read of an RBF0 buffer that holds the row's name and its
-        // text key (the pause menu's own file; read once, at the first pause open of a session; probe on 2026-12-19).
+        // text key (the pause menu's own file; read again at every pause open).
         if (g_fileHolds != 3) return false;
         g_labelled++;
         void* prev = kids[5];
@@ -590,7 +586,7 @@ void hkSend(void* widget, void* message) {
                 if (g_rows[i].id && rowCarries(widget, kTextBase + static_cast<uint32_t>(i) + 1)) which = i;  // read-only, outside the lock
             if (which >= 0) {
                 std::lock_guard<std::recursive_mutex> lock(g_lock);
-                if (vt == g_vtFocusIn) g_focused = which, g_closeSent = false;
+                if (vt == g_vtFocusIn) g_focused = which;
                 else if (g_focused == which) g_focused = -1;
             } else if (vt == g_vtFocusIn && vtableGuarded(widget) == g_vtRow) {
                 // Another row of the list has the focus now (after our page closes the game puts it back on Settings, with no focus-out for
@@ -615,30 +611,7 @@ uint64_t pushGuarded(void* mgr, uint32_t heading, const char* body) {
         return 0;
     }
 }
-constexpr uint32_t kAppPause = 0x01C46AD2;  // "pause_menu"
-void closeDropFocus() {  // the game's UI thread: after a close from another thread, once the menu has gone, no row has the focus
-    if (g_closeSent.load() && gamePausedNow() == 0) g_closeSent = false, g_focused = -1;
-}
-// An A while the menu goes after a close from another thread: the row still has its focus, but there is no menu to pick in.
-// A close that the game did not take leaves the menu open, and then a pick works as always.
-bool pickTooLate() { return g_closeSent.load() && gameScreenOpen(kAppPause) == 0; }
-bool closeSend();
-void closePageOff();
-// Runs a row's function. True: it asked for the menu to close, and did not fault
-bool rowFnAsksClose(VhPauseRowFn fn, int id, void* ctx, HMODULE module) {
-    t_inRowFn = true, t_closeAsked = false;
-    const bool ran = pauseRowCall(fn, id, ctx, module);
-    const bool asked = ran && t_closeAsked;
-    t_inRowFn = false, t_closeAsked = false;
-    return asked;
-}
-bool rowClose() {  // the pick asked for the close: g_lock is not held here, as the game may close the menu inside the call
-    g_focused = -1;
-    closePageOff();
-    return closeSend();
-}
 int hkRoute(void* router, void* event) {
-    closeDropFocus();
     if (g_probe && g_page && event) {  // research (B12): what the router sees while our page is up
         static int seen;
         if (seen++ < 40)
@@ -651,7 +624,6 @@ int hkRoute(void* router, void* event) {
             HMODULE module = nullptr;
             int id = 0;
             bool mine = false;
-            const bool late = pickTooLate();
             {
                 std::lock_guard<std::recursive_mutex> lock(g_lock);
                 Row& r = g_rows[g_focused];
@@ -669,8 +641,6 @@ int hkRoute(void* router, void* event) {
                         // The A that closed the page (its Back) comes to the list as well, after the page has gone: it opened the page again.
                         // Taken as that A: nothing opens and the row's function does not run.
                         if (g_probe) vhLog("pause probe: an accept reached the router just after the page closed: ignored");
-                    } else if (late) {
-                        if (g_probe) vhLog("pause probe: an accept reached the router while the menu closes: ignored");
                     } else {
                         id = r.id, fn = r.fn, ctx = r.ctx, module = r.module;
                         r.opened++;
@@ -680,7 +650,7 @@ int hkRoute(void* router, void* event) {
             }
             if (id) {
                 // The function runs first, so that it can call pauseRowPass for this press; then the page opens, or the press goes on
-                if (fn && rowFnAsksClose(fn, id, ctx, module)) return rowClose(), 1;  // no page, and the press goes no further
+                if (fn) pauseRowCall(fn, id, ctx, module);
                 bool pass = false;
                 {
                     std::lock_guard<std::recursive_mutex> lock(g_lock);
@@ -1195,92 +1165,16 @@ void sectionsDrop(HMODULE module) {  // g_lock held
 }
 }  // namespace
 
-bool pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module) {  // no C++ objects here (__try)
+void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module) {  // no C++ objects here (__try)
     const HMODULE was = t_rowModule;
-    bool ran = false;
     t_rowModule = module;
     __try {
         fn(id, ctx);
-        ran = true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         vhLog("pause rows: the callback of row %d faulted", id);
         pluginFaultLater(module);
     }
     t_rowModule = was;
-    return ran;
-}
-
-namespace {
-// Screens that open on top of the pause menu and have a Back of their own. Closed from under them, the pause menu would leave
-// them, or the game's request to be paused, behind.
-constexpr struct { uint32_t app; const char* what; } kAppsOnTop[] = {
-    {0xB16658E1, "Save Game or Load Game is open"}, {0x8646B488, "the map is open"}, {0x72417E17, "Settings is open"},
-    {0xD18A333E, "Help is open"},                   {0x40F57733, "Progress is open"},
-};
-std::atomic<bool> g_closeOff{false};  // the game's close faulted once: not called again
-
-bool closeSend() {  // no C++ objects here (__try)
-    __try {
-        reinterpret_cast<void (*)(uint32_t, uint8_t)>(pattern(P_UI_CLOSE_APP).at)(kAppPause, 0);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        g_closeOff = true;
-        vhLog("pauseMenuClose: the game faulted closing the pause menu: off until the game starts again");
-        return false;
-    }
-}
-void closePageOff() {  // the page of a pause row goes before the menu does; pages of alertOpen belong to their plugins and stay
-    std::lock_guard<std::recursive_mutex> lock(g_lock);
-    void* const mgr = g_page && g_alertManager ? g_alertManager() : nullptr;
-    if (mgr) removeRaw(mgr, g_page), g_page = 0, g_pageClosedAt = GetTickCount64();
-}
-int closeRefuse(const char* why) {  // the same reason again within 5 seconds is not logged: a plugin may ask every frame
-    static std::mutex lock;
-    static std::string last;
-    static ULONGLONG at = 0;
-    const ULONGLONG now = GetTickCount64();
-    std::lock_guard<std::mutex> hold(lock);
-    if (last != why || now - at >= 5000) vhLog("pauseMenuClose: refused: %s", why), last = why, at = now;
-    return -1;
-}
-bool jobRuns(EnginePattern p) { return *reinterpret_cast<const volatile int*>(pattern(p).at) == 1; }
-// 1: the menu may be closed now, else pauseMenuClose's answer. The game searches its list of screens with no lock. The list
-// changes when the game reads its data files, so it is searched only while something pauses the game and nothing loads: the
-// plain fields, good on any thread, are asked first. The read is guarded.
-int closeCheck() {
-    if (g_closeOff.load()) return closeRefuse("the game faulted closing the pause menu before");
-    const std::string need = patternNeed({P_UI_CLOSE_APP, P_UI_APP_OPEN, P_PAUSE_SAVE_JOB, P_PAUSE_LOAD_JOB, P_LOADING_SCREEN,
-                                          P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST});
-    if (!need.empty()) return closeRefuse(need.c_str());
-    if (gameLoadingNow() != 0) return closeRefuse("the game is loading");
-    if (gamePausedNow() == 0) return 0;
-    if (jobRuns(P_PAUSE_SAVE_JOB)) return closeRefuse("a save is running");
-    if (jobRuns(P_PAUSE_LOAD_JOB)) return closeRefuse("a load is running");
-    const int open = gameScreenOpen(kAppPause);
-    if (open < 0) return closeRefuse("the game did not say whether the pause menu is open");
-    if (!open) return 0;
-    for (const auto& a : kAppsOnTop)
-        if (gameScreenOpen(a.app) != 0) return closeRefuse(a.what);  // no answer refuses too
-    return 1;
-}
-}  // namespace
-
-VH_API int pauseMenuClose(void) {
-    const int may = closeCheck();
-    if (may != 1) return may;
-    if (t_inRowFn) return t_closeAsked = true, 1;  // sent when the row's function has returned
-    closePageOff();
-    g_closeSent = true;
-    if (closeSend()) return 1;
-    g_closeSent = false;
-    return -1;
-}
-bool pauseRowPickForTest(VhPauseRowFn fn, void* ctx, int* focused) {
-    g_focused = 0;
-    const bool sent = !pickTooLate() && rowFnAsksClose(fn, 1, ctx, nullptr) && rowClose();
-    *focused = g_focused;
-    g_focused = -1;
-    return sent;
 }
 
 std::string pauseRowLine(int id) {
@@ -1421,7 +1315,7 @@ VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) {
         if (!id || r.id != id) continue;
         out->ready = g_hooked && !g_off;
         out->inList = r.widget != nullptr;
-        out->focused = g_focused == i && !(g_closeSent.load() && gamePausedNow() == 0);
+        out->focused = g_focused == i;
         out->opened = r.opened;
         out->pageOpen = g_page != 0;
         return TRUE;

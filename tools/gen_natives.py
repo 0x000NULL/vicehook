@@ -84,6 +84,7 @@ def main():
     db = json.loads(SRC.read_text(encoding="utf-8"))
     natives, ours = nativenames.apply(db["natives"], nativenames.load(), db["build"]["pe_timestamp"])
     print(f"{ours} names from data/native-names.json")
+    natives = {name: dict(v, confidence=nativenames.shown(v)) for name, v in natives.items()}
     by_ns = {}
     lost = aliases(natives, read_listed())
     for name, v in natives.items():

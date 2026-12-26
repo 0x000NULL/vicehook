@@ -303,7 +303,6 @@ Load the mod before you open the pause menu for the first time in that run of th
 | `vh.pause.row_remove(id) -> bool` | Since 0.28.1. Takes a row out. |
 | `vh.pause.row_state(id) -> state` | Since 0.28.1. `ready`, `in_list`, `focused`, `opened` (how often it was picked) and `page_open`. |
 | `vh.pause.row_pass(id, on) -> bool` | Since 0.29.2. With true, a pick opens the game's Settings instead of your page, from the next pick on. `fn` still runs. |
-| `vh.pause.row_close(id, on) -> bool` | Since next. With true, a pick closes the pause menu, from the next pick on. Your page and Settings do not open, also with `row_pass` on. `fn` runs once the game is back. False and a reason when this ViceHook is too old. |
 
 - The game reads the pause menu's layout when it first opens in a run. Add your row when the mod loads.
 - `fn` runs after the pause menu closes, not while it is open.

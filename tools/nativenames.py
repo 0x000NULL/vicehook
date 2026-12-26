@@ -12,7 +12,7 @@ The rules, for each entry:
   - the confidence fits the evidence: verified-descriptive needs a game run and a `VI_` name, inferred-descriptive
     is a `VI_` name with no game run, inferred-high needs a game run and no `VI_`, inferred-medium has no game run
   - no address in the text (0x followed by 5 or more hex digits), and every file it points to is in the repo
-gen_natives.py and nativedb_page.py use apply() and load(), so the generated files and the natives page see the same names.
+gen_natives.py and nativedb_page.py use apply(), load() and shown(), so the generated files and the natives page see the same names.
 """
 import json
 import pathlib
@@ -44,9 +44,16 @@ def apply(natives, overlay, pe_timestamp=None):
         if old is None or not (old.startswith("_0x") or old == e.get("was")):
             continue  # not in this build's table, or it has a name already
         v = out.pop(old)
-        out[e["name"]] = dict(v, confidence=e["confidence"])
+        out[e["name"]] = dict(v, confidence=e["confidence"], game=any(i["kind"] == "game" for i in e.get("evidence", [])))
         done += 1
     return out, done
+
+
+def shown(native):
+    """A native's confidence word as people see it. A name with no game run says so. In the NativeDB only verified-* had one."""
+    word = native["confidence"]
+    checked = word.startswith("verified") or word == "unnamed" or native.get("game")
+    return word if checked else word + ", not checked in game"
 
 
 def evidence_line(entry):
@@ -149,6 +156,10 @@ def selftest():
     bad({"confidence": "verified-descriptive"}, "starts with VI_")
     bad({"name": "VI_X"}, "a VI_ name is verified-descriptive")
     bad({"confidence": "inferred-descriptive"}, "starts with VI_")
+    assert [shown({"confidence": c}) for c in ("guide", "inferred-high", "verified-high", "unnamed")] == [
+        "guide, not checked in game", "inferred-high, not checked in game", "verified-high", "unnamed"]
+    assert shown(new["DO_A_THING"]) == "inferred-medium, not checked in game" and shown(new["VI_DO_THAT"]) == "verified-descriptive"
+    assert shown({"confidence": "inferred-high", "game": True}) == "inferred-high"
     code_only = dict(good, name="VI_X", confidence="inferred-descriptive")
     assert problems({"build": {"pe_timestamp": 1}, "names": [code_only]}, natives) == []
     bad(dict(code_only, evidence=[{"kind": "code", "text": "reads a flag."}]), "two kinds")

@@ -968,16 +968,6 @@ VH_API BOOL pauseRowRemove(int id);
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out);
 VH_API BOOL pauseRowPass(int id, BOOL pass);
 
-// Closes the game's pause menu, the way the menu closes itself. Call it from the function of your pause row, or from a
-// thread of your own: no script runs while the menu is up. From the row's function the close goes out right after FN
-// returns, and that pick opens neither the row's page nor Settings.
-// 1: the close was SENT, not that the menu has closed; the menu takes a moment to go. It has closed once a script of yours
-// runs again and gameState has no VH_STATE_PAUSE_MENU. 0: the menu isn't open, or is closing already. -1: refused or not
-// ready, ViceHook.log says why. It refuses while a save or a load runs, while the game loads, and with Save Game or Load
-// Game, the map, Settings, Help or Progress on top: those have a Back of their own. On 0 or -1 the pick goes on as always: the row's page opens, or
-// Settings with pauseRowPass. Since next (GetProcAddress for older ones).
-VH_API int pauseMenuClose(void);
-
 // The game's alert page with text of the plugin's own: HEADING (1 to 127 bytes), BODY (1 to 4095 bytes, line breaks
 // allowed) and BUTTONS, one label per line, 1 to 4 lines of 1 to 63 bytes (null or empty: one Back button). No other
 // control characters. It shows over the game and over the pause menu. Returns an id, or 0 (ViceHook.log says why); 8

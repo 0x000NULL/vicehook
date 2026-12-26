@@ -1015,6 +1015,34 @@ try {
             [IO.File]::ReadAllText("$r\$mods\vicerpf_mods.dll") -eq [IO.File]::ReadAllText("$($at[$c.used])\vicerpf_mods.dll"))
     }
 } finally { $env:PATH = $path }
+
+# A vicerpf in %LOCALAPPDATA%\ViceHook\vicerpf that is newer than the zip's stays, and an older one is replaced. The
+# newer one's loader is replaced only when it is an older one of ours: a stand-in called 0.0.1 in this copy's table.
+$oldLoader = 'the loader of 0.10.0'
+$ownLoader = "$t\own-loader.dll"
+[IO.File]::WriteAllText($ownLoader, $oldLoader)
+$text = [IO.File]::ReadAllText("$repo\installer\install.ps1")
+[IO.File]::WriteAllText($ps1, $text.Replace('$oldLoaders = @{', "`$oldLoaders = @{`n    '$((Get-Hash $ownLoader).Replace('-', ''))' = '0.0.1'"))
+Remove-Item -LiteralPath $beside -Recurse -Force
+New-Vicerpf '0.9.10' "$t\vicerpf"
+$r = New-Tree
+$home2 = "$r\LocalAppData\ViceHook\vicerpf"
+$is = { param($exe, $loader) (Get-Hash "$home2\vicerpf.exe") -eq $exe -and [IO.File]::ReadAllText("$home2\vicerpf_mods.dll") -eq $loader }
+$zipExe = Get-Hash "$t\vicerpf\vicerpf.exe"
+New-Vicerpf '0.9.9' $home2
+Invoke-Install $r @() $ps1
+Assert-Run 'vicerpf: an older one is replaced' 0 '^vicerpf copied to ' (& $is $zipExe 'the loader of 0.9.10')
+New-Vicerpf '0.10.0' $home2
+$own = Get-Hash "$home2\vicerpf.exe"
+Put $dummy "$home2\mine.txt"
+Invoke-Install $r @('-DryRun') $ps1
+Assert-Run 'vicerpf: a dry run says that a newer one is kept' 0 '^vicerpf in .*: kept, 0\.10\.0 is newer ' ((& $is $own $oldLoader) -and [bool]($out -match 'vicerpf_mods\.dll in .*: would be replaced \(was 0\.0\.1\)'))
+Invoke-Install $r @() $ps1
+Assert-Run 'vicerpf: a newer one is kept, its older loader is replaced' 0 '^vicerpf_mods\.dll in .*ViceHook\\vicerpf: replaced \(was 0\.0\.1\)$' `
+    ((& $is $own 'the loader of 0.9.10') -and (Test-Path "$home2\mine.txt") -and -not @($out -match '^vicerpf copied to ').Count)
+[IO.File]::WriteAllText("$home2\vicerpf_mods.dll", 'a loader of their own')
+Invoke-Install $r @() $ps1
+Assert-Run "vicerpf: a newer one is kept with a loader this installer doesn't know" 0 '^vicerpf in .*: kept, 0\.10\.0 is newer ' (& $is $own 'a loader of their own')
 }
 
 if ($Part -eq 'others') {

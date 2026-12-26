@@ -293,12 +293,6 @@ function vh.pause.row_state(id) end
 ---@param on boolean
 ---@return boolean?, string?
 function vh.pause.row_pass(id, on) end
----A pick of the mod's row closes the pause menu when ON is true, from the next pick on; the row's page and Settings don't open then. FN runs after, back in the game. The row's page opens
----as before when the game can't be asked to close (ViceHook.log says why). true, false and a reason when this ViceHook is too old, or nil and a reason for another id.
----@param id integer
----@param on boolean
----@return boolean?, string?
-function vh.pause.row_close(id, on) end
 ---The game's alert page with text of the mod's own: HEADING (1 to 127 bytes), BODY (1 to 4095 bytes, line breaks allowed) and BUTTONS, 1 to 4 strings of 1 to 63 bytes, with no line break
 ---(nil: one Back button). Its id, or nil and a reason. A mod can have 4 pages open or unread at once, and 8 are open from every plugin. A press closes the page; see vh.alert.poll. The mod's pages go when it unloads or reloads.
 ---@param heading string
@@ -2628,6 +2622,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "LAW::GET_WANTED_SCORE" # iE
 ---| "LAW::IS_LAW_INCIDENT_ACTIVE" # bEib
 ---| "LAW::NUM_CRIMES_SUPPRESSED" # iEh
+---| "LAW::VI_CREATE_FIRE_INCIDENT_FOR_ENTITY" # iEih
 ---| "LAW::_ARE_ANY_LAW_PEDS_INVESTIGATING" # vEb
 ---| "LAW::_ARE_LAW_PEDS_ENABLED_FOR_TRAIN" # bE
 ---| "LAW::_CREATE_GUARD_ZONE_FOR_ENTITY" # biV
@@ -5614,6 +5609,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "VEHICLE::VI_GET_VEHICLE_BODY_HEALTH_FRACTION" # fE
 ---| "VEHICLE::VI_GET_VEHICLE_CONDITION" # fEb
 ---| "VEHICLE::VI_GET_VEHICLE_CUSTOM_NAME_LABEL" # iE
+---| "VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL" # fE
 ---| "VEHICLE::VI_GET_VEHICLE_FRONT_OR_REAR_POSITION" # VEb
 ---| "VEHICLE::VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL" # vEaa
 ---| "VEHICLE::VI_GET_VEHICLE_MAKE_LABEL" # hE
@@ -6021,7 +6017,6 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "WEAPON::VI_IS_WEAPON_SMG" # bi
 ---| "WEAPON::VI_IS_WEAPON_SPEARGUN" # bi
 ---| "WEAPON::VI_IS_WEAPON_SPORTS" # bi
----| "WEAPON::VI_IS_WEAPON_STUN_GUN" # bi
 ---| "WEAPON::VI_IS_WEAPON_THROWN_NOT_SPORTS" # bi
 ---| "WEAPON::VI_MAKE_PED_DROP_WEAPON_BY_GUID" # EEabb
 ---| "WEAPON::VI_SET_PED_FIRES_BLANKS" # vEb
@@ -6257,6 +6252,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "_UNNAMED::VI_CLEAR_PHOTO_CAPTURED_CALLBACK" # v
 ---| "_UNNAMED::VI_CLEAR_PLAYER_FORCED_AIM_TARGET" # vib
 ---| "_UNNAMED::VI_CLEAR_PROMPT_LIST_FOR_ENTITY" # vE
+---| "_UNNAMED::VI_CLEAR_PROMPT_TEXT_FOR_ENTITY" # vE
 ---| "_UNNAMED::VI_CLEAR_PROP_CONTAINER" # vE
 ---| "_UNNAMED::VI_CLEAR_REPORTED_CRIMES" # vEibb
 ---| "_UNNAMED::VI_CLEAR_SCRIPT_ENTITY_CALLBACK" # v
@@ -6299,6 +6295,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "_UNNAMED::VI_CREATE_COMPOUND_SNAPSHOT" # bii
 ---| "_UNNAMED::VI_CREATE_ENTITY_CAM_DATA_HANDLER" # a
 ---| "_UNNAMED::VI_CREATE_LETTERBOX_HANDLER" # a
+---| "_UNNAMED::VI_CREATE_MEDICAL_INCIDENT_FOR_PED" # iEii
 ---| "_UNNAMED::VI_CREATE_OBJECT_FROM_SETTINGS_ASYNC" # aaaaaaaaaaaaaaaai
 ---| "_UNNAMED::VI_CREATE_OBJECT_NO_OFFSET_ASYNC" # aaVbbabiai
 ---| "_UNNAMED::VI_CREATE_PHOTO_MODE_LIGHT" # h
@@ -6346,7 +6343,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "_UNNAMED::VI_DETACH_ENTITY_FROM_VEHICLE" # vEE
 ---| "_UNNAMED::VI_DETACH_VEHICLE_FROM_CARRIER" # vE
 ---| "_UNNAMED::VI_DETACH_VEHICLE_FROM_VEHICLE" # vEE
----| "_UNNAMED::VI_DISABLE_LAW_INCIDENTS_THIS_FRAME" # v
+---| "_UNNAMED::VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME" # v
 ---| "_UNNAMED::VI_DISABLE_PED_WEAPONS" # vEbi
 ---| "_UNNAMED::VI_DISABLE_SCENARIO_POINTS_IN_RADIUS" # vVf
 ---| "_UNNAMED::VI_DISABLE_SCRIPT_AREA" # vi
@@ -6402,7 +6399,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "_UNNAMED::VI_GET_ANIM_SCENE_WITH_NAME" # ai
 ---| "_UNNAMED::VI_GET_AREA_BOUNDS" # biaa
 ---| "_UNNAMED::VI_GET_AREA_BY_NAME" # ii
----| "_UNNAMED::VI_GET_AREA_INT_VALUE" # biia
+---| "_UNNAMED::VI_GET_AREA_HASH_VALUE" # biia
 ---| "_UNNAMED::VI_GET_AREA_NAME" # ii
 ---| "_UNNAMED::VI_GET_AREA_RADIUS" # fi
 ---| "_UNNAMED::VI_GET_BUDDIES" # iEa
@@ -6568,6 +6565,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "_UNNAMED::VI_GET_POINT_ON_WAYPOINT_RECORDING" # bifaa
 ---| "_UNNAMED::VI_GET_POINT_SEARCH_RESULTS" # bia
 ---| "_UNNAMED::VI_GET_POSIX_TIME_MS" # h
+---| "_UNNAMED::VI_GET_POSIX_TIME_SECONDS" # h
 ---| "_UNNAMED::VI_GET_PROPERTY_COMMS_DATA" # biiaa
 ---| "_UNNAMED::VI_GET_PROPERTY_CONTENT_TAGS" # Ei
 ---| "_UNNAMED::VI_GET_PROPERTY_DATA" # bia

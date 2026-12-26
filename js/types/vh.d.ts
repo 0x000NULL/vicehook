@@ -1420,6 +1420,7 @@ interface VhNatives {
   "LAW::GET_WANTED_SCORE": (p0: Entity) => number;
   "LAW::IS_LAW_INCIDENT_ACTIVE": (p0: Entity, p1: number, p2: boolean) => boolean;
   "LAW::NUM_CRIMES_SUPPRESSED": (p0: Entity, p1: number | string) => number;
+  "LAW::VI_CREATE_FIRE_INCIDENT_FOR_ENTITY": (p0: Entity, p1: number, p2: number | string) => number;
   "LAW::_ARE_ANY_LAW_PEDS_INVESTIGATING": (p0: Entity, p1: boolean) => void;
   "LAW::_ARE_LAW_PEDS_ENABLED_FOR_TRAIN": (p0: Entity) => boolean;
   "LAW::_CREATE_GUARD_ZONE_FOR_ENTITY": (p0: number, p1: Vector3) => boolean;
@@ -4406,6 +4407,7 @@ interface VhNatives {
   "VEHICLE::VI_GET_VEHICLE_BODY_HEALTH_FRACTION": (p0: Entity) => number;
   "VEHICLE::VI_GET_VEHICLE_CONDITION": (p0: Entity, p1: boolean) => number;
   "VEHICLE::VI_GET_VEHICLE_CUSTOM_NAME_LABEL": (p0: Entity) => number;
+  "VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL": (p0: Entity) => number;
   "VEHICLE::VI_GET_VEHICLE_FRONT_OR_REAR_POSITION": (p0: Entity, p1: boolean) => Vector3;
   "VEHICLE::VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL": (p0: Entity, p1: number | bigint, p2: number | bigint) => void;
   "VEHICLE::VI_GET_VEHICLE_MAKE_LABEL": (p0: Entity) => number;
@@ -4813,7 +4815,6 @@ interface VhNatives {
   "WEAPON::VI_IS_WEAPON_SMG": (p0: number) => boolean;
   "WEAPON::VI_IS_WEAPON_SPEARGUN": (p0: number) => boolean;
   "WEAPON::VI_IS_WEAPON_SPORTS": (p0: number) => boolean;
-  "WEAPON::VI_IS_WEAPON_STUN_GUN": (p0: number) => boolean;
   "WEAPON::VI_IS_WEAPON_THROWN_NOT_SPORTS": (p0: number) => boolean;
   "WEAPON::VI_MAKE_PED_DROP_WEAPON_BY_GUID": (p0: Entity, p1: number | bigint, p2: boolean, p3: boolean) => Entity;
   "WEAPON::VI_SET_PED_FIRES_BLANKS": (p0: Entity, p1: boolean) => void;
@@ -5049,6 +5050,7 @@ interface VhNatives {
   "_UNNAMED::VI_CLEAR_PHOTO_CAPTURED_CALLBACK": () => void;
   "_UNNAMED::VI_CLEAR_PLAYER_FORCED_AIM_TARGET": (p0: number, p1: boolean) => void;
   "_UNNAMED::VI_CLEAR_PROMPT_LIST_FOR_ENTITY": (p0: Entity) => void;
+  "_UNNAMED::VI_CLEAR_PROMPT_TEXT_FOR_ENTITY": (p0: Entity) => void;
   "_UNNAMED::VI_CLEAR_PROP_CONTAINER": (p0: Entity) => void;
   "_UNNAMED::VI_CLEAR_REPORTED_CRIMES": (p0: Entity, p1: number, p2: boolean, p3: boolean) => void;
   "_UNNAMED::VI_CLEAR_SCRIPT_ENTITY_CALLBACK": () => void;
@@ -5091,6 +5093,7 @@ interface VhNatives {
   "_UNNAMED::VI_CREATE_COMPOUND_SNAPSHOT": (p0: number, p1: number) => boolean;
   "_UNNAMED::VI_CREATE_ENTITY_CAM_DATA_HANDLER": () => bigint;
   "_UNNAMED::VI_CREATE_LETTERBOX_HANDLER": () => bigint;
+  "_UNNAMED::VI_CREATE_MEDICAL_INCIDENT_FOR_PED": (p0: Entity, p1: number, p2: number) => number;
   "_UNNAMED::VI_CREATE_OBJECT_FROM_SETTINGS_ASYNC": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint, p7: number | bigint, p8: number | bigint, p9: number | bigint, p10: number | bigint, p11: number | bigint, p12: number | bigint, p13: number | bigint, p14: number | bigint, p15: number) => bigint;
   "_UNNAMED::VI_CREATE_OBJECT_NO_OFFSET_ASYNC": (p0: number | bigint, p1: Vector3, p2: boolean, p3: boolean, p4: number | bigint, p5: boolean, p6: number, p7: number | bigint, p8: number) => bigint;
   "_UNNAMED::VI_CREATE_PHOTO_MODE_LIGHT": () => number;
@@ -5138,7 +5141,7 @@ interface VhNatives {
   "_UNNAMED::VI_DETACH_ENTITY_FROM_VEHICLE": (p0: Entity, p1: Entity) => void;
   "_UNNAMED::VI_DETACH_VEHICLE_FROM_CARRIER": (p0: Entity) => void;
   "_UNNAMED::VI_DETACH_VEHICLE_FROM_VEHICLE": (p0: Entity, p1: Entity) => void;
-  "_UNNAMED::VI_DISABLE_LAW_INCIDENTS_THIS_FRAME": () => void;
+  "_UNNAMED::VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME": () => void;
   "_UNNAMED::VI_DISABLE_PED_WEAPONS": (p0: Entity, p1: boolean, p2: number) => void;
   "_UNNAMED::VI_DISABLE_SCENARIO_POINTS_IN_RADIUS": (p0: Vector3, p1: number) => void;
   "_UNNAMED::VI_DISABLE_SCRIPT_AREA": (p0: number) => void;
@@ -5194,7 +5197,7 @@ interface VhNatives {
   "_UNNAMED::VI_GET_ANIM_SCENE_WITH_NAME": (p0: number) => bigint;
   "_UNNAMED::VI_GET_AREA_BOUNDS": (p0: number, p1: number | bigint, p2: number | bigint) => boolean;
   "_UNNAMED::VI_GET_AREA_BY_NAME": (p0: number) => number;
-  "_UNNAMED::VI_GET_AREA_INT_VALUE": (p0: number, p1: number, p2: number | bigint) => boolean;
+  "_UNNAMED::VI_GET_AREA_HASH_VALUE": (p0: number, p1: number, p2: number | bigint) => boolean;
   "_UNNAMED::VI_GET_AREA_NAME": (p0: number) => number;
   "_UNNAMED::VI_GET_AREA_RADIUS": (p0: number) => number;
   "_UNNAMED::VI_GET_BUDDIES": (p0: Entity, p1: number | bigint) => number;
@@ -5360,6 +5363,7 @@ interface VhNatives {
   "_UNNAMED::VI_GET_POINT_ON_WAYPOINT_RECORDING": (p0: number, p1: number, p2: number | bigint, p3: number | bigint) => boolean;
   "_UNNAMED::VI_GET_POINT_SEARCH_RESULTS": (p0: number, p1: number | bigint) => boolean;
   "_UNNAMED::VI_GET_POSIX_TIME_MS": () => number;
+  "_UNNAMED::VI_GET_POSIX_TIME_SECONDS": () => number;
   "_UNNAMED::VI_GET_PROPERTY_COMMS_DATA": (p0: number, p1: number, p2: number | bigint, p3: number | bigint) => boolean;
   "_UNNAMED::VI_GET_PROPERTY_CONTENT_TAGS": (p0: number) => Entity;
   "_UNNAMED::VI_GET_PROPERTY_DATA": (p0: number, p1: number | bigint) => boolean;

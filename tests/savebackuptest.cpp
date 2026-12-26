@@ -171,6 +171,7 @@ static void rules() {
     for (const Row& r : {Row{L"larp.exe", L"LARP_DATA_DIR", L"larp"}, Row{L"VODKA.exe", L"LARP_DATA_DIR", L"larp"},
                          Row{L"darner.exe", L"DARNER_DATA_DIR", L"darner"},
                          Row{L"kelvaroq-engine.exe", L"KELVAROQ_DATA_DIR", L"kelvaroq"},
+                         Row{L"coroq-engine.exe", L"COROQ_DATA_DIR", L"Coroq"},
                          Row{L"victory.exe", L"VICTORY_DATA_DIR", L"victory"}}) {
         const std::string n = narrow(r.exe);
         reset();
@@ -265,6 +266,62 @@ static void rules() {
     check(find(L"other.exe").saves == folder, "folder= may be the save folder itself");
     folder = L"data";
     isNone(L"other.exe", "a relative folder=");
+}
+
+// ---------------------------------------------------------------------------
+// Coroq on a made-up PC, from its program name to the copy
+static void coroq() {
+    const auto start = [](Pc& pc, const std::wstring& picked) {
+        Host h;
+        h.exe = pc.base.wstring().substr(4) + L"\\coroq\\coroq-engine.exe";
+        h.cwd = pc.base.wstring().substr(4);
+        h.env = [&pc, picked](const wchar_t* n) {
+            if (!wcscmp(n, L"LOCALAPPDATA")) return pc.local.wstring().substr(4);
+            return wcscmp(n, L"COROQ_DATA_DIR") ? std::wstring() : picked;
+        };
+        h.exeContains = [](const std::string&) { return 0; };
+        check(noRestoreHere(h, L"C:\\x\\mods").find("not checked") != std::string::npos, "it would put saves back");
+        pc.log.clear();
+        const Where w = findSaves(h);
+        return w.saves.empty() ? Result::None : backUp(w.saves, pc.opt);
+    };
+    const auto player = [](Pc& pc) { return get(pc.own() / *pc.copies().begin() / L"saves" / kPlayer / L"v1\\0"); };
+    const auto toDefault = [](Pc& pc) {
+        fs::create_directories(pc.local / L"Coroq");
+        fs::rename(pc.base / L"data", pc.local / L"Coroq\\data");
+    };
+    {
+        Pc pc("Coroq, its default folder");
+        toDefault(pc);
+        const auto before = picture(pc.local / L"Coroq");
+        check(start(pc, L"") == Result::Made && player(pc) == "player one zero", "no copy of the saves");
+        check(picture(pc.local / L"Coroq") == before, "Coroq's folder changed");
+    }
+    {
+        Pc pc("Coroq, a folder picked in its settings");
+        const auto before = picture(pc.base / L"data");
+        check(start(pc, pc.base.wstring().substr(4) + L"\\data") == Result::Made && player(pc) == "player one zero", "no copy of the saves");
+        check(picture(pc.base / L"data") == before && !fs::exists(pc.local / L"Coroq"), "a folder of Coroq's changed");
+    }
+    {
+        Pc pc("Coroq, saves in both folders");
+        toDefault(pc);
+        pc.save(kPlayer, 1, "picked");
+        check(start(pc, pc.base.wstring().substr(4) + L"\\data") == Result::Made && player(pc) == "picked zero", "not the picked one");
+        check(pc.copies().size() == 1, "more than one copy");
+    }
+    {
+        Pc pc("Coroq, the picked folder has no saves and the default one does");
+        toDefault(pc);
+        check(start(pc, pc.base.wstring().substr(4) + L"\\empty") == Result::None, "it copied the other folder");
+        check(hasIn(pc.log, "no saves yet at ") && pc.copies().empty() && !fs::exists(pc.base / L"empty"), "it left something, or no line");
+    }
+    {
+        Pc pc("Coroq, no folder");
+        fs::remove_all(pc.base / L"data");
+        check(start(pc, L"") == Result::None && hasIn(pc.log, "no saves yet at ") && pc.copies().empty(), "a copy of nothing");
+        check(!fs::exists(pc.local / L"Coroq"), "it made Coroq's folder");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1010,8 +1067,8 @@ static void waiting() {
         is({engine, watcher}, 20, "");
         is({engine, watcher, {31, 30, L"kelvaroq-engine.exe"}}, 20, "kelvaroq-engine.exe");  // somebody else's child
         is({engine, {21, 20, L"larp.exe"}}, 20, "larp.exe");                                // our child, but another runner
-        for (const wchar_t* n : {L"Vodka.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe", L"larp-nerr.exe",
-                                 L"game_scarlett_master.exe"})
+        for (const wchar_t* n : {L"Vodka.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe", L"Coroq-Engine.exe",
+                                 L"larp-nerr.exe", L"game_scarlett_master.exe"})
             is({{20, 10, L"larp.exe"}, {30, 10, n}}, 20, narrow(n));
 
         Restore r("another runner runs");
@@ -1618,6 +1675,7 @@ int main(int argc, char**) {
             stopped();
         } else {
             rules();
+            coroq();
             copying();
             ownFolder();
             pruning();

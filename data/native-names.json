@@ -788,7 +788,7 @@
   {
    "id": "0x4C68AA237855126A",
    "name": "VI_GET_PED_WETNESS_AMOUNT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives how wet the ped is, 0.0 to 1.0.",
@@ -800,6 +800,10 @@
     {
      "kind": "scripts",
      "text": "Called on the player next to GET_RAIN_LEVEL and compared with small fractions."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, dry: 0; a ped of our own, after _SET_PED_WETNESS_AMOUNT(0.8): 0.8). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -882,7 +886,7 @@
   {
    "id": "0xC6F47CEF4B193234",
    "name": "VI_IS_WEAPON_LAUNCHER",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Tells if a weapon is a rocket or grenade launcher.",
@@ -894,13 +898,17 @@
     {
      "kind": "scripts",
      "text": "Called in the same tests as IS_WEAPON_A_GUN and _IS_WEAPON_THROWABLE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 6 of 6 checks in the game (launcher: true; launcher2: true; smg: false; rifle: false; and 2 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xA3A19F618E10F58D",
    "name": "VI_IS_WEAPON_SMG",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Tells if a weapon is a submachine gun.",
@@ -912,6 +920,10 @@
     {
      "kind": "scripts",
      "text": "Called in one chain with IS_WEAPON_RIFLE, IS_WEAPON_SHOTGUN, IS_WEAPON_REVOLVER and IS_WEAPON_PISTOL."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 6 of 6 checks in the game (smg: true; smg2: true; launcher: false; launcher2: false; and 2 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -1120,7 +1132,7 @@
   {
    "id": "0x842F0FB46148CDC9",
    "name": "VI_GET_VOLUME_TYPE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the type hash of a volume's shape.",
@@ -1132,13 +1144,17 @@
     {
      "kind": "scripts",
      "text": "Always read together with GET_VOLUME_COORDS, GET_VOLUME_ROTATION and GET_VOLUME_SCALE to copy a volume, 73 times."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a volume of our own, the kind it was made with: -1612834106; a volume of our own, the kind it was made with: -432403087). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x1CCF9BB8A9653CFA",
    "name": "IS_VEHICLE_DOOR_DAMAGED",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "ei",
    "gives": "b",
    "about": "Tells if a vehicle door is missing or damaged.",
@@ -1154,6 +1170,10 @@
     {
      "kind": "layout",
      "text": "it stands between _IS_VEHICLE_DOOR_BROKEN and IS_VEHICLE_DOOR_FULLY_OPEN in the game's list, where the name sorts."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a banshee held in the air, door 0, whole: false; a banshee without door 0, door 0: true; a banshee without door 0, door 1: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -1196,7 +1216,7 @@
   {
    "id": "0xB178F8B7600A064D",
    "name": "VI_HAS_PED_SCRIPT_TASK",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "Tells if a script task is set on the ped.",
@@ -1208,6 +1228,10 @@
     {
      "kind": "scripts",
      "text": "562 calls, 321 of them as a negative test right before a new task is given."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, no script task: false; a ped of our own, after TASK_STAND_STILL: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -1524,7 +1548,7 @@
   {
    "id": "0x24A8C3D71998EF09",
    "name": "VI_IS_PED_IN_TRANSPORT_TYPE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "True when a ped is in a vehicle or on a mount of the given kind. 0 is any aircraft, another kind is boats.",
@@ -1536,6 +1560,10 @@
     {
      "kind": "scripts",
      "text": "Called 95 times in 54 scripts, mostly with 0, and next to IS_PED_IN_ANY_VEHICLE. It sits right after IS_PED_IN_VEHICLE in the list."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player on foot: false; the player in a helicopter: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -1906,7 +1934,7 @@
   {
    "id": "0xD1B461FC37233075",
    "name": "VI_IS_VEHICLE_UNDRIVEABLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ea",
    "gives": "b",
    "about": "True when the vehicle can't be driven any more, and gives a number for the reason.",
@@ -1918,6 +1946,10 @@
     {
      "kind": "scripts",
      "text": "140 calls in 64 programs, near GET_ENTITY_SUBMERGED_LEVEL 14, IS_VEHICLE_DRIVEABLE 12, IS_VEHICLE_STUCK_TIMER_UP 7 and GET_VEHICLE_ENGINE_HEALTH 7 times."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (the player at the wheel of a banshee, drives: false; the player at the wheel of a banshee, after SET_VEHICLE_UNDRIVEABLE(true): true; the player at the wheel of a banshee, after SET_VEHICLE_UNDRIVEABLE(false): false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -2176,7 +2208,7 @@
   {
    "id": "0xA558E927B96DD88C",
    "name": "VI_GET_ENTITY_MASS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives the mass of an entity.",
@@ -2188,6 +2220,10 @@
     {
      "kind": "scripts",
      "text": "24 calls in 11 programs, near SET_OBJECT_PHYSICS_PARAMS 7 and ACTIVATE_PHYSICS 4 times. It sits right between GET_ENTITY_LOD_DIST and GET_ENTITY_MAX_HEALTH in the list."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a bus and a banshee held in the air, banshee, in kg: 1565; a bus and a banshee held in the air, the bus is this many times as heavy: 6.3898). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -2284,7 +2320,7 @@
   {
    "id": "0x00536222C13D725E",
    "name": "VI_IS_ENTITY_LAST_DAMAGED_BY_ENTITY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "eebb",
    "gives": "b",
    "about": "True when the last damage of the first entity came from the second one, or from the ped or vehicle that belongs with it.",
@@ -2296,6 +2332,10 @@
     {
      "kind": "scripts",
      "text": "124 calls in 44 programs, 94 near the player ped, 110 as a condition. Scripts ask it both ways, player hit by a mission ped and mission ped hit by the player."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a ped nobody has hurt, by the player: false; a ped the player hurt, by the player: true; a ped the player hurt, by the other ped: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -2485,7 +2525,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "b",
-   "about": "Says if a ped has infinite ammo, for one weapon or for all of them.",
+   "about": "Says if a ped has infinite ammo, for one weapon or for all of them. It is true for every weapon while the flag for all weapons is on.",
    "evidence": [
     {
      "kind": "code",
@@ -2521,7 +2561,7 @@
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "f",
-   "about": "Gives the time of day by the sun: 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset.",
+   "about": "Gives the time of day by the sun: 0 midnight, 0.25 sunrise, 0.5 when the sun is highest (13:18 in our test), 0.75 sunset.",
    "evidence": [
     {
      "kind": "code",
@@ -2536,7 +2576,7 @@
   {
    "id": "0xB7F7404E9EBEE732",
    "name": "VI_IS_NIGHT_TIME",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "b",
    "about": "Says if the sun is down.",
@@ -2548,6 +2588,10 @@
     {
      "kind": "scripts",
      "text": "42 calls in 16 programs. They turn interior lights on when it is true."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the clock at 0:05: true; the clock at 12:00: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -2557,7 +2601,7 @@
    "confidence": "inferred-descriptive",
    "takes": "faaa",
    "gives": "",
-   "about": "Turns a sun time (0 to 1) into clock hours, minutes and seconds.",
+   "about": "Turns a sun time (0 to 1) into clock hours, minutes and seconds. 0.5 is when the sun is highest (13:18 in our test).",
    "evidence": [
     {
      "kind": "code",
@@ -2572,7 +2616,7 @@
   {
    "id": "0xF73BB8B4588F1292",
    "name": "VI_IS_PED_IN_OR_ON_BOAT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "Says if the ped sits in or stands on a boat.",
@@ -2584,6 +2628,10 @@
     {
      "kind": "scripts",
      "text": "117 calls in 23 programs, next to other boat and water checks on the player."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player on foot: false; the player in a boat on the water: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -3728,7 +3776,7 @@
   {
    "id": "0xC76D69C0D24A8814",
    "name": "VI_GET_SEQUENCE_LENGTH",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the number of tasks in a task sequence.",
@@ -3740,6 +3788,10 @@
     {
      "kind": "scripts",
      "text": "A script tests GET_SEQUENCE_PROGRESS against this value minus 1. It sorts between GET_SCRIPTED_COVER_POINT_COORDS and GET_SEQUENCE_PROGRESS."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a sequence of 1, 1 tasks: 1; a sequence of 2, 2 tasks: 2; a sequence of 3, 3 tasks: 3). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -3782,7 +3834,7 @@
   {
    "id": "0x7F9A6E15A1DEBEED",
    "name": "VI_GET_LOCAL_POSITION_OF_ENTITY_BONE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "v",
    "about": "Gives where a bone sits on an entity, in the entity's own space.",
@@ -3794,6 +3846,10 @@
     {
      "kind": "scripts",
      "text": "Called 32 times near GET_ENTITY_BONE_INDEX_BY_NAME and 12 times near GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS. Scripts keep only the y and z parts as an offset. It sorts between _GET_IS_BIRD and GET_MATCHING_ENTITIES."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, wheel_lf: the same place as GET_WORLD_POSITION_OF_ENTITY_BONE: (-0.816, 1.320, -0.207); a banshee held in the air, wheel_rr: the same place as GET_WORLD_POSITION_OF_ENTITY_BONE: (0.879, -1.313, -0.207)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -3908,7 +3964,7 @@
   {
    "id": "0x14F8F79AA4FE3262",
    "name": "VI_GET_PED_DESIRED_HEADING",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives the heading the ped is turning to.",
@@ -3920,6 +3976,10 @@
     {
      "kind": "scripts",
      "text": "All 4 calls feed the heading of TASK_WANDER_STANDARD. It sorts between _GET_PED_DAMAGE_CLEANLINESS and _GET_PED_GRAPPLE_STYLE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, after SET_PED_DESIRED_HEADING(1.0): 1; a ped of our own, after SET_PED_DESIRED_HEADING(2.0): 2). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -3998,7 +4058,7 @@
   {
    "id": "0x25E96F6F9C85BA19",
    "name": "VI_GET_PED_UNDERWATER_TIME_REMAINING",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives the seconds of air the ped has left.",
@@ -4010,6 +4070,10 @@
     {
      "kind": "scripts",
      "text": "7 of the calls are on the player. The result is tested for 50 or less and for more than 1. It sorts between GET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER and GET_PEDS_JACKER."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, on land, after SET_PED_MAX_TIME_UNDERWATER(33.0): 33; a ped of our own, on land, after SET_PED_MAX_TIME_UNDERWATER(77.0): 77). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -4286,7 +4350,7 @@
   {
    "id": "0xE956E86716429496",
    "name": "VI_GET_ENTITY_LAST_DAMAGE_ENTITY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "e",
    "about": "Gives the entity that last damaged this entity.",
@@ -4298,6 +4362,10 @@
     {
      "kind": "scripts",
      "text": "6 calls in 4 programs, and the result is compared with the player's ped. In the game's list it stands between GET_ENTITY_MODEL and GET_ENTITY_POPULATION_TYPE, which is not in name order."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped nobody has hurt: nothing; a ped the player hurt: the right one). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -4405,7 +4473,7 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Looks up the model by hash and reads the same five bits as GET_VEHICLE_CLASS. Unknown model gives -1."
+     "text": "Looks up the model by hash and reads the same five bits as GET_VEHICLE_CLASS. Unknown model gives 0."
     },
     {
      "kind": "scripts",
@@ -4718,7 +4786,7 @@
   {
    "id": "0xC981A23D29869D65",
    "name": "VI_IS_CURRENT_PED_WEAPON_IN_GROUP",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "eh",
    "gives": "b",
    "about": "True when the weapon a ped holds belongs to a weapon group. Takes: ped, group hash.",
@@ -4730,6 +4798,10 @@
     {
      "kind": "scripts",
      "text": "53 calls in 10 programs; the values are the hashes of GROUP_PISTOL, GROUP_UNARMED, GROUP_THROWN, GROUP_REVOLVER, GROUP_SMG and GROUP_SNIPER, plus one unknown."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own with a pistol out, the pistol's group: true; a ped of our own with a pistol out, the submachine gun's group: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -4794,7 +4866,7 @@
   {
    "id": "0x8F2AF5909D142522",
    "name": "GET_FINAL_RENDERED_CAM_FAR_CLIP",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "",
    "gives": "f",
    "about": "Gives the far clip distance of the camera the player really sees; no arguments.",
@@ -4810,13 +4882,17 @@
     {
      "kind": "layout",
      "text": "it stands between GET_FINAL_RENDERED_CAM_COORD and GET_FINAL_RENDERED_CAM_FOV in the game's list, where the name sorts."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (our camera drawn, far clip 321: 321; the game's own camera, another number than ours: 800). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x5C1AA3DF0CD60C71",
    "name": "GET_FINAL_RENDERED_CAM_NEAR_CLIP",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "",
    "gives": "f",
    "about": "Gives the near clip distance of the camera the player really sees; no arguments.",
@@ -4832,6 +4908,10 @@
     {
      "kind": "layout",
      "text": "it stands between GET_FINAL_RENDERED_CAM_FOV and GET_FINAL_RENDERED_CAM_ROT in the game's list, where the name sorts."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (our camera drawn, near clip 0.37: 0.37; the game's own camera, another number than ours: 0.05). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -5070,7 +5150,7 @@
   {
    "id": "0x8D195A833E7B9681",
    "name": "DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "e",
    "gives": "b",
    "about": "True when the vehicle is on a stuck watch list. Takes: vehicle.",
@@ -5082,13 +5162,17 @@
     {
      "kind": "scripts",
      "text": "6 calls in 4 programs, tested before IS_VEHICLE_STUCK_TIMER_UP and before the remove command REMOVE_VEHICLE_STUCK_CHECK; its place in the game's list fits (before DOES_VOLUME_EXIST)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a banshee on the ground, no stuck check: false; a banshee on the ground, after ADD_VEHICLE_UPSIDEDOWN_CHECK: true; a banshee on the ground, after REMOVE_VEHICLE_UPSIDEDOWN_CHECK: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x065EEE33E7F82B83",
    "name": "VI_IS_VEHICLE_REVERSING",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True when the vehicle drives or rolls backwards. Takes: vehicle.",
@@ -5100,6 +5184,10 @@
     {
      "kind": "scripts",
      "text": "48 calls in 22 programs, for example speed of 2 or more and not reversing; in the game's list it stands between IS_VEHICLE_EXTRA_TURNED_ON and IS_VEHICLE_IN_BURNOUT, which is not in name order."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the car rolling back: true; the car rolling forward: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -5248,7 +5336,7 @@
   {
    "id": "0xC427798F0A4DD78D",
    "name": "IS_VEHICLE_ATTACHED_TO_TRAILER",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "e",
    "gives": "b",
    "about": "Tells if a vehicle has a trailer hooked on. Takes the vehicle that pulls.",
@@ -5264,6 +5352,10 @@
     {
      "kind": "layout",
      "text": "it stands between IS_VEHICLE_ALARM_ACTIVATED and _IS_VEHICLE_BROUGHT_TO_HALT in the game's list, where the name sorts."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a truck and a trailer apart, the truck: false; a trailer on its truck, the truck: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -5512,7 +5604,7 @@
   {
    "id": "0xC2141194B0CD85A4",
    "name": "VI_IS_PAST_CLOCK_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Tells if the game clock is past a time given in seconds since 1970.",
@@ -5524,6 +5616,10 @@
     {
      "kind": "scripts",
      "text": "27 calls in 4 programs, all as a condition, 10 times each near GET_CLOCK_SECONDS and GET_CLOCK_MINUTES. It sits between IS_INTERPOLATING_TO_SCRIPT_CAMS and IS_PED_DEFENSIVE_AREA_ACTIVE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the game clock in seconds, an hour ago: true; the game clock in seconds, in an hour: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -5848,7 +5944,7 @@
   {
    "id": "0x668E1BDBC2DA5019",
    "name": "VI_DOES_VEHICLE_HAVE_DOOR",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "Tells if a vehicle has a door with this number.",
@@ -5860,6 +5956,10 @@
     {
      "kind": "scripts",
      "text": "15 calls in 6 programs with doors like 1 and 3, 7 times near _IS_VEHICLE_DOOR_BROKEN. It sits in the DOES_ part of the list before DOES_VOLUME_EXIST."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, door 0: true; a banshee held in the air, door 3: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -5869,7 +5969,7 @@
    "confidence": "inferred-medium",
    "takes": "e",
    "gives": "b",
-   "about": "Tells if a vehicle has a roof on it.",
+   "about": "Tells if a vehicle has a roof on it. A motorcycle gives true too.",
    "evidence": [
     {
      "kind": "code",
@@ -6099,19 +6199,19 @@
   },
   {
    "id": "0x4E6568CC610F8304",
-   "name": "VI_FORCE_LAW_ON_PED",
+   "name": "VI_CREATE_MEDICAL_INCIDENT_FOR_PED",
    "confidence": "inferred-descriptive",
    "takes": "eii",
    "gives": "i",
-   "about": "Makes a law incident for a ped now and gives its id. Takes the ped, a crime number and a response hash.",
+   "about": "(ped, number, response hash) -> incident id. Makes a medical incident for a hurt or dead ped, so an ambulance is sent. Gives -1 when it makes none. Scripts always pass 0 as the number.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Uses the same crime and response search as _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY, but for the given ped, and returns the new incident's id."
+     "text": "Calls the function that the game uses to make its own medical incidents, with the ped as the subject, and gives back the id of the new incident. It is the same function that the switch for the game's own medical calls holds back."
     },
     {
      "kind": "scripts",
-     "text": "12 calls in 7 programs, all for script peds. It sits right after _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY."
+     "text": "12 calls in 7 programs, all for peds of a mission that are hurt or dead. The response hash is 0 or one fixed value. Its place in the game's list fits (before CREATE_ITEMSET)."
     }
    ]
   },
@@ -6928,7 +7028,7 @@
   {
    "id": "0xC47DF8E8CE79AF1C",
    "name": "VI_GET_SECOND_FROM_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the second (0 to 59) of a game time that is stored as seconds since 1970, like the one VI_GET_CLOCK_EPOCH_SECONDS gives.",
@@ -6940,13 +7040,17 @@
     {
      "kind": "scripts",
      "text": "26 calls in 6 programs; one adds it to the minutes times 60 and the hours times 3600, another gives it to SET_CLOCK_TIME as the seconds."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (2030-03-04 05:06:07: 7; 2031-11-15 20:34:56: 56). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x07AE058BDDD392EC",
    "name": "VI_GET_MINUTE_FROM_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the minute (0 to 59) of a game time that is stored as seconds since 1970.",
@@ -6958,13 +7062,17 @@
     {
      "kind": "scripts",
      "text": "46 calls in 9 programs; one multiplies it by 60 and adds it to the seconds, another gives it to SET_CLOCK_TIME as the minutes."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (2030-03-04 05:06:07: 6; 2031-11-15 20:34:56: 34). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xBF3452B158BC08F6",
    "name": "VI_GET_HOUR_FROM_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the hour (0 to 23) of a game time that is stored as seconds since 1970.",
@@ -6976,13 +7084,17 @@
     {
      "kind": "scripts",
      "text": "159 calls in 24 programs; they compare it with 6, 11, 18 and 22, and one gives it to SET_CLOCK_TIME as the hours."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (2030-03-04 05:06:07: 5; 2031-11-15 20:34:56: 20). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x8D85DF810E9C5634",
    "name": "VI_GET_DAY_FROM_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the day of the month of a game time that is stored as seconds since 1970.",
@@ -6994,13 +7106,17 @@
     {
      "kind": "scripts",
      "text": "28 calls in 6 programs; it goes into the day argument of VI_SET_EPOCH_SECONDS_FROM_DATE, next to the month and the year."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (2030-03-04 05:06:07: 4; 2031-11-15 20:34:56: 15). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x352E720374F7BCBC",
    "name": "VI_GET_MONTH_FROM_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the month of a game time that is stored as seconds since 1970.",
@@ -7012,13 +7128,17 @@
     {
      "kind": "scripts",
      "text": "22 calls in 5 programs; it goes into the month argument of VI_SET_EPOCH_SECONDS_FROM_DATE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (months from March to November: 8; March, counted from 0 or 1: 2). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x4EEA37250E2A1346",
    "name": "VI_GET_YEAR_FROM_EPOCH_SECONDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the year of a game time that is stored as seconds since 1970.",
@@ -7030,6 +7150,10 @@
     {
      "kind": "scripts",
      "text": "22 calls in 5 programs; it goes into the year argument of VI_SET_EPOCH_SECONDS_FROM_DATE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (2030-03-04 05:06:07: 2030; 2031-11-15 20:34:56: 2031). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -7504,7 +7628,7 @@
   {
    "id": "0xBCEC04005EA61048",
    "name": "VI_IS_THIRD_PERSON_VIEW_MODE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Says if the third person view in use is the given one, 0 to 2.",
@@ -7516,6 +7640,10 @@
     {
      "kind": "scripts",
      "text": "32 calls in 3 programs, with 0, 1 and 2. Its place in the game's list fits (after IS_GAMEPLAY_HINT_ACTIVE, before IS_INTERPOLATING_FROM_SCRIPT_CAMS)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 9 of 9 checks in the game (view 0 forced, view 0: true; view 0 forced, view 1: false; view 0 forced, view 2: false; view 1 forced, view 0: false; and 5 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -8922,7 +9050,7 @@
   {
    "id": "0xD33613CFE552CF8A",
    "name": "GET_IS_VEHICLE_ENGINE_RUNNING",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "e",
    "gives": "b",
    "about": "True while the engine of a vehicle is running.",
@@ -8934,6 +9062,10 @@
     {
      "kind": "scripts",
      "text": "137 calls in 69 scripts, used only as a yes or no. SET_VEHICLE_ENGINE_ON stands nearby 60 times, often as: if this is false, turn the engine on. The GTA V name has the same argument, and its place in the game's list fits."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player at the wheel of a banshee, after SET_VEHICLE_ENGINE_ON(true): true; a banshee with its engine off, after SET_VEHICLE_ENGINE_ON(false): false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -8987,11 +9119,11 @@
    "confidence": "inferred-descriptive",
    "takes": "eb",
    "gives": "i",
-   "about": "Gives the number of seats of a vehicle. Arguments: vehicle, true or false. With false it leaves out seats that carry one special mark.",
+   "about": "Gives the number of seats of a vehicle. Arguments: vehicle, true or false. With true it counts all seats a ped can use, with false only the free ones. Some seats don't count, a bus gives 1.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Goes through all seats of the vehicle's seat layout and counts them. The bool decides if marked seats count too."
+     "text": "Goes through all seats of the vehicle's seat layout and counts them. The bool decides if seats that are taken count too."
     },
     {
      "kind": "scripts",
@@ -9110,7 +9242,7 @@
   {
    "id": "0x607BEC74A4846816",
    "name": "VI_IS_WANTED_LEVEL_BLOCKED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True while a ped can't get a wanted level.",
@@ -9122,6 +9254,10 @@
     {
      "kind": "scripts",
      "text": "51 calls in 22 scripts, near VI_SET_WANTED_LEVEL_BLOCKED_BY_SCRIPT 40 times, as in: if this is false, add the block. Its place in the game's list fits (after IS_VALID_INTERIOR, before IS_PLAYER_WANTED_LEVEL_GREATER)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (the player on foot, as it is: false; the player on foot, after _SET_DISABLE_PLAYER_WANTED_LEVEL(true): true; the player on foot, after _SET_DISABLE_PLAYER_WANTED_LEVEL(false): false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -9488,7 +9624,7 @@
   {
    "id": "0x5D24D958058FF276",
    "name": "VI_HAS_ENTITY_BEEN_DAMAGED_BY_ANY_ENTITY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True when a vehicle, a ped or an object has damaged the entity. Argument: entity.",
@@ -9500,13 +9636,17 @@
     {
      "kind": "scripts",
      "text": "37 calls in 22 scripts, 36 as a yes or no answer. Its place in the game's list fits (before HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped nobody has hurt: false; a ped the player hurt: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x2E3C18BC20C353DB",
    "name": "VI_DOES_ENTITY_HAVE_TAG",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "True when an entity carries a tag. Arguments: entity, tag hash.",
@@ -9518,13 +9658,17 @@
     {
      "kind": "scripts",
      "text": "408 calls in 63 scripts, all used as a yes or no answer or stored. 31 are near VI_ADD_ENTITY_TAG with the same kind of value."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a banshee held in the air, before the tag: false; a banshee held in the air, after VI_ADD_ENTITY_TAG: true; a banshee held in the air, after VI_REMOVE_ENTITY_TAG: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xFD2A24DE2B008690",
    "name": "VI_IS_PED_AIMING_WEAPON",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True while a ped is aiming the weapon in hand. Argument: ped.",
@@ -9536,6 +9680,10 @@
     {
      "kind": "scripts",
      "text": "47 calls in 16 scripts, all used as a yes or no answer, 41 with the player. Scripts look at the held weapon and at IS_PED_FACING_PED next to it. Its place in the game's list fits (after GET_GROUP_SIZE, before IS_PED_HELMET_VISOR_UP)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player with a pistol, not aiming: false; the player made to aim: true). The test can't tell VI_IS_PED_AIMING and VI_IS_PED_AIMING_WEAPON apart. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -9686,7 +9834,7 @@
   {
    "id": "0x383462BD52AD0E50",
    "name": "VI_GET_ENTITY_RADIO_STATION",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "i",
    "about": "Gives the name hash of the radio station that a vehicle or an object is tuned to, or 0. Argument: entity.",
@@ -9698,6 +9846,10 @@
     {
      "kind": "scripts",
      "text": "37 calls in 5 scripts, near VI_IS_ENTITY_RADIO_ON. Scripts keep the number and give it back later as the station when they set up the radio again. Its place in the game's list fits a GET_ENTITY name (after GET_ATTRIBUTE_RANK, before _GET_LAST_PLAYED_SPEECH_FOR_PED)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (the car's radio on station 2, the station's name hash: 1483340601). The other two steps could not be set up. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -9830,7 +9982,7 @@
   {
    "id": "0x1DCC2C16FEAFF6BF",
    "name": "VI_ARE_PED_WEAPONS_DISABLED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "True when the weapons of a ped are disabled with VI_DISABLE_PED_WEAPONS. Arguments: ped, weapon hash (mostly 0). With a weapon hash it is false when that weapon is on the list of weapons that stay allowed.",
@@ -9842,6 +9994,10 @@
     {
      "kind": "scripts",
      "text": "45 calls in 17 scripts. When it is true, scripts call VI_ENABLE_PED_WEAPONS on the same ped right after. Its place in the game's list fits an IS_WEAPON name better (after IS_WEAPON_RIFLE, before IS_WEAPON_SHOTGUN)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a ped of our own with a pistol out, weapons as they are: false; a ped of our own with a pistol out, after VI_DISABLE_PED_WEAPONS: true; a ped of our own with a pistol out, after VI_ENABLE_PED_WEAPONS: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -10507,7 +10663,7 @@
    "confidence": "inferred-descriptive",
    "takes": "hi",
    "gives": "b",
-   "about": "Makes the named script area of one section from the running script's own data. Takes the name and the section.",
+   "about": "Makes the volume and the area that belong to one name, from the running script's own data. Takes the name and the section. Get them after that with VI_GET_SCRIPT_INDEX_BY_NAME (the volume) and VI_GET_SCRIPT_AREA_BY_NAME.",
    "evidence": [
     {
      "kind": "code",
@@ -10792,7 +10948,7 @@
   {
    "id": "0x06F98A13115019C0",
    "name": "VI_GET_CROSS_PRODUCT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "vv",
    "gives": "v",
    "about": "Gives the cross product of two vectors: the vector that stands at a right angle to both. Takes the two vectors.",
@@ -10804,6 +10960,10 @@
     {
      "kind": "scripts",
      "text": "66 calls in 27 programs, 14 near GET_ENTITY_FORWARD_VECTOR, with direction vectors for both arguments."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game ((1, 0, 0) and (0, 1, 0): (0.000, 0.000, 1.000); (2, 3, 4) and (5, 6, 7): (-3.000, 6.000, -3.000)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -11498,7 +11658,7 @@
   {
    "id": "0xDEDA33888CCE42E0",
    "name": "IS_THIS_MODEL_A_BIKE",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "a",
    "gives": "b",
    "about": "(vehicle model)->bool. Tells if a vehicle model is a motorcycle or a bicycle. False for models that are not vehicles.",
@@ -11514,13 +11674,17 @@
     {
      "kind": "layout",
      "text": "Its place in the game's list fits (after IS_POINT_IN_VOLUME, before IS_THIS_MODEL_A_BOAT)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (bmx: true; sanchez: true; banshee: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xD7CA5AE9D45F5198",
    "name": "IS_THIS_MODEL_A_BICYCLE",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "a",
    "gives": "b",
    "about": "(vehicle model)->bool. Tells if a vehicle model is a bicycle. False for models that are not vehicles.",
@@ -11536,6 +11700,10 @@
     {
      "kind": "layout",
      "text": "Its place in the game's list fits (after IS_POINT_IN_VOLUME, before IS_THIS_MODEL_A_BOAT)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (bmx: true; sanchez: false; banshee: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -11578,7 +11746,7 @@
   {
    "id": "0xFD99EB6F2171EFEA",
    "name": "VI_GET_OFFSET_FROM_COORD_AND_ROTATION_IN_WORLD_COORDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "vvv",
    "gives": "v",
    "about": "(position, rotation, offset)->position. Turns an offset by a rotation and adds it to a position.",
@@ -11590,6 +11758,10 @@
     {
      "kind": "scripts",
      "text": "Given a position, a rotation and an offset. Its place in the game's list fits (after GET_OFFSET_FROM_COORD_AND_HEADING_IN_WORLD_COORDS, before GET_PICKUP_OBJECT)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (turned 0.0: the same as the heading command: (104.000, 207.000, 32.000); turned 1.0: the same as the heading command: (96.271, 207.148, 32.000); turned 2.5: the same as the heading command: (92.606, 196.786, 32.000)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -11650,7 +11822,7 @@
   {
    "id": "0x3EBFABE9D5A7677E",
    "name": "VI_GET_PED_SWEAT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives how sweaty a ped is, from 0.0 to 1.0.",
@@ -11662,6 +11834,10 @@
     {
      "kind": "scripts",
      "text": "10 calls in 4 programs. They add a bit to it, limit it to 0 to 1.0 and pass it to SET_PED_SWEAT. Its place in the game's list fits (after _GET_PED_STAMINA, before GET_PED_TIME_OF_DEATH)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, after VI_CLEAR_PED_SWEAT: 0; a ped of our own, after SET_PED_SWEAT(0.7): 0.7). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -11686,7 +11862,7 @@
   {
    "id": "0x21198AC5880B28AC",
    "name": "ARE_ALL_VEHICLE_WINDOWS_INTACT",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "e",
    "gives": "b",
    "about": "True when no window of the vehicle is broken.",
@@ -11702,6 +11878,10 @@
     {
      "kind": "layout",
      "text": "Its place in the game's list fits (after _ADD_BOUNDS_TO_AGGREGATE_VOLUME, before ARE_ANY_VEHICLE_SEATS_FREE)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, whole: true; a banshee with window 0 smashed: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -11950,7 +12130,7 @@
   {
    "id": "0x1A222320871FDED3",
    "name": "VI_IS_LAW_VEHICLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True when the vehicle model is a police or other law vehicle.",
@@ -11962,6 +12142,10 @@
     {
      "kind": "scripts",
      "text": "26 calls in 23 programs. Scripts also test IS_VEHICLE_SIREN_AUDIO_ON after it. Its place in the game's list fits (after IS_HELI_PART_BROKEN, before IS_PED_ARMED)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air: false; a police car held in the air: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -12980,7 +13164,7 @@
   {
    "id": "0x0A701377E82B5CF3",
    "name": "VI_GET_VEHICLE_MUD_LEVEL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives how much mud is on a vehicle.",
@@ -12992,6 +13176,10 @@
     {
      "kind": "scripts",
      "text": "1 call in 1 program, beside the dirt level of the same vehicle. Its place in the game's list fits (after GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS, before GET_NUMBER_OF_VEHICLE_COLOURS)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, after _SET_VEHICLE_MUD_LEVEL(0.6): 0.6; a banshee held in the air, after _SET_VEHICLE_MUD_LEVEL(0): 0). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -13052,7 +13240,7 @@
   {
    "id": "0x33D8038EC5429B60",
    "name": "VI_GET_VEHICLE_RADIO_STATION_INDEX",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "i",
    "about": "Gives the number of the radio station a vehicle plays, or 255 when its radio is off.",
@@ -13064,6 +13252,10 @@
     {
      "kind": "scripts",
      "text": "3 calls in 3 programs, each with the vehicle the player is using. Its place in the game's list fits (after GET_VEHICLE_PED_IS_USING, before IS_AMBIENT_SPEECH_PLAYING)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (the car's radio on station 2: 2). The other two steps could not be set up. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -13124,7 +13316,7 @@
   {
    "id": "0x5480F51BCA4DD119",
    "name": "VI_GET_VEHICLE_NUMBER_OF_GEARS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "i",
    "about": "Gives how many gears a vehicle has.",
@@ -13136,6 +13328,10 @@
     {
      "kind": "scripts",
      "text": "1 call in 1 program, and the answer goes straight into VI_SET_VEHICLE_MIN_MAX_GEAR. Its place in the game's list fits (after GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS, before GET_NUMBER_OF_VEHICLE_COLOURS)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee and a bmx held in the air, banshee: 7; a banshee and a bmx held in the air, bmx: 1). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -13352,7 +13548,7 @@
   {
    "id": "0x73E621B80D6D9247",
    "name": "VI_GET_PED_GROUP_LEADER",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "e",
    "about": "Gives the leader of the group a ped is in. Gives an empty entity when the ped is in no group. Takes the ped.",
@@ -13364,6 +13560,10 @@
     {
      "kind": "scripts",
      "text": "2 calls in 1 program. The script compares the answer with another ped before it calls SET_PED_AS_GROUP_MEMBER."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, in no group: nothing; two peds of our own in a group, the member: its leader: the right one). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -13551,14 +13751,14 @@
     },
     {
      "kind": "scripts",
-     "text": "2 calls in 1 program. The answer is compared with a number from 0 to 1. Its place in the game's list fits (after GET_CLOSEST_POINT_ON_LINE, before _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY)."
+     "text": "2 calls in 1 program. The answer is compared with a number from 0 to 1. Its place in the game's list fits (after GET_CLOSEST_POINT_ON_LINE, before VI_CREATE_FIRE_INCIDENT_FOR_ENTITY)."
     }
    ]
   },
   {
    "id": "0xC02AB9DC172DC0E7",
    "name": "VI_IS_PED_PAIN_AUDIO_DISABLED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True when the ped's pain sounds are turned off.",
@@ -13570,6 +13770,10 @@
     {
      "kind": "scripts",
      "text": "3 calls in 3 programs. All call DISABLE_PED_PAIN_AUDIO with 0 on the same ped when it is true. Its place in the game's list fits (after GET_ATTRIBUTE_RANK, before _GET_LAST_PLAYED_SPEECH_FOR_PED)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a ped of our own: false; a ped of our own, after DISABLE_PED_PAIN_AUDIO(true): true; a ped of our own, after DISABLE_PED_PAIN_AUDIO(false): false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -13965,11 +14169,11 @@
    "confidence": "inferred-descriptive",
    "takes": "ib",
    "gives": "",
-   "about": "Fixes how rough the sea is, from 0 to 12, whatever the weather is. Arguments are the number, -1 to let the weather decide again, and a bool that is true to keep the number when the game resets its own settings.",
+   "about": "Fixes how rough the sea is, from 0 (flat) to 12 (hurricane), whatever the weather is. Arguments are the number, -1 to let the weather decide again, and a bool. With false the number lasts one frame, so call it every frame. With true it stays until you change it.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Writes a global that replaces the number of the weather when the game picks the two wave shapes of the ocean that it mixes. Numbers outside -1 to 12 do nothing."
+     "text": "Writes a global that replaces the number of the weather when the game picks the two wave shapes of the ocean that it mixes. The drawing side clears the switch after a frame unless the bool is true. Numbers outside -1 to 12 do nothing."
     },
     {
      "kind": "scripts",
@@ -14664,7 +14868,7 @@
   {
    "id": "0x538F38AD956F1774",
    "name": "VI_IS_WEATHER_FROZEN",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "b",
    "about": "True while the weather is kept from changing.",
@@ -14676,6 +14880,10 @@
     {
      "kind": "scripts",
      "text": "7 calls in 5 programs, 6 of them near GET_NEXT_WEATHER_TYPE_HASH_NAME. It sits right before GET_CURR_WEATHER_STATE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the weather frozen: true; the weather free: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -14736,7 +14944,7 @@
   {
    "id": "0x9A87E367ADB62BA4",
    "name": "VI_GET_EASED_VALUE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "f",
    "about": "Bends a progress from 0.0 to 1.0 with one of 42 easing curves. Takes the curve number and the progress. Curve 0 is straight, 1 to 12 are powers from 2 to 5, then come exponential, sine, circle and bounce curves, and mixes of them.",
@@ -14748,13 +14956,17 @@
     {
      "kind": "scripts",
      "text": "16 calls in 5 programs. Scripts use the answer to mix two values. Curve 20 is used twice."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (curve 0 at 0.25: 0.25; curve 0 past the end: 1). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x1D77FD96640D7676",
    "name": "VI_GET_EASED_VALUE_IN_RANGE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ifff",
    "gives": "f",
    "about": "Mixes between two values with an easing curve. Takes the curve number, the progress from 0.0 to 1.0, the start value and the end value.",
@@ -14766,6 +14978,10 @@
     {
      "kind": "scripts",
      "text": "9 calls in 2 programs. Its place in the game's list fits (after DOOR_SYSTEM_GET_IS_PHYSICS_LOADED, before GET_CAM_COORD)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (curve 0, a quarter of the way from 10 to 30: 15; curve 0, all of the way from 10 to 30: 30). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -15049,7 +15265,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eaa",
    "gives": "b",
-   "about": "Reads one driving input of a vehicle, such as steering. Takes the vehicle, the hash of the input's name and where to put the value. True when the vehicle has that input.",
+   "about": "Reads one driving input of a vehicle, such as steering. Takes the vehicle, the hash of the input's name and where to put the value. True for a vehicle with controls. An input it doesn't know gives true too, with the value 0.",
    "evidence": [
     {
      "kind": "code",
@@ -15226,7 +15442,7 @@
   {
    "id": "0x8BA6C1B45C849525",
    "name": "DOES_TEXT_LABEL_EXIST",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "i",
    "gives": "b",
    "about": "Tells if a text label is in the text that is loaded now. Takes the hash of the label.",
@@ -15242,6 +15458,10 @@
     {
      "kind": "layout",
      "text": "Its place in the game's list fits (after DOES_STREAMED_TXD_EXIST, before GET_ACTIVE_VEHICLE_MISSION_TYPE)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the label bravado: true; a label nobody made: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -15719,7 +15939,7 @@
    "confidence": "inferred-medium",
    "takes": "e",
    "gives": "f",
-   "about": "Gives the health that is left in a helicopter's tail rotor. Argument: vehicle. Gives -1.0 when it is no helicopter.",
+   "about": "Gives the health that is left in a helicopter's tail rotor. Argument: vehicle. Gives -1.0 when it is no helicopter or has no damage data for the rotor. A whole helicopter gave -1.0 in our test.",
    "evidence": [
     {
      "kind": "code",
@@ -16056,7 +16276,7 @@
   {
    "id": "0x60C3ABAF41CD75E1",
    "name": "VI_GET_SUNRISE_TIME",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "f",
    "about": "Gives the hour of the day at which the sun rises, as a number of hours with a fraction.",
@@ -16068,6 +16288,10 @@
     {
      "kind": "scripts",
      "text": "5 calls in 2 scripts. They compare it with GET_CLOCK_HOURS plus the minutes, and call it night before this hour. Its place in the game's list fits (after GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the clock at 12:00, an hour of the morning: 7; the clock around sunrise, night 45 minutes before it and day 45 minutes after it: its hour: 7). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -16110,7 +16334,7 @@
   {
    "id": "0xAC6FA54338A21472",
    "name": "VI_GET_SCRIPT_TIME_SCALE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "f",
    "about": "Gives the time scale that SET_TIME_SCALE set. 1.0 is normal speed.",
@@ -16122,6 +16346,10 @@
     {
      "kind": "scripts",
      "text": "6 calls in 5 scripts, compared with 1.0 and 0.9. Its place in the game's list fits (after GET_ROOM_KEY_FROM_ENTITY, before GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the time scale, as it is: 1; the time scale, after SET_TIME_SCALE(0.7): 0.7). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -18069,7 +18297,7 @@
    "confidence": "inferred-medium",
    "takes": "",
    "gives": "i",
-   "about": "Gives the hash of the room that the game view is in, 0 when it is not in a room.",
+   "about": "Gives the hash of the room that the game view is in, -1 when it is outdoors.",
    "evidence": [
     {
      "kind": "code",
@@ -18124,7 +18352,7 @@
   {
    "id": "0xD301044DAD16B74D",
    "name": "GET_IDEAL_PLAYER_SWITCH_TYPE",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "vv",
    "gives": "h",
    "about": "(point, point) -> int. Picks the kind of switch between two places. Gives 3 when the points are within a set distance and 1 when they are further apart.",
@@ -18136,6 +18364,10 @@
     {
      "kind": "scripts",
      "text": "Scripts pass the place of the player's ped and another place and compare the answer with 3."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (two points 5 m apart: 3; two points 5 km apart: 1). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -18178,7 +18410,7 @@
   {
    "id": "0x81BF65AC657CD72E",
    "name": "VI_IS_FOCUS_SET",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "b",
    "about": "True when the game's streaming focus is set to something other than the player.",
@@ -18190,6 +18422,10 @@
     {
      "kind": "scripts",
      "text": "Scripts call CLEAR_FOCUS when it is true. Its place in the game's list fits (after HAS_NAMED_PTFX_ASSET_LOADED, before IS_MODEL_IN_CDIMAGE)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (no focus set: false; the focus set to a place 20 m away: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -20274,7 +20510,7 @@
   {
    "id": "0x9D3825FF88C2ACF0",
    "name": "VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "eaa",
    "gives": "",
    "about": "Gives how much fuel a vehicle can hold and how much is in it. Takes the vehicle and two places to write to, first the size, then the level.",
@@ -20286,6 +20522,10 @@
     {
      "kind": "scripts",
      "text": "39 calls in 11 programs. Scripts divide the second number by the first and pass it to VI_SET_VEHICLE_FUEL_FRACTION. One works out the price of filling up from the missing part, 5 at the least."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player at the wheel of a banshee, level by size after VI_SET_VEHICLE_FUEL_FRACTION(0.5): 0.5; the player at the wheel of a banshee, level by size after VI_SET_VEHICLE_FUEL_FRACTION(0.9): 0.9). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -20489,15 +20729,15 @@
   },
   {
    "id": "0x0067EE82A39D21CF",
-   "name": "VI_GET_POSIX_TIME_MS",
+   "name": "VI_GET_POSIX_TIME_SECONDS",
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "h",
-   "about": "Gives the lower 32 bits of the milliseconds since 1 January 1970. The number starts over about every 50 days, so use it for the time between two calls, not for the date.",
+   "about": "Gives the seconds since 1 January 1970, as a 32 bit number.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads the system time of the PC, counts it from 1970 and divides down to milliseconds. Only the lower 32 bits are given back."
+     "text": "Reads the system time of the PC, counts it from 1970 and divides down to seconds. Only the lower 32 bits are given back."
     },
     {
      "kind": "scripts",
@@ -20616,7 +20856,7 @@
   {
    "id": "0x4A3021953243129D",
    "name": "VI_IS_PED_AIMING",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "True while a ped is aiming. Takes the ped.",
@@ -20628,6 +20868,10 @@
     {
      "kind": "scripts",
      "text": "376 calls in 139 programs, most of those seen used as a yes or no answer, 213 with the player. IS_PED_ARMED and IS_PED_SHOOTING are close by 18 times each."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player with a pistol, not aiming: false; the player made to aim: true). The test can't tell VI_IS_PED_AIMING and VI_IS_PED_AIMING_WEAPON apart. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -21159,7 +21403,7 @@
    "confidence": "inferred-descriptive",
    "takes": "a",
    "gives": "a",
-   "about": "Gives the name of a vehicle model as text in the player's language. It is the model's own name, not its maker. Takes the model hash.",
+   "about": "Gives the name of a vehicle model as text in the player's language. It is the model's own name, not its maker. Takes the model hash. The answer is a text object of the game, not plain text.",
    "evidence": [
     {
      "kind": "code",
@@ -21195,15 +21439,15 @@
   },
   {
    "id": "0x67DBA2EBEC606795",
-   "name": "VI_GET_VEHICLE_BODY_HEALTH_FRACTION",
+   "name": "VI_GET_VEHICLE_DEFORMATION_LEVEL",
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "f",
-   "about": "Gives the body health of a vehicle as a number from 0.0 to 1.0. Takes the vehicle.",
+   "about": "Tells how dented a vehicle is, as a number from 0.0 to 1.0. A whole car gives 0. Takes the vehicle.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads the body value through the same function as GET_VEHICLE_BODY_HEALTH and gives it as a part of the whole."
+     "text": "Gives the average of the vehicle's dent records."
     },
     {
      "kind": "scripts",
@@ -21411,19 +21655,19 @@
   },
   {
    "id": "0x3A650F2D87854D7D",
-   "name": "VI_CLEAR_PROMPT_LIST_FOR_ENTITY",
+   "name": "VI_CLEAR_PROMPT_TEXT_FOR_ENTITY",
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "",
-   "about": "(entity). Empties the list that the entity's prompt data holds.",
+   "about": "(entity) Takes off the plain text that the entity's prompt data can hold beside its name. The name that prompts show for the entity stays.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the entity's prompt component and frees the list in it. Another command writes a value to the same component."
+     "text": "Finds the prompt component of the entity and empties one text field in it. The command that sets the name writes another field of the same component."
     },
     {
      "kind": "scripts",
-     "text": "17 calls in 9 programs. One script function either writes that value or empties the list. Its place in the game's list fits (after CLEAR_OVERRIDE_WEATHER, before CLEAR_ROOM_FOR_ENTITY)."
+     "text": "17 calls in 9 programs. One script function sets the name when it has one and calls this command when it has none. Its place in the game's list fits (after CLEAR_OVERRIDE_WEATHER, before CLEAR_ROOM_FOR_ENTITY)."
     }
    ]
   },
@@ -21610,7 +21854,7 @@
   {
    "id": "0x5BEB396E809C3855",
    "name": "VI_GET_ENTITY_BOUNDING_BOX",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "eaa",
    "gives": "",
    "about": "(entity, &min, &max). Gives the two corners of the entity's bounding box, in the entity's own space.",
@@ -21622,6 +21866,10 @@
     {
      "kind": "scripts",
      "text": "12 calls in 7 programs. They take the second minus the first as the size of the entity."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a banshee held in the air, the box goes round the middle of the car: true; a banshee held in the air, banshee: length in m: 4.8459; a bus held in the air, longer than the banshee by, in m: 7.9196). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -22741,7 +22989,7 @@
   {
    "id": "0x987CB4E695EEC1BF",
    "name": "VI_GET_VEHICLE_NAME_LABEL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "h",
    "about": "Gives the text label of the name a vehicle is shown with. Takes the vehicle. 0 when there is no vehicle.",
@@ -22753,6 +23001,10 @@
     {
      "kind": "scripts",
      "text": "37 calls in 9 programs. Scripts put the result as a text into a message, next to the name of a colour. Its place in the game's list fits (after GET_VEHICLE_MODEL_NUMBER_OF_SEATS, before GET_VEHICLE_PETROL_TANK_HEALTH)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, the hash of banshee: 3253274834; a duster held in the air, the hash of duster: 970356638). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -23353,7 +23605,7 @@
   {
    "id": "0xC25D404CF77FA2CD",
    "name": "VI_GET_VEHICLE_MODEL_MAKE_LABEL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "a",
    "gives": "h",
    "about": "Gives the text label of the make of a vehicle model, Bravado for example. Takes the model. 0 when the model isn't known.",
@@ -23365,13 +23617,17 @@
     {
      "kind": "scripts",
      "text": "7 calls in 3 programs. Its place in the game's list fits (after GET_VEHICLE_LAYOUT_HASH, before GET_VEHICLE_MODEL_NUMBER_OF_SEATS)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (banshee: the hash of bravado: 3275671116; sanchez: the maker in its data: 1688630383). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xB64AF11F02C23FA3",
    "name": "VI_GET_VEHICLE_MAKE_LABEL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "h",
    "about": "Gives the text label of the make of a vehicle, Bravado for example. Takes the vehicle.",
@@ -23383,6 +23639,10 @@
     {
      "kind": "scripts",
      "text": "12 calls in 2 programs. Scripts show the result in a text in front of the name from VI_GET_VEHICLE_NAME_LABEL. Its place in the game's list fits (after GET_VEHICLE_LAYOUT_HASH, before GET_VEHICLE_MODEL_NUMBER_OF_SEATS)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, the hash of bravado: 3275671116; a duster held in the air, the maker in its data: 4091033589). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -23425,7 +23685,7 @@
   {
    "id": "0xE88BDD93351703EB",
    "name": "VI_GET_VEHICLE_MODEL_YEAR",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "a",
    "gives": "i",
    "about": "Gives the year a vehicle model was made. Takes the model.",
@@ -23437,6 +23697,10 @@
     {
      "kind": "scripts",
      "text": "2 calls in 2 programs. The script first checks IS_MODEL_A_VEHICLE and divides the result by 10 to get the decade."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (banshee: 2002; duster: 1934). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -24073,7 +24337,7 @@
   {
    "id": "0x726FFB7950D1EB82",
    "name": "VI_GET_PLAYER_PROTAGONIST_HASH",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "h",
    "about": "Gives the name hash of the lead that the player controls now. Takes nothing. 0 when the player is neither lead.",
@@ -24085,6 +24349,10 @@
     {
      "kind": "scripts",
      "text": "796 calls in 183 programs. The answer goes to VI_ADD_PROTAGONIST_ACTION 594 times and also to VI_GET_PROTAGONIST_ACTION_LEVEL. Both take the name hash of a lead in other calls."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (the player is one of the two leads: 629037996). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -24415,7 +24683,7 @@
   {
    "id": "0xF7B925104D03C73F",
    "name": "VI_IS_PED_WEAPON_VISIBLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "True when the ped has a weapon object in the given weapon slot and that object is drawn. Arguments: ped, weapon slot (0 in almost all calls). False when the slot is empty or its weapon is hidden.",
@@ -24427,6 +24695,10 @@
     {
      "kind": "scripts",
      "text": "429 calls in 147 programs, slot 0 in 404. In 297 calls the answer is turned round, and SET_CURRENT_PED_WEAPON with GET_BEST_PED_WEAPON often follows."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own with a pistol out, slot 0: true; a ped of our own with a pistol out, after SET_PED_CURRENT_WEAPON_VISIBLE(false): false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -24505,7 +24777,7 @@
   {
    "id": "0x2169896E21509C68",
    "name": "VI_GET_PROTAGONIST_HASH_FROM_PED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "i",
    "about": "Gives the name hash of the lead that a ped is, or 0 when the ped is neither lead.",
@@ -24517,6 +24789,10 @@
     {
      "kind": "scripts",
      "text": "174 calls in 25 programs, with PLAYER_PED_ID 69 times and VI_GET_SECONDARY_PLAYER_PED 17 times. The answer goes to VI_ADD_PROTAGONIST_STATE_REASON and VI_REMOVE_PROTAGONIST_STATE_REASON, and 48 times it is a plain yes or no test."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (the player is one of the two leads, the player: the same as VI_GET_PLAYER_PROTAGONIST_HASH: true; the player is one of the two leads, the player: 629037996; a ped of our own: 0). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -25825,7 +26101,7 @@
   {
    "id": "0xC76FC0DF746C020C",
    "name": "VI_IS_WEAPON_SPORTS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "(weapon hash). True when the weapon is a sports item: a football, basketball, volleyball, flying disc, golf club or tennis racket. The fishing rod does not count.",
@@ -25837,13 +26113,17 @@
     {
      "kind": "scripts",
      "text": "39 calls in 20 programs, on the weapon in hand or the weapon that did a hit, next to GET_CURRENT_PED_WEAPON, _IS_WEAPON_KIT_2 and IS_WEAPON_MELEE_WEAPON."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 9 of 9 checks in the game (football: true; basketball: true; volleyball: true; disc: true; and 5 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xD1DAA875D0BA4118",
    "name": "VI_IS_WEAPON_THROWN_NOT_SPORTS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "(weapon hash). True when the weapon has the Thrown flag and is not a sports item. That is grenades and other thrown weapons, but also most melee weapons, such as bats and knives, and the fuel can.",
@@ -25855,6 +26135,10 @@
     {
      "kind": "scripts",
      "text": "38 calls in 22 programs, on the weapon in hand or the weapon that did a hit, next to IS_WEAPON_A_GUN, GET_CURRENT_PED_WEAPON and _IS_WEAPON_THROWABLE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 6 of 6 checks in the game (frag: true; molotov: true; pistol: false; rifle: false; and 2 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -25968,19 +26252,19 @@
   },
   {
    "id": "0x81EB895A8F9063D0",
-   "name": "VI_GET_AREA_INT_VALUE",
+   "name": "VI_GET_AREA_HASH_VALUE",
    "confidence": "inferred-descriptive",
    "takes": "iia",
    "gives": "b",
-   "about": "(script area, name hash, address for the answer) -> bool. Reads a whole number that a script area keeps under a name. Gives false when the area has no such number.",
+   "about": "(script area, name hash, address for the answer) -> bool. Reads a hash that a script area keeps under a name. Gives false when the area has no such hash.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the area, looks the name up in the area's own list of values, and writes the number to the address."
+     "text": "Finds the area, looks the name up in the area's own list of values, and writes the value to the address. It asks for the hash kind only, so it does not read whole numbers."
     },
     {
      "kind": "scripts",
-     "text": "28 calls in 6 programs. The scripts test the answer and then use the number."
+     "text": "28 calls in 6 programs. The scripts test the answer and then use the value."
     }
    ]
   },
@@ -26305,7 +26589,7 @@
   {
    "id": "0xB7CABC5805CB43F8",
    "name": "VI_IS_ENTITY_ITSELF_IN_WATER",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(entity) -> bool. True when the entity itself is in water. For a ped in a vehicle it checks the ped, where IS_ENTITY_IN_WATER answers for the vehicle.",
@@ -26317,6 +26601,10 @@
     {
      "kind": "scripts",
      "text": "16 calls in 11 programs, next to WAS_PED_KNOCKED_OUT, VI_IS_PED_DOWNED and GET_VEHICLE_PED_IS_USING."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player on foot: false; the player swimming: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -26376,19 +26664,19 @@
   },
   {
    "id": "0x6BB683296837DCDB",
-   "name": "VI_DISABLE_LAW_INCIDENTS_THIS_FRAME",
+   "name": "VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME",
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "",
-   "about": "() Stops law incidents that are not about the player for this frame: running ones pause and new ones are not made. The player's own wanted level is not stopped. Call it every frame.",
+   "about": "() Stops the game's own fire calls for this frame: a fire makes no new fire incident and the running ones are not updated. Call it every frame.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Sets a request that the game picks up and clears once a frame. While it is on, the update of ordinary law incidents and the making of new ones return early. The update of the player's wanted incident does not look at it."
+     "text": "Sets a request that the game picks up and clears once a frame. The function that makes fire incidents and the update of a running one both leave early while it is on. Another command sets a bit that stays on, and the same two tests read it."
     },
     {
      "kind": "scripts",
-     "text": "22 calls in 6 programs, next to _SET_DISABLE_PLAYER_WANTED_LEVEL and SUPPRESS_CRIME_THIS_FRAME."
+     "text": "22 calls in 6 programs, mostly next to _SET_DISABLE_PLAYER_WANTED_LEVEL. Its place in the game's list fits a name that starts with DISABLE."
     }
    ]
   },
@@ -26431,7 +26719,7 @@
   {
    "id": "0x78CFC908AAEA8DE0",
    "name": "VI_GET_IS_DOG",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(entity) -> bool. True when the entity is a ped and that ped is a dog.",
@@ -26443,6 +26731,10 @@
     {
      "kind": "scripts",
      "text": "16 calls in 4 programs, next to IS_ENTITY_A_PED, GET_IS_ANIMAL and GET_ANIMAL_TUNING_BOOL_PARAM. Its place in the game's list fits (after _GET_IS_BIRD, before GET_MATCHING_ENTITIES)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a cat: false; a dog: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -26557,7 +26849,7 @@
   {
    "id": "0x386EFFA38B75F0DE",
    "name": "VI_GET_IS_CAT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(entity) -> bool. True when the entity is a ped and that ped is a cat.",
@@ -26569,6 +26861,10 @@
     {
      "kind": "scripts",
      "text": "5 calls in 3 programs. Scripts ask it together with the test for a dog. Its place in the game's list fits (after _GET_IS_BIRD, before GET_MATCHING_ENTITIES)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a cat: true; a dog: false; an alligator: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -26719,7 +27015,7 @@
   {
    "id": "0xA8D6909BDF987ECD",
    "name": "VI_CAN_WEAPON_BE_HOLSTERED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "(weapon hash) -> bool. True when a ped can put this weapon away on its body. False for things that have to stay in the hand, such as a bat, a golf club, a tennis racket, a ball or a fuel can.",
@@ -26731,13 +27027,17 @@
     {
      "kind": "scripts",
      "text": "21 calls in 4 programs, most with the weapon from GET_CURRENT_PED_WEAPON. When it is true they call _HIDE_PED_WEAPONS, when it is false they make the ped drop the weapon."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 10 of 10 checks in the game (pistol: true; rifle: true; knife: true; frag: true; and 6 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x23E46AC6F4B2895F",
    "name": "VI_IS_WEAPON_CAMERA",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "(weapon hash) -> bool. True when the weapon is the camera.",
@@ -26749,6 +27049,10 @@
     {
      "kind": "scripts",
      "text": "25 calls in 5 programs, always beside _IS_WEAPON_BINOCULARS and often beside VI_IS_WEAPON_A_TOOL, to leave out things in the hand that are not real weapons."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 5 of 5 checks in the game (camera: true; binoculars: false; detector: false; flashlight: false; and 1 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -26845,7 +27149,7 @@
   {
    "id": "0xCE42637BF7010096",
    "name": "VI_GET_IS_DOMESTIC_ANIMAL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(ped) -> bool. True when the ped is a domestic animal, such as a dog, a cat, a cow or a chicken. False for wild animals and for people.",
@@ -26857,6 +27161,10 @@
     {
      "kind": "scripts",
      "text": "Called 10 times in 6 programs, after GET_IS_ANIMAL and together with VI_GET_IS_DOG and VI_GET_IS_CAT. Its place in the game's list fits (after _GET_IS_BIRD, before GET_MATCHING_ENTITIES)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a cat: true; a dog: true; an alligator: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -26989,7 +27297,7 @@
   {
    "id": "0x6BA55EF6A2A154F5",
    "name": "VI_IS_FIRST_PERSON_VIEW_MODE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "b",
    "about": "() -> bool. True when the gameplay camera is in first person.",
@@ -27001,6 +27309,10 @@
     {
      "kind": "scripts",
      "text": "Called 10 times in 8 programs, next to VI_FORCE_FIRST_PERSON_VIEW and VI_SET_THIRD_PERSON_VIEW_MODE."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (third person: false; first person: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -27363,24 +27675,6 @@
    ]
   },
   {
-   "id": "0xDC355DE13BB7DFB8",
-   "name": "VI_IS_WEAPON_STUN_GUN",
-   "confidence": "inferred-descriptive",
-   "takes": "i",
-   "gives": "b",
-   "about": "(weapon hash) -> bool. True when the weapon is the stun gun.",
-   "evidence": [
-    {
-     "kind": "code",
-     "text": "Finds the weapon's data and compares one hash in it with a fixed one. The game's own text calls the weapon with that hash the Coil Shocker, which is its stun gun."
-    },
-    {
-     "kind": "scripts",
-     "text": "11 calls in 5 programs, next to VI_IS_WEAPON_SPEARGUN and VI_IS_WEAPON_LAUNCHER. Its place in the game's list fits (after _IS_WEAPON_SNIPER, before _IS_WEAPON_THROWABLE)."
-    }
-   ]
-  },
-  {
    "id": "0xACE77ABDA781F87A",
    "name": "VI_CLEAR_OBJECTIVE_TEXT",
    "confidence": "inferred-descriptive",
@@ -27473,7 +27767,7 @@
   {
    "id": "0x22214561CB1D710E",
    "name": "VI_IS_TRANSPORT_EMPTY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(vehicle) -> bool. True when nobody sits in any seat of the vehicle and no one is holding a seat.",
@@ -27485,6 +27779,10 @@
     {
      "kind": "scripts",
      "text": "14 calls in 9 programs. Scripts ask it before they let go of a vehicle with SET_VEHICLE_AS_NO_LONGER_NEEDED. Its place in the game's list fits (after IS_SCRIPTED_SPEECH_PLAYING, before _IS_TRANSPORT_SEAT_OCCUPIED)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a banshee held in the air, nobody in it: true; the player at the wheel of a banshee: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -27509,7 +27807,7 @@
   {
    "id": "0x1595C752D7F33290",
    "name": "VI_IS_VEHICLE_ATTACHED_AS_TRAILER",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(vehicle) -> bool. True when this vehicle hangs behind another one.",
@@ -27521,6 +27819,10 @@
     {
      "kind": "scripts",
      "text": "14 calls in 8 programs, in the same places as GET_VEHICLE_TRAILER_VEHICLE. Its place in the game's list fits (after IS_THIS_MODEL_A_TRAIN, before IS_VEHICLE_DRIVEABLE)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a truck and a trailer apart, the trailer: false; a trailer on its truck, the trailer: true; a trailer on its truck, the truck: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -27707,7 +28009,7 @@
   {
    "id": "0x1BBEF7CF5A536B85",
    "name": "VI_IS_WEAPON_A_FISHING_ROD",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "(weapon hash) -> bool. True when the weapon is the fishing rod.",
@@ -27719,13 +28021,17 @@
     {
      "kind": "scripts",
      "text": "46 calls in 12 programs, on the weapon a ped has in hand."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 5 of 5 checks in the game (rod: true; racket: false; bat: false; pistol: false; and 1 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xB83C8C83636098C5",
    "name": "VI_IS_WEAPON_A_TOOL",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "(weapon hash) -> bool. True when the weapon is a tool: the binoculars, camera, detector, flashlight or fuel can.",
@@ -27737,6 +28043,10 @@
     {
      "kind": "scripts",
      "text": "60 calls in 20 programs, on the weapon a ped has in hand, next to GET_CURRENT_PED_WEAPON."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 9 of 9 checks in the game (binoculars: true; camera: true; detector: true; flashlight: true; and 5 more). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -28067,7 +28377,7 @@
   {
    "id": "0xFC9D0AD97D30A03C",
    "name": "VI_DOES_VEHICLE_HAVE_LIGHT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "(vehicle, light id) -> bool. True when the vehicle's model has that light.",
@@ -28079,6 +28389,10 @@
     {
      "kind": "scripts",
      "text": "9 calls in 3 programs. Scripts ask it before they read or switch the light, for example before VI_CLEAR_FORCED_VEHICLE_LIGHT."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (the player at the wheel of a banshee, one side's indicator: true; the player at the wheel of a banshee, a light that doesn't exist: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -28106,7 +28420,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eb",
    "gives": "b",
-   "about": "(vehicle, bool side) -> bool. True when the indicator on that side is switched on. The side is the same value SET_VEHICLE_INDICATOR_LIGHTS takes.",
+   "about": "(vehicle, bool side) -> bool. True when the indicator on that side is switched on. The side is the same value SET_VEHICLE_INDICATOR_LIGHTS takes. That one takes the side first and then on or off.",
    "evidence": [
     {
      "kind": "code",
@@ -28391,7 +28705,7 @@
   {
    "id": "0x5410392A22E7E34D",
    "name": "VI_IS_PUBLIC_TRANSPORT_VEHICLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(vehicle) -> bool. True when the vehicle is public transport, so a bus or a train.",
@@ -28403,13 +28717,17 @@
     {
      "kind": "scripts",
      "text": "9 calls in 4 programs, close to seat and passenger checks of the same vehicle. Its place in the game's list fits (after IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE, before IS_RADIO_RETUNING)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a banshee held in the air: false; a duster held in the air, big, but no bus or train: false; a bus held in the air: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x3B8DE6D73078E050",
    "name": "VI_IS_BIG_VEHICLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(vehicle) -> bool. True when the vehicle's model has the tag for big vehicles in the game data.",
@@ -28421,6 +28739,10 @@
     {
      "kind": "scripts",
      "text": "17 calls in 8 programs, always as a yes or no, close to IS_VEHICLE_DRIVEABLE and checks of the vehicle class. Its place in the game's list fits (after INSTANTLY_FILL_VEHICLE_POPULATION, before _IS_BOAT_GROUNDED)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a banshee held in the air, no BIG tag in its data: false; a duster held in the air, the BIG tag is in its data: true; a bus held in the air, the BIG tag is in its data: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -30942,7 +31264,7 @@
   {
    "id": "0xA8D808BA0CA20D9C",
    "name": "VI_SET_SCENARIO_POINT_USE_DURATION",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ef",
    "gives": "",
    "about": "Sets how long a ped uses a scenario point. Arguments: the scenario point, the time in seconds. 0 or less means no time limit.",
@@ -30954,13 +31276,17 @@
     {
      "kind": "scripts",
      "text": "Scripts pass -1.0. Its place in the game's list fits (after _SET_SCENARIO_POINT_ACTIVE, before SHUTDOWN_LOADING_SCREEN)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a scenario point of our own, set to 12.5 seconds, read a moment later: 12.5; a scenario point of our own, set to 7.5 seconds, read a moment later: 7.5). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x4A471F8B5A8B1353",
    "name": "VI_GET_SCENARIO_POINT_USE_DURATION",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "f",
    "about": "Gives how long a ped uses a scenario point, in seconds. The argument is the scenario point. 0 or less means no time limit.",
@@ -30972,6 +31298,10 @@
     {
      "kind": "scripts",
      "text": "Some scripts add the value to the game timer to know when a use ends. Its place in the game's list fits (after _GET_SCENARIO_POINT_PED_IS_USING, before GET_SCENARIO_POINTS_IN_AREA)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a scenario point of our own, made with 7.5 seconds: 7.5; a scenario point of our own, after it was set to 12.5 seconds: 12.5; a scenario point of our own, after it was set to 7.5 seconds: 7.5). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -31176,7 +31506,7 @@
   {
    "id": "0x18E48FD30685E9FA",
    "name": "GET_DISPLAY_NAME_FROM_VEHICLE_MODEL",
-   "confidence": "inferred-medium",
+   "confidence": "inferred-high",
    "takes": "a",
    "gives": "i",
    "about": "Gives the text label hash of a vehicle model's display name. Takes the model hash.",
@@ -31192,6 +31522,10 @@
     {
      "kind": "layout",
      "text": "Its place in the game's list fits (after _GET_DEFAULT_UNARMED_WEAPON_HASH, before GET_DRIVER_OF_VEHICLE)."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (banshee: the hash of banshee: -1041692462; duster: the hash of duster: 970356638). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -32638,7 +32972,7 @@
   {
    "id": "0x61E0D6465AD78AFB",
    "name": "VI_QUATERNION_LOOK_AT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "vviiv",
    "gives": "v",
    "about": "Gives the rotation that looks from one point to another. Takes the point to look at, the point to look from, the axis that has to point forward, the axis that has to point up, and a point that is above. Axis numbers: 0 to 2 are x, y and z, 3 to 5 are the same axes backwards. Gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
@@ -32650,13 +32984,17 @@
     {
      "kind": "layout",
      "text": "It stands in the game's block of 31 commands that calculate with vectors and rotations, between VI_GET_ANGLE_BETWEEN_VECTORS and VI_QUATERNION_SLERP."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (from 0 to a point on x, y is forward: (0.000, 0.000, -0.707); from 0 to a point on y, x is above: (0.000, 0.707, 0.000)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x7640533B8ABF1655",
    "name": "VI_QUATERNION_LOOK_AT_KEEP_UP",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "vvviii",
    "gives": "v",
    "about": "Gives the rotation that looks from one point to another and keeps the up side of a rotation you already have. Takes the point to look at, that rotation (a quaternion), the point to look from, the axis that has to point forward, the axis of the old rotation that is up, and the axis of the new one that has to follow it. Axis numbers: 0 to 2 are x, y and z, 3 to 5 are the same axes backwards. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
@@ -32668,13 +33006,17 @@
     {
      "kind": "layout",
      "text": "It stands in the game's block of 31 commands that calculate with vectors and rotations, between VI_GET_ANGLE_BETWEEN_VECTORS and VI_QUATERNION_SLERP."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (to a point on x, z stays up: (0.000, 0.000, -0.707); to a point on y, up goes to x: (0.000, 0.707, 0.000)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xB6FFECAB2549FE11",
    "name": "VI_GET_RANDOM_FLOAT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "f",
    "about": "Gives a random number with decimals, from 0 up to but not 1.",
@@ -32686,13 +33028,17 @@
     {
      "kind": "layout",
      "text": "It stands in the game's block of 31 commands that calculate with vectors and rotations, between VI_GET_ANGLE_BETWEEN_VECTORS and VI_QUATERNION_SLERP."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (asked ten times: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xB58652BD3DB0AEAE",
    "name": "VI_MULTIPLY_TRANSFORMS_WITH_SCALE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "vvvvvv",
    "gives": "c6",
    "about": "Joins two moves with turns and sizes into one. Takes a rotation (a quaternion), an offset and a scale, then the same three for the second one, seen from the first. Gives the joined rotation, offset and scale. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++. The answer is 48 bytes: the rotation, the offset and then the scale. The named function gives only the first 8, so call it by its number and ask for a struct of three Vector3.",
@@ -32704,13 +33050,17 @@
     {
      "kind": "scripts",
      "text": "1 call in 1 program, in a small function of its own."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (two half turns: the right transform; the same two the other way round: the right transform). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x28BFE725421EEFC9",
    "name": "VI_TRANSFORM_POINT_WITH_SCALE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "vvvv",
    "gives": "v",
    "about": "Scales a point, turns it and then moves it. Takes a rotation (a quaternion), an offset, a scale and the point, and gives the new point. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
@@ -32722,6 +33072,10 @@
     {
      "kind": "scripts",
      "text": "1 call in 1 program, in a small function of its own."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (half a turn round z: (8.000, 14.000, 42.000); half a turn round x: (12.000, 14.000, 18.000)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -32746,7 +33100,7 @@
   {
    "id": "0x5C24185C34EB3087",
    "name": "VI_GET_PHOTO_MODE_LIGHT_COUNT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "i",
    "about": "Gives how many lights the player has placed in photo mode. Call it only in photo mode.",
@@ -32758,6 +33112,10 @@
     {
      "kind": "scripts",
      "text": "The photo mode menu lets the player add a light only while this is below 5."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own: 1; our own light deleted: 0). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -32782,7 +33140,7 @@
   {
    "id": "0x37BAD22ED3EDE178",
    "name": "VI_GET_PHOTO_MODE_LIGHT_POSITION",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "v",
    "about": "Gives where one photo mode light is. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32794,6 +33152,10 @@
     {
      "kind": "scripts",
      "text": "The photo mode menu uses the result as a point in the world."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, place 1: (100.000, 200.000, 30.000); a photo mode light of our own, place 2: (-40.000, 60.000, 80.000)). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -32836,7 +33198,7 @@
   {
    "id": "0x56FE0B2B53CD3EE7",
    "name": "VI_GET_PHOTO_MODE_LIGHT_TYPE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "Gives the type of one photo mode light: 0 point, 1 spot, 2 tube, 3 area. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32848,13 +33210,17 @@
     {
      "kind": "scripts",
      "text": "The photo mode menu shows the beam angle rows only for type 1, and sets the four barn door angles only for type 3."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_TYPE with 2: 2; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_TYPE with 3: 3). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x878AF648126F5AA0",
    "name": "VI_SET_PHOTO_MODE_LIGHT_TYPE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ii",
    "gives": "",
    "about": "(light number, type) Sets the type of one photo mode light: 0 point, 1 spot, 2 tube, 3 area. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32866,13 +33232,17 @@
     {
      "kind": "scripts",
      "text": "After it the script sets beam angles for type 1, a width of 0.1 and a height of 1 for type 2, and the size and the barn door angles for type 3."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to 2, read with VI_GET_PHOTO_MODE_LIGHT_TYPE: 2; a photo mode light of our own, set to 3, read with VI_GET_PHOTO_MODE_LIGHT_TYPE: 3). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x9C19A5E2E977D6C3",
    "name": "VI_IS_PHOTO_MODE_LIGHT_ENABLED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Is true when one photo mode light is turned on. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32884,13 +33254,17 @@
     {
      "kind": "scripts",
      "text": "The Visibility row of the photo mode menu, whose help text says that it turns the light on, reads it."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, switched on: true; a photo mode light of our own, switched off: false). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x67EC1C807B7699DB",
    "name": "VI_GET_PHOTO_MODE_LIGHT_RANGE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "f",
    "about": "Gives how far one photo mode light reaches. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32902,13 +33276,17 @@
     {
      "kind": "scripts",
      "text": "The Range row of the photo mode menu divides it by 50 to place its slider."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, range set to 7.5: 7.5; a photo mode light of our own, range set to 9.5: 9.5). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xE8F471CCECC1DDA3",
    "name": "VI_GET_PHOTO_MODE_LIGHT_COLOR",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "v",
    "about": "Gives the colour of one photo mode light as red, green and blue from 0 to 1. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32920,13 +33298,17 @@
     {
      "kind": "scripts",
      "text": "The Hue and Saturation rows of the photo mode menu work out their sliders from it."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_COLOR with (1, 0.4, 0.2): (1.000, 0.400, 0.200); a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_COLOR with (0.2, 0.8, 0.6): (0.200, 0.800, 0.600)). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x35C71FAC24C9D519",
    "name": "VI_SET_PHOTO_MODE_LIGHT_COLOR",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "iv",
    "gives": "",
    "about": "(light number, colour) Sets the colour of one photo mode light. The colour is red, green and blue from 0 to 1. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32938,13 +33320,17 @@
     {
      "kind": "scripts",
      "text": "The Hue and Saturation rows of the photo mode menu call it."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to (1, 0.4, 0.2), read with VI_GET_PHOTO_MODE_LIGHT_COLOR: (1.000, 0.400, 0.200); a photo mode light of our own, set to (0.2, 0.8, 0.6), read with VI_GET_PHOTO_MODE_LIGHT_COLOR: (0.200, 0.800, 0.600)). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x58ED5B3D7759DB80",
    "name": "VI_SET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "",
    "about": "(light number, angle in radians) Sets the inner beam angle of one photo mode spot light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32956,13 +33342,17 @@
     {
      "kind": "scripts",
      "text": "The Inner Beam Angle row of the photo mode menu calls it. The menu shows that row for spot lights only."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to 0.3, read with VI_GET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE: 0.3; a photo mode light of our own, set to 0.35, read with VI_GET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE: 0.35). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x31E7474CF5A25DAC",
    "name": "VI_GET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "f",
    "about": "Gives the inner beam angle of one photo mode light in radians. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32974,13 +33364,17 @@
     {
      "kind": "scripts",
      "text": "The Inner Beam Angle row of the photo mode menu reads it."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE with 0.3: 0.3; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE with 0.35: 0.35). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x7F915646B0FA53CA",
    "name": "VI_SET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "",
    "about": "(light number, angle in radians) Sets the outer beam angle of one photo mode spot light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -32992,13 +33386,17 @@
     {
      "kind": "scripts",
      "text": "The Outer Beam Angle row of the photo mode menu calls it. The menu shows that row for spot lights only."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to 0.6, read with VI_GET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE: 0.6; a photo mode light of our own, set to 0.65, read with VI_GET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE: 0.65). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xFCF65A8A1F781AF0",
    "name": "VI_GET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "f",
    "about": "Gives the outer beam angle of one photo mode light in radians. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33010,13 +33408,17 @@
     {
      "kind": "scripts",
      "text": "The Outer Beam Angle row of the photo mode menu reads it."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE with 0.6: 0.6; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE with 0.65: 0.65). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x68AB1A770D784686",
    "name": "VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "",
    "about": "(light number, angle in radians) Sets the sideways barn door angle of one photo mode area light. Barn doors are the flaps that cut off the light at its edges. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33028,13 +33430,17 @@
     {
      "kind": "scripts",
      "text": "The photo mode script sets it to 70 degrees for a new area light, with the same value for Y."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to 0.4, read with VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X: 0.4; a photo mode light of our own, set to 0.45, read with VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X: 0.45). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xEF7E0783BE5A240B",
    "name": "VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "f",
    "about": "Gives the sideways barn door angle of one photo mode light in radians. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33046,6 +33452,10 @@
     {
      "kind": "scripts",
      "text": "The photo mode script reads it for area lights only."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X with 0.4: 0.4; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X with 0.45: 0.45). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -33070,7 +33480,7 @@
   {
    "id": "0x83F2E001054E1B01",
    "name": "VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "",
    "about": "(light number, angle in radians) Sets the sideways inner barn door angle of one photo mode area light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33082,13 +33492,17 @@
     {
      "kind": "scripts",
      "text": "The photo mode script calls it for area lights only."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to 0.2, read with VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X: 0.2; a photo mode light of our own, set to 0.25, read with VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X: 0.25). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x4A845CCF34305926",
    "name": "VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "f",
    "about": "Gives the sideways inner barn door angle of one photo mode light in radians. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33100,6 +33514,10 @@
     {
      "kind": "scripts",
      "text": "The photo mode script reads it for area lights only."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X with 0.2: 0.2; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X with 0.25: 0.25). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -33124,7 +33542,7 @@
   {
    "id": "0x8472E3D7B337BF50",
    "name": "VI_SET_PHOTO_MODE_LIGHT_CHARACTERS_ONLY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ib",
    "gives": "",
    "about": "(light number, bool) With true one photo mode light falls on characters only. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33136,13 +33554,17 @@
     {
      "kind": "scripts",
      "text": "The Mode row of the photo mode menu has the choices Everything, Characters and Environment. It turns this on for Characters and off for the other two."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to true, read with VI_IS_PHOTO_MODE_LIGHT_CHARACTERS_ONLY: true; a photo mode light of our own, set to false, read with VI_IS_PHOTO_MODE_LIGHT_CHARACTERS_ONLY: false). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xC9FF06A12F33D1D1",
    "name": "VI_IS_PHOTO_MODE_LIGHT_CHARACTERS_ONLY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Is true when one photo mode light falls on characters only. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33154,13 +33576,17 @@
     {
      "kind": "scripts",
      "text": "The Mode row of the photo mode menu shows Characters when it is true."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_CHARACTERS_ONLY with true: true; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_CHARACTERS_ONLY with false: false). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xFD87F42BFDE69021",
    "name": "VI_SET_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ib",
    "gives": "",
    "about": "(light number, bool) With true one photo mode light falls on the surroundings only, and not on characters. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33172,13 +33598,17 @@
     {
      "kind": "scripts",
      "text": "The Mode row of the photo mode menu has the choices Everything, Characters and Environment. It turns this on for Environment and off for the other two."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, set to false, read with VI_IS_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY: false; a photo mode light of our own, set to true, read with VI_IS_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY: true). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xA5D62948F380AB65",
    "name": "VI_IS_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "b",
    "about": "Is true when one photo mode light falls on the surroundings only. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -33190,6 +33620,10 @@
     {
      "kind": "scripts",
      "text": "The Mode row of the photo mode menu shows Environment when it is true."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY with false: false; a photo mode light of our own, after VI_SET_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY with true: true). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -33286,7 +33720,7 @@
   {
    "id": "0x8DF6C5F2C685DE34",
    "name": "VI_GET_GPS_SETTING",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "i",
    "about": "(which setting) -> value. Gives a GPS setting the way it counts right now: the value from VI_SET_GPS_SETTING_OVERRIDE when there is one, else the player's own choice from the options. Setting 1 is the sound of the GPS, setting 0 belongs to how the route is shown on the display.",
@@ -33298,13 +33732,17 @@
     {
      "kind": "scripts",
      "text": "The scripts wrap it and VI_SET_GPS_SETTING_OVERRIDE as the reading and the writing side of the same two settings."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (route setting 1 before it is changed, after VI_SET_GPS_SETTING_OVERRIDE with 2: 2; route setting 1 before it is changed, after VI_SET_GPS_SETTING_OVERRIDE with 4: 4). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xB6FE1171701C7161",
    "name": "VI_CLEAR_GPS_SETTING_OVERRIDE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "",
    "about": "(which setting) Takes the script's own value for a GPS setting away, so the player's choice from the options counts again. Setting 0 or 1, the same numbers as in VI_SET_GPS_SETTING_OVERRIDE.",
@@ -33316,6 +33754,10 @@
     {
      "kind": "scripts",
      "text": "Called with one of the two setting numbers."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (route setting 1 before it is changed, setting 1 after it: 3). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -33340,7 +33782,7 @@
   {
    "id": "0x59419E5A4F5129FB",
    "name": "VI_GET_LAW_AREA_AT_COORDS",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "v",
    "gives": "h",
    "about": "(point) -> area. Gives the area at a point that says which law faction answers crimes there, 0 when there is none.",
@@ -33352,13 +33794,17 @@
     {
      "kind": "scripts",
      "text": "The result goes to VI_GET_AREA_NAME and to VI_GET_LAW_POPULATION_SET_FOR_AREA."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (the player in a law area, the player's place, against VI_GET_LAW_AREA_OF_PED: true). That shows that the two natives agree, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xDF23DD34C99FFEF8",
    "name": "VI_GET_LAW_AREA_OF_PED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "h",
    "about": "(ped) -> area. Gives the area the ped is in that says which law faction answers crimes there, 0 when there is none. It works for a ped with a wanted record, such as the player.",
@@ -33370,6 +33816,10 @@
     {
      "kind": "scripts",
      "text": "Mostly called with the player's ped. The result goes to VI_GET_LAW_POPULATION_SET_FOR_AREA."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (the player in a law area, the player, against VI_GET_LAW_AREA_AT_COORDS: true). That shows that the two natives agree, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -33898,7 +34348,7 @@
   {
    "id": "0x97A994169AF43049",
    "name": "VI_GET_DEFAULT_GAME_MODE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "i",
    "about": "()->hash. Gives the hash of the game's default mode, always the hash of the word defaultgamemode.",
@@ -33910,6 +34360,10 @@
     {
      "kind": "scripts",
      "text": "4 calls in 1 program, which compares it with the mode that is on now."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (the game runs: 833760035). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -34042,7 +34496,7 @@
   {
    "id": "0x191D55E268D66BAE",
    "name": "VI_GET_ENTITY_LIGHT_PARENT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "i",
    "about": "(entity) -> hash. Tells which light parent an entity has. 0 when it has none.",
@@ -34054,13 +34508,17 @@
     {
      "kind": "scripts",
      "text": "Scripts compare it with 0 and only then set one with VI_SET_ENTITY_LIGHT_PARENT."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a parked car, after VI_SET_ENTITY_LIGHT_PARENT: the car it was set to; a parked car, after VI_SET_ENTITY_LIGHT_PARENT: the car it was set to). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x03281C279D719709",
    "name": "VI_SET_ENTITY_LIGHT_PARENT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "",
    "about": "(entity, hash). Sets the light parent of an entity, the thing its lighting goes by.",
@@ -34072,6 +34530,10 @@
     {
      "kind": "scripts",
      "text": "Scripts call it after VI_GET_ENTITY_LIGHT_PARENT gave 0."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a parked car, set, read with VI_GET_ENTITY_LIGHT_PARENT a moment later: the car it was set to; a parked car, set, read with VI_GET_ENTITY_LIGHT_PARENT a moment later: the car it was set to). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -34730,7 +35192,7 @@
   {
    "id": "0x6048892F1BEB51B4",
    "name": "VI_DOES_PED_HAVE_ROBBER_COMPONENT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "e",
    "gives": "b",
    "about": "(ped) -> bool. True when the ped has the component that the game gives to robbers. It doesn't tell if the component is switched on.",
@@ -34742,13 +35204,17 @@
     {
      "kind": "scripts",
      "text": "5 calls in 2 programs. When it is false they call VI_SET_PED_ROBBER_ENABLED with 1, when it is true they call VI_SET_PED_ROBBER_ENABLED with 0."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a ped of our own, a new ped: false; a ped of our own, after VI_SET_PED_ROBBER_ENABLED with true: true). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0x0309AB028BDB9FDC",
    "name": "VI_SET_PED_ROBBER_ENABLED",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "eb",
    "gives": "",
    "about": "(ped, bool) Makes the game treat the ped as a robber or stops that. True adds the robber component when it is missing and switches it on. False only switches it off.",
@@ -34760,6 +35226,10 @@
     {
      "kind": "scripts",
      "text": "79 calls in 21 programs. Two of them test VI_DOES_PED_HAVE_ROBBER_COMPONENT first, which tells if the ped has the component."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (a ped of our own, with true: true). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -34910,7 +35380,7 @@
   {
    "id": "0x96E1A749575028DD",
    "name": "VI_SET_PHOTO_MODE_LIGHT_WIDTH",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "",
    "about": "(light number, width) Sets the width of one photo mode light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -34922,13 +35392,17 @@
     {
      "kind": "scripts",
      "text": "Scripts set it together with the height, from the sliders of the photo mode menu."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 4 of 4 checks in the game (a photo mode light of our own, width set to 1.25: 1.25; a photo mode light of our own, width after the height was set: 1.25; a photo mode light of our own, width set to 3.25: 3.25; a photo mode light of our own, width after the height was set: 3.25). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
   {
    "id": "0xF01696A418381024",
    "name": "VI_SET_PHOTO_MODE_LIGHT_HEIGHT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "if",
    "gives": "",
    "about": "(light number, height) Sets the height of one photo mode light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
@@ -34940,6 +35414,10 @@
     {
      "kind": "scripts",
      "text": "Scripts set it together with the width, from the sliders of the photo mode menu."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (a photo mode light of our own, height set to 2.5: 2.5; a photo mode light of our own, height set to 1.75: 1.75). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -35093,7 +35571,7 @@
    "confidence": "inferred-descriptive",
    "takes": "a",
    "gives": "a",
-   "about": "(text) -> 64-bit hash. Gives the 64-bit hash of a model name. An archetype is the game's own entry for a model.",
+   "about": "(text object of the game) -> 64-bit hash. Plain text gives a wrong hash. Gives the 64-bit hash of a model name. An archetype is the game's own entry for a model.",
    "evidence": [
     {
      "kind": "code",
@@ -35432,7 +35910,7 @@
   {
    "id": "0x54F8BB06CCFEB1E8",
    "name": "VI_SET_GPS_SETTING_OVERRIDE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ii",
    "gives": "",
    "about": "(which setting, value) Puts a value of the script's own in place of one of the player's GPS settings. Setting 1 is the sound of the GPS: 0 on, 1 phone only, 2 voice only, 3 off. Setting 0 belongs to how the route is shown on the display.",
@@ -35444,6 +35922,10 @@
     {
      "kind": "scripts",
      "text": "A script passes 1 and 3 in the same place where it stops the police reports. The value commands come in a set of three, VI_GET_GPS_SETTING reads the value."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 2 of 2 checks in the game (route setting 1 before it is changed, setting 1 gets 2: 2; route setting 1 before it is changed, setting 1 gets 4: 4). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -36170,7 +36652,7 @@
   {
    "id": "0x11368BCD95E31E73",
    "name": "VI_CREATE_PHOTO_MODE_LIGHT",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "",
    "gives": "h",
    "about": "() -> number. Makes a new photo mode light and gives its number. Call it only in photo mode.",
@@ -36182,6 +36664,10 @@
     {
      "kind": "scripts",
      "text": "The photo mode menu passes the number straight to VI_SET_PHOTO_MODE_LIGHT_PRESET, then reads the light's colour with VI_GET_PHOTO_MODE_LIGHT_COLOR."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in one check in the game (no light of our own yet, the lights counted before and after: true). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -36588,7 +37074,7 @@
   {
    "id": "0xF5F81D30CBD8EC18",
    "name": "VI_GET_PED_DAMAGE_DEALT_FOR_TYPE",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "f",
    "about": "(ped, damage type 0 to 18) -> float. Gives the multiplier for the damage that the ped deals with one damage type. 1.0 when none was set or the type is too high.",
@@ -36600,6 +37086,10 @@
     {
      "kind": "scripts",
      "text": "3 calls in 1 program, with the types 4, 7 and 8, each tested for more than 0."
+    },
+    {
+     "kind": "game",
+     "text": "Gave the expected answer in 3 of 3 checks in the game (a ped of our own, kind 4, a new ped: 1; a ped of our own, kind 4, set to 2.5: 2.5; a ped of our own, kind 3, not set: 1). That shows that the setter and the getter work together, but not more. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -36798,6 +37288,25 @@
     {
      "kind": "scripts",
      "text": "3 calls in 1 program. The script passes the name it keeps for the ped, and only when that isn't 0."
+    }
+   ]
+  },
+  {
+   "id": "0x3C94A39B6A9AEF07",
+   "name": "VI_CREATE_FIRE_INCIDENT_FOR_ENTITY",
+   "was": "_FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY",
+   "confidence": "inferred-descriptive",
+   "takes": "eih",
+   "gives": "i",
+   "about": "(entity, number, response hash) -> incident id. Makes a fire incident for an entity that burns, so a fire truck is sent. Gives -1 when the entity has no fire.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks for the fire of the entity among the game's fires and calls the function that makes the game's own fire incidents. It gives back the id of the new incident."
+    },
+    {
+     "kind": "scripts",
+     "text": "No script in the game calls it. Its place in the game's list fits, right before VI_CREATE_MEDICAL_INCIDENT_FOR_PED."
     }
    ]
   }

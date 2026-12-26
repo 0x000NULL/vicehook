@@ -355,8 +355,6 @@ struct Game {
     virtual int pauseRowInfo(int, int* /*out*/) { return -1; }
     // pauseRowPass: 1 done (a pick of the row goes on to the game, or not), 0 no such row, -1 not in this ViceHook.
     virtual int pauseRowPass(int /*id*/, bool /*pass*/) { return -1; }
-    // pauseRowClose: a pick of the row closes the pause menu, or not. False: not in this ViceHook.
-    virtual bool pauseRowClose(int /*id*/, bool /*close*/) { return false; }
     virtual int pauseRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
     // B12: a tab of a mod's own in the Settings screen. settingsSectionAdd: the tab's id, 0 refused (ViceHook.log says why), -1 not in this ViceHook.
     virtual int settingsSectionAdd(const char* /*label*/) { return -1; }

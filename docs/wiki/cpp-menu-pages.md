@@ -135,7 +135,6 @@ Since 0.28.1. Your plugin can have its own row in the game's pause menu, below S
 | `pauseRowRemove(id)` | Takes the row out. |
 | `pauseRowInfo(id, &info)` | Fills a `VhPauseRowInfo`: whether rows are ready, the row is in the list, it has the focus, how often it was picked, and whether its page is open. |
 | `pauseRowPass(id, pass)` | With TRUE, a pick goes on to the game, which opens Settings, and your page does not open. FALSE goes back to the page. Since 0.29.2. |
-| `pauseMenuClose()` | Closes the pause menu. 1 means the close was sent, 0 that the menu isn't open or is closing already, -1 that it was refused or isn't ready. Since next. |
 
 When the player picks the row, `fn(id, ctx)` runs and the game's alert page opens. It has your label as the heading, your text as the body and a Back button.
 
@@ -176,38 +175,6 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     return TRUE;
 }
 ```
-
-### Close the pause menu
-
-Since next. Call `pauseMenuClose()` in your row's function and the pick closes the menu. Neither your page nor Settings opens. The close goes out right after your function returns:
-
-```cpp part
-static void onPick(int, void*) {
-    g_heal = true;     // the script does it once the menu is gone
-    pauseMenuClose();
-}
-```
-
-You can also call it from a thread of your own. Your script can't, because no script runs while the pause menu is up.
-
-| Answer | |
-|---|---|
-| 1 | The close was sent. It does not mean the menu has closed. The menu takes a moment to go. |
-| 0 | The pause menu isn't open, or it is closing already. |
-| -1 | Refused, or not ready. The reason is in `ViceHook.log`. |
-
-On 0 or -1 in your row's function the pick goes on as always: your page opens, or Settings with `pauseRowPass`.
-
-The menu has closed when your script runs again and [`gameState`](cpp-scripts-and-natives.md) has no `VH_STATE_PAUSE_MENU`. So set a flag in the row's function, and let your script check both before it acts.
-
-`pauseMenuClose` refuses while one of these is on top or running, and the player closes it with Back:
-
-- Save Game or Load Game, and a save or a load that runs
-- the map
-- Settings, Help and Progress
-- a loading screen
-
-It does not press Back for the player and it does not answer a question the game asks.
 
 ## The game's alert page
 
