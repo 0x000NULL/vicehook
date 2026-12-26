@@ -365,12 +365,18 @@ end)
 
 These are there, so a script loads, but they do nothing: VISE's own menu bridge (`vise.menu`), alert pages, game UI
 pictures, phone screens past the tiles, pause and settings rows, radio stations, map styles, phone contacts, messages
-and calls, the wardrobe, the gun shop, spawn rules, AnimGraphs, bone poses, custom animations, and VISE's other built-in
-`VISE::_...` natives.
+and calls, the wardrobe, the gun shop, spawn rules, AnimGraphs, bone poses and custom animations.
 
 Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reason: they answer only false, nil, 0 or an
 empty list, as `vise.menu` and AnimGraphs do. `vise.menu.sync` always answers false and `vise.menu.poll_cmd` always
 answers nil. A script that checks the answer keeps working.
+
+Two things are an error instead. If the script doesn't catch it with `pcall`, ViceLuau turns the script off and says so in
+a notice and in ViceHook.log. If it happens while the script loads, the script isn't loaded, and only ViceHook.log says so.
+
+- A call to any `VISE::_...` native other than the six under [What works](#what-works). The error is
+  `vise.native.call: no native VISE::_... here`. `vise.native.available()` is always true, so it can't tell you.
+- Anything in `vise.item`, `vise.weapon` or `vise.vehicle_addons`, because those tables aren't there.
 
 `vise.native.interface_call` isn't in ViceHook on purpose, because a wrong slot crashes the game. Plugins can do that in C.
 
