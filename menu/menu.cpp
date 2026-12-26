@@ -4641,56 +4641,62 @@ bool flatMap(Vector3 at, float fromZ, Entity ignore, float* low, float* high, st
 struct FeetPlace { const char* name; float x, y; };
 constexpr FeetPlace kFeetPlaces[] = {{"the player", 0, 0}, {"5 m ahead", 0, 5}, {"the bodyguard's place", 1.5f, -2}};
 
-// A flat, clear spot within 60 m of the test start, whose own spot has a chair on it (2026-12-26): the three places flat,
-// and nothing but map, no step over 0.3 m, from 4 m behind to 7 m ahead and 2.5 m to each side. The one where the three
-// places differ least in height, off the road if there is one. The rays start 30 m up, so nothing is over it either.
-bool clearSpot(Vector3* spot, float* heading, char* why, size_t n) {
-    const Vector3 c = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
-    float best = 1e9f, ground = 0, low, high;
-    int looked = 0, flats = 0, clear = 0, rays = 0;
+// The nearest flat, clear spot within 60 m of C (the test start's own spot has a chair on it, 2026-12-26): the three places
+// flat, and nothing but map, no step over 0.3 m, from 4 m behind to 7 m ahead and 2.5 m to each side. Off the road if there
+// is one, else the nearest on it. The rays start 30 m up, so nothing is over it either. None within 3 m of NOTTHESE.
+bool clearSpot(const Vector3 c, const std::vector<Vector3>& notThese, Vector3* spot, float* heading, char* why, size_t n) {
+    float low, high;
+    int looked = 0, flats = 0, rays = 0;
+    bool found = false, road = false;
     // A few rays a frame: the game's scripts share the ray results.
     auto rest = [&](int used) { if ((rays += used) >= 150) rays = 0, WAIT(0); };
     auto from = [](Vector3 at, float h, float x, float y) {
         return vec(at.x + std::cos(h) * x - std::sin(h) * y, at.y + std::sin(h) * x + std::cos(h) * y, at.z);
     };
+    std::vector<std::pair<int, int>> grid;
     for (int gx = -12; gx <= 12; gx++)
-        for (int gy = -12; gy <= 12; gy++) {
-            const Vector3 at = vec(c.x + gx * 5.f, c.y + gy * 5.f, c.z);
-            looked++, rest(5);
-            if (!flatMap(at, c.z + 30.f, me(), &low, &high)) continue;
-            if (low < c.z - 2.5f || high > c.z + 2.f) continue;  // the sea's floor, a roof
-            const float z = (low + high) / 2;
-            flats++;
-            for (int turn = 0; turn < 4; turn++) {
-                const float h = turn * 90.f * kRad;
-                float bottom = z, top = z;
-                bool ok = true;
-                for (const FeetPlace& p : kFeetPlaces) {
-                    rest(5);
-                    ok = ok && flatMap(from(at, h, p.x, p.y), c.z + 30.f, me(), &low, &high);
-                    if (!ok) break;
-                    bottom = std::min(bottom, low), top = std::max(top, high);
-                }
-                float score = top - bottom;
-                if (!ok || score > 0.3f) continue;
-                if (PATHFIND::IS_POINT_ON_ROAD(vec(at.x, at.y, z), Vehicle{})) score += 1.f;
-                if (score >= best) continue;
-                static auto ray = hookProc<decltype(::raycast)>("raycast");
-                for (float y = -4.f; ok && y <= 7.f; y += 0.5f)
-                    for (float x = -2.5f; ok && x <= 2.5f; x += 0.5f) {
-                        Vector3 a = from(at, h, x, y), b = a;
-                        a.z = c.z + 30.f, b.z = c.z - 20.f;
-                        VhRayHit hit{};
-                        ok = ray(&a, &b, VH_RAY_ALL, me(), VH_RAY_THROUGH_GLASS, &hit) == 1 && !hit.entity.valid() && std::fabs(hit.pos.z - z) <= 0.3f;
-                        rest(1);
-                    }
-                if (ok) clear++, best = score, *spot = at, *heading = h, ground = z;
+        for (int gy = -12; gy <= 12; gy++) grid.push_back({gx, gy});
+    std::stable_sort(grid.begin(), grid.end(), [](auto a, auto b) { return a.first * a.first + a.second * a.second < b.first * b.first + b.second * b.second; });
+    for (size_t g = 0; g < grid.size() && (!found || road); g++) {
+        const Vector3 at = vec(c.x + grid[g].first * 5.f, c.y + grid[g].second * 5.f, c.z);
+        if (std::any_of(notThese.begin(), notThese.end(), [&](const Vector3& v) { return std::hypot(v.x - at.x, v.y - at.y) < 3.f; })) continue;
+        looked++, rest(5);
+        if (!flatMap(at, c.z + 30.f, me(), &low, &high)) continue;
+        if (low < c.z - 2.5f || high > c.z + 2.f) continue;  // the sea's floor, a roof
+        const float z = (low + high) / 2;
+        flats++;
+        const bool onRoad = PATHFIND::IS_POINT_ON_ROAD(vec(at.x, at.y, z), Vehicle{}) != 0;
+        if (onRoad && found) continue;  // a nearer one on the road is there already
+        for (int turn = 0; turn < 4; turn++) {
+            const float h = turn * 90.f * kRad;
+            float bottom = z, top = z;
+            bool ok = true;
+            for (const FeetPlace& p : kFeetPlaces) {
+                rest(5);
+                ok = flatMap(from(at, h, p.x, p.y), c.z + 30.f, me(), &low, &high);
+                if (!ok) break;
+                bottom = std::min(bottom, low), top = std::max(top, high);
             }
+            if (!ok || top - bottom > 0.3f) continue;
+            static auto ray = hookProc<decltype(::raycast)>("raycast");
+            for (float y = -4.f; ok && y <= 7.f; y += 0.5f)
+                for (float x = -2.5f; ok && x <= 2.5f; x += 0.5f) {
+                    Vector3 a = from(at, h, x, y), b = a;
+                    a.z = c.z + 30.f, b.z = c.z - 20.f;
+                    VhRayHit hit{};
+                    ok = ray(&a, &b, VH_RAY_ALL, me(), VH_RAY_THROUGH_GLASS, &hit) == 1 && !hit.entity.valid() && std::fabs(hit.pos.z - z) <= 0.3f;
+                    rest(1);
+                }
+            if (!ok) continue;
+            found = true, road = onRoad, *spot = vec(at.x, at.y, z), *heading = h;
+            break;
         }
-    spot->z = ground;
-    snprintf(why, n, "%d spots looked at, %d flat, %d times a better clear one; taken: %.2f %.2f %.2f, heading %.2f, score %.2f", looked, flats, clear,
-             clear ? spot->x : 0.f, clear ? spot->y : 0.f, ground, clear ? *heading : 0.f, clear ? best : -1.f);
-    return clear > 0;
+    }
+    if (found)
+        snprintf(why, n, "%d spots looked at, %d flat; taken: %.2f %.2f %.2f, heading %.2f, %.0f m away%s", looked, flats, spot->x, spot->y, spot->z, *heading,
+                 std::hypot(spot->x - c.x, spot->y - c.y), road ? ", on a road" : "");
+    else snprintf(why, n, "%d spots looked at, %d flat, none clear", looked, flats);
+    return found;
 }
 
 void goToTestStart();  // below
@@ -4704,24 +4710,31 @@ void selftestFeet() {
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m", over);
     stInfo("feet: the own body after the teleport", d);
     // Then the own body goes with its feet on the ground of a clear spot, and its height there is the one to compare with.
-    Vector3 spot{};
-    float heading = 0;
-    const bool found = clearSpot(&spot, &heading, d, sizeof(d));
-    if (!found) return check("SETUP feet: a flat, clear spot", false, d);
-    stInfo("feet: a flat, clear spot", d);
-    teleport(me(), spot);
-    ENTITY::SET_ENTITY_HEADING(me(), heading);
-    WAIT(3000);
-    // Looked at again from where the player really stands, before anything is made.
-    bool clear = true;
-    for (const FeetPlace& p : kFeetPlaces) {
-        const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(p.x, p.y, 0.f));
-        float low, high;
-        std::string hits;
-        clear = flatMap(at, at.z + 3.f, me(), &low, &high, &hits) && clear;
-        stInfo((std::string("feet: the ground before anything is made, ") + p.name).c_str(), ("hits below:" + hits).c_str());
+    // What stands far away may not be loaded yet, so it is looked at again from where the player really stands, before
+    // anything is made, and searched again from there. Three tries.
+    const float startZ = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
+    std::vector<Vector3> failed;
+    bool clear = false;
+    for (int go = 1; go <= 3 && !clear; go++) {
+        Vector3 spot{}, c = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        float heading = 0;
+        c.z = startZ;
+        const bool found = clearSpot(c, failed, &spot, &heading, d, sizeof(d));
+        stInfo("feet: a flat, clear spot", ("try " + std::to_string(go) + ": " + d).c_str());
+        if (found) teleport(me(), spot), ENTITY::SET_ENTITY_HEADING(me(), heading);
+        WAIT(3000);
+        if (!found) continue;
+        failed.push_back(spot);
+        clear = true;
+        for (const FeetPlace& p : kFeetPlaces) {
+            const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(p.x, p.y, 0.f));
+            float low, high;
+            std::string hits;
+            clear = flatMap(at, at.z + 3.f, me(), &low, &high, &hits) && clear;
+            stInfo((std::string("feet: the ground before anything is made, ") + p.name).c_str(), ("hits below:" + hits).c_str());
+        }
     }
-    if (!clear) return check("SETUP feet: every place is flat map", false, "not all of it, see the three lines before");
+    if (!clear) return check("SETUP feet: a flat, clear spot", false, "none in three tries, see the lines before");
     const float own = heightOverGround(me(), 50.f), asked = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m", own);
     stInfo("feet: the own body put on the ground", d);
