@@ -228,6 +228,7 @@ struct ScriptDraws {
 size_t overlayScriptStart();
 void overlayScriptDone(ScriptDraws& d, size_t from, bool held);
 size_t overlayPublishedForTest();
+std::string overlayBuildingForTest();  // the frame's list so far, a letter an item: R rectangle, T text, I image, L line, > and v gradient (to the right, down), ( and ) clip, ? any other
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
 void overlayNotifyHeld(const char* utf8);  // any thread: one line below the notifications for 8 s, also while the pause menu holds the scripts; null or empty takes it away

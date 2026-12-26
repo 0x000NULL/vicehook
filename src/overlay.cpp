@@ -2972,6 +2972,14 @@ size_t overlayPublishedForTest() {
     std::lock_guard<std::mutex> lock(g_lock);
     return g_published.size();
 }
+std::string overlayBuildingForTest() {
+    std::lock_guard<std::mutex> lock(g_buildLock);
+    std::string s;
+    for (const Item& it : g_building)
+        s += it.kind == RECT_ ? 'R' : it.kind == TEXT_ ? 'T' : it.kind == IMAGE_ ? 'I' : it.kind == LINE_ ? 'L'
+             : it.kind == GRAD_ ? (it.font ? '>' : 'v') : it.kind == CLIP_ON_ ? '(' : it.kind == CLIP_OFF_ ? ')' : '?';
+    return s;
+}
 
 void overlayEndFrame() {
     std::lock_guard<std::mutex> lock(g_lock);

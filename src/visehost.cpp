@@ -1,4 +1,4 @@
-// VISE plugins: an .asi that exports vise_plugin_init gets a vise_host_api_v1 table (ABI 1.8) whose functions map onto
+// VISE plugins: an .asi that exports vise_plugin_init gets a vise_host_api_v1 table (ABI 1.10) whose functions map onto
 // ViceHook's own. Nothing here runs unless such a plugin is in the mods folder. The table's layout is VISE's
 // (sdk/compat/vise/vise.h, MIT, Copyright (c) 2026 letilav0). Absent, with their capability 0: register_ui (VISE's own
 // ImGui tabs), the pause menu entries (they wait on pause menu rows of ViceHook's own) and invoke_interface (VISE's
@@ -90,6 +90,7 @@ bool callbackGone(std::vector<Callback>& list, uint32_t id) {
 // ---- The draw table: VISE's pixels and 0..1 floats, onto the overlay's 0..1 of the window and 0xRRGGBBAA ----
 struct Draw {
     float w, h;
+    const void* owner;  // the plugin's module, for its canvases
     visedraw::Clips clips{};
 };
 void VISE_CALL dRect(void* ctx, float x, float y, float w, float h, float r, float g, float b, float a, float) {
@@ -126,6 +127,31 @@ void VISE_CALL dMeasurePx(void* ctx, vise_str_view_t s, float px, int32_t, float
 void VISE_CALL dMeasure(void* ctx, vise_str_view_t s, float scale, float* ow, float* oh) {
     dMeasurePx(ctx, s, scale * kScalePx, 0, ow, oh);
 }
+// ABI 1.10. The header doesn't say what the two int32_t answers mean: 1 done and 0 not, like its other yes and no answers.
+// It doesn't name the canvases' limits either: visedraw.h has ours.
+void VISE_CALL dGradient(void* ctx, float x, float y, float w, float h, float r0, float g0, float b0, float a0, float r1,
+                         float g1, float b1, float a1, int32_t direction) {
+    const Draw* d = static_cast<Draw*>(ctx);
+    drawGradient(x / d->w, y / d->h, w / d->w, h / d->h, rgba(r0, g0, b0, a0), rgba(r1, g1, b1, a1),
+                 direction != VISE_GRADIENT_VERTICAL, 0, 0);
+}
+void VISE_CALL dPushClip(void* ctx, float x, float y, float w, float h) {
+    Draw* d = static_cast<Draw*>(ctx);
+    d->clips.push(x / d->w, y / d->h, w / d->w, h / d->h);
+}
+void VISE_CALL dPopClip(void* ctx) { static_cast<Draw*>(ctx)->clips.pop(); }
+uint32_t VISE_CALL dCreateCanvas(void* ctx, uint32_t w, uint32_t h) {
+    uint32_t id = 0;
+    return visedraw::canvasCreate(static_cast<Draw*>(ctx)->owner, w, h, &id) == visedraw::Result::Ok ? id : 0;
+}
+int32_t VISE_CALL dUpdateCanvas(void* ctx, uint32_t id, const uint8_t* rgbaBytes, size_t bytes, uint32_t stride) {
+    return visedraw::canvasUpdate(static_cast<Draw*>(ctx)->owner, id, rgbaBytes, bytes, stride) == visedraw::Result::Ok;
+}
+int32_t VISE_CALL dDrawCanvas(void* ctx, uint32_t id, float x, float y, float w, float h, float r, float g, float b, float a) {
+    const Draw* d = static_cast<Draw*>(ctx);
+    return visedraw::canvasDraw(d->owner, id, x / d->w, y / d->h, w / d->w, h / d->h, rgba(r, g, b, a)) == visedraw::Result::Ok;
+}
+void VISE_CALL dDestroyCanvas(void* ctx, uint32_t id) { visedraw::canvasDestroy(static_cast<Draw*>(ctx)->owner, id); }
 
 // ---- Calls into plugin code, each behind a fault guard: a fault drops that callback ----
 bool guardTick(vise_tick_fn fn, void* user, double dt) {
@@ -201,8 +227,9 @@ void runPlugin(int slot) {
         if (!huds.empty()) {
             float w = 0, h = 0;
             if (overlayClientSize(&w, &h)) {
-                Draw d{w, h};
-                vise_draw_api_v1 api{sizeof(api), &d, w, h, dRect, dOutline, dLine, dText, dMeasure, dTextPx, dMeasurePx};
+                Draw d{w, h, p.module};
+                vise_draw_api_v1 api{sizeof(api), &d, w, h, dRect, dOutline, dLine, dText, dMeasure, dTextPx, dMeasurePx,
+                                     dGradient, dPushClip, dPopClip, dCreateCanvas, dUpdateCanvas, dDrawCanvas, dDestroyCanvas};
                 for (const Callback& c : huds) {
                     const bool ran = guardHud(reinterpret_cast<vise_hud_fn>(c.fn), c.user, &api);
                     d.clips.closeAll();  // left open, they would cut what others draw too
@@ -748,6 +775,9 @@ bool viseLoad(HMODULE module, const char* name) {
     if (fault) vhLog("VISE plugin %s: vise_plugin_init faulted (0x%08lX)", name, fault);
     if (st != VISE_OK) {
         vhLog("VISE plugin %s: vise_plugin_init returned %s: its callbacks are not run", name, vise_status_name(st));
+        if (st == VISE_ERR_ABI_MISMATCH)
+            vhLog("VISE plugin %s: this ViceHook has VISE's plugin interface %d.%d: the plugin may need a newer one", name,
+                  VISE_ABI_MAJOR, VISE_ABI_MINOR);
         shutDown(module);
         std::lock_guard<std::recursive_mutex> lock(g_lock);
         undo(module);

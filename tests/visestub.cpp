@@ -1,12 +1,17 @@
 // A VISE plugin for visetest: built against VISE's own header (sdk/compat/vise/vise.h), it calls every function of the
-// host table once and writes down what came back. visetest reads that with vise_stub_report.
+// host table once and writes down what came back. visetest reads that with vise_stub_report. CMake builds it twice more,
+// with VISE_HEADER a copy of the header that has another minor version: one ViceHook is newer than, one it is older than.
 #include <windows.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
-#include "../sdk/compat/vise/vise.h"
+#ifndef VISE_HEADER
+#define VISE_HEADER "../sdk/compat/vise/vise.h"
+#endif
+#include VISE_HEADER
 
 namespace {
 const vise_host_api_v1* H;
@@ -118,6 +123,41 @@ void VISE_CALL tick(void*, double) {
     }
 }
 
+#if VISE_ABI_MINOR >= 10
+// The draw calls of ABI 1.10, the wrong ways to call them too. The list this makes: >v(RII()) and (R with its clip left open
+void newDraws(const vise_draw_api_v1* d) {
+    note("draw_size_110", d->size >= offsetof(vise_draw_api_v1, destroy_canvas) + sizeof(void*));
+    d->draw_rect_gradient(d->ctx, 200, 10, 100, 20, 1, 0, 0, 1, 0, 0, 1, 1, VISE_GRADIENT_HORIZONTAL);
+    d->draw_rect_gradient(d->ctx, 200, 40, 100, 20, 1, 0, 0, 1, 0, 0, 1, 1, VISE_GRADIENT_VERTICAL);
+    const uint32_t id = d->create_canvas(d->ctx, 2, 2);
+    note("canvas", id != 0);
+    note("canvas_bad_size", d->create_canvas(d->ctx, 0, 2) + d->create_canvas(d->ctx, 2, 5000) + d->create_canvas(d->ctx, 0xFFFFFFFF, 0xFFFFFFFF));
+    uint8_t px[2 * 12];
+    memset(px, 200, sizeof(px));
+    note("canvas_update", d->update_canvas(d->ctx, id, px, 16, 0));
+    note("canvas_update_stride", d->update_canvas(d->ctx, id, px, 12 + 8, 12));  // no gap after the last row
+    // Refused before a pixel is read: this address isn't readable
+    auto* bad = reinterpret_cast<const uint8_t*>(16);
+    note("canvas_update_bad", d->update_canvas(d->ctx, id, bad, 15, 0) + d->update_canvas(d->ctx, id, bad, 19, 12) +
+                                  d->update_canvas(d->ctx, id, bad, 1000, 7) + d->update_canvas(d->ctx, id, nullptr, 16, 0) +
+                                  d->update_canvas(d->ctx, id + 1000, bad, 16, 0) + d->update_canvas(d->ctx, id, bad, 1000, 0xFFFFFFFF));
+    d->push_clip_rect(d->ctx, 0, 0, 400, 400);
+    d->draw_rect(d->ctx, 10, 60, 100, 20, 1, 1, 1, 1, 0);
+    note("canvas_draw", d->draw_canvas(d->ctx, id, 10, 90, 32, 32, 1, 1, 1, 1));
+    note("canvas_draw_tint", d->draw_canvas(d->ctx, id, 50, 90, 32, 32, 1, 0, 0, 0.5f));
+    note("canvas_draw_bad", d->draw_canvas(d->ctx, id + 1000, 10, 90, 32, 32, 1, 1, 1, 1) + d->draw_canvas(d->ctx, id, 10, 90, 0, 32, 1, 1, 1, 1));
+    d->push_clip_rect(d->ctx, 100, 0, 400, 400);
+    d->pop_clip_rect(d->ctx);
+    d->pop_clip_rect(d->ctx);
+    d->pop_clip_rect(d->ctx);  // one too many
+    d->destroy_canvas(d->ctx, id);
+    d->destroy_canvas(d->ctx, id);
+    note("canvas_after_destroy", d->draw_canvas(d->ctx, id, 10, 90, 32, 32, 1, 1, 1, 1) + d->update_canvas(d->ctx, id, px, 16, 0));
+    d->push_clip_rect(d->ctx, 0, 0, 200, 200);
+    d->draw_rect(d->ctx, 10, 130, 100, 20, 1, 1, 1, 1, 0);
+}
+#endif
+
 void VISE_CALL hud(void*, const vise_draw_api_v1* d) {
     if (g_huds++) return;
     note("hud_viewport", static_cast<long long>(d->viewport_width * 10000 + d->viewport_height));
@@ -131,6 +171,9 @@ void VISE_CALL hud(void*, const vise_draw_api_v1* d) {
     note("measure_text_px_height", static_cast<long long>(h));
     d->measure_text(d->ctx, sv("x"), 0.0f, &w, &h);
     note("measure_text_zero", static_cast<long long>(w * 100 + h));
+#if VISE_ABI_MINOR >= 10
+    newDraws(d);
+#endif
 }
 
 void VISE_CALL key(void*, uint32_t vk, int32_t down, uint32_t) {

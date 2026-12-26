@@ -2,7 +2,7 @@
 // VISE's own header that calls every function of the host table, runs a few ticks and reads what it got back. This exe
 // stands in for the game image (for target_image and register_hook), and a made-up native 0x1234 adds its two
 // arguments.
-//   visetest.exe <visestub.asi>
+//   visetest.exe <visestub.asi>    (visestub18.asi and visestub111.asi have to be beside it)
 #include "../src/core.cpp"
 #include "../src/visedraw.h"
 
@@ -36,6 +36,9 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, tmp);
     g_dir = std::wstring(tmp) + L"vh-visetest-mods";
     CreateDirectoryW(g_dir.c_str(), nullptr);
+    const std::wstring from(argv[1], wcslen(argv[1]) - wcslen(wcsrchr(argv[1], L'.') ? wcsrchr(argv[1], L'.') : L""));
+    const std::wstring older = g_dir + L"\\visestub18.asi", newer = g_dir + L"\\visestub111.asi";
+    DeleteFileW(older.c_str()), DeleteFileW(newer.c_str());  // from a run that was cut off
     expect(CopyFileW(argv[1], (g_dir + L"\\visestub.asi").c_str(), FALSE) != 0, "the stub plugin placed in the mods folder");
     {  // the stub's own second DLL, beside it (the plugin loads it itself)
         std::wstring core = argv[1];
@@ -61,6 +64,7 @@ int wmain(int argc, wchar_t** argv) {
     int (*volatile call)(int) = addTen;
     target(reinterpret_cast<uint8_t*>(&addTen) - g_base);
     runScripts();  // tick 1: native, image, hook, log; the HUD draws; the script waits once
+    const std::string drawn1 = overlayBuildingForTest();
     const int hooked = call(1);
     eventsTick(false);  // the pings emitted at init
     for (KeyboardHandler k : g_keyboard) k('V', 1, 0, FALSE, FALSE, FALSE, FALSE);
@@ -100,6 +104,14 @@ int wmain(int argc, wchar_t** argv) {
                has(r, "measure_text_zero=0") && has(r, "unregister_hud=ok"),
            "the HUD draws each frame until unregister_hud (its list is taken before that frame's ticks), in pixels of the "
            "window; measure_text, and 0 for a size of 0");
+    expect(has(r, "draw_size_110=1") && has(r, "canvas=1") && has(r, "canvas_update=1") && has(r, "canvas_update_stride=1") &&
+               has(r, "canvas_draw=1") && has(r, "canvas_draw_tint=1"),
+           "the draw table has the calls of 1.10: a canvas is made, takes pixels with and without a gap, and draws");
+    expect(has(r, "canvas_bad_size=0") && has(r, "canvas_update_bad=0") && has(r, "canvas_draw_bad=0") && has(r, "canvas_after_destroy=0"),
+           "a bad size, too few bytes, a bad stride, an unknown id or a destroyed one answer 0, before a pixel is read");
+    printf("drawn: %s\n", drawn1.c_str());
+    expect(drawn1 == "RLLLLLTT>v(RII())(R)",
+           "the HUD's list: gradients to the right and down, clips in pairs, the canvas twice, a clip left open is closed");
     expect(r.find("key=86/1\n") != std::string::npos && r.find("key=87") == std::string::npos && has(r, "unregister_key=ok"),
            "register_key: a key reaches the plugin until unregister_key");
     expect(pings == 1 && has(r, "event=stub.ping {\"n\":1}") && has(r, "emit_event=ok") &&
@@ -155,7 +167,32 @@ int wmain(int argc, wchar_t** argv) {
         expect(pagesTitled("Stub page", &page) == 1 && menuPageInfo(page, nullptr, 0) == 2,
                "after a reload the plugin's submenu is there once more, with its two items");
     }
+    {  // one built for 1.8 still runs, one built for 1.11 says no by itself, and the log says what this host has
+        const bool placed = CopyFileW((from + L"18.asi").c_str(), older.c_str(), FALSE) && CopyFileW((from + L"111.asi").c_str(), newer.c_str(), FALSE);
+        expect(placed, "the stubs built for 1.8 and 1.11 placed in the mods folder");
+        uint64_t seen = 0;
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        logHistory(0, &lines);
+        if (!lines.empty()) seen = lines.back().first;
+        lines.clear();
+        reloadPlugins();
+        runScripts();
+        logHistory(seen, &lines);
+        auto logged = [&](const char* what) {
+            return std::any_of(lines.begin(), lines.end(), [&](const auto& l) { return l.second.find(what) != std::string::npos; });
+        };
+        const HMODULE old = GetModuleHandleW(older.c_str()), late = GetModuleHandleW(newer.c_str());
+        auto oldReport = old ? reinterpret_cast<const char* (*)(int*, int*, int*, int*)>(GetProcAddress(old, "vise_stub_report")) : nullptr;
+        int t = 0, hud = 0, ping = 0, s = 0;
+        const std::string o = oldReport ? oldReport(&t, &hud, &ping, &s) : "";
+        expect(old && viseHostOf(old) && t == 1 && hud == 1 && has(o, "register_hud=ok") && has(o, "hud_viewport=12800720"),
+               "a plugin built for 1.8 loads and runs");
+        expect(late && !viseHostOf(late) && logged("visestub111.asi: vise_plugin_init returned abi_mismatch") &&
+                   logged("visestub111.asi: this ViceHook has VISE's plugin interface 1.10: the plugin may need a newer one"),
+               "a plugin built for 1.11 stops with abi_mismatch, and the log says which version is here");
+    }
     for (auto& p : g_plugins) FreeLibrary(p.module);
+    DeleteFileW(older.c_str()), DeleteFileW(newer.c_str());
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }
