@@ -797,3 +797,7 @@ The ground did not load: back where you were	لم تُحمَّل الأرض: ع�
 The teleport waits for the game to finish loading	ينتظر الانتقال حتى ينتهي تحميل اللعبة
 Add-on cars	سيارات مضافة
 Add-on peds	مشاة مضافون
+Change model?	تغيير النموذج؟
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	لا يستطيع ملف ViceHook.dll هذا رفض الحفظ من قائمة الإيقاف المؤقت وأنت بنموذج آخر. قد يحمّل الحفظ في ذلك الوقت الشخصية الرئيسية الأخرى. عد إلى شخصيتك قبل الحفظ.
+No, stay as I am	لا، ابق كما أنا
+Yes, change model	نعم، غيّر النموذج

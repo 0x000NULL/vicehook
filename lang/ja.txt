@@ -797,3 +797,7 @@ The ground did not load: back where you were	地面が読み込まれません�
 The teleport waits for the game to finish loading	ゲームの読み込みが終わるまでテレポートを待ちます
 Add-on cars	追加車両
 Add-on peds	追加通行人
+Change model?	モデルを変更しますか？
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	この ViceHook.dll では、別のモデルでいる間のポーズメニューからのセーブを止められません。その間のセーブは、もう一人の主人公で読み込まれることがあります。セーブする前に元に戻してください。
+No, stay as I am	いいえ、このままにする
+Yes, change model	はい、モデルを変更する

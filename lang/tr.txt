@@ -797,3 +797,7 @@ The ground did not load: back where you were	Zemin yüklenmedi: önceki yerine g
 The teleport waits for the game to finish loading	Işınlanma, oyunun yüklenmesinin bitmesini bekliyor
 Add-on cars	Eklenen arabalar
 Add-on peds	Eklenen yayalar
+Change model?	Model değişsin mi?
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Bu ViceHook.dll, sen başka bir modelken duraklatma menüsündeki kaydı reddedemez. O sırada yapılan bir kayıt diğer ana karakteri yükleyebilir. Kaydetmeden önce kendi karakterine dön.
+No, stay as I am	Hayır, böyle kalayım
+Yes, change model	Evet, modeli değiştir

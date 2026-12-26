@@ -797,3 +797,7 @@ The ground did not load: back where you were	El suelo no cargó: de vuelta donde
 The teleport waits for the game to finish loading	El teletransporte espera a que el juego termine de cargar
 Add-on cars	Coches añadidos
 Add-on peds	Peatones añadidos
+Change model?	¿Cambiar de modelo?
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Este ViceHook.dll no puede rechazar el guardado del menú de pausa mientras eres otro modelo. Una partida guardada entonces puede cargar al otro protagonista. Vuelve a tu personaje antes de guardar.
+No, stay as I am	No, me quedo como estoy
+Yes, change model	Sí, cambiar de modelo
