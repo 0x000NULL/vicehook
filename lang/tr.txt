@@ -288,7 +288,7 @@ The cash cheat did not run (ViceHook.log says why)	Para hilesi çalışmadı (Vi
 The clipboard could not be opened	Pano açılamadı
 The flow did not answer (ViceHook.log says why)	Akış yanıt vermedi (ViceHook.log)
 The game is saving: try again in a moment	Oyun kaydediyor: birazdan tekrar dene
-Not saved: you are another model. Change back first	Kaydedilmedi: başka bir modelsin. Önce kendine dön
+Not saved: you are another model. Change back first	Kaydedilmedi: model farklı. Önce asıl modele dön
 The game is saving: you are your own character until it's done	Kayıt sürüyor: bitene dek asıl karakter
 The game refused %s (ViceHook.log says why)	Oyun %s isteğini reddetti (ViceHook.log)
 The game would not let you be %s	Oyun %s olmaya izin vermedi
@@ -359,8 +359,8 @@ none	yok
 %s or %s: move	%s veya %s: gezin
 %s or %s: select	%s veya %s: seç
 Ammo and bullet options, and weapons to give yourself.	Mermi seçenekleri ve alınabilecek silahlar.
-At each start, ViceMenu asks GitHub for the latest release and says if one is out.	ViceMenu her başlangıçta GitHub'dan son sürümü sorar ve yeni sürüm varsa söyler.
-At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	ViceMenu her başlangıçta GitHub'dan son sürümü sorar. Başka hiçbir şey gönderilmez.
+At each start, ViceMenu asks GitHub for the latest release and says if one is out.	ViceMenu her açılışta GitHub'dan son sürümü sorar ve yeni sürüm varsa söyler.
+At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	ViceMenu her açılışta GitHub'dan son sürümü sorar. Başka hiçbir şey gönderilmez.
 Become another ped model. Save first: missions expect your own character.	Başka bir yaya modeline dönüş. Önce kaydet: görevler asıl karakteri bekler.
 Blows up the vehicle you're in.	Mevcut aracı patlatır.
 Brings the other lead character to stand just in front of you.	Diğer ana karakteri tam önüne getirir.
@@ -582,8 +582,8 @@ ViceMenu itself: remove ViceMenu.asi to stop it	Kapatmak için ViceMenu.asi'yi k
 Not in the folder of ViceMenu.asi, so it can't be changed here	ViceMenu.asi klasöründe değil, bu yüzden buradan değiştirilemez
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	İndirilenler'deki ve ViceMenu.asi'nin yanındaki zipler. Bir Lua modu ya da oyun verisi olmayan paket burada kurulur.
 refused	reddedildi
-Run install.bat to update ViceHook and ViceMenu	ViceHook ve ViceMenu güncellemek için install.bat çalıştırın
-Look for a newer version of this mod, or tell its author	Bu modun daha yeni bir sürümünü arayın veya yapımcısına bildirin
+Run install.bat to update ViceHook and ViceMenu	ViceHook ve ViceMenu'yü güncellemek için install.bat çalıştır
+Look for a newer version of this mod, or tell its author	Bu modun yeni sürümünü ara veya yapımcısına bildir
 off	kapalı
 on	açık
 switched off by ViceHook	ViceHook tarafından kapatıldı
@@ -763,7 +763,7 @@ Saving with mods on: %s. The save may not load without them.	Modlar açık: %s. 
 and %d more	ve %d tane daha
 Save backups	Kayıt yedekleri
 Put these saves back?	Bu kayıtlar geri yüklensin mi?
-Put these saves back at the next start? Saves made since then are kept as a backup.	Bu kayıtlar bir sonraki başlangıçta geri yüklensin mi? O zamandan beri yapılan kayıtlar yedek olarak saklanır.
+Put these saves back at the next start? Saves made since then are kept as a backup.	Bu kayıtlar sonraki açılışta geri yüklensin mi? O zamandan beri yapılan kayıtlar yedek olarak saklanır.
 No, keep my saves	Hayır, kayıtlarım kalsın
 Yes, put them back	Evet, geri yükle
 Reading the backups...	Yedekler okunuyor...
@@ -777,8 +777,8 @@ Off: ViceHook doesn't know the save folder	Kapalı: ViceHook kayıt klasörünü
 Working on the backups...	Yedekler üzerinde çalışılıyor...
 Restart the game to finish	Bitirmek için oyunu yeniden başlat
 The record of the restore can't be read. Cancel the restore to delete it.	Geri yükleme bilgisi okunamıyor. Silmek için geri yüklemeyi iptal et.
-The next start finishes the restore. It is too late to cancel it.	Geri yüklemeyi bir sonraki başlangıç bitirecek. İptal etmek için çok geç.
-Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Henüz geri yüklenmedi: kayıtların seçiminden daha yeni ya da bilgisayarın saati geri alınmış. Yine de geri yüklensin mi?
+The next start finishes the restore. It is too late to cancel it.	Geri yüklemeyi sonraki açılış bitirecek. İptal etmek için çok geç.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Henüz geri yüklenmedi: kayıtlar seçilen yedekten daha yeni ya da bilgisayarın saati geri alınmış. Yine de geri yüklensin mi?
 Chosen backup: %s	Seçilen yedek: %s
 Put the chosen backup back	Seçilen yedeği geri yükle
 Cancel the restore	Geri yüklemeyi iptal et
@@ -786,16 +786,16 @@ A new backup is made	Yeni bir yedek alındı
 Nothing is new since the last backup	Son yedekten beri yeni bir şey yok
 No backup made: ViceHook.log says why	Yedek alınmadı: nedeni ViceHook.log içinde
 The restore is cancelled	Geri yükleme iptal edildi
-Your saves are back in place	Kayıtların geri yüklendi
+Your saves are back in place	Kayıtlar geri yüklendi
 Close the game without saving! See Save backups	Kaydetmeden oyunu kapat! Bkz. Kayıt yedekleri
 Restoring your saves: %s	Kayıtların geri yüklenmesi: %s
 %s (before a restore)	%s (geri yükleme öncesi)
 Choose one to put it back:	Geri yüklemek için birini seç:
 Backups	Yedekler
-ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook'un kayıtlarından aldığı yedekler. Yeni bir tane al ya da birini bir sonraki başlangıçta geri yükle.
-Copies your saves now, if anything in them is new since the last backup.	Son yedekten beri yeni bir şey varsa kayıtlarını şimdi kopyalar.
-Asks once more. Yes puts it in at the next start, although your saves are newer.	Bir kez daha sorar. Evet, kayıtların daha yeni olsa da bir sonraki başlangıçta onu geri yükler.
-Your saves stay as they are. The backup stays in the list.	Kayıtların olduğu gibi kalır. Yedek listede kalır.
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook'un aldığı kayıt yedekleri. Yeni bir tane al ya da birini sonraki açılışta geri yükle.
+Copies your saves now, if anything in them is new since the last backup.	Son yedekten beri yeni bir şey varsa kayıtları şimdi yedekler.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Bir kez daha sorar. Evet, kayıtlar daha yeni olsa da sonraki açılışta onu geri yükler.
+Your saves stay as they are. The backup stays in the list.	Kayıtlar olduğu gibi kalır. Yedek listede kalır.
 The ground did not load: back where you were	Zemin yüklenmedi: önceki yerine geri konuldu
 The teleport waits for the game to finish loading	Işınlanma, oyunun yüklenmesinin bitmesini bekliyor
 Add-on cars	Eklenen arabalar
