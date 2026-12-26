@@ -36,6 +36,7 @@ struct Layout {
     float x, y, w, head, row, ts;  // fractions of the window: top left, width, header and row height, text size
     int rows;                      // rows shown before it scrolls
     bool sidebar;                  // full height at the left edge, with a darker band behind it
+    float pad = 0.008f;            // the space between the panel's edge and its text, a fraction of the window's width
 };
 inline const Layout kLayouts[] = {
     {"Left", 0.025f, 0.10f, 0.21f, 0.060f, 0.032f, 0.019f, 14, false},
@@ -45,6 +46,33 @@ inline const Layout kLayouts[] = {
     {"Sidebar", 0.000f, 0.00f, 0.23f, 0.090f, 0.034f, 0.019f, 24, true},
 };
 constexpr int kLayoutCount = static_cast<int>(sizeof(kLayouts) / sizeof(kLayouts[0]));
+
+// The widths here are made for a 16:9 window, and text goes by the window's height. In a window of another shape
+// (ASPECT, its width / its height) a width times widthScale is as wide against the height as at 16:9. Exactly 1 at 16:9,
+// and at sizes that are 16:9 but for rounding (1366x768, 1360x768).
+inline float widthScale(float aspect) {
+    constexpr float kMade = 16.f / 9.f;
+    if (!(aspect > 0)) return 1;  // no window yet
+    const float k = kMade / aspect;
+    return k > 0.99f && k < 1.01f ? 1 : k;
+}
+// The box X, W with its width scaled by K, never wider than the window: one near the left edge keeps its left margin,
+// one near the right edge its right margin, one in the middle stays there.
+inline void scaleBox(float& x, float& w, float k) {
+    if (k == 1) return;
+    const float left = x, right = 1 - x - w, middle = x + w / 2;
+    w = w * k < 1 ? w * k : 1;
+    x = left - right > 0.001f ? 1 - right - w : right - left > 0.001f ? left : middle - w / 2;
+    x = x > 1 - w ? 1 - w : x;
+    x = x < 0 ? 0 : x;
+}
+// L for a window of shape ASPECT: the panel has the size it has at 16:9.
+inline Layout fitLayout(Layout l, float aspect) {
+    const float k = widthScale(aspect);
+    scaleBox(l.x, l.w, k);
+    l.pad *= k;
+    return l;
+}
 
 // A theme file (ViceMenu.theme, or any .theme in a themes folder beside ViceMenu.asi): key = value lines. Colours are
 // 0xRRGGBBAA or RRGGBB (opaque); layout is a layout's name or 1 to 5; font 0 to 5; banner a picture file's name. Lines
@@ -128,9 +156,9 @@ inline void menuText(const Theme& t, const char* s, float x, float y, float size
     else drawText(s, x, y, size, rgba, align);
 }
 
-// Draws V with theme T in layout L; BANNER is a texture id for T.banner, or -1 for the word VICEMENU.
+// Draws V with theme T in layout L (fitLayout's, for the window it is drawn in); BANNER is a texture id for T.banner, or -1 for the word VICEMENU.
 inline void drawMenu(const Theme& t, const Layout& l, int banner, const MenuView& v) {
-    const float pad = 0.008f;
+    const float pad = l.pad;
     if (l.sidebar) drawRect(0, 0, l.w, 1, t.panel);
     drawRect(l.x, l.y, l.w, l.head, t.header);
     drawRect(l.x, l.y + l.head - 0.004f, l.w, 0.004f, t.accent);

@@ -22,15 +22,17 @@
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 
+std::vector<std::string> g_shapes;  // log lines about the picture's and the window's size
 int g_otherHook;  // log lines that say another hook is in the way
 void vhLog(const char* fmt, ...) {
     g_otherHook += !strncmp(fmt, "frame: another hook is on", 25);
     va_list a;
     va_start(a, fmt);
-    printf("  log: ");
-    vprintf(fmt, a);
-    printf("\n");
+    char line[1024];
+    vsnprintf(line, sizeof(line), fmt, a);
     va_end(a);
+    printf("  log: %s\n", line);
+    if (!strncmp(line, "frame: the game's picture is ", 29)) g_shapes.push_back(line);
 }
 void pluginFaultLater(HMODULE) {}
 // core.cpp's, for the hooks (src/gate.h)
@@ -337,6 +339,24 @@ int main() {
     px = readBack(sc, i, 32, 32);
     expect(px[8 * 32 + 8] == 0xFF00FF00 && px[1 * 32 + 1] == 0xFFFF0000 && px[14 * 32 + 14] == 0xFFFF0000,
            "after the resize the picture is scaled to the new back buffer (8,8 of 32 is 16,16 of 64)");
+
+    {  // the log line about the picture's shape: once, again after a change that stays, not for one that passes
+        auto frames = [&](int ms) {
+            for (const ULONGLONG t = GetTickCount64(); GetTickCount64() - t < static_cast<ULONGLONG>(ms); Sleep(20)) sc->Present(0, 0), finish();
+        };
+        const int calls = g_calls;  // the checks below count from the start
+        g_shapes.clear();
+        frames(1700);
+        const bool once = g_shapes.size() == 1 && g_shapes[0] == "frame: the game's picture is 32x32, its window 64x64 (stretched over the window when the two differ)";
+        SetWindowPos(w, nullptr, 0, 0, 96, 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        frames(1700);
+        const bool again = g_shapes.size() == 2 && g_shapes[1].find("32x32, its window 96x40 ") != std::string::npos;
+        for (int k = 0; k < 14; k++) SetWindowPos(w, nullptr, 0, 0, 100 + k, 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE), frames(100);
+        const bool quiet = g_shapes.size() == 2;
+        SetWindowPos(w, nullptr, 0, 0, 64, 64, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        g_calls = calls;
+        expect(once && again && quiet, "the log says the picture's size, the window's and the scaling once, again when one changed, and nothing while the window is being dragged");
+    }
 
     framePicture(nullptr, 0, 0, RECT{}, 0, 0);
     i = sc->GetCurrentBackBufferIndex();
