@@ -15,6 +15,7 @@
 
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "redact.h"
 #include "sysdelay.h"
 
 #pragma comment(lib, "version.lib")
@@ -104,26 +105,6 @@ bool readTail(const std::wstring& path, size_t tail, std::string* out, bool* cut
     CloseHandle(f);
     out->resize(got);
     return ok;
-}
-
-// The profile folder of the Windows user, written as %USERPROFILE%, in either slash and any case
-std::string redact(std::string text) {
-    wchar_t prof[MAX_PATH] = L"";
-    if (!GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH)) return text;
-    std::string back = utf8(prof), fwd = back;
-    std::replace(fwd.begin(), fwd.end(), '\\', '/');
-    for (const std::string& needle : {back, fwd}) {
-        if (needle.size() < 4) continue;
-        for (size_t i = 0; i + needle.size() <= text.size();) {
-            if (_strnicmp(text.c_str() + i, needle.c_str(), needle.size()) == 0) {
-                text.replace(i, needle.size(), "%USERPROFILE%");
-                i += 13;
-            } else {
-                i++;
-            }
-        }
-    }
-    return text;
 }
 
 std::string fileVersion(const std::wstring& path) {

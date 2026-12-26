@@ -123,6 +123,7 @@ Infinite ammo (no reload)	無限彈藥（免換彈）
 Into the nearest vehicle	進入最近的載具
 Invisible	隱形
 Invisible vehicle	隱形載具
+It doesn't have what ViceMenu needs: see its log	它缺少 ViceMenu 需要的功能：請見它的記錄檔
 Jump	跳躍
 Keep this weather	維持此天氣
 Keys	按鍵
@@ -329,6 +330,7 @@ Very low	極低
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d 無法執行此 ViceMenu：請見 ViceHook.log
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d 已載入：%s（或 RB + 十字鍵右）開啟 ViceMenu
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	ViceMenu 已關閉：正在執行另一個 ViceHook
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：有 %d 個值無法辨識，已保留預設值
 Walk on water (on foot)	水上行走（步行）
 Wanted level %d	通緝等級 %d

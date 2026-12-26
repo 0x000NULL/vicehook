@@ -123,6 +123,7 @@ Infinite ammo (no reload)	ذخيرة لا نهائية (بلا إعادة تعب
 Into the nearest vehicle	إلى أقرب مركبة
 Invisible	غير مرئي
 Invisible vehicle	مركبة غير مرئية
+It doesn't have what ViceMenu needs: see its log	لا يحتوي على ما يحتاجه ViceMenu: راجع سجله
 Jump	قفز
 Keep this weather	الإبقاء على هذا الطقس
 Keys	المفاتيح
@@ -329,6 +330,7 @@ Very low	منخفض جدًا
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	لا يستطيع ViceHook %d.%d.%d تشغيل هذا ViceMenu: راجع ViceHook.log
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	تم تحميل ViceHook %d.%d.%d: %s (أو RB + السهم الأيمن في d-pad) يفتح ViceMenu
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	ViceMenu متوقف: يعمل ViceHook آخر
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d قيمة غير مفهومة، تُركت على الافتراضي
 Walk on water (on foot)	المشي على الماء (سيرًا)
 Wanted level %d	مستوى المطلوب %d

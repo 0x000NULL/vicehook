@@ -529,12 +529,14 @@ target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # that isn't ViceHook, and with no ViceHook.dll: build/Release/oldhost.exe
 # The stand-ins are not named ViceHook here (a second ViceHook.lib in build/Release would replace the real one):
 # oldhost.exe copies each in as ViceHook.dll. oldhostvh_nolog lacks logLine as well. oldhostvh_vise has
-# the exports of VISE's own ViceHook.dll; selftest loads it too.
+# the exports of VISE's own ViceHook.dll; selftest loads it too. oldhostvh_other is another project's.
 add_library(oldhostvh SHARED tests/oldhostvh.cpp)
 add_library(oldhostvh_nolog SHARED tests/oldhostvh.cpp)
 target_compile_definitions(oldhostvh_nolog PRIVATE OLDHOST_NO_LOGLINE)
 add_library(oldhostvh_vise SHARED tests/oldhostvh.cpp)
 target_compile_definitions(oldhostvh_vise PRIVATE OLDHOST_VISE)
+add_library(oldhostvh_other SHARED tests/oldhostvh.cpp)
+target_compile_definitions(oldhostvh_other PRIVATE OLDHOST_OTHER)
 add_dependencies(selftest oldhostvh_vise)
 add_executable(oldhost tests/oldhost.cpp)
 # ViceModSdk.asi without the game, on a stand-in ViceHook.dll (copied in under that name, as oldhost does), with a

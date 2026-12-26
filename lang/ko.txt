@@ -123,6 +123,7 @@ Infinite ammo (no reload)	무한 탄약 (재장전 없음)
 Into the nearest vehicle	가장 가까운 차량 안으로
 Invisible	투명
 Invisible vehicle	투명 차량
+It doesn't have what ViceMenu needs: see its log	ViceMenu에 필요한 기능이 없습니다: 해당 로그를 보세요
 Jump	점프
 Keep this weather	이 날씨 유지
 Keys	키
@@ -329,6 +330,7 @@ Very low	매우 낮음
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d에서는 이 ViceMenu를 실행할 수 없습니다: ViceHook.log를 보세요
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d 로드됨: %s (또는 RB + 방향키 오른쪽)로 ViceMenu 열기
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	ViceMenu 꺼짐: 다른 ViceHook이 실행 중입니다
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: 값 %d개를 이해하지 못해 기본값으로 두었습니다
 Walk on water (on foot)	물 위 걷기 (도보)
 Wanted level %d	수배 레벨 %d

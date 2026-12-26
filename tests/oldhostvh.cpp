@@ -2,8 +2,9 @@
 // showNotification ("toast: " and the text) and the (un)registrations write a line to ViceHook.log beside this DLL for
 // the test to read. Plus two test hooks: oldhostRun runs the registered script up to its next scriptWait, as ViceHook
 // does, and oldhostKey presses a key. Built a second time as oldhostvh_nolog.dll, without logLine: a DLL named
-// ViceHook.dll that isn't ViceHook at all. And a third time as oldhostvh_vise.dll, which has the two exports that tell
-// VISE's own ViceHook.dll apart from an old one.
+// ViceHook.dll that isn't ViceHook at all. A third time as oldhostvh_vise.dll, which has the two exports that tell
+// VISE's own ViceHook.dll apart from an old one. And a fourth time as oldhostvh_other.dll, which reports 1.2.0 and
+// names no publisher: another project's ViceHook.dll.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 
@@ -66,6 +67,8 @@ VH_API uint32_t getGameVersion() { return 0; }
 VH_API uint32_t getHookVersion() { return 0x001E00; }
 VH_API int getHookBuild(char* out, int cap) { return snprintf(out, cap, "0.30.0"); }
 extern "C" __declspec(dllexport) void vise_compat_vicehook_init() {}
+#elif defined(OLDHOST_OTHER)
+VH_API uint32_t getHookVersion() { return 0x010200; }
 #else
 VH_API uint32_t getHookVersion() { return 0x000200; }
 #endif

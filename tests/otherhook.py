@@ -47,7 +47,11 @@ def main(release, sim):
     pages = [" ".join(re.findall(r"text: (.+)", o[o.rindex("key "):])) for o in outs]  # wrapped lines joined
     page = next((p for p in pages if p.startswith("VICEMENU Newer 1 / ")), "")
     out = outs[0]
+    # The user's folder in the path is hidden, as in the zip for a bug report
     hook = os.path.join(os.path.abspath(sim), "ViceHook.dll")
+    home = os.environ.get("USERPROFILE", "")
+    if home and hook.lower().startswith(home.lower() + os.sep):
+        hook = "%USERPROFILE%" + hook[len(home):]
     another = r"another ViceHook is running \(" + re.escape(hook) + r"\)"
     checks = [
         ("a missing function's reason names the file", re.search("pad nil " + another + ", and it doesn't have this", out, re.I)),
