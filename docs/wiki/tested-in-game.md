@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.35.0 | Dec 26 | 15 | 14 with no failed check. In one, going to a saved position left the player about 2 m above it. The other three starts with ViceMenu passed |
 | 0.34.0 | Dec 25 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The other three starts with ViceMenu passed |
 | 0.33.2 | Dec 25 | 15 | No failed check |
 | 0.33.0 | Dec 24 | 13 | No failed check |
@@ -61,7 +62,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1 and 0.29.2, see [the first table](#every-release) | Dec 19 to 25 |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1 and 0.29.2, see [the first table](#every-release) | Dec 19 to 26 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
@@ -104,6 +105,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | Parts | A siren was added to a car's list of parts and taken off again. Parts that don't fit are named | larp | Dec 19 |
 | Handling of one car | Weight, top speed, grip, gears and shifting changed on one car. A second car of the same model kept its own | larp | Dec 18 to 20 |
 | A short press on the gas or brake | The game takes both | larp | Dec 20 |
+| [Cars that mods add](menu-spawn.md#cars-that-mods-add) | With 0.35.0, two add-on cars drove. The other seven add-on vehicles in that test were added but not driven | larp | Dec 25 |
 
 ### Player, weapons and items
 
@@ -116,6 +118,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | Items a mod makes itself | They can be put in the wardrobe. They don't survive a save and a load, so the mod has to give them again each time you start | larp | Dec 20 and 21 |
 | Turning one bone | The left forearm turned 80 degrees on top of the animation | larp | Dec 18 |
 | [Anim scenes](cpp-world.md) | The player walked to a squat rack and did the game's own squat scene, from a C++ plugin and from Lua | larp | Dec 21 |
+| [Peds that mods add](menu-spawn.md#peds-that-mods-add) | With 0.35.0, an add-on ped spawned | larp | Dec 25 |
 | Wanted level | It goes up with the game's own natives, but every number we asked for gave 5 stars. At the place where larp starts, nothing happened | larp | Dec 21 |
 
 ### Game files, without changing the archives
@@ -147,6 +150,7 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 ## What failed
 
 - **Waypoint teleport:** you can end up about 1 to 4 m above the ground. It's in 0.34.0 and in older versions, and we don't know the cause yet.
+- **Saved positions:** when you go to one in ViceMenu while you sit in a vehicle, you can end up about 2 m above it. We saw it in 1 of 4 test runs of 0.35.0 and don't know the cause yet.
 - **The game can lose the graphics device and close.** It has happened without ViceHook too. We haven't found the cause, and we don't know yet if ViceHook makes it more likely. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. If it happens to you, please send us `ViceHook.log`, your graphics card and your driver version.
 - **A crash at startup in 0.25.0 to 0.27.0,** under larp on Wine and on some VODKA setups. Our test had no VODKA in it then. It's fixed in 0.27.1.
 - **A black screen at the start:** in one start of 0.29.2 it took about 34 seconds. It's usually 3 to 7.
@@ -157,17 +161,20 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 
 ## Not tried in the game yet
 
+- Add-on cars or peds with 0.35.0 on VODKA, or more than one add-on ped with it.
+- The add-on car and ped lists in ViceMenu, the message when there are too many, and the names a mod gives them. We checked those outside the game, with made-up lists.
 - FSR frame generation, and any frame generation on larp.
 - A real DualShock 4 over Bluetooth. We only used made-up reports from one.
 - The installer on the launchers added in 0.31.0. We used made-up folders.
 - Putting a save copy back on any launcher but larp.
+- The save copies on Coroq that 0.35.0 makes by itself. We used made-up folders.
 - The VS Code extension inside VS Code itself. We ran its code on its own.
 - Turning safe mode on with F8. The setting for it was tested.
 - Finding the mod behind a problem with `culprit`, and the messages about a plugin that crashed or a mod that didn't load.
 - The pause menu's Save being refused while you're another model.
 - Phone calls that ring or come in.
 - Playing on a Mac, with WinMac or Florida Driving Sim.
-- Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work.
+- Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work. Of the 755 new names in 0.35.0, we called 71. 65 did what the name says. Four didn't give the answer we expected, and two gave an answer that proves nothing, so those six still say "not checked in game".
 
 If you tried one of these, [tell us how it went](report-a-bug.md#tell-us-it-works).
 

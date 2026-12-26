@@ -11,8 +11,8 @@
   in it, ViceHook makes no copy and says so in `ViceHook.log`. Tested with made-up folders, not tried in the game.
 
 - **755 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
-  names come from the game's code and scripts. We tried 65 of them in the game, and those did what the name says. 23 have the
-  name GTA V gave the same native. The other 732 are new names that start with `VI_`, because the real name isn't known, and they are marked
+  names come from the game's code and scripts. We called 71 of them in the game. 65 did what the name says, four didn't give
+  the answer we expected, and two gave an answer that proves nothing. 23 have the name GTA V gave the same native. The other 732 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`, or `verified-descriptive` when the game showed it. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
 - **A native's name now says when nobody has checked it in the game.** The console's `info` and `find`, the comments in `natives.h`,
