@@ -179,6 +179,36 @@ bool attach(Chain& c, IDXGISwapChain3* sc) {
     return true;
 }
 
+// The log says the size of the game's picture, of its window and how Windows puts the one on the other: once, and again
+// when one of them changed and stayed so for a look (twice a second), so dragging the window's edge isn't a line a frame.
+void sayShape(const Chain& c, IDXGISwapChain3* sc) {
+    struct Shape {
+        UINT w, h;
+        LONG winW, winH;
+        int scaling;
+        bool operator==(const Shape& o) const {
+            return w == o.w && h == o.h && winW == o.winW && winH == o.winH && scaling == o.scaling;
+        }
+    };
+    static Shape seen{}, said{};
+    static ULONGLONG next;
+    if (GetTickCount64() < next) return;
+    next = GetTickCount64() + 500;
+    HWND window = nullptr;
+    RECT r{};
+    DXGI_SWAP_CHAIN_DESC1 d{};
+    if (FAILED(sc->GetHwnd(&window)) || !GetClientRect(window, &r) || !r.right || !r.bottom || FAILED(sc->GetDesc1(&d))) return;
+    const Shape now{c.width, c.height, r.right, r.bottom, static_cast<int>(d.Scaling)};
+    const bool stayed = now == seen;
+    seen = now;
+    if (!stayed || now == said) return;
+    said = now;
+    const char* how = d.Scaling == DXGI_SCALING_STRETCH ? "stretched over the window"
+                      : d.Scaling == DXGI_SCALING_NONE  ? "not scaled"
+                                                        : "scaled with bars";
+    vhLog("frame: the game's picture is %ux%u, its window %ldx%ld (%s when the two differ)", now.w, now.h, now.winW, now.winH, how);
+}
+
 // ---- plugins: an open command list, the back buffer a render target
 bool callGuarded(VhPresentFn fn, const VhPresent* p, void* ctx) {
     __try {
@@ -561,6 +591,7 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
     {
         std::lock_guard<std::mutex> lock(g_chainLock);
         if (attach(g_chain, sc3)) {
+            sayShape(g_chain, sc3);
             const UINT i = sc3->GetCurrentBackBufferIndex();
             ShotRequest shot;
             if (takeShot(false, &shot)) saveFrame(g_chain, i, shot);  // the game's frame alone

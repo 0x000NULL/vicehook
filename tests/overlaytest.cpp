@@ -847,10 +847,9 @@ struct OverlayGame : lh::Game {
     int emit(const std::string&, const std::string&) override { return -1; }
 };
 
-// Paints LIST at 1280x720 into PX (0xAARRGGBB) and, when OUT is given, to that PNG. False when anything failed.
+// Paints LIST at W x H into PX (0xAARRGGBB) and, when OUT is given, to that PNG. False when anything failed.
 bool renderList(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& list,
-                const std::wstring& out, std::vector<uint32_t>& px) {
-    const int w = 1280, h = 720;
+                const std::wstring& out, std::vector<uint32_t>& px, int w = 1280, int h = 720) {
     IWICBitmap* target = nullptr;
     ID2D1RenderTarget* rt = nullptr;
     if (FAILED(wic->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &target)) ||
@@ -1150,8 +1149,82 @@ int fontsAndFramesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactor
     return failed;
 }
 
+// The five layouts in windows of other shapes (N23), to menu-<layout>-<width>x720.png in DIR: the panel is as wide in
+// pixels as at 16:9 and nothing of it is off the window; in a window too narrow for it, it is the window's width.
+float g_shapeWidth = 1280;  // the window menuTextWidth measures for
+bool menuShapesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir, vm::MenuView view) {
+    bool ok = true;
+    auto say = [&](bool good, const std::string& what) {
+        printf("%s menu: %s\n", good ? "pass" : "FAIL", what.c_str());
+        ok = ok && good;
+    };
+    bool same = true;
+    const int sixteenNine[][2] = {{1280, 720}, {1366, 768}, {1360, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
+    for (const auto& s : sixteenNine)
+        for (const vm::Layout& l : vm::kLayouts) {
+            const vm::Layout f = vm::fitLayout(l, static_cast<float>(s[0]) / s[1]);
+            same = same && f.name == l.name && f.x == l.x && f.y == l.y && f.w == l.w && f.head == l.head && f.row == l.row &&
+                   f.ts == l.ts && f.rows == l.rows && f.sidebar == l.sidebar && f.pad == l.pad;
+        }
+    say(same && vm::fitLayout(vm::kLayouts[0], 0).w == vm::kLayouts[0].w,
+        "at 16:9 (and before there is a window) every layout is exactly the one in theme.h");
+    view.rows[1].label = "A row with a long name, as a few have";
+    for (const int w : {960, 1280, 1720, 2560, 200}) {  // 4:3, 16:9, 21:9, 32:9, and narrower than any panel
+        g_shapeWidth = static_cast<float>(w);
+        for (const vm::Layout& l : vm::kLayouts) {
+            const vm::Layout f = vm::fitLayout(l, w / 720.f);
+            overlayBeginFrame();
+            drawRect(0, 0, 1, 1, 0x000000FF);  // stands in for the game
+            vm::drawMenu(vm::Theme{}, f, -1, view);
+            const std::vector<Item> list = g_building;
+            std::vector<uint32_t> px;
+            const std::wstring name(l.name, l.name + strlen(l.name));
+            const bool drawn = renderList(d2d, dw, wic, list, dir + L"menu-" + name + L"-" + std::to_wstring(w) + L"x720.png", px, w, 720);
+            const float was = l.w * 1280, now = f.w * w, wide = w == 200 ? 200.f : was;
+            bool inside = true;
+            for (const Item& it : list)
+                if (it.kind == RECT_) inside = inside && it.x >= 0 && it.x + it.w <= 1.0001f;
+            // where it stands: its own margin, or the middle
+            const float left = l.x, right = 1 - l.x - l.w;
+            const bool centre = std::abs(left - right) < 0.001f;
+            const bool place = w == 200 ? f.x == 0
+                               : centre ? std::abs(f.x + f.w / 2 - 0.5f) < 0.001f
+                               : left < right ? f.x == left : std::abs(1 - f.x - f.w - right) < 0.0001f;
+            // what is left of a row after its label and value, in pixels
+            auto room = [&](const vm::Layout& a, float width) {
+                g_shapeWidth = width;
+                const float left16 = (a.w - 2 * a.pad - vm::menuTextWidth(view.rows[1].label.c_str(), a.ts) -
+                                      vm::menuTextWidth(view.rows[1].right.c_str(), a.ts)) * width;
+                g_shapeWidth = static_cast<float>(w);
+                return left16;
+            };
+            const bool fits = w == 200 || std::abs(room(f, static_cast<float>(w)) - room(l, 1280)) < 0.5f;
+            // each row is drawn where the mouse looks for it, from the panel's one edge to the other
+            const float top = f.y + f.head + f.row;
+            const int rows = static_cast<int>(view.rows.size());
+            bool hit = drawn;
+            for (int i = 0; drawn && i < rows; i++) {
+                const float y = top + f.row * (i + 0.5f);
+                hit = hit && vm::menuRowAt(y, top, f.row, 0, rows) == i;
+                const size_t line = size_t(y * 720) * w;
+                const int from = static_cast<int>(f.x * w) + 2, to = static_cast<int>((f.x + f.w) * w) - 3;
+                const bool sel = view.rows[i].selected;
+                for (const int x : {from, to}) hit = hit && ((px[line + x] & 0xFFFFFF) == (vm::Theme{}.accent >> 8)) == sel && (px[line + x] & 0xFFFFFF) != 0;
+                if (from > 8) hit = hit && (px[line + from - 6] & 0xFFFFFF) == 0;
+                if (to < w - 9) hit = hit && (px[line + to + 7] & 0xFFFFFF) == 0;
+            }
+            char what[260];
+            snprintf(what, sizeof(what), "layout %s in %dx720: %.1f px wide (%.1f at 16:9), in the window %d, at its margin %d, a long row as at 16:9 %d, rows where the mouse finds them %d",
+                     l.name, w, now, was, inside, place, fits, hit);
+            say(std::abs(now - wide) < 0.5f && inside && place && fits && hit, what);
+        }
+    }
+    g_shapeWidth = 1280;
+    return ok;
+}
+
 int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir) {
-    vm::menuTextWidth = +[](const char* s, float size) { return textWidthPx(wide(s), size, 720, false) / 1280; };
+    vm::menuTextWidth = +[](const char* s, float size) { return textWidthPx(wide(s), size, 720, false) / g_shapeWidth; };
     vm::MenuView view;
     view.title = "Player", view.count = "3 / 12";
     for (int i = 0; i < 12; i++) {
@@ -1184,6 +1257,7 @@ int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* 
         std::wstring name(l.name, l.name + strlen(l.name));
         check(vm::Theme{}, l, dir + L"menu-" + name + L".png");
     }
+    ok = menuShapesCheck(d2d, dw, wic, dir, view) && ok;
     int layout = -1, bad = 0;
     vm::Theme fromFile = vm::readTheme("; a theme\naccent = 0x40C040FF\nlayout = Right\nfont = 2\nnonsense = 1\n", &layout, &bad);
     const bool read = fromFile.accent == 0x40C040FF && layout == 1 && fromFile.font == 2 && bad == 1;

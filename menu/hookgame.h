@@ -45,6 +45,24 @@ inline std::string otherHookPath() {
     return path;
 }
 
+// The size of the game's window: this process's biggest visible top-level window (the layer's).
+inline bool gameWindowSize(int* w, int* h) {
+    struct Best { HWND hwnd = nullptr; long area = 0; } best;
+    EnumWindows([](HWND hw, LPARAM p) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hw, &pid);
+        RECT r;
+        if (pid != GetCurrentProcessId() || !IsWindowVisible(hw) || GetWindow(hw, GW_OWNER) || !GetClientRect(hw, &r))
+            return TRUE;
+        auto& b = *reinterpret_cast<Best*>(p);
+        if (r.right * r.bottom > b.area) b.area = r.right * r.bottom, b.hwnd = hw;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&best));
+    RECT r;
+    if (!best.hwnd || !GetClientRect(best.hwnd, &r)) return false;
+    return *w = r.right, *h = r.bottom, true;
+}
+
 // Why ViceHook leaves the Lua mod in scripts\FOLDER out (safe mode, the culprit search), or "" when it may run.
 inline std::string modAsideWhy(const std::string& folder) {
     static auto ask = hookProc<decltype(::getModAside)>("getModAside");
@@ -404,23 +422,7 @@ struct HookGame : lh::Game {
         if (texture < 0) return make ? make(bgra, w, h) : -1;
         return set && set(texture, bgra, w, h) ? texture : -1;
     }
-    // The game's window: this process's biggest visible top-level window (the layer's).
-    bool screen(int* w, int* h) override {
-        struct Best { HWND hwnd = nullptr; long area = 0; } best;
-        EnumWindows([](HWND hw, LPARAM p) -> BOOL {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(hw, &pid);
-            RECT r;
-            if (pid != GetCurrentProcessId() || !IsWindowVisible(hw) || GetWindow(hw, GW_OWNER) || !GetClientRect(hw, &r))
-                return TRUE;
-            auto& b = *reinterpret_cast<Best*>(p);
-            if (r.right * r.bottom > b.area) b.area = r.right * r.bottom, b.hwnd = hw;
-            return TRUE;
-        }, reinterpret_cast<LPARAM>(&best));
-        RECT r;
-        if (!best.hwnd || !GetClientRect(best.hwnd, &r)) return false;
-        return *w = r.right, *h = r.bottom, true;
-    }
+    bool screen(int* w, int* h) override { return gameWindowSize(w, h); }
     void mask(const uint8_t* alpha, int w, int h) override {
         static auto begin = hookProc<decltype(::beginMask)>("beginMask");
         static auto end = hookProc<decltype(::endMask)>("endMask");

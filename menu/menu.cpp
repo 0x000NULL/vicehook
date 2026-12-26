@@ -2856,6 +2856,8 @@ vm::Theme g_theme;
 uint32_t kSel, kText, kDim, kOn;     // the theme's accent, text, dim and ON colours, for the other drawing here
 float X, Y, W, HEAD, ROW, TS;        // the layout: top left, width, header and row height, text size
 int kRows;
+vm::Layout g_layout = vm::kLayouts[0];  // all of it, fitted to the window's shape
+float g_wide = 1;                    // what a width made for a 16:9 window is multiplied by in this one
 int g_banner = -1;                   // the theme's banner picture, -1: none
 struct ThemeFile {
     vm::FileWatch watch;
@@ -2865,6 +2867,17 @@ struct ThemeFile {
     std::string banner;
 } g_themeFile;
 ULONGLONG g_themeLook;
+// The game window's width / its height, looked up twice a second; the last one while it is minimised, 0 before there is one.
+float windowAspect() {
+    static float aspect;
+    static ULONGLONG next;
+    if (GetTickCount64() >= next) {
+        next = GetTickCount64() + 500;
+        int w = 0, h = 0;
+        if (gameWindowSize(&w, &h) && w > 0 && h > 0) aspect = static_cast<float>(w) / h;
+    }
+    return aspect;
+}
 void applyTheme() {
     if (GetTickCount64() - g_themeLook >= 1000) {  // the file, once a second
         g_themeLook = GetTickCount64();
@@ -2898,7 +2911,9 @@ void applyTheme() {
         g_themeFile.banner = g_theme.banner;
         g_banner = g_theme.banner.empty() ? -1 : createTexture(narrow(besideMe(std::wstring(g_theme.banner.begin(), g_theme.banner.end()).c_str())).c_str());
     }
-    const vm::Layout& l = vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)];
+    const vm::Layout& chosen = vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)];
+    const vm::Layout& l = g_layout = vm::fitLayout(chosen, windowAspect());
+    g_wide = vm::widthScale(windowAspect());
     X = l.x, Y = l.y, W = l.w, HEAD = l.head, ROW = l.row, TS = l.ts, kRows = l.rows;
     kSel = g_theme.accent, kText = g_theme.text, kDim = g_theme.dim, kOn = g_theme.on;
 }
@@ -2980,9 +2995,10 @@ void mouseMenu() {
     }
     if (g_mm.dragRow >= 0 && g_mm.dragPage == pg && g_mm.dragRow < n) {
         Item& it = page.items[g_mm.dragRow];
-        const int steps = static_cast<int>((m.x - g_mm.dragX) / 0.015f);
+        const float step = 0.015f * g_wide;
+        const int steps = static_cast<int>((m.x - g_mm.dragX) / step);
         for (int i = 0; i < std::abs(steps); i++) stepItem(it, steps > 0 ? 1 : -1);
-        if (steps) g_mm.dragX += steps * 0.015f, g_mm.dragged = true;
+        if (steps) g_mm.dragX += steps * step, g_mm.dragged = true;
         if (released & 1) {
             if (!g_mm.dragged) stepItem(it, 1);
             g_mm.dragRow = -1;
@@ -3017,11 +3033,13 @@ void drawPreview(const Item& row) {
     const int id = previewTexture(row.preview);
     if (id < 0) return;
 
-    const float left = X + W * 2 + 0.008f <= 1 ? X + W + 0.008f : X - W - 0.008f;  // beside the menu, on the side with room
+    const float pad = g_layout.pad;
+    const float left = X + W * 2 + pad <= 1 ? X + W + pad : X - W - pad;  // beside the menu, on the side with room
+    if (left < 0) return;  // a narrow window has room on neither
     const std::string label = row.preview.model ? row.preview.model : row.label;
     const float font = TS * (label.size() > 34 ? 0.65f : label.size() > 26 ? 0.80f : 1.f);
     drawRect(left, Y, W, ROW, g_theme.header);
-    drawText(label.c_str(), left + 0.008f, Y + 0.005f, font, kOn, 0);
+    drawText(label.c_str(), left + pad, Y + 0.005f, font, kOn, 0);
     drawRect(left, Y + ROW, W, 0.003f, kSel);
     drawImage(id, left, Y + ROW + 0.003f, W, 0.f, 1.f);
 }
@@ -3091,7 +3109,7 @@ std::vector<std::string> fitLines(const std::string& text, float width, float si
 // TEXT in rows that fit the layout in use, at most eight.
 std::vector<std::string> rowLines(const std::string& text) {
     if (W <= 0) applyTheme();  // a page made before the menu was first drawn
-    return fitLines(text, W - 0.016f, TS, 8);
+    return fitLines(text, W - 2 * g_layout.pad, TS, 8);
 }
 
 void draw() {
@@ -3138,35 +3156,40 @@ void draw() {
     foot.push_back(trf("%s or %s: back", keysText(K_BACK).c_str(), padButton('B')));
     if (n && (page.items[cur].model || favouritable(page.items[cur])))
         foot.push_back(trf("%s or %s: favourite", keysText(K_FAV).c_str(), padButton('Y')));
-    if (cur >= 0 && cur < n) view.help = fitLines(helpOf(page.items[cur]), W - 0.016f, TS * 0.74f);
+    if (cur >= 0 && cur < n) view.help = fitLines(helpOf(page.items[cur]), W - 2 * g_layout.pad, TS * 0.74f);
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
     view.notes = std::move(note), view.hints = std::move(foot);
-    vm::drawMenu(g_theme, vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)],
-                 g_banner, view);
+    vm::drawMenu(g_theme, g_layout, g_banner, view);
     // The menu's own pointer while a layer holds the cursor (mouseMenu): an arrow, white on a dark edge
     static auto poly = hookProc<decltype(::drawPoly)>("drawPoly");
     if (g_mm.pointer && poly) {
         const float x = g_mm.x, y = g_mm.y;
-        const float edge[] = {x - 0.002f, y - 0.004f, x - 0.002f, y + 0.034f, x + 0.019f, y + 0.024f};
-        const float fill[] = {x, y, x, y + 0.028f, x + 0.015f, y + 0.021f};
+        const float k = g_wide;
+        const float edge[] = {x - 0.002f * k, y - 0.004f, x - 0.002f * k, y + 0.034f, x + 0.019f * k, y + 0.024f};
+        const float fill[] = {x, y, x, y + 0.028f, x + 0.015f * k, y + 0.021f};
         poly(edge, 3, 0x000000E0), poly(fill, 3, 0xFFFFFFFF);
     }
 }
 
 void drawHud() {
+    const float k = S.showCoords || S.showSpeed ? vm::widthScale(windowAspect()) : 1;  // the menu may be closed
     if (S.showCoords) {
         Entity e = mover();
         Vector3 p = ENTITY::GET_ENTITY_COORDS(e, FALSE);
         char b[96];
         snprintf(b, sizeof(b), "X %.1f  Y %.1f  Z %.1f", p.x, p.y, p.z);
-        drawRect(0.40f, 0.005f, 0.20f, 0.03f, 0x0E1118D0);
-        drawText(b, 0.50f, 0.009f, 0.018f, kText, 1);
+        float x = 0.40f, w = 0.20f;
+        vm::scaleBox(x, w, k);
+        drawRect(x, 0.005f, w, 0.03f, 0x0E1118D0);
+        drawText(b, x + w / 2, 0.009f, 0.018f, kText, 1);
     }
     if (S.showSpeed) {
         char b[48];
         snprintf(b, sizeof(b), "%.0f km/h", ENTITY::GET_ENTITY_SPEED(mover()) * 3.6f);
-        drawRect(0.86f, 0.86f, 0.12f, 0.05f, 0x0E1118D0);
-        drawText(b, 0.92f, 0.866f, 0.030f, kOn, 1);
+        float x = 0.86f, w = 0.12f;
+        vm::scaleBox(x, w, k);
+        drawRect(x, 0.86f, w, 0.05f, 0x0E1118D0);
+        drawText(b, x + w / 2, 0.866f, 0.030f, kOn, 1);
     }
 }
 
