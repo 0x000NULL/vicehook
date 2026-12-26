@@ -23,6 +23,9 @@ template.
 
 ## Start a new mod
 
+Never wrote one? Do the
+[Lua quick start](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/quick-lua-mod.md) first.
+
 With the ViceHook release zip, `.\vh.bat new lua "My Mod"` copies this folder and sets the id and name.
 `.\vh.bat test` and `.\vh.bat deploy` do steps 3 to 5 ([docs/vh.md](https://github.com/0x000NULL/vicehook/blob/main/docs/vh.md)).
 

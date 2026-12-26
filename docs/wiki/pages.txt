@@ -35,6 +35,7 @@ glossary.md | Glossary
 
 ## Make a mod
 pick-a-language.md | Pick a language
+quick-lua-mod.md | Lua quick start
 first-lua-mod.md | First Lua mod
 first-plugin.md | First C++ plugin
 already-built-in.md | Already built in

@@ -35,10 +35,11 @@ Start with [ViceMenu](vicemenu.md) for the keys. Then there's a page for each pa
 You don't need to know C++. A Lua mod is one text file, and it reloads while you play.
 
 1. [Pick a language](pick-a-language.md) helps you choose.
-2. [Your first Lua mod](first-lua-mod.md) or [your first C++ plugin](first-plugin.md) gets something on the screen.
-3. [You don't need to write this yourself](already-built-in.md) shows what ViceHook already does for you.
-4. [Test it without the game](test-a-mod.md), then [in the game](test-in-the-game.md).
-5. [Package and share it](package-and-share.md).
+2. The [Lua quick start](quick-lua-mod.md) puts a car in front of you with one short script.
+3. [Your first Lua mod](first-lua-mod.md) or [your first C++ plugin](first-plugin.md) gets something on the screen.
+4. [You don't need to write this yourself](already-built-in.md) shows what ViceHook already does for you.
+5. [Test it without the game](test-a-mod.md), then [in the game](test-in-the-game.md).
+6. [Package and share it](package-and-share.md).
 
 If you have a mod for another script hook, [porting](porting.md) says what to change.
 

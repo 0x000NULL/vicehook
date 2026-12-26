@@ -2,7 +2,7 @@
 
 ViceHook runs mods in Lua, C++, Rust, C, Zig, C#, JavaScript, TypeScript and Luau. This page says which one to use for what you want to make.
 
-If you don't know yet, use Lua. You need no compiler, a saved file runs again by itself, and it does most of what a mod needs. Start with [your first Lua mod](first-lua-mod.md).
+If you don't know yet, use Lua. You need no compiler, a saved file runs again by itself, and it does most of what a mod needs. Start with the [Lua quick start](quick-lua-mod.md), then [your first Lua mod](first-lua-mod.md).
 
 ## Pick one
 

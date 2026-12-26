@@ -82,5 +82,5 @@ ready: console key
 
 - [Add mods](add-mods.md)
 - [ViceMenu, page by page](vicemenu.md)
-- [Make your first Lua mod](first-lua-mod.md)
+- [Make a Lua mod: the quick start](quick-lua-mod.md)
 - [What ViceHook can't do](limits.md)

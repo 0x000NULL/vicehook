@@ -152,7 +152,7 @@ ViceMenu > Lua 模组会列出它们。
 “重新加载 Lua 模组”会重新加载全部模组，不需要重启游戏。从 0.12.0 起，保存模组的某个 `.lua` 文件时，该模组也会自己重新加载。
 如果改动里有错误，旧版本会继续运行。
 
-要写一个模组，先跟着[你的第一个 Lua 模组](docs/wiki/first-lua-mod.md)做一遍，再从 [template-lua/](template-lua/) 开始。它在
+要写一个模组，先跟着 [Lua 快速入门](docs/wiki/quick-lua-mod.md)和[你的第一个 Lua 模组](docs/wiki/first-lua-mod.md)做一遍，再从 [template-lua/](template-lua/) 开始。它在
 GitHub 上也有：[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)。它带有离线测试，针对一个模拟的
 游戏运行。API 在 [docs/lua-api.md](docs/lua-api.md)。
 [docs/cookbook.md](docs/cookbook.md) 有 75 个可以照抄的小模组。发布 zip 里的 `.\vh.bat` 可以从命令行新建、测试、打包和部署

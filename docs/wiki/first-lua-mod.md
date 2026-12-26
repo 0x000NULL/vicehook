@@ -4,6 +4,8 @@ This page takes you from an empty folder to a mod with a menu page, a button, a 
 
 You write the mod in a text file. Notepad works. You can do every step while the game runs, because ViceMenu loads the file again each time you save it.
 
+Want to see something first? The [Lua quick start](quick-lua-mod.md) is one short script to paste.
+
 ## Before you start
 
 1. Install ViceHook and ViceMenu, if you haven't: [Install ViceHook](install.md).

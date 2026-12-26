@@ -175,7 +175,8 @@ hazırlama [docs/PACKAGE.md](docs/PACKAGE.md) belgesinde anlatılır.
 modun `.lua` dosyalarından birini kaydettiğinizde o mod kendiliğinden yeniden yüklenir; hatalı bir düzenleme yapılırsa
 eski hâli çalışmaya devam eder.
 
-Mod yazmak için [ilk Lua modunuz](docs/wiki/first-lua-mod.md) sayfasını izleyin, sonra [template-lua/](template-lua/)
+Mod yazmak için [Lua hızlı başlangıç](docs/wiki/quick-lua-mod.md) ve [ilk Lua modunuz](docs/wiki/first-lua-mod.md)
+sayfalarını izleyin, sonra [template-lua/](template-lua/)
 ile başlayın. Bu şablon GitHub'da [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) olarak da
 bulunur. Sahte bir oyuna karşı çalışan çevrimdışı testleri vardır. API [docs/lua-api.md](docs/lua-api.md) belgesindedir.
 [docs/cookbook.md](docs/cookbook.md) içinde kopyalayabileceğiniz 75 kısa mod vardır. Sürüm zip'indeki `.\vh.bat`,

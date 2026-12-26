@@ -30,6 +30,7 @@ report-a-bug.md | issue problem help contact discord
 menu-settings.md | config configuration options ini
 menu-garage-story.md | save car vehicle skip mission missions
 pick-a-language.md | python lua javascript typescript csharp c# rust zig luau
+quick-lua-mod.md | quickstart fast easy first script hello world start here
 first-lua-mod.md | tutorial script beginner how to make a mod
 first-plugin.md | tutorial asi dll beginner c++ visual studio
 vicemenu.md | f4 key keys menu trainer

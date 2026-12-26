@@ -20,7 +20,7 @@ into the game and gives plugin writers the game's natives. It also comes with Vi
 [Kerosene](https://github.com/ACDevkit/Kerosene) is built on it, and it runs plugins and scripts made for VISE.
 
 **Play:** [install](#install) (download, run `install.bat`), then [your first ten minutes](docs/wiki/first-ten-minutes.md).
-**Write a mod:** [Lua, no compiler](#lua-mods) or [a plugin](#writing-plugins). **The wiki:** [docs/wiki/home.md](docs/wiki/home.md)
+**Write a mod:** [the Lua quick start](docs/wiki/quick-lua-mod.md), [Lua, no compiler](#lua-mods) or [a plugin](#writing-plugins). **The wiki:** [docs/wiki/home.md](docs/wiki/home.md)
 has a page for everything. **What runs on it:** [docs/COMPAT.md](docs/COMPAT.md).
 
 It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
@@ -148,7 +148,7 @@ place of the game's, with nothing rebuilt. [docs/PACKAGE.md](docs/PACKAGE.md) sa
 Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
 save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
-To write one, go through [your first Lua mod](docs/wiki/first-lua-mod.md), then start from [template-lua/](template-lua/). It's also on GitHub as
+To write one, do the [Lua quick start](docs/wiki/quick-lua-mod.md) and [your first Lua mod](docs/wiki/first-lua-mod.md), then start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
 [docs/cookbook.md](docs/cookbook.md) has 75 short mods to copy from. `.\vh.bat` in the release zip makes, tests,
