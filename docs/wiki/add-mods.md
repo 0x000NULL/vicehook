@@ -62,14 +62,16 @@ The installer takes Lua mod zips, ViceHook packages, Keystone packages that only
 
 ## From the mod list
 
-The [mod list](https://vicehook.com/mods/) links to mods made for ViceHook. Each one is the author's own release on GitHub.
+The [mod list](https://vicehook.com/mods/) has our own mods. Garage is on it now.
 
 ```bat
 install.bat -ListMods
 install.bat -FromList garage
 ```
 
-The first line shows the list. The second downloads that mod, checks that it's the same file that was approved for the list, and installs it. Somebody looks at each entry before it goes on the list, but the mods themselves are not checked by ViceHook.
+The first line shows the list. The second downloads that mod from its GitHub release, checks that it's the same file the list names, and installs it.
+
+Other people's mods are on GitHub under the topic [vicehook](https://github.com/topics/vicehook). We don't check those mods.
 
 ## .asi files
 

@@ -126,19 +126,19 @@ dictionaries.
 
 ## From the mod list
 
-The mod list at [vicehook.com/mods/](https://vicehook.com/mods/) links to
-mods made for ViceHook. It holds no files: each entry is its author's own GitHub release, with the size and SHA-256 of
-the file when the entry was approved. Every entry is looked at by hand before it goes on the list, but the mods
-themselves are not checked by ViceHook.
+The list at [vicehook.com/mods/](https://vicehook.com/mods/) has our own mods. Garage is on it now. It holds no files:
+each entry links to the mod's GitHub release and has the size and SHA-256 of the file. Other people's mods aren't on it.
+To help players find yours, add the topic `vicehook` to your GitHub repo.
 
 - `install.bat -ListMods` shows the list.
 - `install.bat -FromList <id>` downloads that entry's file and installs it. `-FromList a,b` installs two.
 - The download has to be a GitHub release file and match the list's size and SHA-256, or nothing changes.
 - A Lua mod zip or a mod package goes in as `-Mod` would install it.
-- Most mods are a plain zip with an `.asi`. For those, the entry has copy rules, and only the files they name go into
+- A plain zip with an `.asi` in it needs copy rules in its entry, and only the files they name go into
   the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `ViceLua.asi`, `xinput1_4.dll`,
   `vicerpf_mods.dll`, `Kerosene.asi` or another loader there.
-- `install.bat -RemoveMod <id>` takes it out again. A file you changed since is kept.
+- `install.bat -RemoveMod <id>` takes a plugin or a package out again. A file you changed since is kept. Remove a plain
+  Lua mod, like Garage, on ViceMenu's Mods page.
 - A copy rule can't put a file in `ViceHook-mods`. Only `install.bat` writes there. Write
   whole file names in a rule. A name Windows keeps for a device, like `nul.txt`, doesn't work either.
 
@@ -160,9 +160,9 @@ themselves are not checked by ViceHook.
 }
 ```
 
-A `from` ending in `/` copies that folder of the zip, and `to` is a path in the mods folder. A new release of a mod is
-a new entry, approved again, since its hash changes. `-ListUrl` reads another list: a list on your PC can name zips
-beside it.
+A `from` ending in `/` copies that folder of the zip, and `to` is a path in the mods folder. A new release of a mod
+needs its entry changed, since its size and hash change. `-ListUrl` reads your own list in place of ours: a list on
+your PC can name zips beside it.
 
 ## Limits
 

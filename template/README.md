@@ -75,7 +75,7 @@ F12 is also the hotkey in ViceHook's Lua template.
 
 Leave `ViceHook.dll` out of your zip. Say which ViceHook your plugin needs and link its releases. If you have to ship
 it, read [Shipping ViceHook with your mod](https://github.com/0x000NULL/vicehook#shipping-vicehook-with-your-mod).
-If you tag your repository `vicehook`, it gets listed on
+Add the topic `vicehook` to your GitHub repo and people find it at
 [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
 ## Licence

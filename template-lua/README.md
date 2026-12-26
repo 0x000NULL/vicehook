@@ -54,8 +54,8 @@ With the ViceHook release zip, `.\vh.bat new lua "My Mod"` copies this folder an
   API and every native name, for completion and checks. Add `tools` to the server's library setting. It comes from
   the same script.
 - The zip that `package.ps1` makes only has `scripts\<id>\` in it, and ViceHook isn't included. Say which ViceHook
-  your mod needs (`min_vicehook` in `manifest.ini`) and link its releases. If you tag your repository `vicehook`, it
-  gets listed on [github.com/topics/vicehook](https://github.com/topics/vicehook).
+  your mod needs (`min_vicehook` in `manifest.ini`) and link its releases. Add the topic `vicehook` to your GitHub
+  repo and people find it at [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
 MIT licence (LICENSE). Replace it with your own if you want. `tools/natives.lua` has the NativeDB's terms, see
 `NOTICE.md`.

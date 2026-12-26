@@ -140,8 +140,8 @@ only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, drop its zip on `install.bat` (since 0.30.0), run `install.bat -Mod <mod.zip>`, or unzip it into the mods
 folder. ViceMenu > Lua mods lists them.
-`install.bat -ListMods` shows the [mod list](https://vicehook.com/mods/), and
-`install.bat -FromList <id>` installs one of its mods from its author's own release, after checking its SHA-256.
+`install.bat -ListMods` shows [our own mods](https://vicehook.com/mods/), and `install.bat -FromList <id>` installs one
+of them from its GitHub release, after checking its SHA-256.
 A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
 `install.bat -RemoveMod <id>` removes. The changed game data can also be loose files, which vicerpf's mod loader reads in
 place of the game's, with nothing rebuilt. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.

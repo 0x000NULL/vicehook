@@ -58,8 +58,8 @@ F7 is also one of VIctory's keys, so change it if you play on VIctory. Keys that
 
 ## Publishing
 
-Leave `ViceHook.dll` out of your zip. Say which ViceHook your plugin needs and link its releases. If you tag your
-repository `vicehook`, it gets listed on [github.com/topics/vicehook](https://github.com/topics/vicehook).
+Leave `ViceHook.dll` out of your zip. Say which ViceHook your plugin needs and link its releases. Add the topic
+`vicehook` to your GitHub repo and people find it at [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
 ## How it's built
 

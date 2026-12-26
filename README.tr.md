@@ -165,8 +165,8 @@ fonksiyonlarını çağırabilir (0.12.0). Bir mod hata verirse yalnızca o mod 
 
 Bir modu kurmak için zip dosyasını `install.bat` üzerine bırakın (0.30.0 sürümünden beri), `install.bat -Mod <mod.zip>`
 komutunu çalıştırın veya mods klasörüne çıkarın. ViceMenu > Lua modları sayfasında listelenir.
-`install.bat -ListMods` [mod listesini](https://vicehook.com/mods/) gösterir;
-`install.bat -FromList <id>` ise listedeki bir modu, SHA-256 değerini denetledikten sonra yazarının kendi sürümünden
+`install.bat -ListMods` [kendi modlarımızı](https://vicehook.com/mods/) gösterir;
+`install.bat -FromList <id>` ise bunlardan birini, SHA-256 değerini denetledikten sonra GitHub sürümünden
 kurar. Eklentisi veya değiştirilmiş oyun verisi de olan bir mod tek bir paket zip'i olarak gelebilir; bunu yine
 `install.bat -Mod` alır, `install.bat -RemoveMod <id>` kaldırır. Değiştirilmiş oyun verisi serbest dosyalar olarak da
 gelebilir; vicerpf'nin mod yükleyicisi hiçbir şeyi yeniden derlemeden bunları oyun dosyalarının yerine okur. Paket

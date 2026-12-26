@@ -144,8 +144,8 @@ ViceMenu 是 ViceHook 自带的模组菜单。可以用键盘或 Xbox 手柄操�
 
 安装模组：把它的 zip 拖到 `install.bat` 上（0.30.0 起），或运行 `install.bat -Mod <模组.zip>`，或把它解压到 mods 文件夹。
 ViceMenu > Lua 模组会列出它们。
-`install.bat -ListMods` 显示[模组列表](https://vicehook.com/mods/)，`install.bat -FromList <id>`
-从作者自己的发布里安装其中一个，先核对它的 SHA-256。
+`install.bat -ListMods` 显示[我们自己的模组](https://vicehook.com/mods/)，`install.bat -FromList <id>`
+从它的 GitHub 发布里安装其中一个，先核对它的 SHA-256。
 如果模组还带有插件或改过的游戏数据，可以打成一个包（zip）。`install.bat -Mod` 同样能安装它，`install.bat -RemoveMod <id>`
 可以移除它。改过的游戏数据也可以是散装文件，由 vicerpf 的模组加载器代替游戏自己的文件读取，不需要重建任何东西。制作方法见
 [docs/PACKAGE.md](docs/PACKAGE.md)。

@@ -213,8 +213,8 @@ Run these from a command prompt in the ViceHook folder. Put a path with spaces i
 | `-Depth <number>` | How many folders deep it looks. It's 5 unless you change it |
 | `-Mod <zip>` | [Installs a mod](add-mods.md#with-the-installer). `-Mod a.zip,b.zip` installs two |
 | `-RemoveMod <id>` | [Removes a mod package](add-mods.md#remove-a-mod) |
-| `-ListMods`, `-FromList <id>` | Shows the [mod list](add-mods.md#from-the-mod-list), or installs a mod from it |
-| `-ListUrl <address>` | Uses another mod list |
+| `-ListMods`, `-FromList <id>` | Shows [our own mods](add-mods.md#from-the-mod-list), or installs one of them |
+| `-ListUrl <address>` | Uses your own mod list in place of ours |
 | `-GameDir <folder>` | The game folder, for mods that change game files |
 | `-MinFreeGB <number>` | The free space it wants before it changes game files. It's 40 unless you change it |
 | `-Vicerpf <file>`, `-GetVicerpf` | Uses the `vicerpf.exe` you name, or downloads one without asking |

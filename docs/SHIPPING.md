@@ -81,7 +81,7 @@ that the plugin didn't load.
 Don't use `getHookVersion()` to tell what exists, because other projects' builds report their own numbers. If you use
 `natives.h`, ship the template's `NOTICE.md` too. It credits the GTA VI NativeDB (CC BY 4.0).
 
-## Getting listed
+## Getting found
 
-Tag your repository `vicehook` on GitHub and it gets listed on
+Add the topic `vicehook` to your GitHub repo. People then find it at
 [github.com/topics/vicehook](https://github.com/topics/vicehook).

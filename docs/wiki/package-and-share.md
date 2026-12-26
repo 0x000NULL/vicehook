@@ -121,8 +121,7 @@ certutil -hashfile my-mod-1.0.0.zip SHA256
 
 ## Get found
 
-- Give your GitHub repository the topic `vicehook`. It then shows on [github.com/topics/vicehook](https://github.com/topics/vicehook).
-- The [mod list](https://vicehook.com/mods/) links to mods on GitHub that we looked at. A player installs one with `install.bat -FromList <id>`. [Mod packages](../PACKAGE.md#from-the-mod-list) says what an entry has in it.
+- Add the topic `vicehook` to your GitHub repo. People then find it at [github.com/topics/vicehook](https://github.com/topics/vicehook), and our [mods page](https://vicehook.com/mods/) links there.
 - If you ship a plain zip, put `github` and `version` in your manifest. Players who turned the [update check](cpp-compatibility.md#the-update-check) on are then told about a new release.
 
 ## Next
