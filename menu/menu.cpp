@@ -4465,8 +4465,9 @@ bool stBack(const char* what) {
 }
 
 // Whether E, just made, falls to the ground by itself: its height over the ground now and 5 s later, with what the game
-// says about its physics. A log line, not a check: the run is there to find out.
-void dropLog(const char* what, Entity e) {
+// says about its physics. ASKED is the z it was asked for: it can be down before the first reading. A log line, not
+// a check: the run is there to find out.
+void dropLog(const char* what, Entity e, float asked) {
     char d[500], name[120];
     auto says = [e] {
         char s[120];
@@ -4487,18 +4488,19 @@ void dropLog(const char* what, Entity e) {
     snprintf(name, sizeof(name), "drop: %s", what);
     if (!ENTITY::DOES_ENTITY_EXIST(e)) return stInfo(name, "gone within 5 s");
     const float h1 = heightOverGround(e, 50.f), z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
-    snprintf(d, sizeof(d), "its middle over the ground: %.2f m at the start, %.2f m 5 s later; z %.2f, then %.2f, lowest %.2f; first moved after %d ms; at the start: %s; 5 s later: %s",
-             h0, h1, z0, z1, low, moved, first.c_str(), says().c_str());
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m at the start, %.2f m 5 s later; z asked %.2f, first %.2f, then %.2f, lowest %.2f; first moved after %d ms; at the start: %s; 5 s later: %s",
+             h0, h1, asked, z0, z1, low, moved, first.c_str(), says().c_str());
     stInfo(name, d);
 }
 
 // How high the middle of M is over the ground when it stands: an ordinary ped of that model, made as the menu makes one,
 // then put with its feet on the ground under it. -1 when that can't be measured. The one it is made as is logged first.
 float standsAt(const SpawnModel& m) {
+    const float asked = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;  // the menu makes it as high as the player's middle
     const Ped p = spawnModel(SPAWN_PED, m);
     if (!p.valid()) return -1.f;
     PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
-    dropLog(m.name, p);
+    dropLog(m.name, p, asked);
     Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     const float over = heightOverGround(p, 50.f);
     float stands = -1.f;
@@ -4506,7 +4508,7 @@ float standsAt(const SpawnModel& m) {
         at.z -= over;
         teleport(p, at);
         WAIT(2000);
-        stands = heightOverGround(p);
+        stands = heightOverGround(p, 50.f);
     }
     deletePed(p);
     return stands;
@@ -4517,13 +4519,13 @@ float standsAt(const SpawnModel& m) {
 // hangs there.
 void feetStay(const char* what, float stands) {
     char d[300], name[120];
-    const float h0 = heightOverGround(me()), z0 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
+    const float h0 = heightOverGround(me(), 50.f), z0 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;  // far down: heights add up when nothing falls
     float top = z0;
     for (ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(me(), FALSE).z);
-    const float h1 = heightOverGround(me()), z1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
+    const float h1 = heightOverGround(me(), 50.f), z1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m right after, %.2f m 2 s later; z %.2f, then %.2f, highest %.2f; standing it is %.2f m", h0, h1, z0, z1, top, stands);
     snprintf(name, sizeof(name), "feet: %s stands where it was put", what);
-    if (stands < 0 || h0 < 0) return check((std::string("SETUP ") + name).c_str(), false, d);  // nothing to compare with
+    if (stands < 0) return check((std::string("SETUP ") + name).c_str(), false, d);  // nothing to compare with
     check(name, std::fabs(h0 - stands) < 0.2f && std::fabs(h1 - stands) < 0.2f && std::fabs(z1 - z0) < 0.2f && top - z0 < 0.2f, d);
 }
 
@@ -4532,18 +4534,18 @@ void selftestFeet() {
     char d[120];
     leaveVehicleForTest();
     goToTestStart();  // open ground: room for a car, and nothing over the player
-    const float own = heightOverGround(me());
+    const float own = heightOverGround(me(), 50.f), asked = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m", own);
     stInfo("feet: the own body before", d);
     // What the menu makes 5 m in front of the player (the guard behind): does it fall to the ground by itself?
     const std::vector<uint64_t> recent = g_recent;
     const bool enter = S.enterSpawned;
     S.enterSpawned = false;  // the car stays empty: a driver would wake it
-    if (const Ped g = spawnGuard(); g.valid()) dropLog("a bodyguard", g), dismissGuards(), deletePed(g);
+    if (const Ped g = spawnGuard(); g.valid()) dropLog("a bodyguard", g, asked), dismissGuards(), deletePed(g);
     else check("SETUP drop: a bodyguard", false, "not made");
     const SpawnModel* carModel = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
     if (Entity car = carModel ? spawnModel(SPAWN_VEHICLE, *carModel) : Entity{}; car.valid()) {
-        dropLog(carModel->name, car);
+        dropLog(carModel->name, car, asked);
         if (ENTITY::DOES_ENTITY_EXIST(car)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     } else {
         check("SETUP drop: a car", false, carModel ? carModel->name : "no vehicle in the list");
