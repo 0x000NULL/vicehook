@@ -798,3 +798,7 @@ The ground did not load: back where you were	Der Boden wurde nicht geladen: zur�
 The teleport waits for the game to finish loading	Der Teleport wartet, bis das Spiel fertig geladen ist
 Add-on cars	Add-on-Autos
 Add-on peds	Add-on-Passanten
+Change model?	Modell 채ndern?
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Diese ViceHook.dll kann das Speichern im Pausenmen체 nicht ablehnen, solange du ein anderes Modell bist. Ein Spielstand von dann l채dt vielleicht die andere Hauptfigur. Wechsle zur체ck, bevor du speicherst.
+No, stay as I am	Nein, ich bleibe, wie ich bin
+Yes, change model	Ja, Modell 채ndern

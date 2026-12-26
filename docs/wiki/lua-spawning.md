@@ -240,6 +240,7 @@ Both need ViceMenu. Without it you get false and no message. With it, a notifica
 
 - **Save your game first.** Missions expect the player's own character.
 - **Don't save from the pause menu until the player is back.** Since 0.32.0, ViceMenu refuses that Save while a model is on. Older versions don't, and then it can load with the other lead as the player. Tell your players too.
+- Since 0.36.0, ViceMenu asks the player first when the running `ViceHook.dll` can't refuse that Save. `vh.change_model` gives false then, and the change comes on the player's Yes. A mod's call only puts the question up if it wasn't asked yet since the game started. After a No, `vh.change_model` keeps giving false. The player can pick a model in the menu to be asked again.
 - Their own character waits, hidden, where they changed.
 - The game's autosave waits while a model is on. ViceMenu goes back to the player's own character, lets the game save, then puts the model back on.
 - That only covers `vh.change_model`. If you call the native `_UNNAMED::VI_CHANGE_PLAYER_PED` yourself, nothing guards the save, and it may load as the other lead.

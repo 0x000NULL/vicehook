@@ -29,6 +29,38 @@ int modelPage() {
     return page;
 }
 
+// The question before the first change under a ViceHook.dll that can't refuse the pause menu's Save (mayChangeModel). It
+// opens on No, and Back is a No too.
+bool g_modelAskOpened;  // the menu was closed when it came up (a hotkey, a Lua mod): closeAfterAsk closes it again
+void savesLines(std::vector<Item>& to, const std::string& text);  // pages/saves.cpp
+void forgetPresses();
+void answerModelAsk(bool yes) {
+    if (g_stack.back() == MODEL_ASK_P) g_stack.pop_back();
+    const std::function<void()> change = std::move(g_modelAskThen);
+    g_modelAskThen = nullptr;
+    if (!yes) return;
+    g_modelRiskYes = true;
+    if (change) change();
+}
+
+void buildModelAsk() {
+    Page& p = g_pages[MODEL_ASK_P];
+    p = {tr("Change model?"), {}};
+    savesLines(p.items, tr("This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save."));
+    p.items.push_back(named(action("No, stay as I am", [] { answerModelAsk(false); }), ""));
+    g_cursor.resize(g_pages.size(), 0);
+    g_cursor[MODEL_ASK_P] = static_cast<int>(p.items.size()) - 1;
+    p.items.push_back(named(action("Yes, change model", [] { answerModelAsk(true); }), ""));
+}
+
+void askModel() {
+    buildModelAsk();
+    g_modelAskOpened = !g_open;
+    if (!g_open) g_stack = {MAIN}, g_open = true;
+    if (g_stack.back() != MODEL_ASK_P) g_stack.push_back(MODEL_ASK_P);
+    forgetPresses();  // the press that asked for the change isn't an answer
+}
+
 std::string lookName(uint64_t key) {
     int kind = -1;
     const SpawnModel* m = findByKey(key, &kind);

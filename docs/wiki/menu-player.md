@@ -108,6 +108,8 @@ These three cases aren't covered:
 - a change while a save from the pause menu is still being written
 - a game version where ViceHook can't find the save function. `ViceHook.log` says so
 
+Since 0.36.0, ViceMenu also checks whether the `ViceHook.dll` that's running can refuse that Save at all. One older than 0.32.0 can't, and another project's file with the same name may not. Then you get a question before the first change, with **No, stay as I am** and **Yes, change model**. Back and F4 are a No too. A Yes counts until you close the game. If you pick Yes, change back to your own character before you save.
+
 ### Saved looks
 
 | Row | What it does |

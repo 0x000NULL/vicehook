@@ -798,3 +798,7 @@ The ground did not load: back where you were	地面未加载：已回到原来�
 The teleport waits for the game to finish loading	传送将等待游戏加载完成
 Add-on cars	附加车辆
 Add-on peds	附加人物
+Change model?	更换模型？
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	当你是其他模型时，这个 ViceHook.dll 无法拒绝暂停菜单的保存。那时的存档可能会载入另一位主角。保存前请先变回来。
+No, stay as I am	不，保持现状
+Yes, change model	是，更换模型

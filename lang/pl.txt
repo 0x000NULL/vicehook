@@ -798,3 +798,7 @@ The ground did not load: back where you were	Podłoże się nie wczytało: powr�
 The teleport waits for the game to finish loading	Teleport czeka, aż gra skończy się wczytywać
 Add-on cars	Dodane samochody
 Add-on peds	Dodani przechodnie
+Change model?	Zmienić model?
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Ten ViceHook.dll nie może odrzucić zapisu z menu pauzy, gdy jesteś innym modelem. Taki zapis może wczytać drugą główną postać. Wróć do swojej postaci, zanim zapiszesz grę.
+No, stay as I am	Nie, zostaję, jak jest
+Yes, change model	Tak, zmień model

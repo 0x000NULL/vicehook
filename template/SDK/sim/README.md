@@ -39,6 +39,7 @@ The steps run in the order you give them. The plugin's scripts run 3 ticks (33 m
 - `--select "PAGE/ITEM"` uses a menu item, as the player would. A toggle flips first. Then 1 tick runs.
 - `--key F7` presses a key for the keyboard handlers: down, 1 tick, up. `keyIsDown` says held for that tick. It also takes a letter or a VK number like `0x76`.
 - `--result NATIVE=V[,V...]` sets what a native gives back, up to 8 cells. NATIVE is `NS::NAME`, `NAME` or a `0x` hash. A value with a dot is a float. These apply from the start, wherever they are on the line.
+- `--without EXPORT` takes a function out of the stand-in `ViceHook.dll`, as in a ViceHook older than it: `--without raycast`. A plugin that links to it doesn't load. One that asks with `GetProcAddress` gets null. It applies from the start.
 - `--expect TEXT` passes when some line holds TEXT. `--expect-not TEXT` passes when none does.
 - `--quiet` leaves out the transcript and prints only the checks.
 

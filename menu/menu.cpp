@@ -1036,8 +1036,28 @@ void logStand(float before, bool stood) {
     logLine(l);
 }
 
+// A ViceHook.dll without holdPauseSave (an old one, or another project's) can't refuse that Save, and a save made as a
+// model can load as the other lead. So the first change of a game run waits for a yes there. A yes counts until the game
+// closes.
+bool g_modelRiskYes, g_modelAsked;
+std::function<void()> g_modelAskThen;  // the change that waits
+void askModel();  // menu/pages/model.cpp: the question
+bool modelRiskTaken() {
+    static const bool refuses = hookProc<decltype(::holdPauseSave)>("holdPauseSave") != nullptr;
+    return refuses || g_modelRiskYes;
+}
+// TRUE when CHANGE can go ahead now. Else the question is up, and CHANGE runs on its yes.
+bool mayChangeModel(std::function<void()> change) {
+    if (modelRiskTaken()) return true;
+    g_modelAsked = true;
+    g_modelAskThen = std::move(change);
+    askModel();
+    return false;
+}
+
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    if (!mayChangeModel([name = std::string(m.label()), key = m.key] { changeModel(SpawnModel{name.c_str(), key}); })) return false;
     holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
     holdPause(kPauseSaveHoldMs);
     g_holdingSaves = true;
@@ -1131,6 +1151,7 @@ Ped nearestPed() {
 bool playAs(Ped t) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
+    if (!mayChangeModel([t] { playAs(ENTITY::DOES_ENTITY_EXIST(t) ? t : Ped{}); })) return false;
     holdGameSaves(kSaveHoldMs);
     holdPause(kPauseSaveHoldMs);
     g_holdingSaves = true;
@@ -1708,7 +1729,10 @@ struct MenuGame : HookGame {
     bool changeModel(uint64_t key) override {
         int k = -1;
         const SpawnModel* m = findByKey(key, &k);
-        return m && k == SPAWN_PED && ::changeModel(*m);
+        if (!m || k != SPAWN_PED) return false;
+        // Asked once a run: a mod that tries each frame would keep the question up
+        if (g_modelAsked && !modelRiskTaken()) return false;
+        return ::changeModel(*m);
     }
     bool backToOwn() override { return ::backToOwn(); }
     // Every part the vehicle has, read from the game; else the ones set through ViceMenu.
@@ -1862,7 +1886,7 @@ enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORL
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
        LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P,
-       SAVES_P, SAVES_ASK_P, kFixedPages };
+       SAVES_P, SAVES_ASK_P, MODEL_ASK_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -2012,6 +2036,7 @@ void build() {
         for (auto& p : m->pages) p.menu = -1;
     buildMods();
     buildSavesAsk();
+    buildModelAsk();
     buildSaves();
     buildModList();
     g_pluginSlot.clear(), g_pluginSlotsFree.clear();
@@ -2442,6 +2467,9 @@ void buildUpdates() {
 // Input
 // ---------------------------------------------------------------------------
 volatile LONG g_pressed[K_COUNT];
+void forgetPresses() {
+    for (auto& p : g_pressed) InterlockedExchange(&p, 0);
+}
 
 // What Enter does on a row: open its page, switch its toggle, run its action, or tell its choice again.
 void useItem(Item& it) {
@@ -2646,8 +2674,15 @@ void popPage() {
 }
 
 bool g_askOpened;  // the menu was closed when a mod's vh.ask_text opened it
-// The menu closes again with the name page it was opened for. F4, or a name asked for by the menu itself, ends that.
+// The menu closes again with the page it was opened for: the question before a model change, or the name page, where F4
+// or a name asked for by the menu itself ends that.
 void closeAfterAsk() {
+    if (!g_open && !g_stack.empty() && g_stack.back() == MODEL_ASK_P) g_stack.pop_back();  // F4 is a No as well
+    if (std::find(g_stack.begin(), g_stack.end(), MODEL_ASK_P) == g_stack.end()) {
+        g_modelAskThen = nullptr;
+        if (g_modelAskOpened && g_open) g_open = false, saveSettings(true);
+        g_modelAskOpened = false;
+    }
     if (!g_askOpened) return;
     const bool page = std::find(g_stack.begin(), g_stack.end(), NAME_P) != g_stack.end();
     if (!g_open || (page && g_nameFor != NAME_LUA)) g_askOpened = false;

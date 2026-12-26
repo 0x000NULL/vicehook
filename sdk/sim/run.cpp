@@ -1,12 +1,13 @@
 // vhsim: runs a ViceHook plugin with no game, against the stand-in ViceHook.dll beside it (vhsim.cpp), and checks
 // what it did. The steps run in order; then each --expect must match a line of the transcript.
 //   vhsim PLUGIN.asi [--ticks N] [--result NATIVE=V[,V...]] [--select "PAGE/ITEM"] [--key F7|0x76]
-//                    [--expect TEXT] [--expect-not TEXT] [--quiet]
+//                    [--without EXPORT] [--expect TEXT] [--expect-not TEXT] [--quiet]
 // NATIVE is a native's name ("ENTITY::GET_ENTITY_MAX_HEALTH" or "GET_ENTITY_MAX_HEALTH") or 0x id; a value with a dot
 // is a float ("--result GET_ENTITY_COORDS=1.5,2.0,30.0" fills a Vector3's three cells). The plugin's
 // scripts run 3 ticks after it loads, and a tick after each --select or --key. The transcript has a line for each
 // native call ("native ENTITY::SET_ENTITY_HEALTH(0, 0, 200, ...)", every argument as a 64-bit integer), menu page and
 // item, notification ("toast: ..."), log line ("log: ...") and other export the plugin called ("called ...").
+// --without EXPORT: the stand-in has no such function, as a ViceHook older than it.
 // Exit 0 when every --expect held, 1 when one didn't, 2 for a bad command line or a plugin that didn't load.
 #include <windows.h>
 
@@ -31,10 +32,34 @@ int keyOf(const char* s) {
     return static_cast<int>(strtol(s, nullptr, 0));
 }
 
+// Takes the function NAME out of what GetProcAddress finds in VH: its entry in the export table becomes a copy of the one
+// beside it, so the names stay in order, as GetProcAddress needs them.
+bool hideExport(HMODULE vh, const char* name) {
+    char* base = reinterpret_cast<char*>(vh);
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    auto dir = reinterpret_cast<IMAGE_EXPORT_DIRECTORY*>(
+        base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress);
+    auto names = reinterpret_cast<DWORD*>(base + dir->AddressOfNames);
+    auto ordinals = reinterpret_cast<WORD*>(base + dir->AddressOfNameOrdinals);
+    for (DWORD i = 0; i < dir->NumberOfNames; i++) {
+        if (strcmp(base + names[i], name)) continue;
+        const DWORD beside = i ? i - 1 : 1;
+        DWORD was, wasOrdinal;
+        if (dir->NumberOfNames < 2 || !VirtualProtect(names + i, sizeof(DWORD), PAGE_READWRITE, &was) ||
+            !VirtualProtect(ordinals + i, sizeof(WORD), PAGE_READWRITE, &wasOrdinal)) return false;
+        names[i] = names[beside];
+        ordinals[i] = ordinals[beside];
+        VirtualProtect(ordinals + i, sizeof(WORD), wasOrdinal, &wasOrdinal);
+        VirtualProtect(names + i, sizeof(DWORD), was, &was);
+        return !GetProcAddress(vh, name);
+    }
+    return false;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2 || argv[1][0] == '-') {
         fprintf(stderr, "usage: vhsim PLUGIN.asi [--ticks N] [--result NATIVE=V[,V...]] [--select \"PAGE/ITEM\"] [--key F7]\n"
-                        "             [--expect TEXT] [--expect-not TEXT] [--quiet]\n");
+                        "             [--without EXPORT] [--expect TEXT] [--expect-not TEXT] [--quiet]\n");
         return 2;
     }
     char me[MAX_PATH];
@@ -50,6 +75,11 @@ int main(int argc, char** argv) {
     auto lines = reinterpret_cast<Lines>(GetProcAddress(vh, "sim_lines"));
     auto line = reinterpret_cast<Line>(GetProcAddress(vh, "sim_line"));
     auto unload = reinterpret_cast<Unload>(GetProcAddress(vh, "sim_unload"));
+
+    for (int i = 2; i + 1 < argc; i++) {
+        if (strcmp(argv[i], "--without")) continue;
+        if (!hideExport(vh, argv[++i])) { fprintf(stderr, "vhsim: ViceHook.dll has no function %s\n", argv[i]); return 2; }
+    }
 
     // The results first: a plugin's script may call those natives as soon as it runs
     for (int i = 2; i + 1 < argc; i++) {
@@ -90,7 +120,7 @@ int main(int argc, char** argv) {
         if (a == "--quiet") { quiet = true; continue; }
         if (!v) { fprintf(stderr, "vhsim: %s needs a value\n", a.c_str()); return 2; }
         i++;
-        if (a == "--result") continue;
+        if (a == "--result" || a == "--without") continue;
         if (a == "--ticks") { for (int t = atoi(v); t > 0; t--) tick(); }
         else if (a == "--select") {
             if (!select(v)) { fprintf(stderr, "vhsim: the plugin has no menu item \"%s\"\n", v); return 1; }
