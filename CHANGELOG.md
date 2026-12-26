@@ -167,7 +167,7 @@
   `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`, `_SET_ENTITY_CARRYING_FLAG` and `_SET_FISHING_BAIT`.
 
 - **`ADD_SHOCKING_EVENT_FOR_ENTITY` takes an entity as its second value.** Up to 0.33.2 it was a vector, and the
-  native had only its `_0x` name. The notes of 0.34.0 left this line out.
+  native had only its `_0x` name.
 
 - **Known issue: a waypoint teleport can leave the player too high.** After a waypoint teleport in ViceMenu the player can
   stand a few meters above the ground. We saw it in 1 of 4 test runs of 0.34.0, and in older versions too. We don't know the
