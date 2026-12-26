@@ -1,0 +1,11 @@
+{
+  "edits": [
+    {
+      "file": "data.rpf/data/metadata/explosion.zmt",
+      "what": "a 69th explosion type, number 68, made from number 43",
+      "find": "<_0x82ECA25B n=\"68\">((?:\\s*<Item type=\"_0x977D9A7F\">[\\s\\S]*?</Item>){43})(\\s*<Item type=\"_0x977D9A7F\">\\s*<_0x9E221643>\\d+</_0x9E221643>\\s*<_0x2554A5B0>)750(</_0x2554A5B0>\\s*<_0x56CFC098>)75(</_0x56CFC098>(?:(?!</Item>)[\\s\\S])*?<_0x12422BA6>)10(</_0x12422BA6>\\s*<_0xD8FCAF5A>)25(</_0xD8FCAF5A>(?:(?!</Item>)[\\s\\S])*?<_0x5CA5CEB8>)false(</_0x5CA5CEB8>(?:(?!</Item>)[\\s\\S])*</Item>)((?:\\s*<Item type=\"_0x977D9A7F\">[\\s\\S]*?</Item>){24})(?=\\s*</_0x82ECA25B>)",
+      "replace": "<_0x82ECA25B n=\"69\">${1}${2}750${3}75${4}10${5}25${6}false${7}${8}${2}3000${3}600${4}20${5}100${6}true${7}",
+      "count": 1
+    }
+  ]
+}
