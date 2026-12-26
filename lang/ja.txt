@@ -123,6 +123,7 @@ Infinite ammo (no reload)	弾薬無限（リロード不要）
 Into the nearest vehicle	最寄りの車両に乗る
 Invisible	透明
 Invisible vehicle	透明な車両
+It doesn't have what ViceMenu needs: see its log	ViceMenu に必要な機能がありません：そのログを確認してください
 Jump	ジャンプ
 Keep this weather	この天気を維持
 Keys	キー
@@ -329,6 +330,7 @@ Very low	極低
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d ではこの ViceMenu を実行できません：ViceHook.log を確認してください
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d を読み込みました：%s（または RB + 十字キー右）で ViceMenu を開く
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	ViceMenu はオフです：別の ViceHook が動作中です
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：%d 個の値を認識できず、初期値のままです
 Walk on water (on foot)	水上歩行（徒歩）
 Wanted level %d	手配度 %d

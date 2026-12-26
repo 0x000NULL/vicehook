@@ -175,7 +175,11 @@ mod has a mistake in it, and its author needs that line.
 
 `needs ViceHook ... or newer, and another ViceHook is running (...)` means the `ViceHook.dll` in the brackets is another
 project's. Running `install.bat` doesn't change that file. [This part](INSTALL.md#when-theres-already-a-vicehookdll) says
-what your choices are. Before 0.36.0 the line said to update ViceHook here too.
+what your choices are. Before 0.36.0 the line said to update ViceHook here too. Your Windows user folder is written as
+`%USERPROFILE%` in it, so your user name isn't shown.
+
+`ViceMenu: another ViceHook is running (...), and it doesn't have what this ViceMenu needs: ...` is the same thing for
+ViceMenu itself. The menu stays off, and two messages in the game say so.
 
 `Luau script ... not loaded: ...` and `Luau script ... turned off: ...` are the same thing for mods that run in ViceLuau.
 

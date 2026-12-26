@@ -1,9 +1,10 @@
 // ViceMenu under an older ViceHook.dll or another project's build, without the game: build/Release/oldhost.exe
 // Copies oldhostvh.dll (ViceHook 0.2.0's 19 exports) to %TEMP%\vh-oldhost-<process ID>\ViceHook.dll with ViceMenu.asi
 // beside it, loads both, and checks that ViceMenu loads, logs what that DLL lacks, and runs the notice instead of the
-// menu: a toast at start and on its open key. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so
-// it isn't ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Then with no ViceHook.dll at all. Last,
-// the ViceHook.dll built here, loaded second beside a plugin: it stays off, and says to remove the older first one.
+// menu: a toast at start and on its open key. Then under another project's DLL (oldhostvh_other.dll), which the line and
+// the toasts name as that. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so it isn't ViceHook at
+// all: ViceMenu's load fails, and it calls nothing in it. Then with no ViceHook.dll at all. Last, the ViceHook.dll built
+// here, loaded second beside a plugin: it stays off, and says to remove the older first one.
 #include <windows.h>
 
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/redact.h"
 #include "tmpdir.h"
 
 namespace {
@@ -70,7 +72,7 @@ int main() {
     std::string lacks;
     for (auto& l : lines)
         if (l.find(" lacks ") != std::string::npos) lacks = l;
-    expect(lacks.find("ViceMenu: " + utf8(host) + " (it reports ViceHook 0.2.0) lacks ") == 0,
+    expect(lacks.find("ViceMenu: " + redact(utf8(host)) + " (it reports ViceHook 0.2.0) lacks ") == 0,
            "one log line names the ViceHook.dll ViceMenu bound to, and its version");
     expect(lacks.find("holdGameSaves") != std::string::npos && lacks.find("blockGameKey") != std::string::npos &&
                lacks.find("showNotification") == std::string::npos && lacks.find("logLine") == std::string::npos,
@@ -111,6 +113,44 @@ int main() {
     FreeLibrary(vh);
     FreeLibrary(vh);  // the delay-load helper's own reference, which stays after ViceMenu is gone
     expect(!GetModuleHandleW(L"ViceHook.dll"), "the stand-in is unloaded");
+
+    // Another project's ViceHook.dll with some of the exports: the line and the toasts name it, with no advice to get ours.
+    DeleteFileW(log.c_str());
+    expect(CopyFileW((built + L"oldhostvh_other.dll").c_str(), host.c_str(), FALSE) != 0,
+           "another project's stand-in placed as ViceHook.dll");
+    vh = LoadLibraryW(host.c_str());
+    m = vh ? LoadLibraryExW(menu.c_str(), nullptr, asPlugin) : nullptr;
+    expect(vh && m, "ViceMenu loads under it");
+    run();
+    lacks.clear();
+    std::string all;
+    for (auto& l : logLines(log)) {
+        all += l + "\n";
+        if (l.find("doesn't have what this ViceMenu needs") != std::string::npos) lacks = l;
+    }
+    const std::string shown = redact(utf8(host));
+    expect(lacks.find("ViceMenu: another ViceHook is running (" + shown + "), and it doesn't have what this ViceMenu needs: ") == 0 &&
+               lacks.find("holdGameSaves") != std::string::npos,
+           "the log line names that file and what it lacks");
+    wchar_t prof[MAX_PATH] = L"", whole[MAX_PATH] = L"";  // %TEMP% can give the folder in its short form
+    GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH);
+    GetLongPathNameW(host.c_str(), whole, MAX_PATH);
+    if (prof[0] && _wcsnicmp(whole, prof, wcslen(prof)) == 0) {
+        const std::string rest = utf8(whole + wcslen(prof));  // \AppData\...
+        expect(shown == "%USERPROFILE%" + rest && lacks.find("(" + shown + ")") != std::string::npos,
+               "the user's folder in it is %USERPROFILE%");
+        expect(redact(utf8(prof) + rest) == shown && redact("a " + utf8(host) + " b") == "a " + shown + " b",
+               "in its long form and in its short one");
+    } else
+        printf("skip the user's folder in it is %%USERPROFILE%%: %s isn't in it\n", utf8(host).c_str());
+    expect(toasts() == std::vector<std::string>{"ViceMenu is off: another ViceHook is running",
+                                                "It doesn't have what ViceMenu needs: see its log"},
+           "two toasts say so");
+    expect(all.find("github.com") == std::string::npos && all.find("Get ViceHook") == std::string::npos,
+           "nothing tells the player to get ViceHook, which wouldn't change that file");
+    if (m) FreeLibrary(m);
+    FreeLibrary(vh);
+    FreeLibrary(vh);  // as above
 
     // Without logLine (or scriptRegister) it isn't ViceHook at all, such as another project's ViceHook.dll: the load
     // fails, and ViceMenu calls nothing in it, also when Windows sends DLL_PROCESS_DETACH after the failed attach.

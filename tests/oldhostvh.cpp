@@ -2,7 +2,8 @@
 // showNotification ("toast: " and the text) and the (un)registrations write a line to ViceHook.log beside this DLL for
 // the test to read. Plus two test hooks: oldhostRun runs the registered script up to its next scriptWait, as ViceHook
 // does, and oldhostKey presses a key. Built a second time as oldhostvh_nolog.dll, without logLine: a DLL named
-// ViceHook.dll that isn't ViceHook at all.
+// ViceHook.dll that isn't ViceHook at all. And a third time as oldhostvh_other.dll, which reports 1.2.0 and names no
+// publisher: another project's ViceHook.dll.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 
@@ -55,7 +56,11 @@ VH_API int createTexture(const char*) { return 0; }
 VH_API void drawImage(int, float, float, float, float, float) {}
 VH_API void showNotification(const char* utf8) { note(("toast: " + std::string(utf8)).c_str()); }
 VH_API uint32_t getGameVersion() { return 0; }
+#ifdef OLDHOST_OTHER
+VH_API uint32_t getHookVersion() { return 0x010200; }
+#else
 VH_API uint32_t getHookVersion() { return 0x000200; }
+#endif
 #ifndef OLDHOST_NO_LOGLINE
 VH_API void logLine(const char* utf8) { note(utf8); }
 #endif

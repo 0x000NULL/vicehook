@@ -123,6 +123,7 @@ Infinite ammo (no reload)	Munição infinita (sem recarga)
 Into the nearest vehicle	Para o veículo mais próximo
 Invisible	Invisível
 Invisible vehicle	Veículo invisível
+It doesn't have what ViceMenu needs: see its log	Ele não tem o que o ViceMenu precisa: veja o log dele
 Jump	Pulo
 Keep this weather	Manter este clima
 Keys	Teclas
@@ -329,6 +330,7 @@ Very low	Muito baixo
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	O ViceHook %d.%d.%d não consegue rodar este ViceMenu: veja o ViceHook.log
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d carregado: %s (ou RB + d-pad direita) abre o ViceMenu
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	O ViceMenu está desligado: outro ViceHook está rodando
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d valores não entendidos, deixados no padrão
 Walk on water (on foot)	Andar na água (a pé)
 Wanted level %d	Nível de procurado %d

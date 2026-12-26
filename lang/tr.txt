@@ -123,6 +123,7 @@ Infinite ammo (no reload)	Sınırsız mermi (şarjör yok)
 Into the nearest vehicle	En yakın araca bin
 Invisible	Görünmez
 Invisible vehicle	Görünmez araç
+It doesn't have what ViceMenu needs: see its log	ViceMenu'ye gerekenler onda yok: günlüğüne bak
 Jump	Zıpla
 Keep this weather	Bu havayı koru
 Keys	Tuşlar
@@ -329,6 +330,7 @@ Very low	Çok düşük
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d uyumsuz (ViceHook.log)
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d hazır: %s / RB+d-pad sağ
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	ViceMenu kapalı: başka bir ViceHook çalışıyor
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d değer anlaşılmadı, varsayılanda kaldı
 Walk on water (on foot)	Suda yürü (yayayken)
 Wanted level %d	Aranma seviyesi %d

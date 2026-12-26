@@ -7073,8 +7073,13 @@ void oldHostMain() {
     g_bind.hot.clear();  // hotkeys do nothing here (onKey would only queue them)
     uint32_t v = getHookVersion();
     for (;;) {  // two short lines: a toast's box is 0.30 of the window wide, and the log line has the rest
-        notifyf("ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
-        notify("Get ViceHook from github.com/0x000NULL/vicehook/releases");
+        if (!otherHookPath().empty()) {  // another project's: updating ours doesn't change that file
+            notify("ViceMenu is off: another ViceHook is running");
+            notify("It doesn't have what ViceMenu needs: see its log");
+        } else {
+            notifyf("ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+            notify("Get ViceHook from github.com/0x000NULL/vicehook/releases");
+        }
         while (!take(K_OPEN)) WAIT(0);
     }
 }
@@ -7082,6 +7087,13 @@ void oldHostMain() {
 // One ViceHook.log line: the ViceHook.dll ViceMenu bound to, found by an address in it (another copy may be loaded,
 // or sit beside ViceMenu), and the exports it lacks.
 void logLacks() {
+    std::string lacks;
+    for (size_t i = 0; i < g_lackCount; i++) lacks += (i ? ", " : "") + std::string(g_lacks[i]);
+    if (const std::string other = otherHookPath(); !other.empty()) {
+        logLine(("ViceMenu: another ViceHook is running (" + other + "), and it doesn't have what this ViceMenu needs: " +
+                 lacks + ". ViceMenu stays off.").c_str());
+        return;
+    }
     wchar_t path[MAX_PATH] = L"?";
     HMODULE host;
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -7090,8 +7102,7 @@ void logLacks() {
     uint32_t v = getHookVersion();
     char version[64];
     snprintf(version, sizeof(version), " (it reports ViceHook %u.%u.%u) lacks ", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
-    std::string line = "ViceMenu: " + narrow(path) + version;
-    for (size_t i = 0; i < g_lackCount; i++) line += (i ? ", " : "") + std::string(g_lacks[i]);
+    std::string line = "ViceMenu: " + redact(narrow(path)) + version + lacks;
     line += ": it is older than this ViceMenu, or another project's build, and a mod's installer may have replaced it. "
             "ViceMenu stays off: get ViceHook from github.com/0x000NULL/vicehook/releases";
     logLine(line.c_str());

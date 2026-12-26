@@ -123,6 +123,7 @@ Infinite ammo (no reload)	Бесконечные патроны (без пере
 Into the nearest vehicle	В ближайшую машину
 Invisible	Невидимка
 Invisible vehicle	Невидимая машина
+It doesn't have what ViceMenu needs: see its log	В нём нет того, что нужно ViceMenu: см. его лог
 Jump	Прыжок
 Keep this weather	Оставить эту погоду
 Keys	Клавиши
@@ -329,6 +330,7 @@ Very low	Очень низкий
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d не запустит этот ViceMenu: см. ViceHook.log
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d загружен: %s (или RB + d-pad вправо) открывает ViceMenu
 ViceMenu	ViceMenu
+ViceMenu is off: another ViceHook is running	ViceMenu выключен: работает другой ViceHook
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d значений не понято, оставлены по умолчанию
 Walk on water (on foot)	Ходьба по воде (пешком)
 Wanted level %d	Розыск: %d

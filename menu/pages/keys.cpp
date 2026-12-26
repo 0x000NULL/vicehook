@@ -218,7 +218,7 @@ void buildAbout() {
     // Copy for bug report stays last: the self-test selects the last item
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;
-        for (auto& l : aboutLines()) text += l + "\r\n";
+        for (auto& l : aboutLines()) text += redact(l) + "\r\n";  // the log's path can name the Windows user
         if (copyText(text)) notify("Copied: paste it into the bug report, with ViceHook.log");
         else notify("The clipboard could not be opened");
     }));

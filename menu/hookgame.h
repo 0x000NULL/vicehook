@@ -11,6 +11,7 @@
 
 #include "../sdk/inc/natives.h"
 #include "../src/minijson.h"
+#include "../src/redact.h"
 #include "hash64.h"
 #include "luahost.h"
 #include "spawnlist.h"
@@ -27,7 +28,8 @@ F* hookProc(const char* name) {
     return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
 }
 
-// The path of the ViceHook.dll this module bound to when it's another project's, else "".
+// The path of the ViceHook.dll this module bound to when it's another project's, else "". To show, not to open: the
+// user's folder in it is %USERPROFILE%.
 inline std::string otherHookPath() {
     static const std::string path = [] {
         HMODULE host = nullptr;
@@ -38,7 +40,7 @@ inline std::string otherHookPath() {
         file.resize(GetModuleFileNameW(host, file.data(), static_cast<DWORD>(file.size())));
         std::string out(WideCharToMultiByte(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), nullptr, 0, nullptr, nullptr), 0);
         WideCharToMultiByte(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), out.data(), static_cast<int>(out.size()), nullptr, nullptr);
-        return out.empty() ? std::string("ViceHook.dll") : out;
+        return out.empty() ? std::string("ViceHook.dll") : redact(out);
     }();
     return path;
 }
