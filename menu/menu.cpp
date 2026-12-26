@@ -1006,6 +1006,16 @@ void holdPause(DWORD ms) {
     if (hold) hold(ms, tr("Not saved: you are another model. Change back first"));
 }
 
+// How far the middle of the ped P is above what is under it: a ray straight down, so a floor inside a building, a bridge
+// or a car's roof counts. groundZ looks down from 1000 m, and finds the roof over a player who is inside. -1 with nothing
+// within 3 m under it, or with a ViceHook older than 0.32.0.
+float heightOverGround(Ped p) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    const Vector3 from = ENTITY::GET_ENTITY_COORDS(p, FALSE), to = vec(from.x, from.y, from.z - 3.f);
+    VhRayHit hit{};
+    return ray && ray(&from, &to, VH_RAY_ALL, p, VH_RAY_THROUGH_GLASS, &hit) == 1 ? from.z - hit.pos.z : -1.f;
+}
+
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
@@ -4454,6 +4464,37 @@ bool stBack(const char* what) {
     return back;
 }
 
+// Change model puts the new body on the ground: three models in a row, then back. Right after each change the body is
+// where it still is 2 s later. One put too high drops in that time, or hangs there with its height over the ground wrong.
+void feetStay(const char* what) {
+    char d[300], name[120];
+    const float h0 = heightOverGround(me()), z0 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
+    float top = z0;
+    for (ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(me(), FALSE).z);
+    const float h1 = heightOverGround(me()), z1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m right after, %.2f m 2 s later; z %.2f, then %.2f, highest %.2f", h0, h1, z0, z1, top);
+    snprintf(name, sizeof(name), "feet: %s stands where it was put", what);
+    check(name, h0 >= 0 && h1 > 0 && h1 < 1.6f && std::fabs(z1 - z0) < 0.25f && top - z0 < 0.25f, d);
+}
+
+void selftestFeet() {
+    char d[120];
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m", heightOverGround(me()));
+    stInfo("feet: the own body before", d);
+    const char* starts[] = {"a_f_m_aa_corporate_formal_mixed_high_00", "crm_dog_", "crr_alligator_american_m_00"};
+    int changes = 0;
+    for (const char* start : starts) {
+        const SpawnModel* m = nullptr;
+        for (int g = 0; g < kPeds.count && !m; g++)
+            for (int i = 0; i < kPeds.groups[g].count && !m; i++)
+                if (!strncmp(kPeds.groups[g].models[i].name, start, strlen(start))) m = &kPeds.groups[g].models[i];
+        const bool changed = m && changeModelSteady(*m);
+        if (changed) feetStay(m->name), changes++;
+        else check("feet: the model changes", false, m ? m->name : start);
+    }
+    if (changes && stBack("feet")) feetStay("the own body");
+}
+
 // M11: one model of every ped category spawns; play as and wear the look of the nearest NPC; a saved look; animals.
 void selftestPeds() {
     char d[400];
@@ -5611,7 +5652,7 @@ void goToTestStart() {
     WAIT(2000);
 }
 
-// "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad", "vehicles" and "camangles" one each.
+// "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad", "vehicles", "camangles" and "feet" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
     // The parts expect to start outdoors on open ground. larp's save starts in a high-rise interior (z 194), where the
@@ -5626,6 +5667,7 @@ void selftestR5() {
         stInfo("r5: moved to the start outdoors", d);
     }
     if (all || selftestOnly("peds")) selftestPeds();
+    if (all || selftestOnly("feet")) selftestFeet();
     if (all || selftestOnly("places")) selftestPlaces();
     if (selftestOnly("weather1")) selftestWeather(true, false);
     else if (selftestOnly("weather2")) selftestWeather(false, true);
@@ -5964,7 +6006,8 @@ void selftest() {
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
         selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects") ||
-        selftestOnly("squad") || selftestOnly("vehicles") || selftestOnly("camangles") || selftestOnly("previews")) {
+        selftestOnly("squad") || selftestOnly("vehicles") || selftestOnly("camangles") || selftestOnly("previews") ||
+        selftestOnly("feet")) {
         selftestR5();
         selftestDone("(part)");
         return;
