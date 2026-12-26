@@ -148,6 +148,8 @@ An error turns off the mod that had it. Its pages leave the menu, its hotkeys, t
 - `ViceHook.log` has the file, the line and the calls that led there: `garage/main.lua:12: ...`.
 - Main > Lua mods shows the mod as `off`, with the reason.
 
+A function that needs something the running `ViceHook.dll` doesn't have is no error. Most give nil and `"needs a newer ViceHook"`. When that file is another project's, updating doesn't help. Since 0.36.0 the text is then `another ViceHook is running (<its path>), and it doesn't have this`. So check for nil, not for the text.
+
 Save a fixed file, or pick **Reload Lua mods**, and it runs again. **Reload Lua mods** closes every mod and loads them all. It's an ordinary menu item, so you can put a hotkey on it. [Editing a mod while the game runs](lua-modules.md#editing-a-mod-while-the-game-runs) has the rest.
 
 A player can also switch a mod off, on Main > Mods. It stays off until they switch it on. See [Mods in the menu](menu-mods.md).

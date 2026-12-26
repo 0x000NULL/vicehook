@@ -173,6 +173,10 @@ The rest of the line is the reason. `needs Lua API ... or newer (this ViceMenu h
 `main.lua` means Windows couldn't open the file. If it's a file name and a line number, the
 mod has a mistake in it, and its author needs that line.
 
+`needs ViceHook ... or newer, and another ViceHook is running (...)` means the `ViceHook.dll` in the brackets is another
+project's. Running `install.bat` doesn't change that file. [This part](INSTALL.md#when-theres-already-a-vicehookdll) says
+what your choices are. Before 0.36.0 the line said to update ViceHook here too.
+
 `Luau script ... not loaded: ...` and `Luau script ... turned off: ...` are the same thing for mods that run in ViceLuau.
 
 After you fix a Lua mod, pick **Reload Lua mods** in ViceMenu, or restart the game.

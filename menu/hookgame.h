@@ -15,6 +15,7 @@
 #include "luahost.h"
 #include "spawnlist.h"
 #include "storylist.h"
+#include "whosehook.h"
 
 // An export newer than ViceHook 0.10.0, from the ViceHook.dll this module bound to, or null. Imported, one a
 // ViceHook.dll lacks would turn the whole module off (DllMain).
@@ -24,6 +25,22 @@ F* hookProc(const char* name) {
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
     return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+}
+
+// The path of the ViceHook.dll this module bound to when it's another project's, else "".
+inline std::string otherHookPath() {
+    static const std::string path = [] {
+        HMODULE host = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+        if (!host || ourHook(host, getHookVersion())) return std::string();
+        std::wstring file(32768, L'\0');
+        file.resize(GetModuleFileNameW(host, file.data(), static_cast<DWORD>(file.size())));
+        std::string out(WideCharToMultiByte(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), nullptr, 0, nullptr, nullptr), 0);
+        WideCharToMultiByte(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), out.data(), static_cast<int>(out.size()), nullptr, nullptr);
+        return out.empty() ? std::string("ViceHook.dll") : out;
+    }();
+    return path;
 }
 
 // Why ViceHook leaves the Lua mod in scripts\FOLDER out (safe mode, the culprit search), or "" when it may run.
@@ -177,6 +194,7 @@ struct HookGame : lh::Game {
     }
     uint64_t ticks() override { return GetTickCount64(); }
     uint32_t version() override { return getHookVersion(); }
+    std::string otherHook() override { return otherHookPath(); }
     // vh.draw. Line, polygon and fonts are ViceHook 0.11.0's: under an older ViceHook.dll they draw nothing.
     void drawRect(float x, float y, float w, float h, uint32_t rgba) override { ::drawRect(x, y, w, h, rgba); }
     void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) override {

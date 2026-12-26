@@ -412,8 +412,9 @@ void buildModList() {
         else if (!m.on && !m.switchedOff) {
             std::string why = m.error.substr(0, m.error.find('\n'));
             addWrapped(p, why);
-            addWrapped(p, m.needsUpdate ? tr("Run install.bat to update ViceHook and ViceMenu")
-                                        : tr("Look for a newer version of this mod, or tell its author"));
+            if (!m.otherHook)
+                addWrapped(p, m.needsUpdate ? tr("Run install.bat to update ViceHook and ViceMenu")
+                                            : tr("Look for a newer version of this mod, or tell its author"));
         }
         if (!m.repo.empty()) {
             const size_t at = mi;

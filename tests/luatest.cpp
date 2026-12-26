@@ -15,6 +15,7 @@
 #include "../menu/luahost.h"
 #include "../menu/luanatives.h"
 #include "../menu/settings.h"
+#include "../menu/whosehook.h"
 #include "../lua/runner.h"
 #include "lua.h"
 
@@ -6532,6 +6533,57 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         const lh::Mod* m = ch.mods().empty() ? nullptr : ch.mods()[0].get();
         check("slow: a mod that spawns something isn't named as slow", m && cg.spawned.size() == 1 && !m->slowSaid && m->maxMs < 100,
               m ? std::to_string(cg.spawned.size()) + " spawned, " + std::to_string(m->maxMs) + " ms at most" : "not loaded");
+    }
+
+    // ---- another project's ViceHook.dll: what is missing names that file, and nothing says to update ours
+    {
+        struct OtherGame : FakeGame {
+            std::string otherHook() override { return "C:\\Games\\other\\ViceHook.dll"; }
+            int blockPad(const std::string&, uint32_t) override { return -2; }  // that file has no holdGamePad
+        } og;
+        CreateDirectoryW((g_root + L"\\other").c_str(), nullptr);
+        put(L"other\\asks\\main.lua", R"(
+local function say(name, v, why) vh.notify(name .. " " .. tostring(v) .. " " .. tostring(why)) end
+say("pad", vh.block_pad("a"))
+say("again", vh.block_pad("a"))
+say("alert", vh.alert.open("Title", "Text"))
+say("dictionary", vh.picture_dictionary("nothere"))
+)");
+        put(L"other\\newer\\manifest.ini", "name = Newer\nmin_vicehook = 9.0.0\n");
+        put(L"other\\newer\\main.lua", "vh.notify('newer ran')\n");
+        put(L"other\\api\\manifest.ini", "name = Api\nmin_api = 9999\n");
+        put(L"other\\api\\main.lua", "vh.notify('api ran')\n");
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\other");
+        const std::string lacks = " nil another ViceHook is running (C:\\Games\\other\\ViceHook.dll), and it doesn't have this";
+        for (const char* name : {"pad", "again", "alert", "dictionary"})
+            check((std::string("other ViceHook: a missing function names the file (") + name + ")").c_str(), og.noted(name + lacks),
+                  og.notes.empty() ? "" : og.notes[0]);
+        const lh::Mod* newer = find(oh, "newer");
+        check("other ViceHook: a mod that needs a newer ViceHook isn't run, and the reason names the file",
+              newer && !newer->on && newer->needsUpdate && newer->otherHook &&
+                  newer->error == "needs ViceHook 9.0.0 or newer, and another ViceHook is running (C:\\Games\\other\\ViceHook.dll)",
+              newer ? newer->error : "not listed");
+        bool line = false, advice = false;
+        for (const std::string& l : og.logs)
+            if (l.find("Refused  newer: ") != std::string::npos) line = true, advice = l.find("install.bat") != std::string::npos;
+        check("other ViceHook: its line of the load report doesn't say to update ours", line && !advice);
+        const lh::Mod* api = find(oh, "api");
+        check("other ViceHook: a newer Lua API is ViceMenu's, so that reason stays", api && api->needsUpdate && !api->otherHook, api ? api->error : "");
+    }
+    {
+        wchar_t exe[MAX_PATH];
+        GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        std::wstring hook = exe;
+        hook = hook.substr(0, hook.rfind(L'\\')) + L"\\ViceHook.dll";
+        const HMODULE built = LoadLibraryExW(hook.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);  // not run, only read
+        check("whose ViceHook: the built one is ours, whatever version it gives", built && ourHook(built, 0) && ourHook(built, 0x7F0000));
+        if (built) FreeLibrary(built);
+        check("whose ViceHook: a file that names someone else isn't", !ourHook(GetModuleHandleW(L"kernel32.dll"), 0) &&
+                                                                          !ourHook(GetModuleHandleW(L"kernel32.dll"), 0x002200));
+        // This program has no version info
+        check("whose ViceHook: without version info it's ours before 0.10.0 only",
+              ourHook(GetModuleHandleW(nullptr), 0x000901) && !ourHook(GetModuleHandleW(nullptr), 0x000A00));
     }
 
     // Tidy up the temp folder.
