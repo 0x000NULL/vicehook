@@ -66,6 +66,9 @@ in each other's way.
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
+- Since next: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
+  [pause menu and Settings](#pause-menu-and-settings-rows), [bone poses](#bone-poses), and
+  [the wardrobe, the gun shop, weapons and add-on cars](#wardrobe-gun-shop-weapons-and-add-on-cars).
 
 ## Every function
 
@@ -186,6 +189,10 @@ Places and sizes are in pixels, colours are four numbers from 0 to 1.
 | `vise.ui.draw_text(x, y, text, r, g, b, a, font)` | Text, 16 pixels high. `font` is an id from `load_font`, and you can leave it out. |
 | `vise.ui.draw_image(file, x, y, w, h, _, _, _, alpha)` | A picture. Only the opacity is used, not the three colours before it. True or false. |
 | `vise.ui.measure_text(text)` | The width and height of a text. |
+| `vise.ui.draw_rect_gradient(x, y, w, h, r0, g0, b0, a0, r1, g1, b1, a1, direction)` | A box that goes from the first colour to the second. `direction` is 0 for left to right, 1 for top to bottom. True or false. Since next. |
+| `vise.ui.draw_text_px(x, y, text, size, r, g, b, a, weight, align)` | Text of any size up to 4096 pixels. `weight` is 0 normal, 1 semibold, 2 bold. `align` is 0 to start at `x`, 1 to centre on it, 2 to end there. Since next. |
+| `vise.ui.measure_text_px(text, size, weight)` | The width and height of that text, or 0 and 0 when it can't be measured. Since next. |
+| `vise.ui.draw_game_atlas(x, y, w, h, u0, v0, u1, v1, r, g, b, a)` | A part of the picture that `vise.gameui.game_atlas()` describes. An icon takes only the opacity, not the colour. True or false. Since next. |
 | `vise.ui.load_font(file)` | Loads a font. Returns an id or `nil`. |
 | `vise.ui.push_clip_rect(x, y, w, h)` | Hides what is drawn outside this box, until `vise.ui.pop_clip_rect()`. |
 | `vise.ui.canvas_create(w, h)` | A picture you fill yourself, 1 to 4096 pixels each way. Returns an id or `nil`. |
@@ -223,6 +230,8 @@ The widgets work only inside a `window`. Outside one they are an error. `vise.ui
 | `vise.gameui.text_key(text)` | Makes a text label for the text and returns its hash. `vise.gameui.text_key_release(hash)` takes it out. |
 | `vise.gameui.text_set(hash, text)` | Sets the text of a label. |
 | `vise.gameui.text_clear(hash)` | Takes your text off it again. |
+| `vise.gameui.text_override(hash, text)` | The same as `text_set`. Since next. |
+| `vise.gameui.game_atlas()` | The game's own letters and icons as one picture: `width`, `height`, `fonts` and `icons`. `nil` and `"building"` until it is ready, so ask again. Since next. |
 
 `answers` is a list of up to four texts, and `hud_poll` tells which one was picked:
 
@@ -258,6 +267,7 @@ end)
 | `vise.anim.play(ped, dict, clip, opts)` | Plays a clip. `{ loop = true }` repeats it. Returns a table with `ok` and `status`. Call it again while `status` is `"loading"`. |
 | `vise.anim.stop(ped)` | Stops everything the ped does. `vise.anim.stop(ped, dict, clip)` stops one clip. |
 | `vise.anim.is_playing(entity, dict, clip)` | True while the clip plays. |
+| `vise.anim.list_custom()` | The clip dictionaries that mods added or replaced, each with `name`, `path`, `hash32`, `str_index` and `addon`. `clips` is always empty, because ViceHook doesn't read them. Since next. |
 
 ## Windows and canvases
 
@@ -361,11 +371,127 @@ end)
 - The game doesn't name the tile and opens nothing when the player picks it. The calls for that aren't in ViceLuau yet.
   A Lua mod can draw the name and a screen with [`vh.phone`](wiki/lua-hud-and-phone.md#add-an-app-to-the-phone).
 
+### Reading the phone
+
+Since next. Each gives false and why when it can't tell.
+
+| Function | What it does |
+|---|---|
+| `vise.gameui.phone.is_open()` | True while the phone is open. |
+| `vise.gameui.phone.home_apps()` | The game's own tiles, each with `id`, `slot` (from 0) and `custom`. The phone has to have been open once. `label_hash` is always 0 and `locked` always false. |
+| `vise.gameui.phone.unlocked_apps()` | The same list: the game shows only unlocked apps there. |
+| `vise.gameui.phone.selected_app()` | The tile that was picked last. `slot` is -1 for a tile that isn't the game's. |
+| `vise.gameui.phone.app_dot(id, on)` | Puts the red dot on a tile a mod added, or takes it off. The game's own tiles give false and `"no such tile"`. The dot stays when the script stops, for as long as the tile does. |
+| `vise.gameui.phone.messages()` | The messages of every thread, each with `slot`, `message_hash`, `thread_hash` and `state`. `state` is the game's own flags. |
+| `vise.gameui.phone.call_state()` | A table: `state` is `"idle"`, `"ringing"`, `"connected"` or `"ended"`, and there are `is_on_call` and `active_id`. `can_launch`, `applied` and `screen_registered` are always false. |
+| `vise.gameui.phone.screen_state()` | A table: `home_active`, `focused_app_id`, `focused_slot` and `focused_app_kind` (`"stock_app"`, `"vise_app"` or `"none"`), and the counters. `overlay_token` is always 0. |
+| `vise.gameui.phone.reminders()` | Always false and `"not_supported"`. |
+
+## Alert pages
+
+The game's own full-screen page with a title, a text and buttons. Since next.
+
+| Function | What it does |
+|---|---|
+| `vise.gameui.page(title, body, buttons)` | Opens a page with 1 to 4 buttons, on A, B, X and Y. Returns a handle, or false and why. The priority and background VISE takes after these aren't used. |
+| `vise.gameui.page_poll(handle)` | The button that was pressed since you last asked, from 1, or 0. |
+| `vise.gameui.page_update(handle, title, body, buttons)` | Changes the page. A `nil` title or `nil` buttons keep what is there. |
+| `vise.gameui.page_close(handle)` | Closes it. |
+
+```luau
+local page = vise.gameui.page("Race", "Start the race now?", { "Start", "Not now" })
+vise.on_tick(function()
+    if not page then return end
+    local pressed = vise.gameui.page_poll(page)
+    if pressed ~= 0 then
+        vise.log(pressed == 1 and "start" or "not now")
+        vise.gameui.page_close(page)
+        page = nil
+    end
+end)
+```
+
+- A press takes the page off the screen. `page_update` shows it again.
+- The title is up to 127 bytes, the text up to 4095 and a button up to 63, on one line.
+- A script can have 4 pages at once. They close when the script stops.
+
+## Pause menu and Settings rows
+
+Since next.
+
+| Function | What it does |
+|---|---|
+| `vise.gameui.pause.row_add(label)` | A row in the pause menu. Picking it opens a page with that label, and your script isn't told. Returns an id, or false and why. |
+| `vise.gameui.pause.row_remove(id)` | Takes it out. |
+| `vise.gameui.settings.section_add(label)` | A tab of your own in Settings. Returns an id, or false and why. |
+| `vise.gameui.settings.section_remove(id)` | Takes the tab out, with its rows. |
+| `vise.gameui.settings.row_add(section, label, "bool", value, fn)` | A row in your tab. Each pick turns the value around and calls `fn` with the new one. Returns an id, or false and why. |
+| `vise.gameui.settings.row_remove(id)` | Takes it out. |
+
+`"bool"` is the only kind of row. The row doesn't show if it's on or off, so tell the player in a notice.
+ViceHook doesn't keep the value either: save it with `vise.storage`. Rows and tabs go when the script stops.
+
+## Bone poses
+
+`vise.anim.pose` turns, moves and resizes a ped's bones on top of the animation that plays. Since next.
+
+| Function | What it does |
+|---|---|
+| `vise.anim.pose.set(ped, bone, pose)` | Poses one bone. True, or false and why. |
+| `vise.anim.pose.set_many(ped, poses, options)` | Up to 512 bones at once. `poses` is `{ skel_head = {...} }` or a list of `{ bone = "skel_head", ... }`. |
+| `vise.anim.pose.clear(ped, bone)` | Gives that bone back. Without `bone`, all that this script posed on the ped. |
+| `vise.anim.pose.clear_all()` | Gives back every bone this script posed. |
+| `vise.anim.pose.is_available()` | False on a game version where ViceHook can't do it. |
+
+```luau
+local me = vise.native.call("PLAYER::PLAYER_PED_ID", "->h")
+local ok, why = vise.anim.pose.set(me, "skel_head", { scale = 1.5, ttl = 5000 }) -- a big head for 5 seconds
+if not ok then
+    vise.log(why)
+end
+```
+
+A pose has at least one of these three:
+
+- `rot`: the turn, a quaternion `{ x, y, z, w }` by name.
+- `pos`: the move in metres, `{ x, y, z }` by name or a vector. At most 1 m each way.
+- `scale`: one number or `{ x, y, z }`, from 0.1 to 4.
+
+It can also have `weight`, from 0 to 1, for a part of the pose, and `ttl`, the milliseconds until the bone goes back. For
+`set_many` they can be in `options`. All bones of one call share them.
+
+- `ped` is the 16-byte handle a native gives, its 32 hex digits, or `{ lo = , hi = }`. An address is refused.
+- `bone` is a name, or 0 for the root. Other numbers are refused.
+- A new pose replaces the whole old one of that bone.
+- `additive = false` is refused, because a pose always goes on top of the animation here.
+- Bones go back when the script stops.
+
+## Wardrobe, gun shop, weapons and add-on cars
+
+Since next. An item or a weapon is a name or its hash.
+
+| Function | What it does |
+|---|---|
+| `vise.wardrobe.count(ped)` | How many clothes are in the wardrobe. Without `ped` it's the player's. `nil` and why if it can't be read. |
+| `vise.wardrobe.get(ped, i)` | The hash of one of them, counted from 0. `vise.wardrobe.get(i)` is the player's. |
+| `vise.wardrobe.has(item, ped)` | True if it's in there. |
+| `vise.shop.is_available()` | True once the gun shop's list is loaded. |
+| `vise.shop.add_item(item, { category = c })` | Lists an item in the gun shop. The category is needed unless it is listed already. A price or a filter is refused. True, or false and why. |
+| `vise.shop.remove_item(item)` | Takes out an item this script put in. The game's own stay. |
+| `vise.shop.clear()` | Takes out everything this script put in. That happens too when the script stops. |
+| `vise.weapon.is_available()` | True once the list of weapons is there. The first ask starts it, and it takes a few seconds. |
+| `vise.weapon.catalog()` | A table: `available`, `count` and `weapons`, each with `hash`, `group_hash` and `default_ammo`. `ammo_slots` is empty. |
+| `vise.weapon.find(weapon)` | One of them, or `nil` and why. |
+| `vise.weapon.default_ammo(weapon)` | The hash of its ammo, or `nil` and why. |
+| `vise.weapon.ammo_catalog()` | Always empty for now, with `available` false. |
+| `vise.vehicle_addons.list()` | The cars that mods added, each with `id`, `name`, `model` and `hash`. `maker`, `category` and `path` are empty. |
+| `vise.vehicle_addons.has(car)` | True if a mod added it. `car` is the model, the name or the hash. |
+
 ## What isn't here yet
 
-These are there, so a script loads, but they do nothing: VISE's own menu bridge (`vise.menu`), alert pages, game UI
-pictures, phone screens past the tiles, pause and settings rows, radio stations, map styles, phone contacts, messages
-and calls, the wardrobe, the gun shop, spawn rules, AnimGraphs, bone poses and custom animations.
+These are there, so a script loads, but they do nothing: VISE's own menu bridge (`vise.menu`), game UI pictures, phone
+screens past the tiles, radio stations, map styles, phone contacts, sending messages and making calls, adding clothes to
+the wardrobe, new weapons (`vise.weapon.register`), spawn rules and AnimGraphs.
 
 Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reason: they answer only false, nil, 0 or an
 empty list, as `vise.menu` and AnimGraphs do. `vise.menu.sync` always answers false and `vise.menu.poll_cmd` always
@@ -376,7 +502,7 @@ a notice and in ViceHook.log. If it happens while the script loads, the script i
 
 - A call to any `VISE::_...` native other than the six under [What works](#what-works). The error is
   `vise.native.call: no native VISE::_... here`. `vise.native.available()` is always true, so it can't tell you.
-- Anything in `vise.item`, `vise.weapon` or `vise.vehicle_addons`, because those tables aren't there.
+- Anything in `vise.item`, because that table isn't there.
 
 `vise.native.interface_call` isn't in ViceHook on purpose, because a wrong slot crashes the game. Plugins can do that in C.
 

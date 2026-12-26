@@ -5,11 +5,13 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../lua/luauhost.h"
@@ -43,6 +45,10 @@ struct FakeGame : lh::Game {
             return true;
         }
         if (id == 0x1111ull) return *why = "not in this game", false;
+        if (id == 0xD1F0E9882BD42914ull) return ret[0] = there, true;                              // ENTITY::DOES_ENTITY_EXIST
+        if (id == 0xAE6600DA1235EB35ull) return ret[0] = groups ? cells[0] + 1 : 0, true;          // WEAPON::GET_WEAPONTYPE_GROUP
+        if (id == 0x70CEED7D1368EFE5ull) return ret[0] = cells[0] + 2, true;                       // WEAPON::_GET_AMMO_RECOMMENDED_TYPE_FOR_WEAPON
+        if (id == 0x41A551CEC0BD72F7ull) return ret[0] = cells[2] == 0x5226 || cells[2] == 0xD3AB || cells[2] == 0xD1AB ? 5 : 0xFFFFFFFFu, true;  // PED::GET_PED_BONE_INDEX
         return ret[0] = 0, true;
     }
     void notify(const std::string& t) override { notes.push_back(t); }
@@ -70,6 +76,7 @@ struct FakeGame : lh::Game {
     bool hasMouse = true, inside = true, hasScreen = true;
     float mx = 0, my = 0;
     int buttons = 0;
+    std::vector<int> fonts;  // the font each text was drawn in
     std::map<int, std::pair<int, int>> canvases;  // textures from pixels, and their size now
     std::vector<uint32_t> lastPixels;
     bool screen(int* sw, int* sh) override { return screens++, *sw = hasScreen ? w : 0, *sh = hasScreen ? h : 0, hasScreen; }
@@ -97,7 +104,7 @@ struct FakeGame : lh::Game {
     void drawRect(float x, float y, float rw, float rh, uint32_t c) override { rects.push_back({x * w, y * h, rw * w, rh * h, c}); }
     void drawLine(float, float, float, float, float, uint32_t) override {}
     void drawPoly(const float*, int, uint32_t) override {}
-    void drawText(const std::string& s, float x, float y, float, uint32_t c, int, int) override { texts.push_back({s, x * w, y * h, c}); }
+    void drawText(const std::string& s, float x, float y, float, uint32_t c, int, int f) override { texts.push_back({s, x * w, y * h, c}), fonts.push_back(f); }
     void drawImage(int id, float x, float, float iw, float, float o) override { images.push_back({id, x * w, iw * w, o}); }
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size * 0.25f; }  // 7 px a letter
     std::wstring lastTexture;
@@ -127,6 +134,114 @@ struct FakeGame : lh::Game {
     bool labelSet(uint32_t id, const std::string& text) override { return labels[id] = text, true; }
     void labelClear(uint32_t id) override { labels.erase(id); }
     bool labelGet(uint32_t id, std::string* out) override { return labels.count(id) && (*out = labels[id], true); }
+    // L2a: a font of 'A' and 'H' and one icon, a gradient, text in a font, and the game's alert pages
+    int atlasState = 1;
+    struct Part { int id; float sx, sy, sw, sh, x, y, w, h, opacity; uint32_t rgba; };
+    std::vector<Part> imageParts;
+    std::vector<std::string> gradients;
+    int atlas(int* t, int* aw, int* ah, float* em) override { return *t = 50, *aw = 512, *ah = 256, *em = 32.f, atlasState; }
+    std::string atlasError() override { return "no fonts here"; }
+    bool atlasFont(int i, std::string* n, float* up, float* down) override { return !i && (*n = "pricedown", *up = 24, *down = 8, true); }
+    bool atlasIconName(int i, std::string* n) override { return !i && (*n = "Main_Button_1", true); }
+    bool atlasIcon(const std::string&, VhAtlasPlace* o) override { return *o = {100, 40, 30, 20, 0, 0, 0}, true; }
+    int atlasSdf(const std::string&, int* t, int* aw, int* ah, float* em, float* s) override { return *t = 51, *aw = *ah = 1024, *em = 32.f, *s = 4.f, atlasState; }
+    std::string atlasSdfError(const std::string&) override { return "no fonts here"; }
+    bool atlasSdfGlyph(const std::string&, const std::string&, uint32_t c, VhAtlasPlace* o) override {
+        if (c == ' ') return *o = {0, 0, 0, 0, 0, 0, 9}, true;
+        return (c == 'A' || c == 'H') && (*o = {c == 'A' ? 10 : 60, 200, 28, 30, 4, 26, 21}, true);
+    }
+    void drawImagePart(int id, float sx, float sy, float sw, float sh, float x, float y, float pw, float ph, float o) override {
+        imageParts.push_back({id, sx, sy, sw, sh, x * w, y * h, pw * w, ph * h, o, 0});
+    }
+    void drawImagePartSdf(int id, float sx, float sy, float sw, float sh, float x, float y, float pw, float ph, uint32_t c, float) override {
+        imageParts.push_back({id, sx, sy, sw, sh, x * w, y * h, pw * w, ph * h, 1, c});
+    }
+    bool drawGradient(float x, float y, float gw, float gh, uint32_t from, uint32_t to, int across, float, float) override {
+        char b[96];
+        snprintf(b, sizeof(b), "%.0f %.0f %.0f %.0f %08X %08X %d", x * w, y * h, gw * w, gh * h, from, to, across);
+        return gradients.push_back(b), true;
+    }
+    int font(const std::string& n, int weight, bool) override { return n == "Segoe UI" ? weight : -1; }
+    float textHeight(const std::string&, float size, int) override { return size * 1.5f; }
+    struct Page { std::string heading, body, buttons; int press = 0; };
+    std::map<int, Page> pages;
+    int nextPage = 1;
+    bool uiOff = false;  // ViceHook turned its alert pages and pause rows off
+    int alertOpen(const char* a, const char* b, const char* c) override { if (uiOff) return -2; return pages[nextPage] = {a, b, c}, nextPage++; }
+    int alertUpdate(int id, const char* a, const char* b, const char* c) override {
+        if (!pages.count(id)) return 0;
+        Page& p = pages[id];
+        if (a) p.heading = a;
+        if (c) p.buttons = c;
+        return p.body = b, 1;
+    }
+    int alertPoll(int id) override { return pages.count(id) ? std::exchange(pages[id].press, 0) : -1; }
+    int alertState(int id) override { return pages.count(id) ? 1 : -1; }
+    bool alertClose(int id) override { return pages.erase(id) > 0; }
+    // L2a: a phone with two tiles of the game's and one of a mod's, a wardrobe, the gun counter, weapons and one add-on car
+    bool there = true, groups = true, open = true, catalogs = true;
+    uint32_t focus = 22;
+    std::vector<std::pair<uint32_t, bool>> dots;
+    VhPhoneCall call{};
+    int callState = 0;
+    int phoneShown(uint32_t id) override { return id == 77 ? 1 : -1; }
+    int phoneBadge(uint32_t id, bool on) override { return id == 11 ? (dots.push_back({id, on}), 1) : 0; }
+    int phoneOpen() override { return open; }
+    int phoneHome(std::vector<uint32_t>* v) override { return *v = {11, 22}, 1; }
+    int phoneFocused(uint32_t* id) override { return *id = focus, focus != 0; }
+    int phoneGeneration(int* g) override { return *g = 3, 1; }
+    int phoneThreads(std::vector<std::array<uint32_t, 4>>* v) override { return v->push_back({900, 0, 0, 0}), v->push_back({901, 0, 0, 0}), 2; }
+    int phoneMessages(uint32_t t, std::vector<uint32_t>* v) override { return *v = t == 900 ? std::vector<uint32_t>{5, 6} : std::vector<uint32_t>{7}, 1; }
+    int phoneMessageState(uint32_t m, uint32_t* f) override { return *f = m * 10, 1; }
+    int phoneCall(VhPhoneCall* c) override { return *c = call, callState; }
+    int wardrobeItems(Entity e, std::vector<uint32_t>* v) override { return e.a == 7 && e.b == 9 ? (*v = {100, 200, 300}, 1) : 0; }
+    std::vector<uint32_t> counter{1000, 50};  // item, category
+    int shopItems(uint32_t, std::vector<uint32_t>* v) override { return *v = counter, static_cast<int>(counter.size() / 2); }
+    bool shopAdd(uint32_t, uint32_t i, uint32_t c) override { return counter.push_back(i), counter.push_back(c), true; }
+    bool shopRemove(uint32_t, uint32_t i, uint32_t c) override {
+        for (size_t k = 0; k + 1 < counter.size(); k += 2)
+            if (counter[k] == i && counter[k + 1] == c) return counter.erase(counter.begin() + static_cast<ptrdiff_t>(k), counter.begin() + static_cast<ptrdiff_t>(k) + 2), true;
+        return false;
+    }
+    int streamFiles(uint32_t type, VhStreamFile* f, int cap) override {
+        if (type != 67) return 0;
+        if (cap > 0) *f = {}, strcpy_s(f->name, "mod\\dance.ycd"), f->index = 4, f->flags = 2;
+        return 1;
+    }
+    int catalog(const std::string& kind, std::string* json, std::string*) override {
+        if (!catalogs) return -2;
+        if (kind == "weapon") return *json = R"([{"key":"00000010","id":"w1","name":"One"},{"key":"bad","id":"w2"},{"key":"00000020","id":"w3"}])", 1;
+        if (kind == "addon-vehicle") return *json = R"([{"key":"00000000000ABCDE","id":"mycar","name":"My Car"}])", 1;
+        return -1;
+    }
+    std::vector<VhBonePose> boneCalls;
+    bool bonesKnown = true;  // false: a game build ViceHook can't bend bones in
+    int bonesSet(Entity, VhBonePose* b, int n) override {
+        if (!bonesKnown) return -2;
+        int done = 0;
+        for (int i = 0; i < n; i++) b[i].result = 1, boneCalls.push_back(b[i]), done++;
+        return done;
+    }
+    template <class T, class F> static size_t dropIf(std::vector<T>& v, F f) {
+        const size_t before = v.size();
+        v.erase(std::remove_if(v.begin(), v.end(), f), v.end());
+        return before - v.size();
+    }
+    struct Row { int id, mod, tab; std::string label; };
+    std::vector<Row> pauseList, settingList;
+    std::vector<std::pair<int, std::string>> tabList;
+    std::vector<std::pair<int, int>> fires;
+    int nextRow = 1;
+    int pauseRowAdd(int mod, const char* l, const char*) override { if (uiOff) return -2; return pauseList.push_back({nextRow, mod, 0, l}), nextRow++; }
+    bool pauseRowRemove(int id) override { return dropIf(pauseList, [&](const Row& r) { return r.id == id; }) > 0; }
+    int settingsSectionAdd(const char* l) override { return tabList.push_back({nextRow, l}), nextRow++; }
+    bool settingsSectionRemove(int id) override {
+        dropIf(settingList, [&](const Row& r) { return r.tab == id; });
+        return dropIf(tabList, [&](const std::pair<int, std::string>& t) { return t.first == id; }) > 0;
+    }
+    int settingsRowAdd(int mod, int tab, const char* l) override { return settingList.push_back({nextRow, mod, tab, l}), nextRow++; }
+    bool settingsRowRemove(int id) override { return dropIf(settingList, [&](const Row& r) { return r.id == id; }) > 0; }
+    int settingsRowFires(std::vector<std::pair<int, int>>* v) override { return v->swap(fires), fires.clear(), 0; }
     std::map<uint32_t, float> held;  // time-cycle variables; the game has only 0x1234
     std::vector<uint32_t> cleared;
     bool timecycleVarGet(uint32_t v, float* out) override { return v == 0x1234 && (*out = held.count(v) ? held[v] : 0.5f, true); }
@@ -181,8 +296,8 @@ vise.hot.keep(function() return {n = 7} end)
 vise.on_unload(function(why) vise.log("unload " .. why) end)
 local ok = pcall(vise.wait, 10)
 vise.log("wait at load " .. tostring(ok))
-local ok2, why2 = vise.gameui.page("t", "b", {"ok"})
-vise.log("page " .. tostring(ok2) .. " " .. tostring(why2))
+local ok2, why2 = vise.gameui.save_get("t")
+vise.log("save_get " .. tostring(ok2) .. " " .. tostring(why2))
 local ok3, err3 = pcall(vise.native.call, "NO::SUCH", "->")
 local off, count = 0, 0
 for _, size in {1, 8, 12, 16, 24, 40, 100, 4096} do
@@ -255,7 +370,7 @@ int wmain(int argc, wchar_t** argv) {
     check("exports: a script's function by name", g.logged("export 5"));
     check("text labels: VISE::_SET/_GET_TEXT_LABEL and gameui.text_key", g.logged("labels Ours true") && g.labels.size() == 2);
     check("vise.wait at load is an error; ViceHook's missing parts answer false and why",
-          g.logged("wait at load false") && g.logged("page false not in ViceHook yet"));
+          g.logged("wait at load false") && g.logged("save_get false not in ViceHook yet"));
     g.now += 16, h.frame();
     check("events: emitted at load, heard in the next frame", g.logged("ping 3"));
     check("events: an emit with no payload is a null one: the script goes on, a listener gets nil", g.logged("bare nil"));
@@ -483,6 +598,11 @@ vise.log(string.format("timecycle %.1f %s %.1f %s %s %s %s", before, tostring(se
     // Exports between two scripts, one go of the event "t.go" for each line of the log.
     auto goes = [](FakeGame& eg, lu::Host& eh) { eg.logs.clear(), eh.event("t.go", "{}"), eg.now += 16, eh.frame(); };
     auto last = [](FakeGame& eg) { return eg.logs.empty() ? std::string("no log") : eg.logs.back(); };
+    auto tail = [](FakeGame& eg) {  // the last lines, for a check of a whole script
+        std::string t;
+        for (size_t i = eg.logs.size() > 6 ? eg.logs.size() - 6 : 0; i < eg.logs.size(); i++) t += (t.empty() ? "" : " | ") + eg.logs[i];
+        return t.empty() ? std::string("no log") : t;
+    };
 
     auto said = [&](FakeGame& eg) { return last(eg).substr(last(eg).find(": ") + 2); };  // without "Luau <name>: "
 
@@ -779,6 +899,40 @@ vise.log("deep " .. tostring(s.get("keep")) .. " " .. tostring(s.set("keep", 1))
         }
         check("luau part: tests/luaumods/vh-luautest.luau reports 9 checks, all pass, then ready (run from the repo's root)",
               ready && ok == 9 && bad.empty(), std::to_string(ok) + " pass; " + bad);
+    }
+
+    // tests/luaumods/vh-luaumore.luau, the script of the parts "luaumore", "luauphone" and "luaupress"
+    {
+        std::string text;
+        if (FILE* f = fopen("tests/luaumods/vh-luaumore.luau", "rb")) {
+            char b[4096];
+            for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, n);
+            fclose(f);
+        }
+        put(L"part2\\vh-luaumore.luau", text);
+        FakeGame pg;
+        lu::Host ph(pg);
+        ph.loadAll(g_root + L"\\part2");
+        for (int i = 0; i < 3; i++) pg.now += 200, ph.frame();
+        ph.event("vhmore.start", "{}");
+        for (int i = 0; i < 8; i++) pg.now += 300, ph.frame();
+        for (const char* e : {"vhmore.phone", "vhmore.poll", "vhmore.unshop"}) ph.event(e, "{}");
+        ph.event("vhmore.pose", "\"80\"");
+        ph.event("vhmore.pose", "\"clear\"");
+        for (int i = 0; i < 3; i++) pg.now += 100, ph.frame();
+        int ok = 0;
+        std::string bad, said;
+        for (auto& e : pg.emitted) {
+            if (e.rfind("vhmore.check \"", 0) == 0) e[14] == '1' ? ok++ : (bad += e + "; ", 0);
+            else said += e + "; ";
+        }
+        check("luaumore part: tests/luaumods/vh-luaumore.luau reports 9 checks, all pass, then ready (run from the repo's root)",
+              said.find("vhmore.ready ") != std::string::npos && ok == 9 && bad.empty(), std::to_string(ok) + " pass; " + bad + said + last(pg));
+        const size_t phone = said.find("vhmore.phonesaid \"true\\t11,22\\t5,6,7\\t900,901\\t22\\ttrue\\t22\\t");
+        check("luaumore part: it says what the phone, the page, the counter and the pose calls said",
+              phone != std::string::npos && said.find("vhmore.polled \"0\"") != std::string::npos &&
+                  said.find("vhmore.unshopped \"true\"") != std::string::npos && said.find("vhmore.posed \"80 true") != std::string::npos &&
+                  said.find("vhmore.posed \"clear true") != std::string::npos, said);
     }
 
     // ---- vise.ui windows with the mouse. One script a folder; the mouse is set between frames.
@@ -1125,6 +1279,348 @@ vise.log("huge " .. tostring(pcall(vise.storage.get, "a")) .. " " .. tostring((p
         check("storage: a file over 8 MB is an error and stays as it was",
               hg.logged("huge false false") && was.nFileSizeLow > (8u << 20) && is.nFileSizeLow == was.nFileSizeLow &&
                   !CompareFileTime(&was.ftLastWriteTime, &is.ftLastWriteTime), last(hg));
+    }
+    // L2a: gradients, text at a size, the game's fonts and icons as one page, and the game's alert pages
+    {
+        put(L"more\\draw.luau", R"(
+local A = vise.gameui.game_atlas()
+vise.ui.on_hud(function()
+  local grad = vise.ui.draw_rect_gradient(10, 20, 100, 50, 1,0,0,1, 0,0,1,0.5, 1)
+  vise.ui.draw_rect_gradient(10, 20, 100, 50, 1,0,0,1, 0,0,1,0.5)
+  local t = vise.ui.draw_text_px(5, 6, 'bold', 40, 1,1,1,1, 2, 1)
+  vise.ui.draw_text_px(5, 6, 'semi', 40, 1,1,1,1, 1)
+  local none = vise.ui.draw_text_px(5, 6, 'none', 0, 1,1,1,1)
+  local w, h = vise.ui.measure_text_px('abcd', 40, 2)
+  vise.log(string.format('%s %s %s %.0f %.0f', tostring(grad), tostring(t), tostring(none), w, h))
+end)
+local f = A.fonts[1]
+vise.log(string.format('atlas %s %d fonts %s line %d pad %d cap %d top %d glyphs %d', A.name, #A.fonts, f.face, f.line, f.pad, f.cap, f.cap_top, #f.glyphs))
+local g = {}
+for i = 1, #f.glyphs, 7 do g[f.glyphs[i]] = {table.unpack(f.glyphs, i + 1, i + 6)} end
+local a, icon = g[65], A.icons.Main_Button_1
+vise.log(string.format('A %d %d %d %d', a[3], a[4], a[5], a[6]))
+vise.ui.on_hud(function()
+  local function draw(r, x, ...) return vise.ui.draw_game_atlas(x, 100, r[3], r[4], r[1] / A.width, r[2] / A.height, (r[1] + r[3]) / A.width, (r[2] + r[4]) / A.height, ...) end
+  vise.log('drew ' .. tostring(draw(a, 200, 0, 0, 0, 1)) .. ' ' .. tostring(draw(icon, 300, 1, 1, 1, 0.5)))
+  draw({a[1] + 14, a[2], a[3] - 14, a[4]}, 400)
+end)
+)");
+        FakeGame mg;
+        lu::Host mh(mg);
+        mh.loadAll(g_root + L"\\more");
+        mg.now += 16, mh.frame();
+        check("ui: gradients, text at a size and its measure", mg.logged("true true false 71 60") && mg.gradients.size() == 2 &&
+              mg.gradients[0] == "10 20 100 50 FF0000FF 0000FF80 0" && mg.gradients[1] == "10 20 100 50 FF0000FF 0000FF80 1" &&
+              mg.fonts.size() == 2 && mg.fonts[0] == 700 && mg.fonts[1] == 0, mg.gradients.empty() ? last(mg) : mg.gradients[0] + " / " + last(mg));
+        check("game_atlas: a font's line, pad and capital height", mg.logged("atlas vicehook_game_atlas 1 fonts pricedown line 32 pad 4 cap 22 top 2 glyphs 21") &&
+              mg.logged("A 28 40 -4 21"), last(mg));
+        auto about = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+        const auto& p = mg.imageParts;
+        // the glyph's picture starts 4 (pad) + 24 (ascent) - 26 (its pen point) = 2 px down in its cell
+        check("draw_game_atlas: a glyph in its colour at its place in the line", p.size() == 3 && p[0].id == 51 && p[0].rgba == 0x000000FF &&
+              about(p[0].sx, 10) && about(p[0].sy, 200) && about(p[0].sw, 28) && about(p[0].sh, 30) && about(p[0].x, 200) && about(p[0].y, 102) && about(p[0].w, 28) && about(p[0].h, 30));
+        check("draw_game_atlas: an icon with its opacity", p.size() == 3 && p[1].id == 50 && about(p[1].sx, 100) && about(p[1].sy, 40) && about(p[1].w, 30) &&
+              about(p[1].h, 20) && about(p[1].x, 300) && std::fabs(p[1].opacity - 0.5f) < 0.01f);
+        check("draw_game_atlas: half a glyph", p.size() == 3 && about(p[2].sx, 24) && about(p[2].sw, 14) && about(p[2].x, 400) && about(p[2].w, 14) && p[2].rgba == 0xFFFFFFFF);
+
+        put(L"wait\\a.luau", "local a, why = vise.gameui.game_atlas()\nvise.log(tostring(a) .. ' ' .. tostring(why) .. ' ' .. tostring(vise.ui.draw_game_atlas(0,0,9,9,0,0,1,1)))\n");
+        for (int st = 0; st > -2; st--) {
+            FakeGame wg;
+            wg.atlasState = st;
+            lu::Host wh(wg);
+            wh.loadAll(g_root + L"\\wait");
+            check(st ? "game_atlas: the reason when it can't be made" : "game_atlas: building", wg.logged(st ? "nil no fonts here false" : "nil building false"), last(wg));
+        }
+    }
+    {
+        put(L"page\\a.luau", R"(
+local ui = vise.gameui
+local id = ui.page('Heading', 'Body', {'Yes', 'No'})
+vise.exports.provide('t.page', function() return id end)
+vise.log(type(id) .. ' ' .. tostring(ui.page_poll(id)))
+vise.log(tostring(ui.page_update(id, nil, 'New', {'Fine'})))
+local function try(...) local ok, why = ui.page(...) vise.log(tostring(ok) .. ' ' .. tostring(why)) return ok end
+try('', 'b', {'x'}) try('h', 'b', {}) try('h', 'b', {'1','2','3','4','5'}) try('h', 'b', {'two\nlines'})
+for i = 1, 3 do ui.page('p' .. i, 'b', {'x'}) end
+try('h', 'b', {'x'})
+vise.on_tick(function(dt)
+  while true do
+    local n = ui.page_poll(id)
+    if n ~= 0 then vise.log('pressed ' .. tostring(n)) vise.log('closed ' .. tostring(ui.page_close(id)) .. ' ' .. tostring(ui.page_poll(id))) return end
+    vise.wait(1)
+  end
+end)
+)");
+        put(L"page\\b.luau", "vise.timer.after(1, function()\n  local id = vise.exports.call('t.page')\n  local ok, why = vise.gameui.page_poll(id)\n"
+                             "  vise.log('other ' .. tostring(ok) .. ' ' .. tostring(why) .. ' ' .. tostring(vise.gameui.page_close(id)))\nend)\n");
+        FakeGame pg;
+        lu::Host ph(pg);
+        ph.loadAll(g_root + L"\\page");
+        check("page: opened, polled and changed", pg.logged("string 0") && pg.pages.count(1) && pg.pages[1].heading == "Heading" && pg.pages[1].body == "New" &&
+              pg.pages[1].buttons == "Fine", last(pg));
+        check("page: refusals say why", pg.logged("false the title is 1 to 127 bytes") && pg.count("false a page has 1 to 4 buttons") == 2 &&
+              pg.logged("false a button is a text of 1 to 63 bytes, on one line") && pg.logged("false a script has 4 pages at most: close one first"), last(pg));
+        for (int i = 0; i < 3; i++) pg.now += 16, ph.frame();
+        check("page: another script can't use the handle", pg.logged("other false no such page false") && pg.pages.count(1), last(pg));
+        pg.pages[1].press = 2;
+        for (int i = 0; i < 3; i++) pg.now += 16, ph.frame();
+        check("page: a press, then closed", pg.logged("pressed 2") && pg.logged("closed true false") && !pg.pages.count(1) && pg.pages.size() == 3, last(pg));
+        ph.close("shutdown");
+        check("page: a script's pages close with it", pg.pages.empty());
+    }
+    {
+        put(L"phone\\a.luau", R"(
+local ph = vise.gameui.phone
+local function say(...) local t = {...} for i = 1, select('#', ...) do t[i] = tostring(t[i]) end vise.log(table.concat(t, ' ')) end
+local apps = ph.home_apps()
+say('apps', #apps, apps[1].id, apps[2].slot, apps[1].custom, #ph.unlocked_apps())
+local sel = ph.selected_app()
+say('selected', sel.id, sel.slot)
+local m = ph.messages()
+say('messages', #m, m[1].slot, m[1].message_hash, m[1].thread_hash, m[2].state, m[3].thread_hash)
+say('open', ph.is_open(), ph.app_dot(11, true), ph.app_dot(12, true))
+say('reminders', ph.reminders())
+local st = ph.screen_state()
+say('screen', st.home_active, st.focused_app_id, st.focused_slot, st.focused_app_kind, st.home_change_generation)
+local c = ph.call_state()
+say('call', c.state, c.active_id, c.is_on_call)
+)");
+        auto run = [&](FakeGame& g) {
+            lu::Host h(g);
+            h.loadAll(g_root + L"\\phone");
+            h.close("shutdown");
+        };
+        FakeGame g;
+        run(g);
+        check("phone: the tiles and the one that is picked", g.logged("apps 2 11 1 false 2") && g.logged("selected 22 1"), tail(g));
+        check("phone: messages of every thread", g.logged("messages 3 0 5 900 60 901"), tail(g));
+        check("phone: open, a dot on a tile, no such tile", g.logged("open true true false no such tile") && g.dots.size() == 1 && g.dots[0] == std::make_pair(11u, true), tail(g));
+        check("phone: reminders say no", g.logged("reminders false not_supported"), tail(g));
+        check("phone: the screen and no call", g.logged("screen true 22 1 stock_app 3") && g.logged("call idle 0 false"), tail(g));
+        FakeGame mod;
+        mod.focus = 77, mod.open = false, mod.callState = 1, mod.call.state = VH_CALL_TALKING, mod.call.handle = 8;
+        run(mod);
+        check("phone: a mod's tile and a call", mod.logged("screen false 77 -1 vise_app 3") && mod.logged("call connected 8 true"), tail(mod));
+        FakeGame over;
+        over.focus = 0, over.callState = 0, over.call.state = VH_CALL_ENDED, over.call.handle = 8;
+        run(over);
+        check("phone: nothing picked and a call that ended", !over.logged("selected ") && over.logged("attempt to index"), tail(over));
+        FakeGame old;
+        old.focus = 99, old.callState = -1;
+        run(old);
+        check("phone: a call that can't be read stops the script's use, not the game", old.logged("screen true 0 -1 none 3") && old.logged("attempt to index"), tail(old));
+    }
+    {
+        put(L"things\\a.luau", R"(
+local function say(...) local t = {...} for i = 1, select('#', ...) do t[i] = tostring(t[i]) end vise.log(table.concat(t, ' ')) end
+local me, w = vise.native.call("PLAYER::PLAYER_PED_ID", "->h"), vise.wardrobe
+say('ward', w.count(), w.count(me), w.get(0), w.get(me, 2), w.has(200), w.has(201))
+say('ward no', w.get(3))
+say('ward other', w.count(string.rep('\1', 16)))
+local c = vise.anim.list_custom()
+say('clips', #c, c[1].name, c[1].addon, c[1].str_index, #c[1].clips)
+local va = vise.vehicle_addons
+local l = va.list()
+say('cars', #l, l[1].id, l[1].name, l[1].hash, va.has('MYCAR'), va.has('0xABCDE'), va.has('00000000000abcde'), va.has(0xABCDE), va.has('other'), va.has(5))
+local wp = vise.weapon
+local cat = wp.catalog()
+say('weapons', cat.available, cat.count, cat.weapons[2].hash, cat.weapons[2].group_hash, wp.default_ammo(16), wp.find(32).hash)
+say('no weapon', wp.find(33))
+say('ammo', wp.ammo_catalog().available, wp.can_register())
+local s = vise.shop
+say('shop', s.is_available(), s.add_item(1000), s.add_item(2000, {category = 60}), s.add_item(2000, {category = 60}))
+say('no category', s.add_item(3000))
+say('price', s.add_item(3000, {category = 60, price = 5}))
+say('mask', s.add_item(3000, {category = 60, filter_mask = 1}))
+say('theirs', s.remove_item(1000))
+say('ours', s.add_item(4000, {category = 61}), s.remove_item(4000))
+)");
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(g_root + L"\\things");
+        check("wardrobe: counted, read and asked", g.logged("ward 3 3 100 300 true false") && g.logged("ward no nil no item at that index") &&
+              g.logged("ward other nil that wardrobe can't be read"), tail(g));
+        check("anim: a mod's clip dictionary", g.logged("clips 1 dance true 4 0"), tail(g));
+        check("vehicle_addons: listed and found by name, hash and number", g.logged("cars 1 mycar My Car 00000000000ABCDE true true true true false false"), tail(g));
+        check("weapon: the list, a group, the ammo", g.logged("weapons true 2 32 33 18 32") && g.logged("no weapon nil no such weapon") && g.logged("ammo false false"), tail(g));
+        check("shop: an item goes in once and only ours comes out", g.logged("shop true true true true") && g.logged("theirs false this script put no such item in") &&
+              g.logged("ours true true") && g.counter == std::vector<uint32_t>{1000, 50, 2000, 60}, tail(g));
+        check("shop: refusals say why", g.logged("no category false give the category") && g.logged("price false a price can't be set here") &&
+              g.logged("mask false a filter can't be set here"), tail(g));
+        h.close("shutdown");
+        check("shop: what a script put in goes when it closes", g.counter == std::vector<uint32_t>{1000, 50});
+
+        put(L"early\\a.luau", "vise.on_tick(function() local c, why = vise.weapon.catalog() vise.log('early ' .. c.count .. ' ' .. (c.weapons[1] and c.weapons[1].group_hash or -1) .. ' ' .. tostring(why)) end)\n");
+        FakeGame e;
+        e.catalogs = e.groups = false;
+        lu::Host eh(e);
+        eh.loadAll(g_root + L"\\early");
+        e.now += 16, eh.frame();
+        check("weapon: the list is being made", e.logged("early 0 -1 the list is being made"), tail(e));
+        e.catalogs = true, e.now += 16, eh.frame();
+        const bool none = e.logged("early 2 0 nil");
+        e.groups = true, e.now += 16, eh.frame();
+        check("weapon: groups the game had not given yet are asked again", none && e.logged("early 2 17 nil"), tail(e));
+        eh.close("shutdown");
+    }
+    {
+        put(L"rows\\a.luau", R"(
+local function say(...) local t = {...} for i = 1, select('#', ...) do t[i] = tostring(t[i]) end vise.log(table.concat(t, ' ')) end
+local p, s = vise.gameui.pause, vise.gameui.settings
+local a, b = p.row_add('One'), p.row_add('Two')
+say('pause', p.row_remove(a), p.row_remove(a))
+local tab, gone = s.section_add('Mine'), s.section_add('Gone')
+local row
+row = s.row_add(tab, 'Switch', 'bool', true, function(v) say('changed', v) if v then s.row_remove(row) end end)
+local quiet = s.row_add(tab, 'Quiet')
+s.row_add(gone, 'Under it', 0, false, function() end)
+say('settings', s.section_remove(gone), s.section_remove(gone))
+say('no tab', s.row_add(gone, 'x'))
+say('slider', s.row_add(tab, 'x', 'slider'))
+)");
+        put(L"rowsoff\\a.luau", "local function say(what, ok, why) vise.log(what .. ' ' .. tostring(ok) .. ' ' .. tostring(why)) end\n"
+            "say('off row', vise.gameui.pause.row_add('One'))\nsay('off page', vise.gameui.page('T', 'B', {'OK'}))\n");
+        FakeGame og;
+        og.uiOff = true;
+        lu::Host oh(og);
+        oh.loadAll(g_root + L"\\rowsoff");
+        check("pause and pages: says so when ViceHook has them off", og.logged("off row false pause rows are off") && og.logged("off page false alert pages are off"), tail(og));
+        put(L"rows\\b.luau", "local p, s = vise.gameui.pause, vise.gameui.settings\nfor i = 1, 9 do if p.row_remove(i) or s.section_remove(i) or s.row_remove(i) then vise.log('took theirs') end end\n");
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(g_root + L"\\rows");
+        check("pause: rows in, one out, not twice", g.logged("pause true false no such row") && g.pauseList.size() == 1 && g.pauseList[0].label == "Two", tail(g));
+        check("settings: a tab takes its rows with it", g.logged("settings true false no such section") && g.tabList.size() == 1 && g.settingList.size() == 2, tail(g));
+        check("settings: refusals say why", g.logged("no tab false no such section") && g.logged("slider false a row is"), tail(g));
+        check("rows: another script can't take them out", !g.logged("took theirs"), tail(g));
+        if (g.settingList.size() == 2) {
+            const FakeGame::Row sw = g.settingList[0], quiet = g.settingList[1];
+            g.fires = {{sw.mod, sw.id}, {quiet.mod, quiet.id}, {sw.mod + 100, sw.id}};
+            g.now += 16, h.frame();
+            const bool off = g.count("changed false") == 1 && g.count("changed true") == 0;
+            g.fires = {{sw.mod, sw.id}};
+            g.now += 16, h.frame();
+            check("settings: a pick turns the value and calls once", off && g.count("changed true") == 1, tail(g));
+            check("settings: a row taken out in its own call", g.settingList.size() == 1 && g.settingList[0].label == "Quiet", tail(g));
+        }
+        h.close("shutdown");
+        check("rows: gone when the script closes", g.pauseList.empty() && g.tabList.empty() && g.settingList.empty());
+    }
+    {
+        put(L"pose\\a.luau", R"(
+local function say(...) local t = {...} for i = 1, select('#', ...) do t[i] = tostring(t[i]) end vise.log(table.concat(t, ' ')) end
+local me, pose = vise.native.call("PLAYER::PLAYER_PED_ID", "->h"), vise.anim.pose
+say('there', pose.is_available())
+say('set', pose.set(me, 'skel_head', {rot = {x = 0.5, y = 0.5, z = 0.5, w = 0.5}}))
+say('half', pose.set(me, 'skel_head', {rot = {x = 0, y = 0, z = 1, w = 0}, pos = {x = 0.5}, scale = 2, weight = 0.5}))
+say('many', pose.set_many(me, {skel_head = {pos = {z = 0.25}}, {bone = 'skel_r_forearm', scale = {x = 2}}}, {ttl = 100}))
+say('bone', pose.set(me, 'nobone', {scale = 2}))
+say('number', pose.set(me, 12, {scale = 2}))
+say('nothing', pose.set(me, 'skel_head', {}))
+say('far', pose.set(me, 'skel_head', {pos = {x = 2}}))
+say('big', pose.set(me, 'skel_head', {scale = 5}))
+say('nan', pose.set(me, 'skel_head', {pos = {x = 0/0}}))
+say('zero', pose.set(me, 'skel_head', {rot = {x = 0, y = 0, z = 0, w = 0}}))
+say('alone', pose.set(me, 'skel_head', {scale = 2, additive = false}))
+say('mixed', pose.set_many(me, {skel_head = {scale = 2, weight = 1}, skel_r_forearm = {scale = 2, weight = 0.5}}))
+say('empty', pose.set_many(me, {}))
+say('ped', pose.set(5, 'skel_head', {scale = 2}))
+)");
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(g_root + L"\\pose");
+        const auto& b = g.boneCalls;
+        auto about = [](float x, float y) { return std::fabs(x - y) < 0.01f; };
+        check("pose: a turn as X, Y and Z degrees", g.logged("there true") && g.logged("set true") && b.size() == 4 && b[0].tag == 0x5226 && b[0].flags == VH_BONE_ROTATION, tail(g));
+        check("pose: half the weight is half the turn, place and size", b.size() == 4 && about(b[1].rot[0], 0) && about(b[1].rot[1], 0) && about(b[1].rot[2], 90) &&
+              about(b[1].pos[0], 0.25f) && about(b[1].scale[0], 1.5f) && about(b[1].scale[2], 1.5f) && b[1].flags == (VH_BONE_ROTATION | VH_BONE_TRANSFORM),
+              b.size() == 4 ? std::to_string(b[1].rot[0]) + " " + std::to_string(b[1].rot[1]) + " " + std::to_string(b[1].rot[2]) : tail(g));
+        const VhBonePose* head = nullptr; const VhBonePose* arm = nullptr;
+        for (size_t i = 2; i < b.size(); i++) (b[i].tag == 0x5226 ? head : arm) = &b[i];
+        check("pose: many in one call, and a new pose replaces the whole old one", g.logged("many true") && head && arm && arm->tag == 0xD3AB && about(arm->scale[0], 2) && about(arm->scale[1], 1) &&
+              head->flags == (VH_BONE_ROTATION | VH_BONE_TRANSFORM) && about(head->rot[2], 0) && about(head->pos[2], 0.25f), tail(g));
+        check("pose: refusals say why", g.logged("bone false bone_not_found") && g.logged("number false a bone by its number") && g.logged("nothing false a bone needs") &&
+              g.logged("far false a pos is") && g.logged("big false a scale is") && g.logged("nan false a pos is") && g.logged("zero false a rot is") &&
+              g.logged("alone false a pose goes on top") && g.logged("mixed false pose_option_conflict") && g.logged("empty false pose batch is empty") &&
+              g.logged("ped false give the ped"), tail(g));
+        // the degrees given, turned back the way ViceHook turns the bone (X, then Y, then Z about its own axes), are the quaternion
+        {
+            put(L"turn\\a.luau", "local me = vise.native.call('PLAYER::PLAYER_PED_ID', '->h')\nlocal function r(x, y, z, w) vise.anim.pose.set(me, 'skel_head', {rot = {x = x, y = y, z = z, w = w}}) end\n"
+                                 "r(0.1, 0.2, 0.3, 0.9) r(-0.7, 0.1, 0.2, -0.3) r(0.5, 0.5, 0.5, 0.5) r(0, 0.70710678, 0, 0.70710678) r(0.2, -0.67, 0.2, 0.67) r(1, 0, 0, 0)\n");
+            const float in[6][4] = {{0.1f, 0.2f, 0.3f, 0.9f}, {-0.7f, 0.1f, 0.2f, -0.3f}, {0.5f, 0.5f, 0.5f, 0.5f}, {0, 0.70710678f, 0, 0.70710678f}, {0.2f, -0.67f, 0.2f, 0.67f}, {1, 0, 0, 0}};
+            FakeGame t;
+            lu::Host th(t);
+            th.loadAll(g_root + L"\\turn");
+            std::string wrong = t.boneCalls.size() == 6 ? "" : "calls " + std::to_string(t.boneCalls.size()) + " " + tail(t);
+            for (size_t i = 0; i < t.boneCalls.size() && i < 6; i++) {
+                const float* e = t.boneCalls[i].rot;
+                const double k = 3.14159265358979 / 360, cx = std::cos(e[0] * k), sx = std::sin(e[0] * k), cy = std::cos(e[1] * k), sy = std::sin(e[1] * k), cz = std::cos(e[2] * k), sz = std::sin(e[2] * k);
+                const double q[4] = {sx * cy * cz + cx * sy * sz, cx * sy * cz - sx * cy * sz, cx * cy * sz + sx * sy * cz, cx * cy * cz - sx * sy * sz};  // qx * qy * qz
+                double dot = 0, len = 0;
+                for (int j = 0; j < 4; j++) dot += q[j] * in[i][j], len += static_cast<double>(in[i][j]) * in[i][j];
+                if (std::fabs(std::fabs(dot) / std::sqrt(len) - 1) > 1e-5) wrong += std::to_string(i) + ": " + std::to_string(e[0]) + " " + std::to_string(e[1]) + " " + std::to_string(e[2]) + "; ";
+            }
+            check("pose: the degrees are the quaternion's turn", wrong.empty(), wrong);
+            th.close("shutdown");
+            check("pose: a script's bones go back when it closes", t.boneCalls.size() == 7 && t.boneCalls[6].flags == VH_BONE_CLEAR && t.boneCalls[6].tag == 0x5226);
+        }
+        g.now += 50, h.frame();
+        const size_t before = g.boneCalls.size();
+        g.now += 60, h.frame();
+        check("pose: a ttl gives the bones back", before == 4 && g.boneCalls.size() == 6 && g.boneCalls[4].flags == VH_BONE_CLEAR && g.boneCalls[5].flags == VH_BONE_CLEAR);
+        h.close("shutdown");
+        check("pose: nothing is given back twice", g.boneCalls.size() == 6);
+
+        put(L"clear\\a.luau", R"(
+local me, pose = vise.native.call("PLAYER::PLAYER_PED_ID", "->h"), vise.anim.pose
+pose.set_many(me, {skel_head = {scale = 2}, skel_r_forearm = {scale = 2}})
+pose.clear(me, 'skel_head')
+pose.clear(me, 'skel_head')
+vise.log('cleared ' .. tostring(pose.clear(me)) .. ' ' .. tostring(pose.clear_all()))
+pose.set(me, 'skel_head', {scale = 2})
+)");
+        FakeGame c;
+        lu::Host ch(c);
+        ch.loadAll(g_root + L"\\clear");
+        check("pose: clear takes back this script's own, once", c.logged("cleared true true") && c.boneCalls.size() == 5 && c.boneCalls[2].tag == 0x5226 && c.boneCalls[2].flags == VH_BONE_CLEAR &&
+              c.boneCalls[3].tag == 0xD3AB && c.boneCalls[3].flags == VH_BONE_CLEAR, tail(c));
+        c.there = false;
+        ch.close("shutdown");
+        check("pose: a ped that is gone is left alone", c.boneCalls.size() == 5);
+
+        put(L"nobones\\nobones.luau", R"(
+local me = vise.native.call("PLAYER::PLAYER_PED_ID", "->h")
+vise.log('bones ' .. tostring(vise.anim.pose.is_available()))
+vise.log('set ' .. table.concat({tostring(vise.anim.pose.set(me, 'skel_head', {scale = 2}))}, ' '))
+vise.log('why ' .. tostring(select(2, vise.anim.pose.set(me, 'skel_head', {scale = 2}))))
+)");
+        FakeGame nb;
+        nb.bonesKnown = false;
+        lu::Host bh(nb);
+        bh.loadAll(g_root + L"\\nobones");
+        check("pose: a game build without it says so", nb.logged("bones false") && nb.logged("set false") && nb.logged("why anim pose service unavailable"), tail(nb));
+    }
+    // A script that puts things in and then errors at its top level: nothing of it stays, at the first load and after an edit
+    {
+        const std::string all = "local ui, me = vise.gameui, vise.native.call('PLAYER::PLAYER_PED_ID', '->h')\nlocal tab = ui.settings.section_add('Mine')\n"
+            "vise.log('in ' .. tostring(ui.page('T', 'B', {'OK'}) and ui.pause.row_add('One') and tab and ui.settings.row_add(tab, 'Switch') and "
+            "vise.shop.add_item(2000, {category = 60}) and vise.anim.pose.set(me, 'skel_head', {scale = 2})))\n";
+        const auto inside = [](FakeGame& g) {  // pages, pause rows, tabs, rows in them, shop items, poses
+            return std::to_string(g.pages.size()) + std::to_string(g.pauseList.size()) + std::to_string(g.tabList.size()) + std::to_string(g.settingList.size()) +
+                   std::to_string(g.counter.size() / 2 - 1) + std::to_string(g.boneCalls.empty() || g.boneCalls.back().flags == VH_BONE_CLEAR ? 0 : 1);
+        };
+        put(L"half\\a.luau", all + "error('half way')\n");
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(g_root + L"\\half");
+        check("a script that errors at load leaves nothing in the game", g.logged("in true") && g.logged("half way") && g.boneCalls.size() == 2 && inside(g) == "000000", inside(g) + " " + tail(g));
+        put(L"half\\a.luau", all);
+        g.now += 1100, h.frame();
+        const std::string good = inside(g);
+        put(L"half\\a.luau", all + "error('half way again')\n");
+        g.now += 1100, h.frame();
+        check("a script edited into one that errors at load leaves nothing in the game", good == "111111" && g.logged("half way again") && g.count("in true") == 3 && inside(g) == "000000",
+              good + " " + inside(g) + " " + tail(g));
     }
     // A script at its memory cap: what the host makes in its state fails too, and that turns the script off. Outside a
     // protected call it would end the game.

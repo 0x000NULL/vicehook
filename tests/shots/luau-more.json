@@ -1,0 +1,6 @@
+{"kind": "overlay", "regions": [
+  {"name": "the gradient's left, green", "box": [0.055, 0.42, 0.015, 0.06], "expect": "colour", "colour": "#00FF00", "tol": 70, "min": 0.8},
+  {"name": "the gradient's right, blue", "box": [0.13, 0.42, 0.015, 0.06], "expect": "colour", "colour": "#0000FF", "tol": 70, "min": 0.8},
+  {"name": "nothing below the gradient", "box": [0.06, 0.52, 0.08, 0.05], "expect": "empty"},
+  {"name": "the text", "box": [0.20, 0.40, 0.12, 0.05], "expect": "drawn"},
+  {"name": "an icon of the game's own", "box": [0.35, 0.40, 0.04, 0.07], "expect": "drawn"}]}

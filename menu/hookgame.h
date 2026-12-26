@@ -499,6 +499,10 @@ struct HookGame : lh::Game {
     int bonesSet(Entity ped, VhBonePose* bones, int n) override {
         static auto fn = hookProc<decltype(::pedBonesSet)>("pedBonesSet");
         if (!fn) return -1;
+        if (n <= 0) {  // only asked whether it can: the export looks at its patterns after the bones
+            static auto feature = hookProc<decltype(::getHookFeature)>("getHookFeature");
+            return feature && feature("pedBonesSet") > 0 ? 0 : -2;
+        }
         const int r = fn(ped, bones, n, sizeof(VhBonePose));
         return r < 0 ? -2 : r;
     }
@@ -640,6 +644,10 @@ struct HookGame : lh::Game {
         for (size_t i = 0; i < t.size() && i < static_cast<size_t>(n); i++)
             out->push_back({t[i].thread, static_cast<uint32_t>(t[i].messages), t[i].newest, static_cast<uint32_t>(t[i].unread)});
         return 1;
+    }
+    int phoneCall(VhPhoneCall* out) override {
+        static auto fn = hookProc<decltype(::phoneCall)>("phoneCall");
+        return fn ? fn(out) : -1;
     }
     int phoneMessageState(uint32_t message, uint32_t* flags) override {
         static auto fn = hookProc<decltype(::phoneMessageState)>("phoneMessageState");

@@ -15,7 +15,8 @@
 // "map" a loose map file moving an object (W10, needs the run's loose folder and script), "picturelua" a UI picture
 // from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
-// ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
+// ViceLuau.asi (L3; needs the run's files), "luaumore", "luauphone" and "luaupress" the calls added after it (L2; with
+// ViceLuau.asi and scripts\vh-luaumore.luau), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys),
 // "padhold" pad buttons, sticks and triggers kept from the game (B77), "padholdlua" the same by a Lua mod (B77; with
@@ -1543,6 +1544,9 @@ void selftestTextInput();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
+void selftestLuauMore();
+void selftestLuauPhone();
+void selftestLuauPress();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 // mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
@@ -1788,6 +1792,7 @@ struct TabDrive {
     int builtBefore = 0, sections = 0, added = 0, tabs = 0, wrapTo = -9, afterPicture = -9, rowBuilds = -1, rowsMade = -1, rowsPlain = -1, picksBefore = -1, picks = -1, lastPick = -9,
         luaPicks = -1, lbTo = -9;
     bool lua = false;  // the Lua mod took a tab: it is the last, ours the one before
+    bool picture = true;  // ask for the picture of the tab strip
     std::vector<int> walk;  // the current tab at the start and after each RB
     bool opened = false, pictured = false, closed = false, finished = false;
     std::string backed, closing;
@@ -1881,7 +1886,7 @@ void tabDriveThread(int rowId) {
         askFrom("pad RB");  // one more: it either wraps to the first tab or stays
         Sleep(900);
         d.wrapTo = numAfter(askFrom("settingstab"), "current", -9);
-        if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) != INVALID_FILE_ATTRIBUTES) {
+        if (d.picture && GetFileAttributesW(besideMe(L"shots\\.on").c_str()) != INVALID_FILE_ATTRIBUTES) {
             // the run script taps LB before a window picture: from the first tab that wraps to the last, which is ours
             logLine("selftest: picture settingstab-strip window");
             const std::wstring done = besideMe(L"shots\\settingstab-strip.done");
@@ -2272,7 +2277,7 @@ void selftest() {
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
-                                  {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
+                                  {"luau", selftestLuau}, {"luaumore", selftestLuauMore}, {"luauphone", selftestLuauPhone}, {"luaupress", selftestLuauPress}, {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
@@ -17335,5 +17340,287 @@ void selftestLuaKeys() {
     const bool read = at != std::string::npos && sscanf_s(r.c_str() + at, "%d %d %d", &first, &again, &found) == 3;
     if (!read || !first || !again) return setupMiss("luakeys: the peds near the player, looked up twice", r.substr(0, 250).c_str());
     check("luakeys: an entity from a second look finds what was kept for it", found == (std::min)(first, again), r.substr(0, 250).c_str());
+}
+
+// ---- parts "luaumore", "luauphone" and "luaupress": L2, what ViceLuau got for VISE's Luau scripts after the "luau" part. Run with
+// ViceLuau.asi beside (-Asi), no ViceMenu, and scripts\vh-luaumore.luau (tests/luaumods) in the mods folder (-Extra). The script does
+// the calls and says what they gave as "vhmore.*" events; these parts read the same thing from ViceHook or the game itself.
+const wchar_t* const kMoreFile = L"scripts\\vh-luaumore.luau";
+bool moreHere(const char* part) {
+    const bool vu = GetModuleHandleW(L"ViceLuau.asi") != nullptr;
+    const bool file = GetFileAttributesW(besideMe(kMoreFile).c_str()) != INVALID_FILE_ATTRIBUTES;
+    for (const char* n : {"check", "ready", "wardrobe", "ids", "loaded", "shopped", "unshopped", "posed", "paged", "phonesaid", "polled", "picked"})
+        eventSubscribe(g_module, (std::string("vhmore.") + n).c_str(),
+                       [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    if (vu && file) return true;
+    setupMiss((std::string(part) + ": ViceLuau.asi and scripts\\vh-luaumore.luau are there").c_str(), vu ? "no script" : "no ViceLuau.asi");
+    return false;
+}
+// Emits NAME with a text and waits for the script's answer
+bool moreAsk(const char* name, const char* text, const char* answer, std::string* got, int ms = 5000) {
+    size_t at = g_luaEvents.size();
+    eventEmit(name, (std::string("\"") + text + "\"").c_str());
+    return luaEvent(answer, &at, ms, got);
+}
+struct MoreIds { int pause = 0, tab = 0, row = 0, page = 0; };
+// Starts the script's checks and passes them on; false when it never got to the end
+bool moreStart(const char* part, MoreIds* ids) {
+    const size_t from = g_luaEvents.size();
+    std::string text;
+    const bool ready = moreAsk("vhmore.start", "", "vhmore.ready", &text, 60000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const std::string name = g_luaEvents[i].first, said = g_luaEvents[i].second;
+        if (name == "vhmore.ids") sscanf_s(said.c_str(), "%d\t%d\t%d\t%d", &ids->pause, &ids->tab, &ids->row, &ids->page);
+        if (name != "vhmore.check") continue;
+        const size_t a = said.find('\t'), b = said.find('\t', a == std::string::npos ? 0 : a + 1);
+        if (a == std::string::npos || b == std::string::npos) continue;
+        checks++;
+        const std::string flag = said.substr(0, a), what = said.substr(a + 1, b - a - 1);
+        if (flag == "s") setupMiss(what.c_str(), said.substr(b + 1).c_str());
+        else check(what.c_str(), flag == "1", said.substr(b + 1).c_str());
+    }
+    char d[160];
+    snprintf(d, sizeof(d), "%d checks reported; pause row %d, tab %d, row %d, page %d", checks, ids->pause, ids->tab, ids->row, ids->page);
+    check((std::string(part) + ": the test script ran to its end under ViceLuau (scripts\\vh-luaumore.luau)").c_str(), ready && checks == 9, d);
+    return ready;
+}
+
+void selftestLuauMore() {
+    char d[400];
+    if (!moreHere("luaumore")) return;
+    constexpr uint32_t kItem = 0xF591E1D5, kCategory = 0x11A918CA;
+    const int offeredBefore = counterOffers(kItem, kCategory);
+    MoreIds ids;
+    if (!moreStart("luaumore", &ids)) return;
+    // the page first: it is over the game until it is closed
+    const int page = ids.page > 0 ? alertState(ids.page) : -9;
+    snprintf(d, sizeof(d), "alertState %d", page);
+    check("luaumore: the game holds the script's page", page >= 0 && (page & 1), d);
+    eventEmit("vhmore.close", "\"\"");
+    WAIT(1000);
+    snprintf(d, sizeof(d), "alertState %d", alertState(ids.page));
+    check("luaumore: vise.gameui.page_close takes it out", ids.page > 0 && alertState(ids.page) == -1, d);
+
+    std::string got;
+    const int offered = counterOffers(kItem, kCategory);
+    const bool answered = moreAsk("vhmore.unshop", "", "vhmore.unshopped", &got);
+    WAIT(0);
+    const int offeredAfter = counterOffers(kItem, kCategory);
+    snprintf(d, sizeof(d), "the game says %d before, %d with the item in, %d taken out (the script said %s)", offeredBefore, offered, offeredAfter, answered ? got.c_str() : "nothing");
+    if (offeredBefore) setupMiss("luaumore: the game's gun counter offers the script's item, and not before or after", d);
+    else check("luaumore: the game's gun counter offers the script's item, and not before or after", offered == 1 && offeredAfter == 0 && got == "true", d);
+
+    uint32_t keys[512] = {};
+    const int n = wardrobeItems(me(), keys, 512);
+    std::string want, said = "nothing";
+    if (n > 0 && n <= 512) want = std::to_string(n) + " " + std::to_string(keys[0]) + " " + std::to_string(keys[n - 1]);
+    for (auto& [name, text] : g_luaEvents)
+        if (name == "vhmore.wardrobe") said = text;
+    snprintf(d, sizeof(d), "wardrobeItems: %s; the script: %s", want.c_str(), said.c_str());
+    if (n <= 0 || n > 512) setupMiss("luaumore: vise.wardrobe gives the items wardrobeItems gives (count, first, last)", d);
+    else check("luaumore: vise.wardrobe gives the items wardrobeItems gives (count, first, last)", want == said, d);
+
+    VhPauseRowInfo in{};
+    const BOOL known = pauseRowInfo(ids.pause, &in);
+    snprintf(d, sizeof(d), "row %d known %d, ready %d", ids.pause, known, in.ready);
+    check("luaumore: ViceHook holds the script's pause row and its hooks are ready", ids.pause > 0 && known && in.ready, d);
+
+    // The left forearm (part "bone" says how the elbow is measured): given back, turned, given back, each way
+    float most = 0, left = 0;
+    const char* best = "80";  // the way that moved the elbow more, for the reload below
+    std::string readings;
+    for (const char* turn : {"80", "-80"}) {
+        float a[3] = {};
+        bool ok = true;
+        for (int i = 0; i < 3; i++) {
+            ok = moreAsk("vhmore.pose", i == 1 ? turn : "clear", "vhmore.posed", &got) && ok;
+            poseShown();
+            a[i] = elbowAngle();
+        }
+        const float moved = (std::min)(fabsf(a[1] - a[0]), fabsf(a[1] - a[2]));
+        if (ok && moved > most) most = moved, left = fabsf(a[2] - a[0]), best = turn;
+        snprintf(d, sizeof(d), "%s: %.1f, %.1f, %.1f (%s); ", turn, a[0], a[1], a[2], got.c_str());
+        readings += d;
+    }
+    check("luaumore: vise.anim.pose turns the player's forearm over 30 degrees, and clear gives it back", most > 30 && left < most / 2, readings.c_str());
+
+    eventEmit("vhmore.draw", "\"\"");
+    pump(1500);
+    shot("luau-more", "overlay", [] { WAIT(0); });
+    eventEmit("vhmore.nodraw", "\"\"");
+    pump(500);
+
+    // Everything in again, then the script's file is saved: ViceLuau loads it anew, and what the old one had goes back
+    std::string shopped, paged;
+    moreAsk("vhmore.shop", "", "vhmore.shopped", &shopped);
+    moreAsk("vhmore.page", "", "vhmore.paged", &paged);
+    const int page2 = atoi(paged.c_str());
+    const float straight = elbowAngle();
+    moreAsk("vhmore.pose", best, "vhmore.posed", &got);
+    poseShown();
+    const float turned = elbowAngle();
+    const int offered2 = counterOffers(kItem, kCategory), state2 = alertState(page2);
+    bool read = false;
+    const std::string text = readFileText(besideMe(kMoreFile), &read);
+    size_t at = g_luaEvents.size();
+    FILE* f = read ? _wfopen(besideMe(kMoreFile).c_str(), L"wb") : nullptr;
+    if (f) fwrite(text.data(), 1, text.size(), f), fclose(f);
+    const bool again = f && luaEvent("vhmore.loaded", &at, 15000);
+    snprintf(d, sizeof(d), "the item in: %d, the page: %d, the file written %d, loaded again %d", offered2, state2, f != nullptr, again);
+    if (offered2 != 1 || page2 <= 0 || state2 < 0 || !f) return setupMiss("luaumore: a script saved again is loaded again", d);
+    check("luaumore: a script saved again is loaded again", again, d);
+    if (!again) return;
+    poseShown();
+    const float back = elbowAngle();
+    const int offered3 = counterOffers(kItem, kCategory), state3 = alertState(page2);
+    const BOOL row = settingsRowRemove(ids.row), tab = settingsSectionRemove(ids.tab), pause = pauseRowRemove(ids.pause);
+    snprintf(d, sizeof(d), "the item %d, the page %d, still there to take out: Settings row %d, tab %d, pause row %d", offered3, state3, row, tab, pause);
+    check("luaumore: its item, page, Settings tab and row and pause row went with the old script", offered3 == 0 && state3 == -1 && !row && !tab && !pause, d);
+    snprintf(d, sizeof(d), "elbow %.1f before, %.1f turned (%s), %.1f after the reload", straight, turned, best, back);
+    if (fabsf(turned - straight) < 15) stInfo("luaumore: the forearm over the reload: this way hardly turns it", d);
+    else check("luaumore: its pose went with it too", fabsf(back - straight) < fabsf(turned - straight) / 2, d);
+}
+
+void selftestLuauPhone() {
+    char d[400];
+    if (!moreHere("luauphone")) return;
+    phoneHomeApps(nullptr, 0);  // starts the looking
+    std::string got;
+    moreAsk("vhmore.phone", "", "vhmore.phonesaid", &got);
+    snprintf(d, sizeof(d), "phoneScreenOpen %d; the script: %s", phoneScreenOpen(), got.substr(0, 200).c_str());
+    if (phoneScreenOpen()) return setupMiss("luauphone: the phone is shut at the start", d);
+    check("luauphone: vise.gameui.phone.is_open says false with the phone shut", got.rfind("false\t", 0) == 0, d);
+    pipeAsk("luauphone-pad", "pad CONNECT");
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    WAIT(1500);  // the home list is built as the phone opens
+    const auto press = [](const char* control) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        WAIT(400);
+    };
+    if (!open) return setupMiss("luauphone: the phone opens", "it did not open in 6 tries");
+    for (int step = 0; step < 6 && phoneFocusedApp() == 0; step++) {  // it opens in the screen it was left in
+        press("INPUT_GAME_MENU_LEFT");
+        if (phoneFocusedApp() == 0) press("INPUT_GAME_MENU_CANCEL");
+    }
+    const bool asked = moreAsk("vhmore.phone", "", "vhmore.phonesaid", &got);
+    std::vector<std::string> said(1);
+    for (char c : got) c == '\t' ? said.emplace_back() : (void)(said.back() += c);
+    said.resize(8);
+    const auto add = [](std::string* to, uint32_t v) { *to += (to->empty() ? "" : ",") + std::to_string(v); };
+    uint32_t ids[64] = {};
+    const int n = phoneHomeApps(ids, 64);
+    const uint32_t focus = phoneFocusedApp();
+    std::string home, messages, threads;
+    for (int i = 0; i < n && i < 64; i++) add(&home, ids[i]);
+    static VhPhoneThread all[256];
+    static uint32_t keys[4096];
+    const int nt = phoneThreads(all, 256);
+    int most = 0;
+    for (int i = 0; i < nt && i < 256; i++) {
+        const int m = phoneMessages(all[i].thread, keys, 4096);
+        most = (std::max)(most, m);
+        if (m > 0) add(&threads, all[i].thread);
+        for (int k = 0; k < m && k < 4096; k++) add(&messages, keys[k]);
+    }
+    snprintf(d, sizeof(d), "%d tiles; the script's: %s", n, said[1].substr(0, 300).c_str());
+    check("luauphone: is_open says true, and home_apps gives the tiles phoneHomeApps gives", asked && said[0] == "true" && said[5] == "true" && n >= 5 && said[1] == home, d);
+    snprintf(d, sizeof(d), "%d threads, the longest %d messages, %zu bytes of keys; the script %zu bytes", nt, most, messages.size(), said[2].size());
+    if (messages.empty()) setupMiss("luauphone: messages gives the messages and threads phoneThreads and phoneMessages give", d);
+    else check("luauphone: messages gives the messages and threads phoneThreads and phoneMessages give", said[2] == messages && said[3] == threads, d);
+    snprintf(d, sizeof(d), "phoneFocusedApp %u; selected_app %s, screen_state %s, call_state %s", focus, said[4].c_str(), said[6].c_str(), said[7].c_str());
+    if (!focus) setupMiss("luauphone: selected_app and screen_state give the tile that has the focus", d);
+    else check("luauphone: selected_app and screen_state give the tile that has the focus", said[4] == std::to_string(focus) && said[6] == said[4], d);
+    check("luauphone: call_state says idle with no call", said[7] == "idle", d);
+    bool closed = false;
+    for (int i = 0; i < 8 && !closed; i++) {
+        press("INPUT_GAME_MENU_CANCEL");
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+    }
+    moreAsk("vhmore.phone", "", "vhmore.phonesaid", &got);
+    snprintf(d, sizeof(d), "closed %d; the script: %s", closed, got.substr(0, 60).c_str());
+    if (!closed) return setupMiss("luauphone: the phone closes again", d);
+    check("luauphone: is_open says false again once the phone is shut", got.rfind("false\t", 0) == 0, d);
+}
+
+void selftestLuauPress() {
+    char d[400];
+    if (!moreHere("luaupress")) return;
+    int waited = 0;
+    while (waited < 60000 && !(CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN())) WAIT(250), waited += 250;
+    WAIT(2000);
+    pipeAsk("luaupress-pad", "pad CONNECT");
+    WAIT(2500);
+    MoreIds ids;
+    if (!moreStart("luaupress", &ids) || ids.page <= 0) return;
+    // Pad A, B, X and Y one at a time. Each press closes the page and vhmore.show opens it again. The game's UI takes a stray accept now
+    // and then (part "alertpress"), which reads as button 1, so the check is on the order in which the buttons first show.
+    std::string seq, got;
+    int first[5] = {}, reads = 0, asks = 0;
+    const char* const kPads[] = {"pad A", "pad B", "pad X", "pad Y"};
+    for (int want = 1; want <= 4; want++)
+        for (int tryN = 0; tryN < 3 && !first[want]; tryN++) {
+            pipeAsk(("luaupress-" + std::to_string(++asks)).c_str(), kPads[want - 1]);
+            for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end && !first[want]; WAIT(100)) {
+                if (!moreAsk("vhmore.poll", "", "vhmore.polled", &got)) break;
+                const int slot = atoi(got.c_str());
+                if (slot <= 0) continue;
+                seq += got + " ", reads++;
+                if (slot <= 4 && !first[slot]) first[slot] = reads;
+                eventEmit("vhmore.show", "\"\"");
+                WAIT(1000);
+            }
+        }
+    snprintf(d, sizeof(d), "%d reads: %s(%d presses sent, last answer %s)", reads, seq.c_str(), asks, got.c_str());
+    check("luaupress: pad A, B, X and Y on the script's page come back from page_poll as 1, 2, 3 and 4, in that order",
+          first[1] && first[2] > first[1] && first[3] > first[2] && first[4] > first[3], d);
+    eventEmit("vhmore.close", "\"\"");
+    WAIT(1500);
+    snprintf(d, sizeof(d), "alertState %d", alertState(ids.page));
+    check("luaupress: vise.gameui.page_close takes the page out", alertState(ids.page) == -1, d);
+    if (ids.tab <= 0 || ids.row <= 0) return;
+
+    // Its row in Settings: the drive of part "settingstab" walks to the last tab, which is the script's, and presses A on its row
+    const int passRow = pauseRowAdd("ViceHook pass row", "This page must not open.", pausePassCb, nullptr);
+    VhPauseRowInfo in{};
+    pauseRowInfo(passRow, &in);
+    if (passRow <= 0 || !in.ready) return setupMiss("luaupress: the pass row for the drive is in", "no row, or the pause hooks are not ready");
+    const size_t from = g_luaEvents.size();
+    g_passCalls = 0;
+    g_tabDrive = TabDrive{};
+    g_tabDrive.picture = false;
+    g_tabScriptBack = false;
+    std::thread drive(tabDriveThread, passRow);
+    bool stalled = false, resumed = false;
+    ULONGLONG last = GetTickCount64();
+    for (ULONGLONG end = last + 180000; GetTickCount64() < end; WAIT(100)) {
+        const ULONGLONG now = GetTickCount64();
+        if (now - last > 1500) stalled = true;  // the pause menu held the scripts
+        else if (stalled && !resumed) resumed = g_tabScriptBack = true;  // and they run again
+        last = now;
+        if (g_tabDrive.finished) break;
+    }
+    g_tabScriptBack = true;  // lets the thread end
+    if (g_tabDrive.finished) drive.join();
+    else drive.detach();
+    pauseRowRemove(passRow);
+    WAIT(2000);
+    const TabDrive& t = g_tabDrive;
+    int picked = 0;
+    std::string values;
+    for (size_t i = from; i < g_luaEvents.size(); i++)
+        if (g_luaEvents[i].first == "vhmore.picked") picked++, values += g_luaEvents[i].second + " ";
+    snprintf(d, sizeof(d), "Settings opened %d, tabs %d (added %d), picks %d then %d, last slot %d; the script heard %d: %s", t.opened, t.tabs, t.added, t.picksBefore, t.picks,
+             t.lastPick, picked, values.c_str());
+    if (!t.opened || t.picks <= t.picksBefore) return setupMiss("luaupress: the drive opened Settings and pressed the script's row", d);
+    // a stray accept on the row is a pick too, so the values have to go true, false, true and so on, one a pick
+    std::string want;
+    for (int i = 0; i < t.picks - (std::max)(t.picksBefore, 0); i++) want += i % 2 ? "false " : "true ";
+    check("luaupress: A on the script's row in Settings runs its on_change once a pick, true first", picked >= 1 && values.rfind(want, 0) == 0, d);
 }
 }  // namespace
