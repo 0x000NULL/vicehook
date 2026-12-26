@@ -577,6 +577,7 @@ off for this start	выключен для этого запуска
 Safe mode is on	Безопасный режим включён
 The culprit search has it off for this start	Поиск виновного мода выключил его для этого запуска
 ViceMenu itself: remove ViceMenu.asi to stop it	Сам ViceMenu: убери ViceMenu.asi, чтобы остановить его
+Not in the folder of ViceMenu.asi, so it can't be changed here	Не в папке ViceMenu.asi, поэтому здесь его не изменить
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zip-файлы в Загрузках и рядом с ViceMenu.asi. Мод Lua или пакет без данных игры устанавливается здесь.
 refused	отклонён
 Run install.bat to update ViceHook and ViceMenu	Запустите install.bat, чтобы обновить ViceHook и ViceMenu

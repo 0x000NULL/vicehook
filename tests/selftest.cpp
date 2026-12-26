@@ -1939,6 +1939,7 @@ void hookIniTests() {
         if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fwrite(text.data(), 1, text.size(), f), fclose(f);
         g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
         g_consoleKeyAuto = true, g_consoleKeyLayout = GetKeyboardLayout(0);  // as if already worked out, so ` on any PC
+        g_reloadKeyAuto = true;
         loadHookKeys();
         loadDebug();
     };
@@ -2020,10 +2021,45 @@ void hookIniTests() {
     consoleKeyFollow(VK_OEM_5, L'^');
     expect(followed && set && getHookKey(VH_KEY_CONSOLE) == VK_F9 && hookKeyText(VH_KEY_CONSOLE) == "F9",
            "console key: named as the keyboard prints it, and a key a plugin sets with setHookKey stays");
+
+    // VISE opens its menu with Insert: the reload key makes room, but only when nobody picked it.
+    start("");
+    reloadKeyForVise();
+    expect(getHookKey(VH_KEY_RELOAD) == VK_INSERT, "reload key: Insert without VISE");
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    const std::wstring core = g_dir + L"\\vise_core.dll";  // any DLL does: only its name is looked for
+    HMODULE vise = CopyFileW((std::wstring(sys) + L"\\version.dll").c_str(), core.c_str(), FALSE) ? LoadLibraryW(core.c_str())
+                                                                                                  : nullptr;
+    reloadKeyForVise();  // as the tick does, when VISE loads after ViceHook
+    expect(vise && getHookKey(VH_KEY_RELOAD) == 0 &&
+               logged("VISE is here and opens its menu with Insert, so plugin reload has no key now. To pick one, set "
+                      "reload_key under [keys] in ViceHook.ini. The console's reload still works"),
+           "reload key: none once VISE is loaded, and the log says how to pick one");
+    start("[keys]\r\nreload_key=pear\r\n");
+    reloadKeyForVise();
+    expect(vise && getHookKey(VH_KEY_RELOAD) == 0, "reload key: a bad name in ViceHook.ini counts as no key picked");
+    start("[keys]\r\nreload_key=Insert\r\n");
+    reloadKeyForVise();
+    const bool fromIni = getHookKey(VH_KEY_RELOAD) == VK_INSERT;
+    start("[keys]\r\nreload_key=F7\r\n");
+    reloadKeyForVise();
+    const bool other = getHookKey(VH_KEY_RELOAD) == VK_F7;
+    start("");
+    const bool picked = setHookKey(VH_KEY_RELOAD, VK_INSERT);
+    reloadKeyForVise();
+    expect(vise && fromIni && other && picked && getHookKey(VH_KEY_RELOAD) == VK_INSERT,
+           "reload key: one set in ViceHook.ini or by a plugin stays with VISE there, Insert too");
+    const bool said = patternNeed({P_PIN}) == "off: engine pattern pin not found in this game (see ViceHook.log). VISE is here and may have changed it";
+    if (vise) FreeLibrary(vise);
+    expect(vise && said && patternNeed({P_PIN}) == "off: engine pattern pin not found in this game (see ViceHook.log)",
+           "a pattern that isn't found: the line names VISE while it's loaded, and only then");
+    DeleteFileW(core.c_str());
     DeleteFileW(hookIniPath().c_str());
     RemoveDirectoryW(g_dir.c_str());
     g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
     g_consoleKeyAuto = true, g_consoleKeyLayout = nullptr, g_consoleKeyChar = 0;
+    g_reloadKeyAuto = true;
 }
 
 // The virtual key Windows' own layout file (kbdfr.dll and the like) gives a scan code. Reading the file leaves the
@@ -2427,6 +2463,15 @@ void buildTests() {
            "an unknown build: spawning, giving a weapon and phone tiles are off with every pattern found (their layouts "
            "were read from 1.0.2.1)");
     for (int p = 0; p < P_COUNT; p++) set(EnginePattern(p), false);
+    {  // the first row found out that rows can't work, but still got an id: only the second one was refused
+        pauseHooksForTest();
+        const int first = pauseRowAdd("Row", nullptr, nullptr, nullptr), second = pauseRowAdd("Row", nullptr, nullptr, nullptr);
+        expect(first == 0 && second == 0 && getHookFeature("pauseRowAdd") == 0 && getHookFeature("pauseRowRemove") == 0,
+               "pauseRowAdd: 0 for the first row too when the game's places for it aren't found, and getHookFeature says 0");
+        expect(alertOpen("Heading", "Body", nullptr) == 0 && getHookFeature("alertOpen") == 0,
+               "alertOpen: 0 when the game's places for it aren't found, and getHookFeature says 0");
+        pauseHooksForTest();
+    }
     g_self = self;
     g_build = 0;
     {  // a made-up remap: an id that moved binds under its old id; one this build still has, or one gone, does not
@@ -3080,6 +3125,19 @@ void twoCopiesTests() {
     expect(warnOtherHooks() == 0, "no other ViceHook in this process");
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    // VISE's own ViceHook.dll beside a running copy: named once, with no advice about the file. Its stand-in stays loaded.
+    const std::wstring vises = std::wstring(exe).substr(0, std::wstring(exe).rfind(L'\\')) + L"\\oldhostvh_vise.dll";
+    const bool stand = LoadLibraryW(vises.c_str()) != nullptr;
+    const int seen = warnOtherHooks();
+    std::string said;
+    {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        for (auto& l : g_logHistory)
+            if (l.second.find("oldhostvh_vise.dll") != std::string::npos) said += l.second + "\n";
+    }
+    expect(stand && seen == 1 && warnOtherHooks() == 0 && said.rfind("VISE's ViceHook.dll (", 0) == 0 &&
+               said.find("keeps running") != std::string::npos && said.find("remove") == std::string::npos,
+           "VISE's ViceHook.dll loaded second: one log line, with no advice about the file");
     std::wstring built = std::wstring(exe).substr(0, std::wstring(exe).rfind(L'\\')) + L"\\ViceHook.dll";
     std::wstring dir = scratch(L"vh-twocopies");
     const std::wstring dlls[] = {dir + L"\\ViceHook.dll", dir + L"\\ViceHook - Copy.dll", dir + L"\\bin\\ViceHook.dll"};
@@ -4339,12 +4397,14 @@ void gameStateTests() {
 
 // A pause row with no function still belongs to the plugin that added it, so its unload takes the row out.
 void pauseOwnerTest() {
+    pauseHooksForTest(true);  // no game here: the hooks count as tried just now, so the row stays for the next try
     const int id = pauseRowAdd("no function", nullptr, nullptr, nullptr);
     pauseDrop(GetModuleHandleW(L"kernel32.dll"));
     VhPauseRowInfo info;
     expect(id > 0 && pauseRowInfo(id, &info), "pause row: another plugin's unload leaves it in");
     pauseDrop(GetModuleHandleW(nullptr));
     expect(id > 0 && !pauseRowInfo(id, &info), "pause row: one with no function goes when its plugin is unloaded");
+    pauseHooksForTest();
 }
 
 void inputOwnerTests() {
@@ -6286,6 +6346,55 @@ int wmain(int argc, wchar_t** argv) {
             const uint32_t on = gameState(&known), plain = VH_STATE_LOADING | VH_STATE_PAUSED;
             expect((known & plain) == plain && !(on & plain) && on & VH_STATE_NOT_READY && !(known & (VH_STATE_MAP | VH_STATE_PAUSE_MENU)),
                    "game state: with no frame a thread still tells loading and paused (both 0 in the exe on disk), not the screens");
+        }
+        {  // pause rows and alert pages: every place found, then with another mod's jump over five of them
+            HMODULE self = g_self;
+            g_self = GetModuleHandleW(nullptr);  // getHookFeature looks the export up in this exe
+            pauseHooksForTest();
+            const bool can = getHookFeature("pauseRowAdd") == 1 && getHookFeature("alertOpen") == 1;
+            // the exe is mapped read only, so MinHook refuses it: a hook that fails is tried again later, and the row waits
+            const int row = pauseRowAdd("Row", nullptr, nullptr, nullptr);
+            const bool waits = row > 0 && getHookFeature("pauseRowAdd") == 1 && pauseRowRemove(row);
+            expect(can && waits, "pause rows: on with every place found, and a row whose hook fails for now keeps its id");
+            const EnginePattern jumped[] = {P_UI_PARSE_ARRAY, P_UI_ATTACH, P_UI_SEND, P_UI_ROUTE, P_ALERT_BUTTON};
+            constexpr int kJumped = static_cast<int>(sizeof(jumped) / sizeof(jumped[0]));
+            uint8_t* at[kJumped];
+            uint8_t was[kJumped][5];
+            DWORD old = 0;
+            bool wrote = true;
+            for (int i = 0; i < kJumped; i++) {
+                at[i] = pattern(jumped[i]).at;
+                wrote = wrote && at[i] && VirtualProtect(at[i], 5, PAGE_WRITECOPY, &old);
+                if (!wrote) break;
+                memcpy(was[i], at[i], 5);
+                at[i][0] = 0xE9;
+                memset(at[i] + 1, 0x11, 4);
+            }
+            expect(wrote, "pause rows: the five places can be written in this copy of the exe");
+            if (wrote) {
+                uint64_t seq = logHistory(~0ull, nullptr);
+                patternsResolve(g_base);
+                std::vector<std::pair<uint64_t, std::string>> lines;
+                logHistory(seq, &lines);
+                int said = 0, missing = 0;
+                for (auto& l : lines) {
+                    if (l.second.find("; off: ") == std::string::npos) continue;
+                    missing++;
+                    for (EnginePattern p : jumped)
+                        if (l.second.find(std::string("pattern ") + pattern(p).name + ": not found (a jump is there now, another mod may have put it there)") == 0) said++;
+                }
+                expect(said == kJumped && missing == kJumped, "patterns: five places with another mod's jump on them are named so in the log, and no other place is lost");
+                pauseHooksForTest();
+                expect(getHookFeature("pauseRowAdd") == 0 && getHookFeature("alertOpen") == 0 &&
+                           pauseRowAdd("Row", nullptr, nullptr, nullptr) == 0 && alertOpen("Heading", "Body", nullptr) == 0,
+                       "pause rows and alert pages: off with another mod's jump on their places, from the first row on");
+                for (int i = 0; i < kJumped; i++) memcpy(at[i], was[i], 5);
+                patternsResolve(g_base);
+                pauseHooksForTest();
+                getPatterns(pats, sizeof(pats));
+                expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
+            }
+            g_self = self;
         }
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

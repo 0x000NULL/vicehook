@@ -270,9 +270,9 @@ std::string skipped(const std::wstring& file, const std::string& why) {
     return g_lines.back().why;
 }
 
-void write(const std::wstring& dir) {  // never throws: it runs in a destructor
+void write(const std::wstring& dir, const char* what) {  // never throws: it runs in a destructor
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((dir + L"\\*.asi.off").c_str(), &fd);
+    HANDLE h = dir.empty() ? INVALID_HANDLE_VALUE : FindFirstFileW((dir + L"\\*.asi.off").c_str(), &fd);
     for (BOOL more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd)) try {
             const std::wstring f = fd.cFileName;
             skipped(f.substr(0, f.size() - 4), "is switched off. Switch it on again on the Mods page.");
@@ -283,7 +283,7 @@ void write(const std::wstring& dir) {  // never throws: it runs in a destructor
     int n[3] = {};
     for (auto& l : g_lines) n[*l.state == 'L' ? 0 : *l.state == 'R' ? 1 : 2]++;
     try {
-        vhLog("load report, plugins: %d loaded, %d refused, %d skipped", n[0], n[1], n[2]);
+        vhLog("load report, %s: %d loaded, %d refused, %d skipped", what, n[0], n[1], n[2]);
         for (auto& l : g_lines)
             vhLog("  %s  %s%s%s", l.state, l.file.c_str(), l.why.empty() ? "" : ": it ", l.why.c_str());
     } catch (...) {

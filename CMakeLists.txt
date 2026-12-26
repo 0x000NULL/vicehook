@@ -382,7 +382,15 @@ add_library(failstub SHARED tests/failstub.cpp)
 set_target_properties(failstub PROPERTIES SUFFIX ".asi")
 add_library(hookstub SHARED tests/hookstub.cpp)
 set_target_properties(hookstub PROPERTIES SUFFIX ".asi")
-add_dependencies(reloadtest failstub hookstub)
+# Its mods for VISE's plugins folder: a ViceHook mod, one with VISE's entry point and one with ScriptHook VI's (tests/viseplug.cpp)
+foreach(plug viseplug viseplug_vise viseplug_shvi)
+  add_library(${plug} SHARED tests/viseplug.cpp)
+  target_link_libraries(${plug} PRIVATE ViceHook)
+  set_target_properties(${plug} PROPERTIES SUFFIX ".asi")
+endforeach()
+target_compile_definitions(viseplug_vise PRIVATE VISEPLUG_VISE)
+target_compile_definitions(viseplug_shvi PRIVATE VISEPLUG_SHVI)
+add_dependencies(reloadtest testplugin failstub hookstub viseplug viseplug_vise viseplug_shvi fakehook_lean fakehook_vise)
 
 # Module swaps (src/modules.cpp): build/Release/moduletest.exe build/extra-modules/ViceHookModuleTest. The same files are for
 # the in-game part modplates (rt.ps1 -Extra build/extra-modules). Never in the zip.
@@ -520,10 +528,14 @@ target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # ViceMenu under ViceHook 0.2.0's 19 exports (plus two test hooks, to run its script and press keys), under a DLL
 # that isn't ViceHook, and with no ViceHook.dll: build/Release/oldhost.exe
 # The stand-ins are not named ViceHook here (a second ViceHook.lib in build/Release would replace the real one):
-# oldhost.exe copies each in as ViceHook.dll. oldhostvh_nolog lacks logLine as well.
+# oldhost.exe copies each in as ViceHook.dll. oldhostvh_nolog lacks logLine as well. oldhostvh_vise has
+# the exports of VISE's own ViceHook.dll; selftest loads it too.
 add_library(oldhostvh SHARED tests/oldhostvh.cpp)
 add_library(oldhostvh_nolog SHARED tests/oldhostvh.cpp)
 target_compile_definitions(oldhostvh_nolog PRIVATE OLDHOST_NO_LOGLINE)
+add_library(oldhostvh_vise SHARED tests/oldhostvh.cpp)
+target_compile_definitions(oldhostvh_vise PRIVATE OLDHOST_VISE)
+add_dependencies(selftest oldhostvh_vise)
 add_executable(oldhost tests/oldhost.cpp)
 # ViceModSdk.asi without the game, on a stand-in ViceHook.dll (copied in under that name, as oldhost does), with a
 # test mod and one that faults: build/Release/modsdktest.exe

@@ -24,6 +24,7 @@ const std::wstring& vhDir() {
     static const std::wstring dir = L".";
     return dir;
 }
+std::wstring modFile(const std::wstring& relative) { return vhDir() + L"\\" + relative; }
 // gameatlas.cpp's, which this test doesn't build (drawGameText's atlas): never ready
 VH_API int gameAtlas(int*, int*, int*, float*) { return -1; }
 VH_API BOOL gameAtlasFont(int, char*, int, float*, float*) { return FALSE; }

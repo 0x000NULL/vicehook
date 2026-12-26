@@ -75,7 +75,7 @@ bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INV
 std::wstring absolute(const std::wstring& p) {
     if (p.empty()) return p;
     const bool rooted = p[0] == L'\\' || p[0] == L'/' || (p.size() > 1 && p[1] == L':');
-    const std::wstring full = rooted ? p : vhDir() + L"\\" + p;
+    const std::wstring full = rooted ? p : modFile(p);
     DWORD n = GetFullPathNameW(full.c_str(), 0, nullptr, nullptr);
     if (!n) return full;
     std::wstring out(n, 0);  // on the heap: a plugin's script fiber has a small stack

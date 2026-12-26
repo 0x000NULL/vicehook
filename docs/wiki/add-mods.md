@@ -147,6 +147,20 @@ The scripts start with the game. If you change one while the game runs, it reloa
 ViceLuau: Luau scripts: 3 of 3 running
 ```
 
+## Mods in VISE's plugins folder
+
+Since next. While ViceHook runs, VISE skips the plugins that were made for ViceHook. So ViceHook loads the ones in VISE's `plugins` folder itself, about 10 seconds after VISE starts. You don't have to move them. We haven't tried this part in the game yet, only in our own tests outside it.
+
+- VISE's own plugins stay with VISE. ViceHook doesn't touch them. Keep a VISE plugin in only one of the two folders.
+- A mod made for ViceHook doesn't load twice. If the same file is in your mods folder too, that one is used, also under another name. If VISE already runs a mod with the same name, that one stays and yours doesn't load, so keep only the one you want. A mod you turned off in the mods folder stays off.
+- If you remove a mod from your mods folder and VISE's folder has it too, the one in VISE's folder loads the next time. To keep it off, turn it off in ViceMenu instead.
+- A ScriptHook VI plugin that uses ViceHook too doesn't load from there while `enable_plugin_watch` is on in `vise.ini`, because VISE could start it a second time. Put it in your mods folder.
+- If VISE's own `ViceHook.dll` runs too, ViceHook leaves the folder to VISE.
+- The **Mods** page lists these mods, but it can't change them.
+- Only `.asi` files load from there. Scripts and game files of a VISE package don't.
+
+`ViceHook.log` says how many it loaded, and why one didn't. To turn this off, set `vise_folder=0` under [`[plugins]`](vicehook-ini.md#plugins) in `ViceHook.ini`.
+
 ## Turn a mod off
 
 - **In ViceMenu:** open **Mods**, pick the mod, and turn off **On**. It works for Lua mods and `.asi` files, and it stays off the next time you start.

@@ -59,6 +59,8 @@ ready: console key `, plugin reload key Insert (ViceHook.ini [keys] console_key,
 
 A menu can change these keys for you and writes them to this file. Kerosene does that under **Settings > Hotkeys > Reload Plugins**. Move `reload_key` if you use OptiScaler, because its own menu opens with Insert too.
 
+VISE's menu opens with Insert as well. Since next, plugin reload has no key while VISE runs, unless you set `reload_key` or picked the key in a menu. Your own key always wins, also when it's `Insert`. You can still type `reload` in [the console](console.md).
+
 Since 0.9.1.
 
 ### The console key on other keyboards
@@ -127,6 +129,7 @@ Since 0.14.0.
 |---|---|---|
 | `hide_cursor` | 0 | 1 hides the mouse pointer after 3 seconds without moving it. It comes back when you move it or a menu needs it |
 | `skip_intro` | 0 | 1 presses A for you every 2 seconds on the start screens, until the story has loaded |
+| `vise_message` | 1 | Since next. With VISE's own `ViceHook.dll` running, a message says once per start that the mods in the mods folder didn't start. VISE draws it, so with frame generation it may not show. 0 turns the message off. The lines in the log stay |
 
 `skip_intro` never presses Y, because that opens the account picker. The log says how many times it pressed A.
 
@@ -141,6 +144,14 @@ Since 0.31.0.
 | `pad_holds` | 1 | 0 gives the game your whole controller, whatever plugins ask. At 1, a plugin can keep some buttons or sticks from the game while it uses them itself |
 
 START always reaches the game, so you can always open the pause menu. `ViceHook.log` says which plugin keeps what. In the console, [`pad HOLDS`](console.md#pad-and-key) says it too.
+
+## [plugins]
+
+Since next.
+
+| Key | Default | What it does |
+|---|---|---|
+| `vise_folder` | 1 | 0 leaves VISE's plugins folder alone. At 1, ViceHook also loads [the ViceHook mods in it](add-mods.md#mods-in-vises-plugins-folder) |
 
 ## [saves]
 

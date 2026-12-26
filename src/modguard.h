@@ -15,6 +15,9 @@
 // for each start of the game: a culprit search goes on by one round here. Returns what to tell the player about it.
 std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, HMODULE self,
                           DWORD(WINAPI* name)(HMODULE, LPWSTR, DWORD));
+// DIR is a second folder that plugins come from (VISE's plugins folder), known only after the start: one that crashed there
+// is set aside too. The culprit search looks through the mods folder only.
+void modGuardAlso(const std::wstring& dir);
 // That text as at most two notices that each fit on the screen. The log has all of it.
 std::vector<std::string> modGuardNotices(const std::string& say);
 // The game is dying of an exception at AT: when that is in a plugin's own module, its line is added. Returns the crash

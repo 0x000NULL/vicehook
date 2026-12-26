@@ -49,6 +49,7 @@ static void lockProbe() {
     for (int i = 0; i < 200 && !*done; i++) Sleep(10);
     g_lockSeen += !*done, g_lockWatch = true;
 }
+std::wstring modFile(const std::wstring& relative) { return vhDir() + L"\\" + relative; }
 void vhLog(const char* fmt, ...) {
     char line[2048];
     va_list ap;

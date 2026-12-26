@@ -4,6 +4,8 @@
 // menu: a toast at start and on its open key. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so
 // it isn't ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Then with no ViceHook.dll at all. Last,
 // the ViceHook.dll built here, loaded second beside a plugin: it stays off, and says to remove the older first one.
+// Before that, the same with the stand-in for VISE's own ViceHook.dll first, each case in a process of its own
+// (oldhost.exe vise, vise-quiet, vise-moved), as the copies stay loaded.
 #include <windows.h>
 
 #include <cstdio>
@@ -40,13 +42,112 @@ std::string utf8(const std::wstring& w) {
     int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, sizeof(b), nullptr, nullptr);
     return n > 0 ? std::string(b, n - 1) : std::string();
 }
+
+// VISE's ViceHook.dll runs and the one built here stays off, twice: as mods\ViceHook.dll and as a renamed copy beside it.
+// Both.asi is in VISE's plugins folder too. CASE: vise; vise-quiet, with vise_message=0; vise-moved, with every mod in
+// VISE's plugins folder.
+int visesCopy(const std::wstring& built, const std::string& which) {
+    const std::wstring dir = ownTemp(L"vh-oldhost-vise"), root = dir + L"\\VISE", plugins = root + L"\\plugins",
+                       compat = root + L"\\compat", mods = dir + L"\\mods", core = root + L"\\vise_core.dll",
+                       first = compat + L"\\ViceHook.dll", second = mods + L"\\ViceHook.dll",
+                       renamed = mods + L"\\ViceHook - Copy.dll", log = compat + L"\\ViceHook.log";
+    for (auto& d : {dir, root, plugins, compat, mods}) CreateDirectoryW(d.c_str(), nullptr);
+    for (auto& f : {mods + L"\\Both.asi", mods + L"\\Other.asi", plugins + L"\\Both.asi"}) std::ofstream(f.c_str());
+    if (which == "vise-moved") std::ofstream((plugins + L"\\Other.asi").c_str());
+    if (which == "vise-quiet") std::ofstream((mods + L"\\ViceHook.ini").c_str()) << "[ui]\nvise_message=0\n";
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    // Any DLL does for vise_core.dll: only its name and folder are read.
+    const bool placed = CopyFileW((std::wstring(sys) + L"\\version.dll").c_str(), core.c_str(), FALSE) &&
+                        CopyFileW((built + L"oldhostvh_vise.dll").c_str(), first.c_str(), FALSE) &&
+                        CopyFileW((built + L"ViceHook.dll").c_str(), second.c_str(), FALSE) &&
+                        CopyFileW((built + L"ViceHook.dll").c_str(), renamed.c_str(), FALSE);
+    HMODULE vise = placed && LoadLibraryW(core.c_str()) ? LoadLibraryW(first.c_str()) : nullptr;
+    const bool loaded = vise && LoadLibraryW(second.c_str()) && LoadLibraryW(renamed.c_str());
+    expect(loaded, "VISE's stand-in loaded first, then two copies of the ViceHook.dll built here");
+    if (!loaded) return 1;
+
+    const std::string off = "VISE's ViceHook.dll (" + utf8(first) + ") loaded first, so ", tail = ") stays off";
+    const std::string left = "Mods in " + utf8(mods) + " that didn't start: Other.asi. To try them on VISE, put them in " +
+                             utf8(plugins);
+    const size_t wantLeft = which == "vise-moved" ? 0 : 2, wantScript = which == "vise" ? 1 : 0;
+    auto count = [&](const std::string& start, const std::string& end = "") {
+        size_t n = 0;
+        for (auto& l : logLines(log))
+            n += l.rfind(start, 0) == 0 && l.size() >= end.size() && l.substr(l.size() - end.size()) == end;
+        return n;
+    };
+    auto own = [&] {  // the off copy's own log has the same lines, each after its time
+        std::string s;
+        for (auto& l : logLines(second + L".log")) s += l + "\n";
+        return s;
+    };
+    for (int tries = 0; tries < 60; tries++) {
+        if (count(off, tail) == 2 && count(left) == wantLeft && count("scriptRegister") == wantScript &&
+            own().find(wantLeft ? left : off) != std::string::npos)
+            break;
+        Sleep(50);
+    }
+    Sleep(300);  // for a line too many
+    expect(count(off + utf8(second) + " (", tail) == 1 && count(off + utf8(renamed) + " (", tail) == 1 &&
+               own().find(off + utf8(second) + " (") != std::string::npos,
+           "both logs say VISE's ViceHook.dll loaded first, so this copy stays off");
+    expect(count(left) == wantLeft && count("Mods in ") == wantLeft &&
+               (own().find("Mods in ") != std::string::npos) == (wantLeft > 0),
+           wantLeft ? "both logs name the mod that didn't start and VISE's plugins folder, not the mod that is there too"
+                    : "with every mod in VISE's plugins folder, no log says one didn't start");
+    bool remove = own().find("remove") != std::string::npos;
+    for (auto& l : logLines(log)) remove = remove || l.find("remove") != std::string::npos;
+    expect(!remove, "no log gives the advice meant for an old ViceHook.dll");
+    auto run = reinterpret_cast<void (*)()>(GetProcAddress(vise, "oldhostRun"));
+    if (HMODULE owner = reinterpret_cast<HMODULE (*)()>(GetProcAddress(vise, "oldhostOwner"))()) {
+        FreeLibrary(owner);  // the one load of it: without a pin it would be gone, with VISE's copy about to run its script
+        HMODULE still = nullptr;
+        expect(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                  reinterpret_cast<LPCWSTR>(owner), &still) && still == owner,
+               "the copy with the message stays loaded when something unloads it");
+    }
+    run();
+    const size_t early = count("toast: ");
+    const DWORD wait = reinterpret_cast<DWORD (*)()>(GetProcAddress(vise, "oldhostWait"))();
+    run();
+    run();
+    // VISE's overlay starts 2 seconds after the first script at the earliest
+    expect(early == 0 && (wait >= 10000 && wait <= 30000) == (wantScript == 1) &&
+               count("scriptRegister") == wantScript && count("toast: ") == wantScript &&
+               count("toast: VISE's ViceHook is running: mods in the mods folder didn't start") == wantScript &&
+               count("script returned") == 0,
+           wantScript ? "the message comes once for both copies, some seconds after VISE's copy starts scripts"
+                      : "there is no message on screen");
+    return g_failed ? 1 : 0;
+}
+
+// This exe again with ARG, its lines among these. True when it ended with 0 within a minute.
+bool passes(const wchar_t* exe, const wchar_t* arg) {
+    fflush(stdout);
+    std::wstring line = L"\"" + std::wstring(exe) + L"\" " + arg;
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) return false;
+    DWORD code = 1;
+    if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
+    else TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return code == 0;
+}
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring built = exe;  // build\Release\, where the stand-ins and ViceMenu.asi are
     built.resize(built.find_last_of(L'\\') + 1);
+    if (argc > 1) return visesCopy(built, argv[1]);
+    for (const wchar_t* which : {L"vise", L"vise-quiet", L"vise-moved"}) {
+        printf("oldhost %ls\n", which);
+        expect(passes(exe, which), "that case, in a process of its own");
+    }
     const std::wstring dir = ownTemp(L"vh-oldhost"), host = dir + L"\\ViceHook.dll",
                        menu = dir + L"\\ViceMenu.asi", log = dir + L"\\ViceHook.log", ini = dir + L"\\ViceMenu.ini";
     const DWORD asPlugin = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;  // as ViceHook loads one

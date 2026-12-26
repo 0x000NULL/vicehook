@@ -577,6 +577,7 @@ off for this start	désactivé pour ce lancement
 Safe mode is on	Le mode sans échec est activé
 The culprit search has it off for this start	La recherche du mod fautif le désactive pour ce lancement
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu lui-même : retire ViceMenu.asi pour l'arrêter
+Not in the folder of ViceMenu.asi, so it can't be changed here	Pas dans le dossier de ViceMenu.asi, donc pas modifiable ici
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips dans Téléchargements et à côté de ViceMenu.asi. Un mod Lua ou un paquet sans données de jeu s'installe ici.
 refused	refusé
 Run install.bat to update ViceHook and ViceMenu	Lancez install.bat pour mettre à jour ViceHook et ViceMenu

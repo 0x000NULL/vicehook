@@ -33,6 +33,12 @@ inline std::string modAsideWhy(const std::string& folder) {
     return ask && ask(("scripts\\" + folder).c_str(), why, sizeof(why)) ? why : "";
 }
 
+// True when this ViceHook has the export NAME and says it can't work in this game (getHookFeature, itself since 0.12.0)
+inline bool hookFeatureOff(const char* name) {
+    static auto fn = hookProc<decltype(::getHookFeature)>("getHookFeature");
+    return fn && fn(name) == 0;
+}
+
 // B12: the picks of pause rows. The game calls a row's function on its UI thread: it only queues {mod number, row id} (menu/luahost.h
 // PauseFires), and the host calls Lua on its own tick.
 inline lh::PauseFires& pauseFires() {
@@ -698,7 +704,8 @@ struct HookGame : lh::Game {
     int pauseRowAdd(int mod, const char* label, const char* text) override {
         static auto fn = hookProc<decltype(::pauseRowAdd)>("pauseRowAdd");
         if (!fn) return -1;
-        return fn(label, text, &pauseRowPicked, reinterpret_cast<void*>(static_cast<intptr_t>(mod)));
+        const int id = fn(label, text, &pauseRowPicked, reinterpret_cast<void*>(static_cast<intptr_t>(mod)));
+        return !id && hookFeatureOff("pauseRowAdd") ? -2 : id;
     }
     bool pauseRowRemove(int id) override {
         static auto fn = hookProc<decltype(::pauseRowRemove)>("pauseRowRemove");
@@ -770,7 +777,9 @@ struct HookGame : lh::Game {
     }
     int alertOpen(const char* heading, const char* body, const char* buttons) override {
         static auto fn = hookProc<decltype(::alertOpen)>("alertOpen");
-        return fn ? fn(heading, body, buttons) : -1;
+        if (!fn) return -1;
+        const int id = fn(heading, body, buttons);
+        return !id && hookFeatureOff("alertOpen") ? -2 : id;
     }
     int alertUpdate(int id, const char* heading, const char* body, const char* buttons) override {
         static auto fn = hookProc<decltype(::alertUpdate)>("alertUpdate");

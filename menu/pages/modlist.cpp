@@ -444,6 +444,8 @@ void buildModList() {
     for (const AsiEntry& a : asiList()) {
         Page p{a.file, {}};
         const bool self = _stricmp(a.file.c_str(), "ViceMenu.asi") == 0;
+        // One ViceHook loaded from VISE's plugins folder: its file isn't beside ViceMenu, so nothing here can move it
+        const bool here = a.off || GetFileAttributesW(besideMe(vm::wideName(a.file).c_str()).c_str()) != INVALID_FILE_ATTRIBUTES;
         float most = 0, avg = a.index >= 0 && ptime && !a.error ? ptime(a.index, &most) : -1;
         char state[64];
         if (a.off) snprintf(state, sizeof(state), "%s", tr("off"));
@@ -455,6 +457,8 @@ void buildModList() {
         else snprintf(state, sizeof(state), "%s", tr("on"));
         if (self) {
             p.items.push_back(info("ViceMenu itself: remove ViceMenu.asi to stop it"));
+        } else if (!here) {
+            p.items.push_back(info("Not in the folder of ViceMenu.asi, so it can't be changed here"));
         } else if (reload && a.error != VH_PLUGIN_HELD) {
             bool& flag = g_modListFlags["asi:" + a.file];
             flag = !a.off && a.error != VH_PLUGIN_SET_ASIDE;
@@ -484,7 +488,7 @@ void buildModList() {
         } else if (const std::string why = a.error ? pluginWhy(a.index) : ""; !why.empty()) addWrapped(p, why);
         else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
         else if (avg >= 0) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", avg, most)));
-        if (!self && reload) {
+        if (!self && here && reload) {
             const std::string file = a.file + (a.off ? ".off" : "");
             const bool loaded = !a.off && !a.error;
             p.items.push_back(action("Remove (to the Recycle Bin)", [file, loaded] {

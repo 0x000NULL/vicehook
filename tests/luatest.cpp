@@ -3489,13 +3489,13 @@ vh.notify(string.format("phonestate open=%s app=%s slot=%s kind=%s gen=%d", tost
     // ---- B12: a mod's rows in the pause menu. The game runs a row's function on its UI thread: the host only gets {mod number, row id}
     // from a bounded queue and calls Lua on its own tick; a pick after the row or the mod is gone is dropped.
     struct PauseRowGame : FakeGame {
-        int mode = 1;  // 1 the exports are there, -1 not in this ViceHook
+        int mode = 1;  // 1 the exports are there, -1 not in this ViceHook, -2 rows are off in this game
         int nextId = 10, room = 4, lastMod = 0;
         std::vector<int> rows;  // what the "engine" holds
         lh::PauseFires fires;
         int pauseRowAdd(int mod, const char*, const char*) override {
             lastMod = mod;
-            if (mode < 0) return -1;
+            if (mode < 0) return mode;
             if (static_cast<int>(rows.size()) >= room) return 0;
             return rows.push_back(nextId), nextId++;
         }
@@ -3537,6 +3537,15 @@ local pno, pwhy = vh.pause.row_pass(9999, true)
 vh.notify("pass " .. tostring(pok) .. " " .. tostring(pno) .. " " .. tostring(pwhy))
 vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.pause.row_remove(id2)) .. " " .. tostring(vh.pause.row_remove(id2))) end)
 )");
+    for (const int off : {-1, -2}) {
+        PauseRowGame pg;
+        pg.mode = off;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\pauserow");
+        const char* why = off == -2 ? "add nil pause rows are off (ViceHook.log says why)" : "add nil needs a newer ViceHook";
+        check(off == -2 ? "pause: with rows off in this game, row_add gives nil and says they're off" : "pause: without the export, row_add gives nil and asks for a newer ViceHook",
+              pg.noted(why) && pg.rows.empty(), pg.notes.empty() ? "" : pg.notes[0]);
+    }
     {
         PauseRowGame pg;
         lh::Host ph(pg);
@@ -4152,7 +4161,7 @@ vh.on("rmtab", function() vh.notify("rmtab " .. tostring(vh.settings_tab_remove(
 
     // ---- B12: the game's alert pages. The engine holds a page; a press shows only to vh.alert.poll and state, on the mod's own call.
     struct AlertGame : FakeGame {
-        int mode = 1;  // -1: not in this ViceHook
+        int mode = 1;  // -1: not in this ViceHook, -2 pages are off in this game
         int nextId = 20, room = 2;
         struct Page {
             int id;
@@ -4168,7 +4177,7 @@ vh.on("rmtab", function() vh.notify("rmtab " .. tostring(vh.settings_tab_remove(
             return nullptr;
         }
         int alertOpen(const char* h, const char* b, const char* btn) override {
-            if (mode < 0) return -1;
+            if (mode < 0) return mode;
             if (static_cast<int>(pages.size()) >= room) return 0;
             pages.push_back({nextId, true, 0, h, b, btn ? btn : "", btn == nullptr});
             return nextId++;
@@ -4241,6 +4250,21 @@ vh.on("cap", function()
 end)
 vh.on("other", function() vh.notify("other " .. tostring(vh.alert.close(1)) .. " " .. tostring(select(2, vh.alert.poll(1)))) end)
 )");
+    CreateDirectoryW((g_root + L"\\alertoff").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\alertoff\\p").c_str(), nullptr);
+    put(L"alertoff\\p\\main.lua", R"(
+local id, why = vh.alert.open("Heading", "Body")
+vh.notify("open " .. tostring(id) .. " " .. tostring(why))
+)");
+    for (const int off : {-1, -2}) {
+        AlertGame ag;
+        ag.mode = off;
+        lh::Host ah(ag);
+        ah.loadAll(g_root + L"\\alertoff");
+        const char* why = off == -2 ? "open nil alert pages are off (ViceHook.log says why)" : "open nil needs a newer ViceHook";
+        check(off == -2 ? "alert: with pages off in this game, open gives nil and says they're off" : "alert: without the export, open gives nil and asks for a newer ViceHook",
+              ag.noted(why) && ag.pages.empty(), ag.notes.empty() ? "" : ag.notes[0]);
+    }
     {
         AlertGame ag;
         lh::Host ah(ag);

@@ -3104,7 +3104,7 @@ VH_API int createFont(const char* utf8, int weight, BOOL italic) {
     // A file (relative to ViceHook's folder, as createTexture), or else an installed family.
     std::wstring path = given;
     const bool relative = path.size() < 2 || (path[1] != L':' && path[0] != L'\\' && path[0] != L'/');
-    if (relative) path = vhDir() + L"\\" + path;
+    if (relative) path = modFile(path);
     const DWORD attr = GetFileAttributesW(path.c_str());
     const bool isFile = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
     OwnFont f;
@@ -3367,7 +3367,7 @@ VH_API int createTexture(const char* utf8Path) {
     }
     std::wstring p = wide(utf8Path);
     bool relative = p.size() < 2 || (p[1] != L':' && p[0] != L'\\' && p[0] != L'/');
-    if (relative) p = vhDir() + L"\\" + p;
+    if (relative) p = modFile(p);
     if (GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES) {
         vhLog("createTexture: no file %s", utf8Path);
         return -1;

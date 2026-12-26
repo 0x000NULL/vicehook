@@ -15,10 +15,10 @@
 #   another project's build,     the folder is left as it is: Leonida Undead needs that ViceHook.dll. A ZombieMode.asi
 #   beside ZombieMode.asi        that knows getTextWidthFont runs on this one, so it is replaced there
 #   VISE's own ViceHook.dll      the folder is left as it is: VISE runs its plugins (and its Kerosene) on it
-# -Replace replaces those last four too. VISE installed beside a layer's program (vise_core.dll) brings its own
-# ViceHook.dll, and two hooks in one layer crash the game: install.bat asks whether to skip that layer (Enter) or
-# install ViceHook there anyway (Y), and a run that can't ask skips it. VISE's files are never touched. A replaced file that isn't an official build (an unknown ViceMenu.asi too)
-# is first copied to the ViceHook-backup folder beside the mods folder, and left as it is when that copy can't be
+# -Replace replaces those last four too. With VISE beside a layer's program (vise_core.dll), install.bat asks first.
+# On larp, where the two were tested together, Enter installs ViceHook and N skips the layer. On any other layer Enter
+# skips it and Y installs. A run that can't ask skips it. VISE's files are never touched. A replaced file that isn't an
+# official build (an unknown ViceMenu.asi too) is first copied to the ViceHook-backup folder beside the mods folder, and left as it is when that copy can't be
 # made. A file turned off in VODKA's launcher (<file>.disabled or <file>.off beside it) is not added again.
 #
 # Where it looks:
@@ -424,6 +424,8 @@ function Update-ModLoaders([string]$zipped) {
 
 # The ViceHook loader, by the name of the log it writes (UTF-16): ours, an older one, and the one Kerosene ships
 function Test-Loader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('ViceHookLoader.log') }
+# VISE's xinput1_4.dll: it loads vise_core.dll, by that name
+function Test-ViseLoader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('vise_core.dll') }
 
 # A Leonida Undead (ZombieMode.asi) that runs on this ViceHook, by the name of the call it looks up. One that can't be
 # read counts as an older one, which needs its own ViceHook.dll.
@@ -477,6 +479,10 @@ if ($Loader -or $RemoveLoader) {
         if ($null -eq $have) { Write-Host "Kept as it is: $to could not be read (in use? no access?), so it was not replaced."; exit 1 }
         if ((Get-Sha256 $have) -eq (Get-Sha256 $ours)) { Write-Host "$to is already this ViceHook loader."; exit 0 }
         $older = Test-Loader $have
+        if ((Test-ViseLoader $have) -and -not $Replace) {
+            Write-Host "Kept as it is: $to is VISE's file, which VISE starts through, and only one xinput1_4.dll can sit beside the program. install.bat -Loader `"$dir`" -Replace puts the ViceHook loader there anyway, after a backup, but then VISE may not start."
+            exit 1
+        }
         if (-not $older -and -not $Replace) {
             Write-Host "Kept as it is: $to is another mod's file, and only one xinput1_4.dll can sit beside the program. install.bat -Loader `"$dir`" -Replace puts the ViceHook loader there anyway, after a backup."
             exit 1
@@ -484,7 +490,7 @@ if ($Loader -or $RemoveLoader) {
         if ($inUse) { Write-Host "$to was NOT replaced (in use? close the game and run this again)"; exit 1 }
         # Beside the program's folder, as for a mods folder
         $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
-        try { $state = "replaced: it was $(if ($older) { 'an older ViceHook loader' } else { "another mod's file" }); backup: $(Backup-File $bak 'xinput1_4.dll' $have)" }
+        try { $state = "replaced: it was $(if ($older) { 'an older ViceHook loader' } elseif (Test-ViseLoader $have) { "VISE's file" } else { "another mod's file" }); backup: $(Backup-File $bak 'xinput1_4.dll' $have)" }
         catch { Write-Host "$to was NOT replaced: it could not be backed up to $bak"; exit 1 }
     }
     if (-not $DryRun) {
@@ -1109,22 +1115,28 @@ function Add-Order([string]$layer, [string[]]$order) {
         Add-Target $label $m
     }
 }
-# A layer with VISE beside its program (vise_core.dll): VISE loads its own ViceHook.dll, so ours in mods\ makes two hooks
-# and the game crashes. TRUE to install there anyway: the user typed Y. A run that can't ask skips it. Uninstall and
+# A layer with VISE beside its program (vise_core.dll). The two ran together on larp (one start per setup), so Enter
+# installs there. No other layer was tested, and one player's game crashes with both on VODKA (#90), so there it
+# takes a Y. TRUE to install. A run that can't ask skips the layer. Uninstall and
 # -Doctor always go on (they only remove or read ViceHook's own files), and -ListFolders does too (it only looks).
 # VICEHOOK_INSTALL_TEST_ANSWER stands in for the typed answer in tests/installtest.ps1.
 $viseAnswers = @{}  # folder -> the answer already given, so a folder is asked once
+$viseDirs = [ordered]@{}  # the folders VISE is in, for -Doctor
 function Test-Vise([string]$dir) {
-    if ($Uninstall -or $Doctor -or $ListFolders -or -not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) { return $true }
+    if (-not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) { return $true }
+    $viseDirs[[IO.Path]::GetFullPath($dir).TrimEnd('\')] = $true
+    if ($Uninstall -or $Doctor -or $ListFolders) { return $true }
     if ($viseAnswers.Contains($dir)) { return $viseAnswers[$dir] }
-    $q = "VISE is in $dir. Enter skips this layer, or type Y to install ViceHook anyway"
+    $larp = [IO.File]::Exists((Join-Path $dir 'larp.exe'))
+    $q = if ($larp) { "VISE is in $dir. Enter installs ViceHook beside it, or type N to skip this layer" }
+         else { "VISE is in $dir. ViceHook beside VISE is only tested on larp. Enter skips this layer, or type Y to install ViceHook" }
     $a = if ($null -ne $env:VICEHOOK_INSTALL_TEST_ANSWER) { Write-Host "$q`: $env:VICEHOOK_INSTALL_TEST_ANSWER"; $env:VICEHOOK_INSTALL_TEST_ANSWER }
          elseif ($ask) { Read-Host $q }
-    if ("$a" -match '^\s*y') {
-        Write-Host "Installing ViceHook in $dir anyway. VISE's own ViceHook.dll loads there too, so VISE's plugins may stop working in this layer, and the game can crash at start. Run install.bat -Uninstall to take ViceHook out again."
+    if ("$a" -match '^\s*y' -or ($larp -and $null -ne $a -and "$a" -notmatch '^\s*n')) {
+        Write-Host "Installing ViceHook beside VISE in $dir. Put mods made for ViceHook in the mods folder, and leave VISE's own plugins in VISE's plugins folder. Run install.bat -Uninstall to take ViceHook out again."
         return ($viseAnswers[$dir] = $true)
     }
-    Write-Host "Skipped $dir`: VISE is installed there with its own ViceHook.dll, and two hooks in one layer crash the game. Nothing of VISE's was changed."
+    Write-Host "Skipped $dir`: VISE is there. $(if ($null -eq $a) { 'To add ViceHook beside it, run install.bat in a window where it can ask.' } else { 'To add ViceHook beside it, run install.bat again.' }) Nothing there was changed."
     ($viseAnswers[$dir] = $false)
 }
 function Write-LoaderNote([string]$dir) {
@@ -1928,13 +1940,14 @@ function Stop-Menu([string]$dir, [string]$name, [string]$bak) {
     $true
 }
 
+# One line of -Doctor
+function Say([string]$what, [string]$text, [bool]$problem = $false) {
+    Write-Host ('  {0,-7} {1,-16} {2}' -f $(if ($problem) { 'PROBLEM' } else { 'ok' }), $what, $text)
+    if ($problem) { $script:doctorProblems++ }
+}
+
 # What is wrong in the mods folder DIR, one line each; returns how many problems.
 function Doctor-Here([string]$dir) {
-    $problems = 0
-    function Say([string]$what, [string]$text, [bool]$problem = $false) {
-        Write-Host ('  {0,-7} {1,-16} {2}' -f $(if ($problem) { 'PROBLEM' } else { 'ok' }), $what, $text)
-        if ($problem) { $script:doctorProblems++ }
-    }
     $script:doctorProblems = 0
     $ver = @{}
     foreach ($n in 'ViceHook.dll', 'ViceMenu.asi') {
@@ -2002,6 +2015,57 @@ function Doctor-Here([string]$dir) {
             }
         }
         if ($why) { Say $asi "won't load: it $($why -join '; it ')" $true } else { Say $asi 'has what its manifest needs' }
+    }
+    $script:doctorProblems
+}
+
+# The folder DIR that VISE is in: whose loader and ViceHook.dll are there, and which ViceHook mods sit in VISE's plugins
+# folder. VISE skips those while ViceHook runs, and ViceHook loads them itself, but not when it is too old for that, when
+# vise_folder=0 is set, when VISE's own ViceHook.dll is loaded too, or when it is a VISE plugin. Only reads; returns how many
+# problems.
+function Doctor-Vise([string]$dir) {
+    $script:doctorProblems = 0
+    Say 'vise_core.dll' 'VISE is here'
+    $x = Join-Path $dir 'xinput1_4.dll'
+    $b = Read-Bytes $x
+    if (-not [IO.File]::Exists($x)) { Say 'xinput1_4.dll' 'none. VISE usually starts through its own' }
+    elseif ($null -eq $b) { Say 'xinput1_4.dll' "can't be read" }
+    elseif (Test-ViseLoader $b) { Say 'xinput1_4.dll' "VISE's own" }
+    else { Say 'xinput1_4.dll' "$(if (Test-Loader $b) { 'the ViceHook loader' } else { "another mod's file" }), not VISE's, so VISE may not start" $true }
+    $ours = ''    # the mods folder with a ViceHook of ours, as shown
+    $theirs = $looks = $false  # $looks: that ViceHook loads the mods in VISE's folder
+    $places = @('', 'plugins\', 'mods\') + $(if ((Split-Path $dir -Leaf) -eq 'bin') { '..\mods\' })
+    foreach ($p in $places) {
+        $f = Join-Path $dir "$($p)ViceHook.dll"
+        if (-not [IO.File]::Exists($f)) { continue }
+        $b = Read-Bytes $f
+        $pe = if ($null -ne $b) { Get-PeInfo $b }
+        if ($null -eq $b) { Say "$($p)ViceHook.dll" "can't be read" }
+        elseif (-not $pe -or $pe.Names -notcontains 'getHookVersion') { Say "$($p)ViceHook.dll" "not ViceHook (another mod's file of the same name)" }
+        elseif ($pe.Names -like 'vise_compat*') { $theirs = $true; Say "$($p)ViceHook.dll" "VISE's own (it says $($pe.Version))" }
+        else {
+            if ($p -like '*mods\' -and -not $ours) {
+                $ours = $p.TrimEnd('\')
+                $ini = Read-Bytes (Join-Path $dir "$($p)ViceHook.ini")
+                $looks = [Text.Encoding]::ASCII.GetString($b).Contains('vise_folder=0') -and
+                    -not ($null -ne $ini -and [Text.Encoding]::ASCII.GetString($ini) -match '(?mi)^[ \t]*vise_folder[ \t]*=[ \t]*0')
+            }
+            Say "$($p)ViceHook.dll" "ViceHook $($pe.Version)"
+        }
+    }
+    if ($ours -and $theirs) { Say 'two ViceHooks' 'only the one that loads first runs. ViceHook.log says which' }
+    if ($ours) {
+        # VISE keeps its own ViceHook.dll away when there is one in mods\ beside it, but it doesn't look in ..\mods\
+        if ($theirs -and $ours -ne 'mods') { $looks = $false }
+        # A ViceHook mod has the DLL's name in it
+        foreach ($a in @(Get-ChildItem -LiteralPath (Join-Path $dir 'plugins') -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq '.asi' })) {
+            $b = Read-Bytes $a.FullName
+            if ($null -ne $b -and [Text.Encoding]::ASCII.GetString($b).IndexOf('ViceHook.dll', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $pe = Get-PeInfo $b
+                if ($looks -and -not ($pe -and $pe.Names -contains 'vise_plugin_init')) { Say "plugins\$($a.Name)" "a ViceHook mod. ViceHook loads it from here, unless $ours has it too" }
+                else { Say "plugins\$($a.Name)" "a ViceHook mod in VISE's folder. ViceHook is in $ours, so this may not start: move it to $ours" $true }
+            }
+        }
     }
     $script:doctorProblems
 }
@@ -2358,6 +2422,15 @@ if ($Uninstall -and -not $DryRun -and -not $failed -and -not $stillUsed -and [IO
 
 Write-Host ""
 if ($Doctor) {
+    # A folder given with -ModsFolder is no layer that was looked for: VISE is beside it, or in bin\ beside it
+    foreach ($m in @($targets.Keys)) {
+        if (($p = Split-Path $m)) { foreach ($d in $p, (Join-Path $p 'bin')) { $null = Test-Vise $d } }
+    }
+    foreach ($d in @($viseDirs.Keys)) {
+        Write-Host "VISE: $d"
+        $problems += Doctor-Vise $d
+        Write-Host ""
+    }
     if ($problems) { Write-Host "$problems problem(s) found: see above."; exit 1 }
     Write-Host 'No problems found.'
     exit 0

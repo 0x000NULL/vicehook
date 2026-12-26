@@ -11,7 +11,7 @@ Lua mods don't need this. A [Lua mod](first-lua-mod.md) loads again by itself wh
 
 Every plugin is unloaded and loaded again, not only yours. A message says `Plugins reloaded: N unloaded, M loaded`. New files in the folder load too, and ones you took out are gone.
 
-You can move the key off Insert with `reload_key` in [`ViceHook.ini`](vicehook-ini.md).
+You can move the key off Insert with `reload_key` in [`ViceHook.ini`](vicehook-ini.md). Since next, there's no reload key while VISE runs unless you set one, because VISE's menu opens with Insert.
 
 ## Build straight into the mods folder
 
@@ -143,4 +143,4 @@ A mod manager can ask for a reload after it switched a plugin on or off.
 - **The old code still runs.** The new file isn't in the folder. Check its date.
 - **The plugin is gone after the reload.** It didn't load. `ViceHook.log` says [why](asi-mods.md#when-it-doesnt-load).
 - **The game crashes on the reload.** A thread of your plugin still ran, or something in the game still points into your DLL. Hooks made with `hookInstall` are taken out for you. Ones from your own hooking library are not.
-- **Nothing happens on Insert.** Another program may take the key, or it was moved in `ViceHook.ini`. Type `reload` in the console. The log's line `ready: console key ..., plugin reload key ...` names the key.
+- **Nothing happens on Insert.** Another program may take the key, VISE is running, or the key was moved in `ViceHook.ini`. Type `reload` in the console. The log's line `ready: console key ..., plugin reload key ...` names the key.

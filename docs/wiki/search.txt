@@ -24,6 +24,8 @@ files-and-logs.md#zip-everything-for-a-bug-report | support help send log
 install.md | setup how to install download
 install.md#update | upgrade new version latest
 install.md#uninstall | remove delete vicehook
+vise-together.md | vise both two hooks side by side conflict crash compatible
+vise-together.md#if-vises-menu-is-gone | vise menu missing insert xinput1_4 not opening
 limits.md#story-mode-only | online multiplayer ban banned anticheat gta online
 limits.md#one-version-of-the-game | build version xbox ps5 steam epic update broke
 report-a-bug.md | issue problem help contact discord

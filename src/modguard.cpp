@@ -19,7 +19,7 @@ struct Line {
     std::string time, where;
 };
 
-std::wstring g_guardDir, g_guardCopies;
+std::wstring g_guardDir, g_guardCopies, g_guardAlso;
 HMODULE g_guardSelf;
 DWORD(WINAPI* g_guardName)(HMODULE, LPWSTR, DWORD);
 std::mutex g_guardLock;                // never taken in the crash filter, which only appends to the file
@@ -171,7 +171,12 @@ bool has(const std::vector<std::string>& names, const std::string& file) {
 }
 
 // The file isn't the one the line is about: it gets a new chance. A Lua mod's line has no stamp.
-bool changed(const Line& l) { return l.stamp != "-" && l.stamp != stampOf(g_guardDir + L"\\" + widen(l.file)); }
+bool changed(const Line& l) {
+    if (l.stamp == "-") return false;
+    std::string now = stampOf(g_guardDir + L"\\" + widen(l.file));
+    if (now == "0" && !g_guardAlso.empty()) now = stampOf(g_guardAlso + L"\\" + widen(l.file));
+    return l.stamp != now;
+}
 
 bool drop(std::vector<Line>& lines, const std::string& file) {
     for (size_t i = 0; i < lines.size(); i++)
@@ -201,7 +206,7 @@ std::wstring pathOf(HMODULE m) {  // the file M was loaded from, which may be a 
     return n && n < MAX_PATH ? p : L"";
 }
 
-// The plugin whose own code AT is in. Only a .asi loaded from the mods folder, or from a copy of it, is one: an address
+// The plugin whose own code AT is in. Only a .asi loaded from the mods folder or modGuardAlso's, or from a copy of it, is one: an address
 // in the game, in ViceHook, in Windows or in a DLL a plugin brought along names nobody.
 bool blame(const void* at, const char* kind, Line& out) {
     HMODULE m = nullptr;
@@ -213,7 +218,7 @@ bool blame(const void* at, const char* kind, Line& out) {
     const size_t slash = path.rfind(L'\\');
     if (slash == std::wstring::npos || path.size() < slash + 6 || _wcsicmp(path.c_str() + path.size() - 4, L".asi")) return false;
     const std::wstring dir = path.substr(0, slash), copies = g_guardCopies + L"\\";
-    if (_wcsicmp(dir.c_str(), g_guardDir.c_str()) &&
+    if (_wcsicmp(dir.c_str(), g_guardDir.c_str()) && (g_guardAlso.empty() || _wcsicmp(dir.c_str(), g_guardAlso.c_str())) &&
         (g_guardCopies.empty() || _wcsnicmp(dir.c_str(), copies.c_str(), copies.size())))
         return false;
     char off[32];
@@ -281,7 +286,7 @@ std::string endSearch() {
 std::string closeSearch(const Culprit& c, const std::string& start) {
     if (c.end == CulpritEnd::noMod)
         return std::string("The culprit search is over: the problem happens with all of these mods off too, so none of them is at fault. "
-               "What is left is ViceMenu, ViceHook, the game itself, or a plugin that another ASI loader loads.") + endSearch();
+               "What is left is ViceMenu, ViceHook, the game itself, a plugin that another ASI loader loads, or a mod in VISE's plugins folder.") + endSearch();
     if (c.end == CulpritEnd::notAgain)
         return std::string("The culprit search is over: the problem never came back, so it names no mod. Type \"culprit start\" when it "
                "happens again.") + endSearch();
@@ -434,6 +439,7 @@ std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, H
     g_guardRun.clear();
     g_guardOn.clear();
     g_guardCopies = copies;
+    g_guardAlso.clear();
     g_guardSelf = self;
     g_guardName = name;
     g_guardDir = dir;
@@ -443,6 +449,11 @@ std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, H
     g_reran = false;
     if (dir.empty()) g_safe = false;
     return dir.empty() ? "" : g_safe ? waitingSearch() : runSearch();
+}
+
+void modGuardAlso(const std::wstring& dir) {
+    std::lock_guard<std::mutex> lock(g_guardLock);
+    g_guardAlso = dir;
 }
 
 std::vector<std::string> modGuardNotices(const std::string& say) {

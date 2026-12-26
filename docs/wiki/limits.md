@@ -26,6 +26,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 ## One of each
 
 - Only one ViceHook runs in a game. A second `ViceHook.dll` stays off, and the log names it.
+- [VISE and ViceHook](vise-together.md) can run together on larp. A mod's own pause menu rows and alert pages are off then.
 - Use one menu at a time if you can. Two menus can want the same keys.
 - Two mods that change the same thing work against each other. The last one wins, and ViceHook can't tell which one you wanted.
 

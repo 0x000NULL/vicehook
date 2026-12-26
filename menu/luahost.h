@@ -347,8 +347,9 @@ struct Game {
     // here (0: this game build's phone isn't known), not in this ViceHook (-1).
     virtual int phoneReminders(std::vector<std::array<uint32_t, 4>>*) { return -1; }
     // B12: a row of a mod's own in the pause menu. pauseRowAdd: the row's id, 0 refused (the engine says why in ViceHook.log: a length,
-    // no room, a control character), -1 not in this ViceHook. MOD is the mod's number (Mod::uid), handed back with the id when the
-    // row is picked. pauseRowInfo: 1 into OUT (ready, in the list, has the focus, times picked, its page is open), 0 no such row, -1 not in
+    // no room, a control character), -1 not in this ViceHook, -2 pause rows are off in this game. MOD is the mod's number (Mod::uid),
+    // handed back with the id when the row is picked. pauseRowInfo: 1 into OUT (ready, in the list, has the focus, times picked, its page is
+    // open), 0 no such row, -1 not in
     // this ViceHook. pauseRowFires gives the {mod number, row id} pairs picked since the last call, oldest first.
     virtual int pauseRowAdd(int /*mod*/, const char* /*label*/, const char* /*text*/) { return -1; }
     virtual bool pauseRowRemove(int) { return false; }
@@ -374,8 +375,9 @@ struct Game {
     virtual int animSceneSet(int, uint32_t /*var*/, int /*kind*/, double) { return -1; }
     virtual int animSceneGet(int, uint32_t /*var*/, int /*kind*/, double*) { return -1; }
     // B12: the game's alert pages. BUTTONS is one label per line. alertOpen: the page's id, 0 refused (ViceHook.log says why), -1 not in
-    // this ViceHook. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook. alertPoll: the slot of the last press (1 to 4),
-    // 0 none, -1 no such page, -2 not in this ViceHook. alertState: -1 no such page, else bit 0 the game holds the page, bit 1 a press waits.
+    // this ViceHook, -2 alert pages are off in this game. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook.
+    // alertPoll: the slot of the last press (1 to 4), 0 none, -1 no such page, -2 not in this ViceHook. alertState: -1 no such
+    // page, else bit 0 the game holds the page, bit 1 a press waits.
     virtual int alertOpen(const char* /*heading*/, const char* /*body*/, const char* /*buttons*/) { return -1; }
     virtual int alertUpdate(int, const char* /*heading*/, const char* /*body*/, const char* /*buttons*/) { return -1; }
     virtual int alertPoll(int) { return -2; }

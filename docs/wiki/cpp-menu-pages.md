@@ -217,7 +217,8 @@ A tab shows the next time the Settings screen opens, and a row the next time its
 
 ## Limits
 
-- Pause rows, alert pages and Settings tabs need code ViceHook finds in the game. Ask `getHookFeature("settingsSectionAdd")` before you count on them. See [Versions and features](cpp-compatibility.md#versions-and-features).
+- Pause rows, alert pages and Settings tabs need code ViceHook finds in the game. Ask `getHookFeature("pauseRowAdd")`, `getHookFeature("alertOpen")` or `getHookFeature("settingsSectionAdd")` before you count on them. Since next the first two say 0 when rows or pages are off. Before that they always said 1. See [Versions and features](cpp-compatibility.md#versions-and-features).
+- While VISE runs, pause rows and alert pages are off. See [ViceHook and VISE together](vise-together.md#what-doesnt-work).
 - Labels are UTF-8. Pause rows and Settings rows can't have control characters such as a line break.
 - Everything a plugin added goes when the plugin unloads.
 

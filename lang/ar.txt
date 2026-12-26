@@ -577,6 +577,7 @@ off for this start	متوقف في هذا التشغيل
 Safe mode is on	الوضع الآمن مفعّل
 The culprit search has it off for this start	أوقفه البحث عن المود المسبب في هذا التشغيل
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu نفسه: أزل ViceMenu.asi لإيقافه
+Not in the folder of ViceMenu.asi, so it can't be changed here	ليس في مجلد ViceMenu.asi، لذلك لا يمكن تغييره هنا
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ملفات zip في التنزيلات وبجانب ViceMenu.asi. تُثبَّت هنا حزمة Lua أو حزمة بلا بيانات اللعبة.
 refused	مرفوضة
 Run install.bat to update ViceHook and ViceMenu	شغّل install.bat لتحديث ViceHook و ViceMenu

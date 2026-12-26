@@ -400,6 +400,14 @@ $x = "$r\Games\b\bin\xinput1_4.dll"
 Invoke-Install $r @('-Loader', "$r\Games\b\bin", '-LoaderFrom', (Split-Path $ours))
 Assert-Run "loader: another mod's xinput1_4.dll kept" 1 'Kept as it is: .*, and only one xinput1_4\.dll can sit beside the program\. install\.bat -Loader .* -Replace' `
     ((Get-Hash $x) -eq (Get-Hash $dummy))
+$v = "$r\Games\vise\bin"  # VISE's own is found by the name of the file it loads
+Put $dummy "$v\larp.exe"
+[IO.File]::WriteAllBytes("$v\xinput1_4.dll", [Text.Encoding]::Unicode.GetBytes('it loads vise_core.dll'))
+$h = Get-Hash "$v\xinput1_4.dll"
+Invoke-Install $r @('-Loader', $v, '-LoaderFrom', (Split-Path $ours))
+Assert-Run "loader: VISE's xinput1_4.dll kept, and named" 1 "^Kept as it is: .* is VISE's file, which VISE starts through, and only one xinput1_4\.dll can sit beside the program\." ((Get-Hash "$v\xinput1_4.dll") -eq $h)
+Invoke-Install $r @('-Loader', $v, '-LoaderFrom', (Split-Path $ours), '-Replace', '-DryRun')
+Assert-Run "loader -Replace, dry run: says it was VISE's file" 0 "it was VISE's file; backup: " ((Get-Hash "$v\xinput1_4.dll") -eq $h)
 Invoke-Install $r @('-RemoveLoader', "$r\Games\b\bin")
 Assert-Run "-RemoveLoader: another mod's xinput1_4.dll kept" 1 "^Kept as it is: .* is not the ViceHook loader but another mod's file\.$" ((Get-Hash $x) -eq (Get-Hash $dummy))
 Invoke-Install $r @('-Loader', "$r\Games\b\bin", '-LoaderFrom', (Split-Path $ours), '-Replace', '-DryRun')
@@ -1487,18 +1495,82 @@ $put = @{}
 foreach ($f in $theirs) { $put[$f] = $vise }
 $r = New-Tree $put
 $same = { -not @($theirs | Where-Object { -not (Test-Path "$r\$_") -or (Get-Hash "$r\$_") -ne (Get-Hash $vise) }).Count }
-# VISE beside the program brings its own ViceHook.dll: a run that can't ask skips the layer, Enter skips it, Y installs
+# VISE beside a program that isn't larp: a run that can't ask skips the layer, Enter skips it, Y installs
 Invoke-Install $r
-Assert-Run 'VISE beside it, no one to ask: the layer is skipped' 0 '^Skipped .*: VISE is installed there' ((& $same) -and -not (Test-Path "$r\$vh"))
+Assert-Run 'VISE beside it, no one to ask: the layer is skipped' 0 '^Skipped .*: VISE is there\. .*in a window where it can ask' ((& $same) -and -not (Test-Path "$r\$vh"))
 $env:VICEHOOK_INSTALL_TEST_ANSWER = ' '
 try { Invoke-Install $r } finally { Remove-Item Env:VICEHOOK_INSTALL_TEST_ANSWER }
-Assert-Run 'VISE beside it, Enter: the layer is skipped' 0 '^Skipped .*: VISE is installed there' ((& $same) -and -not (Test-Path "$r\$vh"))
+Assert-Run 'VISE beside it, Enter: the layer is skipped' 0 '^Skipped .*: VISE is there\. .*run install\.bat again' ((& $same) -and -not (Test-Path "$r\$vh"))
+Assert-Run 'VISE beside it: the question says only larp is tested' 0 '^VISE is in .*only tested on larp\. Enter skips this layer, or type Y'
 $env:VICEHOOK_INSTALL_TEST_ANSWER = 'Y'
 try { Invoke-Install $r } finally { Remove-Item Env:VICEHOOK_INSTALL_TEST_ANSWER }
 Assert-Run 'VISE beside it, Y: ViceHook added' 0 '^  ViceHook\.dll +added$' ((& $same) -and (Test-Path "$r\$vh"))
-Assert-Run 'VISE beside it, Y: says VISE plugins may stop' 0 "^Installing ViceHook in .* anyway\. VISE's own ViceHook\.dll loads there too, so VISE's plugins may stop working"
+Assert-Run 'VISE beside it, Y: says which mods go where' 0 "^Installing ViceHook beside VISE in .*\. Put mods made for ViceHook in the mods folder, and leave VISE's own plugins in"
+# On larp the two ran together: Enter installs, N skips, and a run that can't ask still skips
+$lv = New-Tree @{ 'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\bin\vise_core.dll' = $vise; 'Games\larp\bin\ViceHook.dll' = $vise
+                  'Games\larp\mods\readme.txt' = $dummy }
+$kept = { (Get-Hash "$lv\Games\larp\bin\vise_core.dll") -eq (Get-Hash $vise) -and (Get-Hash "$lv\Games\larp\bin\ViceHook.dll") -eq (Get-Hash $vise) }
+$ours = "$lv\Games\larp\mods\ViceHook.dll"
+Invoke-Install $lv
+Assert-Run 'VISE on larp, no one to ask: the layer is skipped' 0 '^Skipped .*: VISE is there\. ' ((& $kept) -and -not (Test-Path $ours))
+$env:VICEHOOK_INSTALL_TEST_ANSWER = 'n'
+try { Invoke-Install $lv } finally { Remove-Item Env:VICEHOOK_INSTALL_TEST_ANSWER }
+Assert-Run 'VISE on larp, N: the layer is skipped' 0 '^Skipped .*: VISE is there\. ' ((& $kept) -and -not (Test-Path $ours))
+$env:VICEHOOK_INSTALL_TEST_ANSWER = ' '
+try { Invoke-Install $lv } finally { Remove-Item Env:VICEHOOK_INSTALL_TEST_ANSWER }
+Assert-Run 'VISE on larp, Enter: ViceHook added in the mods folder' 0 '^  ViceHook\.dll +added$' ((& $kept) -and (Test-Path $ours))
 Invoke-Install $r @('-Doctor')
 Assert-Run 'other projects beside it: -Doctor changes none of their files' $script:code '.' (& $same)
+# With VISE there, -Doctor says whose xinput1_4.dll and ViceHook.dll are where, and which ViceHook mods sit in VISE's
+# plugins folder. The stand-ins only have the name that is looked for in them.
+$viseLoader, $hookMod = "$t\vise-loader.dll", "$t\hook-mod.asi"
+[IO.File]::WriteAllBytes($viseLoader, [Text.Encoding]::Unicode.GetBytes('it loads vise_core.dll'))
+[IO.File]::WriteAllBytes($hookMod, [Text.Encoding]::ASCII.GetBytes('it imports vicehook.dll'))
+$vd = 'LocalAppData\victory'
+$d = New-Tree @{ "$vd\vise_core.dll" = $dummy; "$vd\xinput1_4.dll" = $viseLoader; "$vd\ViceHook.dll" = $vise; "$vd\plugins\Horn.asi" = $hookMod
+                 "$vd\plugins\Other.asi" = $dummy; $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+$off = "$t\vise-folder-off.ini"
+[IO.File]::WriteAllText($off, "[plugins]`r`nvise_folder = 0`r`n")
+$files = { @(Get-ChildItem -LiteralPath $d -Recurse -File | ForEach-Object { "$($_.FullName) $(Get-Hash $_.FullName)" }) -join '|' }
+Invoke-Install $d @('-Doctor')
+Assert-Run '-Doctor, VISE: a ViceHook mod in plugins is fine, ViceHook loads it' 0 `
+    '^  ok +plugins\\Horn\.asi +a ViceHook mod\. ViceHook loads it from here, unless mods has it too$' (-not ($script:out -match 'Other\.asi'))
+Put $off "$d\$vd\mods\ViceHook.ini"
+$was = & $files
+Invoke-Install $d @('-Doctor')
+Assert-Run '-Doctor, VISE: with vise_folder=0 a ViceHook mod in plugins is the one problem' 1 `
+    "^  PROBLEM plugins\\Horn\.asi +a ViceHook mod in VISE's folder\. ViceHook is in mods, so this may not start: move it to mods$" `
+    (@($script:out -match '^1 problem\(s\) found').Count -eq 1 -and -not ($script:out -match 'Other\.asi'))
+Assert-Run "-Doctor, VISE: says whose xinput1_4.dll and ViceHook.dll are where" 1 "^  ok +xinput1_4\.dll +VISE's own$" `
+    (@($script:out -match "^  ok +ViceHook\.dll +VISE's own \(it says 0\.6\.0\)$").Count -eq 1 -and
+     @($script:out -match '^  ok +mods\\ViceHook\.dll +ViceHook [0-9.]+$').Count -eq 1 -and
+     @($script:out -match '^  ok +two ViceHooks +only the one that loads first runs').Count -eq 1)
+Assert-Run '-Doctor, VISE: changes nothing' 1 '^VISE: .*\\victory$' ((& $files) -eq $was)
+Remove-Item -LiteralPath "$d\$vd\mods\ViceHook.ini"
+Put $lean "$d\$vh"  # a ViceHook from before it looked in VISE's folder
+Invoke-Install $d @('-Doctor')
+Assert-Run '-Doctor, VISE: with an older ViceHook too' 1 '^  PROBLEM plugins\\Horn\.asi .* may not start: move it to mods$'
+Put "$bin\ViceHook.dll" "$d\$vh"
+Remove-Item -LiteralPath "$d\$vd\plugins\Horn.asi"
+Put $dummy "$d\$vd\xinput1_4.dll"
+Invoke-Install $d @('-Doctor')
+Assert-Run "-Doctor, VISE: another mod's xinput1_4.dll in its place is a problem" 1 `
+    "^  PROBLEM xinput1_4\.dll +another mod's file, not VISE's, so VISE may not start$" (@($script:out -match '^1 problem\(s\) found').Count -eq 1)
+Remove-Item -LiteralPath "$d\$vh", "$d\$vm"
+Put $viseLoader "$d\$vd\xinput1_4.dll"
+Put $hookMod "$d\$vd\plugins\Horn.asi"
+Invoke-Install $d @('-Doctor')
+Assert-Run '-Doctor, VISE: with no ViceHook in mods, a ViceHook mod in plugins is not named' $script:code '^VISE: ' (-not ($script:out -match 'Horn\.asi|two ViceHooks'))
+# As on larp: VISE in bin\ and the mods folder beside bin\, given with -ModsFolder. VISE doesn't look there for a ViceHook,
+# so its own can load too, and then ViceHook leaves VISE's folder alone
+$d = New-Tree @{ 'Games\l\bin\vise_core.dll' = $dummy; 'Games\l\bin\xinput1_4.dll' = $viseLoader; 'Games\l\bin\plugins\Horn.asi' = $hookMod
+                 'Games\l\mods\ViceHook.dll' = "$bin\ViceHook.dll" }
+Invoke-Install $d @('-Doctor', '-ModsFolder', "$d\Games\l\mods")
+Assert-Run '-Doctor, VISE in bin\: ViceHook in the mods folder beside bin\ loads the mod' $script:code '^  ok +plugins\\Horn\.asi .* unless \.\.\\mods has it too$'
+Put $vise "$d\Games\l\bin\ViceHook.dll"
+Invoke-Install $d @('-Doctor', '-ModsFolder', "$d\Games\l\mods")
+Assert-Run "-Doctor, VISE in bin\: not with VISE's own ViceHook.dll there" 1 '^  PROBLEM plugins\\Horn\.asi .* ViceHook is in \.\.\\mods,' `
+    (@($script:out -match '^VISE: .*\\l\\bin$').Count -eq 1)
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'other projects beside it: -Uninstall removes only ViceHook' 0 '^  ViceHook\.dll +removed$' ((& $same) -and -not (Test-Path "$r\$vh"))
 

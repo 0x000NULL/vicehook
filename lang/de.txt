@@ -577,6 +577,7 @@ off for this start	für diesen Start aus
 Safe mode is on	Der abgesicherte Modus ist an
 The culprit search has it off for this start	Die Suche nach der schuldigen Mod lässt sie bei diesem Start aus
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu selbst: ViceMenu.asi entfernen, um es zu stoppen
+Not in the folder of ViceMenu.asi, so it can't be changed here	Nicht im Ordner von ViceMenu.asi, deshalb hier nicht änderbar
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips in Downloads und neben ViceMenu.asi. Ein Lua-Mod oder ein Paket ohne Spieldaten wird hier installiert.
 refused	abgelehnt
 Run install.bat to update ViceHook and ViceMenu	install.bat ausführen, um ViceHook und ViceMenu zu aktualisieren

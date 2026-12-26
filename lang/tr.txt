@@ -577,6 +577,7 @@ off for this start	bu açılışta kapalı
 Safe mode is on	Güvenli mod açık
 The culprit search has it off for this start	Sorunlu mod araması bunu bu açılışta kapalı tutuyor
 ViceMenu itself: remove ViceMenu.asi to stop it	Kapatmak için ViceMenu.asi'yi kaldır
+Not in the folder of ViceMenu.asi, so it can't be changed here	ViceMenu.asi klasöründe değil, bu yüzden buradan değiştirilemez
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	İndirilenler'deki ve ViceMenu.asi'nin yanındaki zipler. Bir Lua modu ya da oyun verisi olmayan paket burada kurulur.
 refused	reddedildi
 Run install.bat to update ViceHook and ViceMenu	ViceHook ve ViceMenu güncellemek için install.bat çalıştırın

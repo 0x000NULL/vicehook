@@ -56,6 +56,9 @@ bool nativeHooked(uint64_t id);    // PLAYER_PED_ID, where ViceHook's own tick c
 bool tickTarget(const void* p);    // P is in PLAYER_PED_ID in the game's code, where the tick comes in
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
+// The full path of a file a plugin names without a folder of its own: in ViceHook's folder, or in VISE's plugins folder
+// when it is only there (a mod loaded from that folder keeps its pictures and fonts beside it).
+std::wstring modFile(const std::wstring& relative);
 // rpfmods.cpp: vicerpf.exe run with ARGS and waited for (its output in OUTPUT, the game's folder in GAME, empty when not
 // found). The exit code, or -1 when there is no vicerpf.exe or it didn't start.
 int vicerpfRunNow(const std::vector<std::wstring>& args, std::string* output, std::wstring* game);
@@ -104,6 +107,9 @@ void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
 // Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught
 void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
 extern thread_local HMODULE t_rowModule;  // the plugin whose row function or ViceHookOnLoad runs on this thread now; null inside a native
+bool pauseRowsWork();   // pause.cpp: every place in the game that pause rows need was found, and nothing turned them off since
+bool alertPagesWork();  // the same for alertOpen
+void pauseHooksForTest(bool justTried = false);  // selftest: as if no hook was tried yet
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void phoneScrollStart();          // pause.cpp: the phone's home screen scrolls, unless ViceHook.ini [phone] scroll=0
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
@@ -446,6 +452,7 @@ bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
 const PatternResult& pattern(EnginePattern p);
 uint8_t* patternNamed(const char* name);  // the same by name, for modules: null when not found
+bool viseHere();  // core.cpp: VISE, another script hook, is loaded in this process
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"

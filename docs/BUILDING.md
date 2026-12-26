@@ -20,7 +20,7 @@ None of these need the game.
   (`src/patterns.cpp`) matches exactly once, at the address build 1.0.2.1 used. It only maps the file. No game code
   runs.
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths plugins
-  see, and hot reload.
+  see, and hot reload. It also loads mods from a stand-in for VISE's plugins folder, and checks that none loads twice.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications into a PNG. It
   uses the overlay's paint code. It also checks that repainting only the changed part gives the same pixels as a
   whole repaint. It does that for the kind of changes a menu makes.
@@ -44,7 +44,8 @@ None of these need the game.
   DLL is missing. It shows its notice in place of the menu and leaves `ViceMenu.ini` alone. Under a DLL that isn't
   ViceHook, ViceMenu refuses to load and nothing crashes. The same goes for no `ViceHook.dll` at all. Last, the
   `ViceHook.dll` built here gets loaded after the stand-in. It stays off and says to remove or move the older one. A
-  renamed copy says to rename it as well.
+  renamed copy says to rename it as well. It also starts itself three times with a stand-in for VISE's own
+  `ViceHook.dll` loaded first. The log then says which mods didn't start and where VISE loads mods from.
 - `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
 
 ## CI and releases

@@ -443,10 +443,10 @@ constexpr Pattern kPatterns[P_COUNT] = {
     {"ui_send", "56 57 48 83 EC 28 48 8B 01 48 89 D6 48 89 CF FF 90 80", -1, "pause rows"},
     {"ui_route", "56 57 53 48 83 EC 30 48 89 CF 48 89 D6 8B 49 1C", -1, "pause rows"},
     {"ui_is_panel", "41 56 56 57 53 48 83 EC 28 48 89 D6 E8 ? ? ? ? 48 85 C0 74 09 83 B8 6C 01 00 00 00 75 0A", 13, "pause rows"},
-    {"alert_manager", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 1, "pause rows"},
-    {"alert_push", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 29, "pause rows"},
-    {"alert_remove", "41 57 41 56 56 57 53 48 83 EC 20 48 8D B1 08", -1, "pause rows"},
-    {"alert_button", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 38 48 8D 99 08", -1, "pause rows"},
+    {"alert_manager", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 1, "pause rows and alert pages"},
+    {"alert_push", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 29, "pause rows and alert pages"},
+    {"alert_remove", "41 57 41 56 56 57 53 48 83 EC 20 48 8D B1 08", -1, "pause rows and alert pages"},
+    {"alert_button", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 38 48 8D 99 08", -1, "pause rows and alert pages"},
     // The vtables pause rows compare with, each in .rdata from the one place that loads it: the pause list's row widget,
     // the focus gained and lost messages (siblings: they share their third entry), the A press event, and the two text
     // widgets (siblings too: they share their second entry)
@@ -708,6 +708,25 @@ std::vector<uint8_t*> matches(uint8_t* base, const char* bytes) {
     return out;
 }
 
+// A function that isn't found because another mod hooked it first: the rest of BYTES fits in one place, where a 5-byte jump (E9)
+// stands over the first five.
+bool jumpThere(uint8_t* base, const char* bytes) {
+    const char* rest = bytes;
+    for (int i = 0; i < 5; i++) {
+        rest = strchr(rest, ' ');
+        if (!rest++) return false;
+    }
+    const std::vector<uint8_t*> m = matches(base, (std::string("? ? ? ? ? ") + rest).c_str());
+    return m.size() == 1 && *m[0] == 0xE9;
+}
+const char* notFound(uint8_t* base, const Pattern& p) {
+    const bool vise = viseHere();
+    if (p.disp < 0 && jumpThere(base, p.bytes))
+        return vise ? "not found (a jump is there now, VISE is here and may have put it there)"
+                    : "not found (a jump is there now, another mod may have put it there)";
+    return vise ? "not found (VISE is here and may have changed it)" : "not found";
+}
+
 }  // namespace
 
 void patternsResolve(uint8_t* base) {
@@ -736,7 +755,7 @@ void patternsResolve(uint8_t* base) {
             vhLog("pattern %s: %s; off: %s", p.name,
                   r.matches == 1 ? "its target is outside the game image"
                   : r.matches   ? (std::to_string(r.matches) + (r.matches == 16 ? "+" : "") + " matches, not one").c_str()
-                                : "not found",
+                                : notFound(base, p),
                   p.uses);
     }
 }
@@ -751,9 +770,11 @@ uint8_t* patternNamed(const char* name) {
 
 std::string patternNeed(std::initializer_list<EnginePattern> need) {
     std::string missing;
+    bool none = false;  // one has no match at all: another mod's hook in its first bytes looks like that
     for (EnginePattern p : need)
-        if (!g_found[p].at) missing += std::string(missing.empty() ? "" : ", ") + kPatterns[p].name;
-    return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
+        if (!g_found[p].at) missing += std::string(missing.empty() ? "" : ", ") + kPatterns[p].name, none |= !g_found[p].matches;
+    return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)" +
+                                      (none && viseHere() ? ". VISE is here and may have changed it" : "");
 }
 
 // "29 of 29 engine patterns resolved", or "27 of 29 engine patterns resolved; not found: young_space, old_space".

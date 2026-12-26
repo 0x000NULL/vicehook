@@ -16,5 +16,6 @@ std::string skipped(const std::wstring& file, const std::string& why);
 // What to do about a DLL that isn't on this PC.
 std::string dllAdvice(const std::string& dll);
 // The plugins switched off in DIR (X.asi.off) join the others, all go in ViceHook.log, and the next load starts empty.
-void write(const std::wstring& dir);
+// WHAT names them in the first line. An empty DIR adds none that is switched off.
+void write(const std::wstring& dir, const char* what = "plugins");
 }  // namespace loadreport

@@ -308,6 +308,7 @@ Load the mod before you open the pause menu for the first time in that run of th
 - `fn` runs after the pause menu closes, not while it is open.
 - A mod has at most 2 rows, and there is room for 4 from all mods and plugins.
 - Rows go when the mod reloads or is turned off.
+- While VISE runs, pause rows and [alert pages](#open-the-games-alert-page) are off. Since next `row_add` and `vh.alert.open` give nil and a reason that says so. See [ViceHook and VISE together](vise-together.md#what-doesnt-work).
 
 ## Add a tab to the Settings screen
 

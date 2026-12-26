@@ -66,12 +66,43 @@ it. Two mods need the ViceHook they came with:
 
 - Leonida Undead: if `ZombieMode.asi` is beside a copy, keep that copy. If your Leonida Undead already runs on the newest
   ViceHook, the installer updates that copy for you.
-- VISE runs its plugins on its own `ViceHook.dll`. Only one ViceHook runs in a layer, so
-  [keep one of the two](INSTALL.md#when-theres-already-a-vicehookdll).
+- VISE comes with its own `ViceHook.dll`. Leave that file where it is. The two can be there together, but only the one
+  that loads first runs. See [ViceHook and VISE together](wiki/vise-together.md).
 
 The copy that stays off has a log of its own, named after its file, or `ViceHook.dll.log`. That one says
 `this copy (...) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (...)`. The file in the last
 brackets is the one that runs.
+
+`VISE's ViceHook.dll (...) loaded first, so ... stays off` and
+`Mods in ... that didn't start: .... To try them on VISE, put them in ...`
+
+Since next. VISE's copy runs, so ViceHook didn't start the mods in your mods folder. Leave VISE's file where it is. To try a
+mod on VISE, move its `.asi` file to the folder the line names. VISE's copy doesn't have every function ViceHook has, so
+some mods won't work there. A message on screen says it once per start too, about 15 seconds after VISE starts its scripts.
+VISE draws that message, and it doesn't always do that while frame generation is there. The log always has the lines.
+`vise_message=0` under `[ui]` in `ViceHook.ini` turns the message off.
+
+`VISE's ViceHook.dll (...) is loaded too. This one loaded first and keeps running`
+
+Since next. The mods in your mods folder run on ViceHook. The ViceHook mods in VISE's `plugins` folder are left to VISE then,
+and they may not start. `install.bat -Doctor` names them. Move those to your mods folder.
+
+`... not found (VISE is here and may have changed it)`,
+`... not found (a jump is there now, VISE is here and may have put it there)` and
+`... not found (a jump is there now, another mod may have put it there)`
+
+Since next. ViceHook looks for places in the game's code when it starts, and VISE changes some of the same places. The
+feature that needs that place stays off while both run. In our test on larp that was a mod's own rows in the pause menu and
+its alert pages. The rest of ViceHook works. The end of the line says which feature is off. A jump means another mod sends
+the game to its own code there. If you don't have VISE, take your mods out one at a time to find the one that does it.
+
+`plugin ... in VISE's plugins folder not loaded: ...`
+
+Since next. ViceHook also loads the ViceHook mods in VISE's `plugins` folder, but not one that runs already. The rest of the line says
+which file is used instead, that you turned the mod off in your mods folder, or that the file is left to VISE.
+
+`plugin ... in the mods folder not loaded: VISE runs one with the same name already` means VISE started its own first. The
+line names that file. Keep only the one you want. There is [more about that folder](wiki/add-mods.md#mods-in-vises-plugins-folder).
 
 `... is another program named ViceHook.dll, not ViceHook: plugins can't load under it. Move that file out of the way`
 
@@ -230,8 +261,9 @@ If there is no crash file, or it names something else:
 ## The game crashes about a minute in, with VISE
 
 This one is [issue #90](https://github.com/0x000NULL/vicehook/issues/90), and I don't know the cause yet. The report is
-from VODKA with VISE 0.7.1 and ViceHook 0.27.1. The crash was in the NVIDIA driver, `nvwgf2umx.dll`, and ViceHook 0.24.0
-was fine. No line in the log points to it.
+from VODKA with VISE 0.7.1 and ViceHook 0.27.1. The VISE there may have been newer, because VISE 0.9.8 also calls itself
+0.7.1 in the first line of `vise.log`. The crash was in the NVIDIA driver, `nvwgf2umx.dll`. It also crashed with ViceHook
+0.24.0. No line in the log points to it.
 
 If you have it too, these tests help find it. Do one at a time:
 

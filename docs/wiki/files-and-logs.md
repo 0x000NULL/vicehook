@@ -32,6 +32,7 @@ If you see `ready`, ViceHook works. A problem after that is with the menu or a m
 | `UNKNOWN build: natives bind by id, may still work` | Your game is another version than ViceHook knows. Some features turn themselves off. See [Limits](limits.md#one-version-of-the-game) |
 | `anti-cheat ... in the process: ViceHook stays off` | ViceHook is for offline story mode only, so it did nothing |
 | `A second ViceHook (...) is loaded` | There are two copies of `ViceHook.dll`. Remove the one the line names |
+| `VISE's ViceHook.dll (...) loaded first, so ... stays off` | Since next. VISE runs its plugins on its own `ViceHook.dll`, so the mods in your mods folder didn't start. The next line names them and the folder to try them in. See [Troubleshooting](../TROUBLESHOOTING.md) |
 | `is another program named ViceHook.dll, not ViceHook` | Another mod put its own file there. See [the install page](install.md#if-another-mod-put-its-own-vicehookdll-there) |
 | `no .asi plugins in ...` | ViceHook runs but there's no menu. Put `ViceMenu.asi` in that folder, or run `install.bat` again |
 | `plugin X did not load (Windows error 126)` | A file that plugin needs is missing. Ask the mod's maker what else to install |

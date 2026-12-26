@@ -36,6 +36,7 @@ const std::wstring& vhDir() {
     static std::wstring d = L".";
     return d;
 }
+std::wstring modFile(const std::wstring& relative) { return vhDir() + L"\\" + relative; }
 
 // gameatlas.cpp's, which this test doesn't build: a stand-in "box" font for drawGameText, every character the same
 // square glyph in a 32 x 32 distance field (4 px reach), 20 px advance at 32 px to the em

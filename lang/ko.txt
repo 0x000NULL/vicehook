@@ -577,6 +577,7 @@ off for this start	이번 실행에서 꺼짐
 Safe mode is on	안전 모드가 켜져 있음
 The culprit search has it off for this start	원인 모드를 찾는 중이라 이번 실행에서 꺼짐
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 자체: 멈추려면 ViceMenu.asi를 제거하세요
+Not in the folder of ViceMenu.asi, so it can't be changed here	ViceMenu.asi 폴더에 없어서 여기서 바꿀 수 없습니다
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	다운로드와 ViceMenu.asi 옆의 zip. Lua 모드와 게임 데이터가 없는 패키지는 여기서 설치합니다.
 refused	거부됨
 Run install.bat to update ViceHook and ViceMenu	install.bat을 실행해 ViceHook과 ViceMenu를 업데이트하세요

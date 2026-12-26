@@ -773,10 +773,19 @@ const Target kTargets[] = {
     {P_UI_ROUTE, reinterpret_cast<void*>(&hkRoute), reinterpret_cast<void**>(&g_route)},
 };
 
+// Why alert pages, and pause rows, are off in this game: "" when every place they need was found
+std::string alertNeed() { return patternNeed({P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON}); }
+std::string rowsNeed() {
+    return patternNeed({P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND,
+                        P_UI_ROUTE, P_UI_IS_PANEL, P_TEXT_LOOKUP, P_ALERT_MANAGER, P_ALERT_PUSH,
+                        P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
+                        P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE});
+}
+
 // The alert page's own functions and its button hook: all that alertOpen needs, and what the rows' page rests on (g_hookLock held)
 bool installAlertHooks() {
     if (g_alertHooked) return true;
-    const std::string need = patternNeed({P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON});
+    const std::string need = alertNeed();
     if (!need.empty()) return vhLog("alert pages: %s", need.c_str()), false;
     void* const target = pattern(P_ALERT_BUTTON).at;
     const MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(&hkButton), reinterpret_cast<void**>(&g_button));
@@ -813,10 +822,7 @@ bool installReadHook() {
 }
 
 bool installHooks() {
-    const std::string need = patternNeed({P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND,
-                                          P_UI_ROUTE, P_UI_IS_PANEL, P_TEXT_LOOKUP, P_ALERT_MANAGER, P_ALERT_PUSH,
-                                          P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
-                                          P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE});
+    const std::string need = rowsNeed();
     if (!need.empty()) return turnOff(need.c_str()), false;
     if (!installAlertHooks() || !installReadHook()) return false;
     g_copy = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_COPY_ELEMENT).at);
@@ -1193,6 +1199,14 @@ void phoneScrollStart() {
     g_phoneScroll = true;  // before the hook: the first read may be the one
     installReadHook();
 }
+
+bool pauseRowsWork() { return !g_off && rowsNeed().empty(); }
+bool alertPagesWork() { return alertNeed().empty(); }
+void pauseHooksForTest(bool justTried) {
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    g_off = false, g_hookTried = g_alertTried = justTried ? GetTickCount64() : 0;
+}
+
 void pauseProbeStart() {
     g_probe = true;
     vhLog("pause rows: [debug] pause_probe=1: hooked from the start, the parser and attach logged");
@@ -1272,7 +1286,8 @@ VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, voi
     if (text && !textOk(text, sizeof(Row::body))) return vhLog("pauseRowAdd: the text is up to 511 bytes, no control characters"), 0;
     const HMODULE m = ownerOf(fn ? reinterpret_cast<const void*>(fn) : _ReturnAddress());
     std::lock_guard<std::recursive_mutex> lock(g_lock);
-    if (g_off) return vhLog("pauseRowAdd: pause rows are off (ViceHook.log says why)"), 0;
+    ensureHooks();  // before the row: a game where the hooks can't go in refuses the first one too. One tried again later keeps the row
+    if (g_off) return vhLog("pauseRowAdd: pause rows are off, the line above that starts with \"pause rows:\" says why"), 0;
     for (auto& r : g_rows) {
         if (r.id) continue;
         r = Row{};
@@ -1282,7 +1297,6 @@ VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, voi
         textLabelSetFor(nullptr, kTextBase + static_cast<uint32_t>(&r - g_rows) + 1, r.label, true);  // the row's label (textlabel.cpp)
         textLabelSetFor(nullptr, kBackText, "Back", true);  // its page's button, again: [text] labels=0 may have taken it off since the hooks went in
         g_active++;
-        ensureHooks();
         return r.id;
     }
     return vhLog("pauseRowAdd: the pause menu takes %d rows of plugins, all in use", kRows), 0;

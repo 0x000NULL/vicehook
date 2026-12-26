@@ -31,7 +31,7 @@ one in `bin\` or next to the game's `.exe`. Plugins use the first module that wa
 Since 0.9.1, any other copy of 0.9.1 or newer stays off, and the plugins next to it don't load. Both logs name them.
 A 0.9.1 that runs warns about any other copy. An older build or another project's build still runs in full, and then
 plugins can run twice. If a build like that loaded first, the 0.9.1 copy is the one that stays off. Both logs say to
-remove or move the first one. They also say to rename the 0.9.1 copy if it has another name. If `ZombieMode.asi` is
+remove or move the first one, unless it's VISE's own. They also say to rename the 0.9.1 copy if it has another name. If `ZombieMode.asi` is
 next to the first one, they say that an older Leonida Undead needs that one.
 
 To count the ViceHooks that are running, leave out the ones that are off. An off one is a module that exports

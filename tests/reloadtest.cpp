@@ -49,6 +49,331 @@ std::string env(const char* name) {
     GetEnvironmentVariableA(name, b, sizeof(b));
     return b;
 }
+// The ViceHook mods in VISE's plugins folder: they load after VISE is there, each one once, and VISE's own files never.
+// BUILT is the folder with the stand-ins: viseplug.asi, viseplug_vise.asi, testplugin.asi, fakehook_lean.dll (ViceHook.dll),
+// fakehook_vise.dll (VISE's own ViceHook.dll).
+void viseFolderTest(const std::wstring& built) {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring top = std::wstring(tmp) + L"vh-reloadtest-vise", root = top + L"\\VISE", plugins = root + L"\\plugins",
+                       compat = root + L"\\compat", hook = top + L"\\ViceHook.dll", core = root + L"\\vise_core.dll",
+                       visesOwn = compat + L"\\ViceHook.dll", log = top + L"\\log.txt", ini = g_dir + L"\\ViceHook.ini";
+    auto clear = [](const std::wstring& dir) {  // the files in DIR
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) return;
+        do DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+        while (FindNextFileW(h, &fd));
+        FindClose(h);
+    };
+    for (auto& d : {plugins, compat, root, top}) clear(d);  // from a run that was stopped
+    for (auto& d : {top, root, plugins, compat, g_dir}) CreateDirectoryW(d.c_str(), nullptr);
+    auto put = [&](const wchar_t* from, const std::wstring& to, char extra = 0) {  // EXTRA: a byte more, so other content
+        bool ok = CopyFileW((built + from).c_str(), to.c_str(), FALSE) != 0;
+        if (extra) {
+            FILE* f = _wfopen(to.c_str(), L"ab");
+            ok = f && fputc(extra, f) != EOF && ok;
+            if (f) fclose(f);
+        }
+        return ok;
+    };
+    auto unload = [] {
+        for (auto& p : g_plugins) FreeLibrary(p.module);
+        g_plugins.clear();
+        sweepShadows();
+    };
+    auto fresh = [&] {  // no plugin loaded, both folders empty, VISE not seen yet
+        unload();
+        clear(g_dir), clear(plugins);
+        g_viseSeen = g_viseLoaded = false;
+        g_viseAskedAt = 0;
+    };
+    auto tick = [] { g_viseAskedAt = 0, viseModsTick(); };  // as if 5 seconds had gone by
+    auto start = [&] { loadPlugins(), tick(), tick(); };    // a whole start with VISE there
+    auto where = [](size_t i) {  // the path plugin I sees for itself
+        wchar_t w[MAX_PATH] = L"";
+        auto path = i < g_plugins.size() ? GetProcAddress(g_plugins[i].module, "pluginPathW") : nullptr;
+        if (path) reinterpret_cast<DWORD (*)(wchar_t*, DWORD)>(path)(w, MAX_PATH);
+        return std::wstring(w);
+    };
+    auto logged = [&](const std::string& what) {  // since the last call
+        static long from;
+        std::string text;
+        fflush(g_log);
+        if (FILE* f = _wfsopen(log.c_str(), L"rb", _SH_DENYNO)) {
+            char b[4096];
+            fseek(f, from, SEEK_SET);
+            while (size_t n = fread(b, 1, sizeof(b), f)) text.append(b, n);
+            from = ftell(f);
+            fclose(f);
+        }
+        const bool found = text.find(what) != std::string::npos;
+        if (!found) printf("  not in the log: %s\n  the log: %s\n", what.c_str(), text.c_str());
+        return found;
+    };
+    HMODULE const self = g_self;
+    g_log = _wfsopen(log.c_str(), L"wb", _SH_DENYNO);
+    const bool placed = g_log && put(L"fakehook_lean.dll", hook) && put(L"testplugin.asi", core) && put(L"fakehook_vise.dll", visesOwn);
+    HMODULE const host = placed ? LoadLibraryW(hook.c_str()) : nullptr;  // plugins bind to it by its name
+    expect(host != nullptr, "VISE's folder: the stand-ins are in place");
+    if (!host) {
+        if (g_log) fclose(g_log), g_log = nullptr;
+        return;
+    }
+    g_self = host;
+    const std::wstring a = plugins + L"\\A.asi";
+
+    // VISE comes late. Nothing before it, nothing the first time it is seen, then A once
+    fresh();
+    put(L"viseplug.asi", a);
+    loadPlugins();
+    tick(), tick();
+    const bool none = g_plugins.empty() && !g_viseSeen;
+    HMODULE vise = LoadLibraryW(core.c_str());
+    tick();
+    const bool notYet = g_plugins.empty() && g_viseSeen;
+    viseModsTick();  // no 5 seconds later
+    const bool waits = g_plugins.empty();
+    tick();
+    expect(none && vise && notYet && waits && g_plugins.size() == 1,
+           "VISE's folder: a mod there loads once VISE has been seen twice, 5 seconds apart, not before");
+    tick(), tick();
+    expect(g_plugins.size() == 1, "VISE's folder: it loads once, however long the game runs");
+    expect(where(0) == a, "VISE's folder: the mod sees its path there, so its own files are found");
+    expect(logged("1 ViceHook mod loaded from VISE's plugins folder"), "VISE's folder: the log says so");
+    char name[64];
+    uint32_t err = 1;
+    expect(getPluginCount() == 1 && getPluginInfo(0, name, sizeof(name), &err) == 5 && !strcmp(name, "A.asi") && !err,
+           "VISE's folder: the mod is in the plugin list");
+    // A file named without a folder: in the mods folder first, then in VISE's
+    std::ofstream((plugins + L"\\one.png").c_str()) << "1";
+    std::ofstream((plugins + L"\\two.png").c_str()) << "1";
+    std::ofstream((g_dir + L"\\two.png").c_str()) << "2";
+    expect(modFile(L"one.png") == plugins + L"\\one.png" && modFile(L"two.png") == g_dir + L"\\two.png" &&
+               modFile(L"three.png") == g_dir + L"\\three.png",
+           "VISE's folder: a picture or font beside the mod is found, one in the mods folder goes first");
+    // A reload: the mod comes back once. The file can be replaced while it runs
+    HMODULE const before = g_plugins[0].module;
+    wchar_t oldCopy[MAX_PATH] = L"", newCopy[MAX_PATH] = L"";
+    g_modNameW(before, oldCopy, MAX_PATH);
+    const bool replaced = put(L"viseplug.asi", a, 'x');
+    reloadPlugins();
+    if (!g_plugins.empty()) g_modNameW(g_plugins[0].module, newCopy, MAX_PATH);
+    expect(replaced && g_plugins.size() == 1 && where(0) == a && wcscmp(oldCopy, newCopy) && getPluginCount() == 1,
+           "VISE's folder: a reload loads the new file, once");
+    // Copied to the mods folder too, then a reload: only that one
+    put(L"viseplug.asi", g_dir + L"\\A.asi");
+    logged("");
+    reloadPlugins();
+    expect(g_plugins.size() == 1 && where(0) == g_dir + L"\\A.asi" &&
+               logged("plugin A.asi in VISE's plugins folder not loaded: the one in the mods folder is used"),
+           "VISE's folder: with the same name in both, also with other content, the mods folder's loads");
+
+    // The same file under two names
+    fresh();
+    put(L"viseplug.asi", g_dir + L"\\Mine.asi"), put(L"viseplug.asi", plugins + L"\\Other name.asi");
+    logged("");
+    start();
+    expect(g_plugins.size() == 1 && where(0) == g_dir + L"\\Mine.asi" &&
+               logged("plugin Other name.asi in VISE's plugins folder not loaded: it's the same file as Mine.asi in the mods folder"),
+           "VISE's folder: the same file under another name in the mods folder loads once");
+    reloadPlugins();
+    expect(g_plugins.size() == 1 && where(0) == g_dir + L"\\Mine.asi", "VISE's folder: also after a reload");
+    fresh();
+    put(L"viseplug.asi", a), put(L"viseplug.asi", plugins + L"\\B.asi");
+    logged("");
+    start();
+    expect(g_plugins.size() == 1 && where(0) == a && logged("plugin B.asi in VISE's plugins folder not loaded: the same file is loaded already"),
+           "VISE's folder: the same file twice in VISE's folder loads once");
+    fresh();
+    put(L"viseplug.asi", a), put(L"viseplug.asi", plugins + L"\\B.asi", 'x');
+    start();
+    expect(g_plugins.size() == 2, "VISE's folder: two mods that differ both load");
+
+    // Switched off in the mods folder, by name or by content
+    fresh();
+    put(L"viseplug.asi", g_dir + L"\\A.asi.off", 'x'), put(L"viseplug.asi", a);
+    logged("");
+    start();
+    const bool offByName = g_plugins.empty() && logged("plugin A.asi in VISE's plugins folder not loaded: it's switched off in the mods folder");
+    fresh();
+    put(L"viseplug.asi", g_dir + L"\\Mine.asi.off"), put(L"viseplug.asi", a);
+    start();
+    expect(offByName && g_plugins.empty(), "VISE's folder: a mod switched off in the mods folder stays off");
+    fresh();
+    put(L"viseplug.asi", g_dir + L"\\A.asi.disabled", 'x'), put(L"viseplug.asi", a);
+    logged("");
+    start();
+    const bool disabledByName = g_plugins.empty() && logged("plugin A.asi in VISE's plugins folder not loaded: it's switched off in the mods folder");
+    fresh();
+    put(L"viseplug.asi", g_dir + L"\\Mine.asi.disabled"), put(L"viseplug.asi", a);
+    start();
+    expect(disabledByName && g_plugins.empty() && logged("it's the same file as Mine.asi.disabled"),
+           "VISE's folder: also one that is named .asi.disabled");
+
+    // Files that are VISE's business, or nobody's
+    fresh();
+    put(L"viseplug_vise.asi", plugins + L"\\V.asi"), put(L"testplugin.asi", plugins + L"\\T.asi");
+    std::ofstream((plugins + L"\\broken.asi").c_str()) << "not a dll";
+    logged("");
+    start();
+    expect(logged("plugin V.asi in VISE's plugins folder not loaded: it's a VISE plugin"), "VISE's folder: the log names a VISE plugin that uses ViceHook too");
+    expect(g_viseLoaded && g_plugins.empty() && getPluginCount() == 0,
+           "VISE's folder: a VISE plugin, a plugin that doesn't use ViceHook and a broken file are left to VISE");
+
+    // VISE or an ASI loader loaded the file itself, from there or from a copy
+    fresh();
+    put(L"viseplug.asi", a), put(L"viseplug.asi", root + L"\\copy.asi");
+    for (const std::wstring& from : {a, root + L"\\copy.asi"}) {
+        HMODULE by = LoadLibraryW(from.c_str());
+        g_viseSeen = g_viseLoaded = false;
+        start();
+        expect(by && g_plugins.empty(), from == a ? "VISE's folder: a mod that runs from there already isn't loaded again"
+                                                  : "VISE's folder: nor one that runs from a copy of it");
+        if (by) FreeLibrary(by);
+    }
+    // VISE loaded it before the mods folder was read, and the mods folder has the same file under another name
+    fresh();
+    put(L"viseplug.asi", a), put(L"viseplug.asi", g_dir + L"\\Mine.asi");
+    HMODULE first = LoadLibraryW(a.c_str());
+    logged("");
+    start();
+    const bool once = first && g_plugins.empty() && logged("plugin Mine.asi not loaded: the same file is loaded already, as " + utf8(a.c_str()));
+    reloadPlugins();
+    expect(once && g_plugins.empty(), "VISE's folder: a mod VISE runs doesn't load from the mods folder too, also after a reload");
+    if (first) FreeLibrary(first);
+    // The same with another version of the mod in the mods folder: the name decides, the first time that folder is read too
+    fresh();
+    put(L"viseplug.asi", a), put(L"viseplug.asi", g_dir + L"\\a.ASI", 'x'), put(L"viseplug.asi", g_dir + L"\\B.asi", 'y');
+    first = LoadLibraryW(a.c_str());
+    const std::wstring* known = g_viseDir.exchange(nullptr);  // not worked out yet at that time
+    logged("");
+    loadPlugins();
+    g_viseDir = known;
+    const std::string runs = "plugin a.ASI in the mods folder not loaded: VISE runs one with the same name already, " + utf8(a.c_str());
+    expect(first && g_plugins.size() == 1 && where(0) == g_dir + L"\\B.asi" && logged(runs),
+           "VISE's folder: a mod with the name of one VISE runs doesn't load, one with another name does");
+    tick(), tick();
+    const bool left = g_plugins.size() == 1 && logged("plugin A.asi in VISE's plugins folder not loaded: VISE runs it already");
+    reloadPlugins();
+    expect(left && g_plugins.size() == 1 && where(0) == g_dir + L"\\B.asi" && logged(runs), "VISE's folder: also after a reload");
+    if (first) FreeLibrary(first);
+    reloadPlugins();
+    expect(g_plugins.size() == 2 && where(0) == g_dir + L"\\a.ASI", "VISE's folder: with VISE's gone, the mods folder's loads");
+    // A copy of ours that stays in memory after a reload doesn't stop the mod, in either folder
+    for (const std::wstring& dir : {g_dir, plugins}) {
+        fresh();
+        put(L"viseplug.asi", dir + L"\\A.asi");
+        start();
+        wchar_t copy[MAX_PATH] = L"";
+        if (!g_plugins.empty()) g_modNameW(g_plugins[0].module, copy, MAX_PATH);
+        HMODULE kept = LoadLibraryW(copy);
+        reloadPlugins();
+        expect(kept && g_plugins.size() == 1 && where(0) == dir + L"\\A.asi" && g_plugins[0].module != kept,
+               dir == g_dir ? "VISE's folder: a mod of the mods folder that stays in memory still reloads"
+                            : "VISE's folder: and one of VISE's folder");
+        if (kept) FreeLibrary(kept);
+    }
+    // A ScriptHook VI plugin that uses ViceHook: VISE may load it again itself when it watches its folder
+    for (const char* text : {"enable_plugin_watch = 1\n", "enable_plugin_watch = 0\n"}) {
+        fresh();
+        std::ofstream((root + L"\\vise.ini").c_str(), std::ios::binary) << text;
+        visePluginsDir(root, &g_viseWatched);  // read once a game, so again here
+        put(L"viseplug_shvi.asi", plugins + L"\\S.asi"), put(L"viseplug.asi", a);
+        logged("");
+        start();
+        if (text[22] == '1')
+            expect(g_plugins.size() == 1 && where(0) == a && logged("plugin S.asi in VISE's plugins folder not loaded: VISE watches this folder"),
+                   "VISE's folder: with enable_plugin_watch on, a ScriptHook VI plugin there is left to VISE, other mods load");
+        else
+            expect(g_plugins.size() == 2, "VISE's folder: with it off, the ScriptHook VI plugin loads too");
+    }
+    DeleteFileW((root + L"\\vise.ini").c_str());
+
+    // One that crashed the game is left out from the next start on, until its file changes
+    fresh();
+    put(L"viseplug.asi", a);
+    auto nextStart = [&] {  // the set-aside list in the mods folder stays, so no fresh()
+        unload();
+        g_viseSeen = g_viseLoaded = false;
+        g_viseDir = nullptr;  // not known yet at a start
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        start();
+    };
+    nextStart();
+    const std::string blamed = g_plugins.size() == 1 ? modGuardCrash(reinterpret_cast<const void*>(GetProcAddress(g_plugins[0].module, "pluginPathW"))) : "";
+    nextStart();
+    std::string because;
+    const bool out = g_plugins.empty() && getPluginInfo(0, name, sizeof(name), &err) >= 0 && !strcmp(name, "A.asi") && err == VH_PLUGIN_SET_ASIDE;
+    nextStart();
+    expect(blamed.find("sets A.asi aside") != std::string::npos && out && g_plugins.empty() && modGuardCheck(L"A.asi", because) == ModAside::aside &&
+               because.find("it crashed the game at A.asi+0x") != std::string::npos,
+           "VISE's folder: a mod there that crashed the game is set aside, at the second start after it too");
+    put(L"viseplug.asi", a, 'x');
+    reloadPlugins();
+    expect(g_plugins.size() == 1 && modGuardList().empty(), "VISE's folder: a new version of its file loads again");
+    modGuardStart(L"", L"", nullptr, nullptr);
+    DeleteFileW((g_dir + L"\\ViceHook-setaside.txt").c_str());
+
+    // vise_folder=0, and VISE's own ViceHook.dll beside this one
+    fresh();
+    put(L"viseplug.asi", a);
+    std::ofstream(ini.c_str()) << "[plugins]\nvise_folder=0\n";
+    logged("");
+    start();
+    const bool offByIni = g_plugins.empty() && logged("Its plugins folder is left alone");
+    reloadPlugins();
+    expect(offByIni && g_plugins.empty(), "VISE's folder: vise_folder=0 leaves it alone, also after a reload");
+    fresh();
+    put(L"viseplug.asi", a);
+    HMODULE own = LoadLibraryW(visesOwn.c_str());
+    logged("");
+    start();
+    expect(own && g_plugins.empty() && logged("left to VISE"), "VISE's folder: with VISE's own ViceHook.dll loaded, VISE runs its mods");
+    if (own) FreeLibrary(own);
+
+    // vise.ini's plugins_dir
+    auto folder = [&](const char* text) {
+        std::ofstream((root + L"\\vise.ini").c_str(), std::ios::binary) << text;
+        const std::wstring d = visePluginsDir(root);
+        return d.compare(0, root.size() + 1, root + L"\\") ? d : d.substr(root.size() + 1);
+    };
+    expect(folder("log = 1\r\nplugins_dir = \"my mods\" # mine\r\n") == L"my mods" && folder("\xEF\xBB\xBFplugins_dir=a/b/ ; two\n") == L"a\\b" &&
+               folder("# plugins_dir = x\n") == L"plugins" && folder("[x]\nplugins_dir = y\n") == L"plugins" && folder("plugins_dir =\n") == L"plugins" &&
+               folder("plugins_dir = \"open\n") == L"open",
+           "VISE's folder: plugins_dir in vise.ini is read, with quotes and comments");
+    expect(folder("plugins_dir = ..\\x\n") == L"plugins" && folder("plugins_dir = a/../../x\n") == L"plugins" &&
+               folder("plugins_dir = C:\\x\n") == L"plugins" && folder("plugins_dir = \\\\pc\\x\n") == L"plugins",
+           "VISE's folder: a plugins_dir outside VISE's own folder isn't used");
+    expect(folder("[vise]\nplugins_dir = a\n") == L"a" && folder("[Vise] # mine\nPlugins_Dir = a\n") == L"a" &&
+               folder("[luau]\nplugins_dir = x\n[dev_bridge]\nplugins_dir = x\n[tracer]\nplugins_dir = x\n[ VISE ]\nplugins_dir = a\n") == L"a" &&
+               folder("[luau]\nplugins_dir = x\n") == L"plugins",
+           "VISE's folder: plugins_dir is read under [vise] too, not under VISE's other sections");
+    expect(folder("plugins_dir = a\n[x]\n") == L"plugins" && folder("plugins_dir = a\n[vise\n") == L"plugins" &&
+               folder("plugins_dir = a\n[Tracer]\n") == L"plugins" && folder(("plugins_dir = a\n#" + std::string(256 << 10, 'x')).c_str()) == L"plugins",
+           "VISE's folder: a vise.ini VISE uses nothing of gives the usual folder");
+    expect(folder("plugins_dir = a\nplugins_dir = b\nplugins_dir = ..\n") == L"b" &&
+               folder(("#" + std::string(1500, 'x') + "plugins_dir = x\nplugins_dir = a").c_str()) == L"a",
+           "VISE's folder: the last plugins_dir that works counts, also after a long line");
+    auto watch = [&](const char* text) {
+        bool on = false;
+        folder(text);
+        visePluginsDir(root, &on);
+        return on;
+    };
+    expect(watch("enable_plugin_watch = 1\n") && watch("[vise]\nEnable_Plugin_Watch=TRUE ; on\n") && !watch("") && !watch("enable_plugin_watch = yes\n") &&
+               !watch("enable_plugin_watch = 1\nenable_plugin_watch = false\n") && !watch("enable_plugin_watch = 1\n[x]\n"),
+           "VISE's folder: enable_plugin_watch in vise.ini is read the way VISE reads it");
+
+    fresh();
+    fclose(g_log);
+    g_log = nullptr;
+    if (vise) FreeLibrary(vise);
+    FreeLibrary(host);
+    g_self = self;
+    for (auto& d : {plugins, compat, root, top}) clear(d), RemoveDirectoryW(d.c_str());
+    expect(GetFileAttributesW(top.c_str()) == INVALID_FILE_ATTRIBUTES, "VISE's folder: nothing is left in %TEMP%");
+}
 }  // namespace
 
 // For failstub.asi: what its hooks go on (each its own number, or the linker makes them one function), and the hosts'
@@ -1052,12 +1377,14 @@ int wmain(int argc, wchar_t** argv) {
         for (int id = 1; id <= 16; id++) n += pauseRowInfo(id, &info) ? 1 : 0;
         return n;
     };
+    pauseHooksForTest(true);  // no game here: the hooks count as tried just now, so the row stays for the next try
     SetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", "1");
     reloadPlugins();
     SetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", nullptr);
     const int added = pauseRows();
     reloadPlugins();
     expect(added == 1 && pauseRows() == 0, "a pause row from the last statement of ViceHookOnLoad goes when its plugin is unloaded");
+    pauseHooksForTest();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     DeleteFileW(original.c_str());
@@ -1499,6 +1826,7 @@ int wmain(int argc, wchar_t** argv) {
     DeleteFileW((g_dir + L"\\asked.asi").c_str());
     reloadPlugins();
     loadReportTest(argv[1]);
+    viseFolderTest(built);
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());

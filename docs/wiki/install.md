@@ -93,7 +93,7 @@ Since 0.31.0, the installer also finds [more launchers](launchers.md#more-launch
 
 Since 0.31.0, the installer can also say `Nothing installed: the runners found load no mods, or need the step above first`. Then do what the lines above it say.
 
-If the installer says `No layer found`, or `Skipped` and `make that folder`, tell it the folder yourself. If it says `Skipped` because VISE is there, don't: two script hooks in one game crash it.
+If the installer says `No layer found`, or `Skipped` and `make that folder`, tell it the folder yourself. If it says `Skipped` because VISE is there, see [VISE next to your launcher](#if-another-mod-put-its-own-vicehookdll-there) first.
 
 ```bat
 install.bat -ModsFolder "D:\Games\larp\mods"
@@ -168,7 +168,13 @@ If that other mod's updater puts its copy back later and that copy is too old fo
 
 `install.bat -Replace` installs over the ones it would keep.
 
-**VISE next to your launcher:** the installer asks `Enter skips this layer, or type Y to install ViceHook anyway`. Two script hooks in one game crash it, so press Enter unless you've already turned VISE off. The installer doesn't change any of VISE's files.
+**VISE next to your launcher:** the installer asks first. It doesn't change any of VISE's files.
+
+- Since next, Enter installs ViceHook on larp, and N skips it. We started the two together there, and they ran.
+- On any other launcher, Enter skips it and Y installs it. We haven't tested those.
+- Up to 0.35.0, Enter always skips it and Y installs it.
+
+[ViceHook and VISE together](vise-together.md) says what works and which folder a mod goes in.
 
 ## Check your install
 
@@ -177,6 +183,8 @@ install.bat -Doctor
 ```
 
 This looks at every mods folder and changes nothing. Each line starts with `ok` or `PROBLEM`. It finds a missing `ViceHook.dll`, a menu from another release, a second ViceHook, files that are turned off, and plugins that need a newer ViceHook.
+
+Since next it also looks for VISE. It says whose `xinput1_4.dll` and `ViceHook.dll` are there. It also names the ViceHook mods in VISE's `plugins` folder, and says which ones ViceHook loads and which ones may not start.
 
 ## Install by hand
 

@@ -10,6 +10,7 @@ launchers.md | Launchers
 linux-mac.md | Linux and Mac
 first-ten-minutes.md | First ten minutes
 add-mods.md | Add mods
+vise-together.md | ViceHook and VISE
 check-your-download.md | Check your download
 ../TROUBLESHOOTING.md | Troubleshooting
 report-a-bug.md | Report a bug

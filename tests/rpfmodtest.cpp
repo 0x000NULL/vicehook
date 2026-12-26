@@ -14,6 +14,7 @@
 
 static std::wstring g_dir;
 const std::wstring& vhDir() { return g_dir; }
+std::wstring modFile(const std::wstring& relative) { return vhDir() + L"\\" + relative; }
 void vhLog(const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);

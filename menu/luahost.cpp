@@ -1944,6 +1944,7 @@ int vhPauseRowAdd(lua_State* L) {
     if (tl > kMaxPauseText) return refuse("the text is at most 511 bytes");
     if (m.pauseRows.size() >= kMaxPauseRows) return refuse("a mod has at most 2 pause rows");
     const int id = gameOf(L).pauseRowAdd(m.uid, label, text);
+    if (id == -2) return refuse("pause rows are off (ViceHook.log says why)");
     if (id < 0) return refuse("needs a newer ViceHook");
     if (id == 0) return refuse("the pause menu took no row (4 rows in all from every plugin, no control characters in a text; ViceHook.log says which)");
     m.pauseRows.push_back({id, lua_isnoneornil(L, 3) ? 0 : ref(L, 3)});
@@ -2199,6 +2200,7 @@ int vhAlertOpen(lua_State* L) {
     }
     if (live >= kMaxAlerts) return refuse("a mod has at most 4 pages open or unread (8 at a time from every plugin): close one first");
     const int id = game.alertOpen(heading, body, buttons.empty() ? nullptr : buttons.c_str());
+    if (id == -2) return refuse("alert pages are off (ViceHook.log says why)");
     if (id < 0) return refuse("needs a newer ViceHook");
     if (id == 0) return refuse("the game took no page: 8 are open already from every plugin, or a text has a control character other than a line break (ViceHook.log says which)");
     m.alerts.push_back(id);

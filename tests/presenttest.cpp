@@ -54,6 +54,7 @@ const std::wstring& vhDir() {
     static std::wstring d = ownTemp(L"vh-presenttest");
     return d;
 }
+std::wstring modFile(const std::wstring& relative) { return vhDir() + L"\\" + relative; }
 
 namespace {
 int g_failed;
