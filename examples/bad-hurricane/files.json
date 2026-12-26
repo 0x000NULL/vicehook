@@ -1,0 +1,11 @@
+{
+  "edits": [
+    {
+      "file": "data.rpf/data/weatherlists.zmt",
+      "what": "every 9th autumn day is the bad hurricane day",
+      "find": "(?<=<_0x9C74AC89>(?:250|301)</_0x9C74AC89>\\s*<_0x6678A517 n=\"\\d+\">(?:(?:\\s*<Item>0x[0-9A-F]{8}</Item>){9})*(?:\\s*<Item>0x[0-9A-F]{8}</Item>){3}\\s*<Item>)0x[0-9A-F]{8}(?=</Item>)",
+      "replace": "0x6622FE35",
+      "count": 12
+    }
+  ]
+}
