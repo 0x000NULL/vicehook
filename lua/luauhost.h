@@ -40,6 +40,7 @@ struct Script {
     std::vector<int> uiFns;          // vise.ui.on_hud and on_menu: called each frame
     std::vector<std::string> exports;  // names it provides through vise.exports
     std::vector<int> sounds;
+    std::set<std::string> missing;   // functions it called that ViceHook doesn't have yet: each is logged once
     std::vector<uint32_t> labels;    // vise.gameui.text_set and text_key: given back when the script closes
     std::vector<int> prompts;        // vise.gameui.prompt: hidden when the script closes
     // vise.gameui.group, and a notice with answers: a prompt per choice on A, B, X and Y. ID is the group's own id, or

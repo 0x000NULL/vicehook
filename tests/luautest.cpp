@@ -298,6 +298,10 @@ local ok = pcall(vise.wait, 10)
 vise.log("wait at load " .. tostring(ok))
 local ok2, why2 = vise.gameui.save_get("t")
 vise.log("save_get " .. tostring(ok2) .. " " .. tostring(why2))
+local gu = vise.gameui
+gu.save_get("t")
+for _, f in {gu.map.style_add, gu.map.style_remove, gu.phone.threads, gu.radio.station_add, gu.glyph_atlas, vise.wardrobe.add,
+             vise.weapon.register, vise.weapon.ammo_catalog, vise.spawn.add_rule} do f() f() end
 local ok3, err3 = pcall(vise.native.call, "NO::SUCH", "->")
 local off, count = 0, 0
 for _, size in {1, 8, 12, 16, 24, 40, 100, 4096} do
@@ -371,6 +375,13 @@ int wmain(int argc, wchar_t** argv) {
     check("text labels: VISE::_SET/_GET_TEXT_LABEL and gameui.text_key", g.logged("labels Ours true") && g.labels.size() == 2);
     check("vise.wait at load is an error; ViceHook's missing parts answer false and why",
           g.logged("wait at load false") && g.logged("save_get false not in ViceHook yet"));
+    std::string wrong;  // called twice each above
+    for (const char* f : {"gameui.save_get", "gameui.map.style_add", "gameui.map.style_remove", "gameui.phone.threads",
+                          "gameui.radio.station_add", "gameui.glyph_atlas", "wardrobe.add", "weapon.register",
+                          "weapon.ammo_catalog", "spawn.add_rule"})
+        if (const int n = g.count(std::string("Luau main: vise.") + f + " isn't in ViceHook yet, so it does nothing (logged once)"); n != 1)
+            wrong += std::string(f) + " " + std::to_string(n) + " ";
+    check("a call to a part ViceHook doesn't have is logged once, with its full name", wrong.empty(), wrong);
     g.now += 16, h.frame();
     check("events: emitted at load, heard in the next frame", g.logged("ping 3"));
     check("events: an emit with no payload is a null one: the script goes on, a listener gets nil", g.logged("bare nil"));
@@ -1630,8 +1641,8 @@ vise.log('why ' .. tostring(select(2, vise.anim.pose.set(me, 'skel_head', {scale
             {"tick handler", "local held, n = table.create(9999), 0\nvise.events.on('t.go', function()\n"
                              "  repeat local ok, co = pcall(coroutine.create, print) n += 1 held[n] = co until not ok or n == 9999\nend)\n"
                              "vise.on_tick(function() end)"},  // takes the last places a thread fits in
+            // the reason and the value are big, as a small one can fit in memory the script already has
             {"reason in vise.on_unload", "vise.on_unload(function() end)"},
-            // big, as a small one can fit in memory the script already has
             {"vise.hot.keep", "vise.hot.keep(function() return {string.rep('x', 50000)} end)"}};
         int n = 0;
         for (auto& [what, code] : cases) {
@@ -1648,7 +1659,7 @@ vise.log('why ' .. tostring(select(2, vise.anim.pose.set(me, 'skel_head', {scale
                 why = on && !fh.scripts()[0]->on ? fh.scripts()[0]->error : "still on";
             } else {
                 fg.logs.clear();
-                fh.close(n == 2 ? "a reason it has never seen" : "reload");
+                fh.close(n == 2 ? std::string(5000, 'r').c_str() : "reload");
                 why = last(fg);
                 if (n == 3) {  // nothing was kept, so the next load takes nil
                     put(dir + L"\\full.luau", "vise.log('took ' .. tostring(vise.hot.take()))\n");

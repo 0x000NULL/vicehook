@@ -497,6 +497,9 @@ Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reaso
 empty list, as `vise.menu` and AnimGraphs do. `vise.menu.sync` always answers false and `vise.menu.poll_cmd` always
 answers nil. A script that checks the answer keeps working.
 
+The first time a script calls one that answers `"not in ViceHook yet"`, ViceHook.log says so with its name, such as
+`vise.gameui.map.style_add`. A script that calls it again gets the same answer without another line.
+
 Two things are an error instead. If the script doesn't catch it with `pcall`, ViceLuau turns the script off and says so in
 a notice and in ViceHook.log. If it happens while the script loads, the script isn't loaded, and only ViceHook.log says so.
 

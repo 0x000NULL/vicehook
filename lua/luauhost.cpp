@@ -1472,8 +1472,15 @@ int gameuiMissionFlag(lua_State* L) {
     if (!gameOf(L).flowState(&f)) return nilWith(L, "the story flow can't be read");
     return lua_pushboolean(L, !f.ticking), 1;
 }
-int notYet(lua_State* L) { return failWith(L, kNotYet); }
-int notYetNil(lua_State* L) { return nilWith(L, kNotYet); }
+// A function ViceHook doesn't have yet (addFns gives it its full name): the log says so once, for a script that
+// doesn't look at the answer.
+void logMissing(lua_State* L, const char* name) {
+    Script& s = scriptOf(L);
+    if (name && s.missing.insert(name).second)
+        gameOf(L).log("Luau " + s.name + ": " + name + " isn't in ViceHook yet, so it does nothing (logged once)");
+}
+int notYet(lua_State* L) { return logMissing(L, lua_tostring(L, lua_upvalueindex(1))), failWith(L, kNotYet); }
+int notYetNil(lua_State* L) { return logMissing(L, lua_tostring(L, lua_upvalueindex(1))), nilWith(L, kNotYet); }
 int returnFalse(lua_State* L) { return lua_pushboolean(L, 0), 1; }
 int returnZero(lua_State* L) { return lua_pushnumber(L, 0), 1; }
 int returnNil(lua_State* L) { return lua_pushnil(L), 1; }
@@ -2060,6 +2067,7 @@ int weaponAmmoCatalog(lua_State* L) {
     lua_createtable(L, 0, 4);
     setFlag(L, "available", false), setNumber(L, "count", 0), setNumber(L, "capacity", 0);
     lua_newtable(L), lua_setfield(L, -2, "ammo");
+    logMissing(L, "vise.weapon.ammo_catalog");
     return lua_pushstring(L, kNotYet), 2;
 }
 
@@ -2414,9 +2422,18 @@ int viseRequire(lua_State* L) {
 
 // ---- the vise table ----------------------------------------------------------------------------------------------
 
-void lib(lua_State* L, const char* name, const luaL_Reg* fns) {
+// Puts FNS in the table on top. PATH is that table's name in a script, for the log line of a missing function.
+void addFns(lua_State* L, const std::string& path, const luaL_Reg* fns) {
+    for (; fns->name; fns++) {
+        const bool missing = fns->func == notYet || fns->func == notYetNil;
+        if (missing) lua_pushstring(L, (path + "." + fns->name).c_str());
+        lua_pushcclosure(L, fns->func, fns->name, missing ? 1 : 0);
+        lua_setfield(L, -2, fns->name);
+    }
+}
+void lib(lua_State* L, const char* name, const luaL_Reg* fns, const char* parent = "vise") {
     lua_newtable(L);
-    for (; fns->name; fns++) lua_pushcfunction(L, fns->func, fns->name), lua_setfield(L, -2, fns->name);
+    addFns(L, std::string(parent) + "." + name, fns);
     lua_setfield(L, -2, name);
 }
 void openVise(lua_State* L) {
@@ -2481,7 +2498,7 @@ void openVise(lua_State* L) {
         {"texture_set", notYetNil}, {"texture_set_release", notYet}, {"phone_contact_add", notYet},
         {"phone_contact_remove", notYet}, {"phone_contact_poll", notYet}, {"text_key", textKey}, {"text_key_release", textClear},
         {"text_set", textSet}, {"text_clear", textClear}, {nullptr, nullptr}};
-    for (const luaL_Reg* f = gu; f->name; f++) lua_pushcfunction(L, f->func, f->name), lua_setfield(L, -2, f->name);
+    addFns(L, "vise.gameui", gu);
     static const luaL_Reg phone[] = {{"app_add", phoneAppAdd}, {"app_remove", phoneAppRemove}, {"app_poll", phoneAppPoll},
         {"home_apps", phoneHomeApps}, {"unlocked_apps", phoneHomeApps}, {"home_status", notYet}, {"threads", notYet}, {"message_state", notYet}, {"selected_app", phoneSelected},
         {"open_app", notYet}, {"messages", phoneMessageList}, {"reminders", phoneReminders}, {"app_lock", notYet}, {"app_dot", phoneAppDot}, {"label_watch", notYet},
@@ -2491,17 +2508,17 @@ void openVise(lua_State* L) {
         {"call_end", notYet}, {"call_state", phoneCallState}, {"screen_state", phoneScreenState}, {"overlay_set", notYet},
         {"select_watch", notYet}, {"select_poll", notYet}, {"contact_add", notYet}, {"contact_remove", notYet},
         {"contact_clear", notYet}, {"contact_poll", notYetNil}, {"contact_choose", notYet}, {nullptr, nullptr}};
-    lib(L, "phone", phone);
+    lib(L, "phone", phone, "vise.gameui");
     static const luaL_Reg pause[] = {{"row_add", pauseAdd}, {"row_remove", pauseRemove}, {nullptr, nullptr}};
     lib(L, "pause", pause);
     static const luaL_Reg sets[] = {{"section_add", settingsTabAdd}, {"section_remove", settingsTabRemove}, {"row_add", settingsAdd},
                                     {"row_remove", settingsRemove}, {nullptr, nullptr}};
     lib(L, "settings", sets);
     static const luaL_Reg radio[] = {{"station_add", notYet}, {"station_remove", notYet}, {"tile_set", notYet}, {nullptr, nullptr}};
-    lib(L, "radio", radio);
+    lib(L, "radio", radio, "vise.gameui");
     static const luaL_Reg map[] = {{"style_add", notYet}, {"style_remove", notYet}, {"sprite_add", notYet}, {"sprite_remove", notYet},
                                    {"sprite_swap", notYet}, {"row_add", notYet}, {"row_remove", notYet}, {nullptr, nullptr}};
-    lib(L, "map", map);
+    lib(L, "map", map, "vise.gameui");
     lua_setfield(L, -2, "gameui");
     static const luaL_Reg story[] = {{"run_flow", storyRun}, {"is_mission_active", storyMissionActive}, {"list_missions", storyList},
         {"flow_status", storyStatus}, {"flow_is_running", storyIsRunning}, {"flow_active_count", storyActiveCount},
