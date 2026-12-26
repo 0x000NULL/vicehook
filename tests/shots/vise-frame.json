@@ -1,0 +1,17 @@
+{"kind": "frame", "regions": [
+  {"name": "the old draw_rect, green", "box": [0.255, 0.26, 0.09, 0.06], "expect": "colour", "colour": "#00C800", "tol": 50, "min": 0.8},
+  {"name": "gradient to the right, red on the left", "box": [0.405, 0.26, 0.015, 0.06], "expect": "colour", "colour": "#EF0010", "tol": 50, "min": 0.8},
+  {"name": "gradient to the right, blue on the right", "box": [0.58, 0.26, 0.015, 0.06], "expect": "colour", "colour": "#1000EF", "tol": 50, "min": 0.8},
+  {"name": "gradient down, red at the top", "box": [0.66, 0.255, 0.08, 0.015], "expect": "colour", "colour": "#EB0014", "tol": 50, "min": 0.8},
+  {"name": "gradient down, blue at the bottom", "box": [0.66, 0.39, 0.08, 0.015], "expect": "colour", "colour": "#1400EB", "tol": 50, "min": 0.8},
+  {"name": "canvas, top left red", "box": [0.26, 0.46, 0.03, 0.03], "expect": "colour", "colour": "#FF0000", "tol": 50, "min": 0.8},
+  {"name": "canvas, top right green", "box": [0.31, 0.46, 0.03, 0.03], "expect": "colour", "colour": "#00FF00", "tol": 50, "min": 0.8},
+  {"name": "canvas, bottom left blue", "box": [0.26, 0.51, 0.03, 0.03], "expect": "colour", "colour": "#0000FF", "tol": 50, "min": 0.8},
+  {"name": "canvas, bottom right white", "box": [0.31, 0.51, 0.03, 0.03], "expect": "colour", "colour": "#FFFFFF", "tol": 50, "min": 0.8},
+  {"name": "white canvas with an orange tint", "box": [0.41, 0.46, 0.08, 0.08], "expect": "colour", "colour": "#FF8000", "tol": 50, "min": 0.8},
+  {"name": "white canvas at half strength over black", "box": [0.535, 0.46, 0.06, 0.08], "expect": "colour", "colour": "#808080", "tol": 50, "min": 0.8},
+  {"name": "a canvas' half see-through yellow over black", "box": [0.705, 0.46, 0.04, 0.08], "expect": "colour", "colour": "#808000", "tol": 50, "min": 0.8},
+  {"name": "a clipped rectangle, what is left", "box": [0.255, 0.605, 0.04, 0.04], "expect": "colour", "colour": "#00C8C8", "tol": 50, "min": 0.8},
+  {"name": "a canvas in two clips, what is left", "box": [0.425, 0.605, 0.02, 0.04], "expect": "colour", "colour": "#0080FF", "tol": 50, "min": 0.8},
+  {"name": "a rectangle after the clips, whole", "box": [0.555, 0.605, 0.09, 0.09], "expect": "colour", "colour": "#C8C800", "tol": 50, "min": 0.8},
+  {"name": "the canvas with new pixels every frame, magenta now", "box": [0.69, 0.62, 0.05, 0.06], "expect": "colour", "colour": "#FF00FF", "tol": 50, "min": 0.8}]}

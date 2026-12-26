@@ -1,0 +1,3 @@
+{"kind": "overlay", "regions": [
+  {"name": "the canvas with new pixels every frame, blue at first", "box": [0.69, 0.62, 0.05, 0.06], "expect": "colour", "colour": "#0000FF", "tol": 30, "min": 0.95},
+  {"name": "nothing else", "box": [0.25, 0.25, 0.5, 0.34], "expect": "empty"}]}
