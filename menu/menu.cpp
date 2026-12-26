@@ -1006,12 +1006,12 @@ void holdPause(DWORD ms) {
     if (hold) hold(ms, tr("Not saved: you are another model. Change back first"));
 }
 
-// How far the middle of the ped P is above what is under it: a ray straight down, so a floor inside a building, a bridge
-// or a car's roof counts. groundZ looks down from 1000 m, and finds the roof over a player who is inside. -1 with nothing
-// within 3 m under it, or with a ViceHook older than 0.32.0.
-float heightOverGround(Ped p) {
+// How far the middle of the ped (or car) P is above what is under it: a ray straight down, so a floor inside a building, a
+// bridge or a car's roof counts. groundZ looks down from 1000 m, and finds the roof over a player who is inside. -1 with
+// nothing within REACH metres under it, or with a ViceHook older than 0.32.0.
+float heightOverGround(Entity p, float reach = 3.f) {
     static auto ray = hookProc<decltype(::raycast)>("raycast");
-    const Vector3 from = ENTITY::GET_ENTITY_COORDS(p, FALSE), to = vec(from.x, from.y, from.z - 3.f);
+    const Vector3 from = ENTITY::GET_ENTITY_COORDS(p, FALSE), to = vec(from.x, from.y, from.z - reach);
     VhRayHit hit{};
     return ray && ray(&from, &to, VH_RAY_ALL, p, VH_RAY_THROUGH_GLASS, &hit) == 1 ? from.z - hit.pos.z : -1.f;
 }
@@ -4464,35 +4464,109 @@ bool stBack(const char* what) {
     return back;
 }
 
+// Whether E, just made, falls to the ground by itself: its height over the ground now and 5 s later, with what the game
+// says about its physics. A log line, not a check: the run is there to find out.
+void dropLog(const char* what, Entity e) {
+    char d[500], name[120];
+    auto says = [e] {
+        char s[120];
+        snprintf(s, sizeof(s), "physics %d, static %d, waits for the ground %d, frozen %d", ENTITY::DOES_ENTITY_HAVE_PHYSICS(e) != FALSE,
+                 ENTITY::IS_ENTITY_STATIC(e) != FALSE, ENTITY::IS_ENTITY_WAITING_FOR_WORLD_COLLISION(e) != FALSE, ENTITY::_IS_ENTITY_FROZEN(e) != FALSE);
+        return std::string(s);
+    };
+    const float h0 = heightOverGround(e, 50.f), z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
+    const std::string first = says();
+    float low = z0;
+    int moved = -1;  // ms until it had moved 5 cm up or down
+    const ULONGLONG start = GetTickCount64();
+    for (; GetTickCount64() < start + 5000 && ENTITY::DOES_ENTITY_EXIST(e); WAIT(0)) {
+        const float z = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
+        low = std::min(low, z);
+        if (moved < 0 && std::fabs(z - z0) > 0.05f) moved = static_cast<int>(GetTickCount64() - start);
+    }
+    snprintf(name, sizeof(name), "drop: %s", what);
+    if (!ENTITY::DOES_ENTITY_EXIST(e)) return stInfo(name, "gone within 5 s");
+    const float h1 = heightOverGround(e, 50.f), z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m at the start, %.2f m 5 s later; z %.2f, then %.2f, lowest %.2f; first moved after %d ms; at the start: %s; 5 s later: %s",
+             h0, h1, z0, z1, low, moved, first.c_str(), says().c_str());
+    stInfo(name, d);
+}
+
+// How high the middle of M is over the ground when it stands: an ordinary ped of that model, made as the menu makes one,
+// then put with its feet on the ground under it. -1 when that can't be measured. The one it is made as is logged first.
+float standsAt(const SpawnModel& m) {
+    const Ped p = spawnModel(SPAWN_PED, m);
+    if (!p.valid()) return -1.f;
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
+    dropLog(m.name, p);
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    const float over = heightOverGround(p, 50.f);
+    float stands = -1.f;
+    if (over >= 0) {
+        at.z -= over;
+        teleport(p, at);
+        WAIT(2000);
+        stands = heightOverGround(p);
+    }
+    deletePed(p);
+    return stands;
+}
+
 // Change model puts the new body on the ground: three models in a row, then back. Right after each change the body is
-// where it still is 2 s later. One put too high drops in that time, or hangs there with its height over the ground wrong.
-void feetStay(const char* what) {
+// where it still is 2 s later, as high as an ordinary ped of that model STANDS. One put too high drops in that time, or
+// hangs there.
+void feetStay(const char* what, float stands) {
     char d[300], name[120];
     const float h0 = heightOverGround(me()), z0 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     float top = z0;
     for (ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(me(), FALSE).z);
     const float h1 = heightOverGround(me()), z1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
-    snprintf(d, sizeof(d), "its middle over the ground: %.2f m right after, %.2f m 2 s later; z %.2f, then %.2f, highest %.2f", h0, h1, z0, z1, top);
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m right after, %.2f m 2 s later; z %.2f, then %.2f, highest %.2f; standing it is %.2f m", h0, h1, z0, z1, top, stands);
     snprintf(name, sizeof(name), "feet: %s stands where it was put", what);
-    check(name, h0 >= 0 && h1 > 0 && h1 < 1.6f && std::fabs(z1 - z0) < 0.25f && top - z0 < 0.25f, d);
+    if (stands < 0 || h0 < 0) return check((std::string("SETUP ") + name).c_str(), false, d);  // nothing to compare with
+    check(name, std::fabs(h0 - stands) < 0.2f && std::fabs(h1 - stands) < 0.2f && std::fabs(z1 - z0) < 0.2f && top - z0 < 0.2f, d);
 }
 
+void goToTestStart();  // below
 void selftestFeet() {
     char d[120];
-    snprintf(d, sizeof(d), "its middle over the ground: %.2f m", heightOverGround(me()));
+    leaveVehicleForTest();
+    goToTestStart();  // open ground: room for a car, and nothing over the player
+    const float own = heightOverGround(me());
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m", own);
     stInfo("feet: the own body before", d);
-    const char* starts[] = {"a_f_m_aa_corporate_formal_mixed_high_00", "crm_dog_", "crr_alligator_american_m_00"};
-    int changes = 0;
-    for (const char* start : starts) {
-        const SpawnModel* m = nullptr;
-        for (int g = 0; g < kPeds.count && !m; g++)
-            for (int i = 0; i < kPeds.groups[g].count && !m; i++)
-                if (!strncmp(kPeds.groups[g].models[i].name, start, strlen(start))) m = &kPeds.groups[g].models[i];
-        const bool changed = m && changeModelSteady(*m);
-        if (changed) feetStay(m->name), changes++;
-        else check("feet: the model changes", false, m ? m->name : start);
+    // What the menu makes 5 m in front of the player (the guard behind): does it fall to the ground by itself?
+    const std::vector<uint64_t> recent = g_recent;
+    const bool enter = S.enterSpawned;
+    S.enterSpawned = false;  // the car stays empty: a driver would wake it
+    if (const Ped g = spawnGuard(); g.valid()) dropLog("a bodyguard", g), dismissGuards(), deletePed(g);
+    else check("SETUP drop: a bodyguard", false, "not made");
+    const SpawnModel* carModel = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
+    if (Entity car = carModel ? spawnModel(SPAWN_VEHICLE, *carModel) : Entity{}; car.valid()) {
+        dropLog(carModel->name, car);
+        if (ENTITY::DOES_ENTITY_EXIST(car)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    } else {
+        check("SETUP drop: a car", false, carModel ? carModel->name : "no vehicle in the list");
     }
-    if (changes && stBack("feet")) feetStay("the own body");
+    S.enterSpawned = enter;
+    const char* starts[] = {"a_f_m_aa_corporate_formal_mixed_high_00", "crm_dog_", "crr_alligator_american_m_00"};
+    const SpawnModel* models[std::size(starts)] = {};
+    float stands[std::size(starts)] = {};
+    for (size_t s = 0; s < std::size(starts); s++) {  // before the first change, so the changes come in a row
+        for (int g = 0; g < kPeds.count && !models[s]; g++)
+            for (int i = 0; i < kPeds.groups[g].count && !models[s]; i++)
+                if (!strncmp(kPeds.groups[g].models[i].name, starts[s], strlen(starts[s]))) models[s] = &kPeds.groups[g].models[i];
+        stands[s] = models[s] ? standsAt(*models[s]) : -1.f;
+    }
+    g_recent = recent;
+    g_dirtyPages = true;
+    int changes = 0;
+    for (size_t s = 0; s < std::size(starts); s++) {
+        const bool changed = models[s] && changeModelSteady(*models[s]);
+        if (changed) feetStay(models[s]->name, stands[s]), changes++;
+        else check("feet: the model changes", false, models[s] ? models[s]->name : starts[s]);
+    }
+    if (changes && stBack("feet")) feetStay("the own body", own);
 }
 
 // M11: one model of every ped category spawns; play as and wear the look of the nearest NPC; a saved look; animals.
