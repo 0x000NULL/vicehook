@@ -37,6 +37,7 @@ struct Plugin {
     std::vector<Callback> ticks, huds;
     ULONGLONG last = 0;
     bool ending = false;  // its shutdown was called
+    bool inHud = false;   // one of its HUDs is running, in the same fiber as its ticks: script_wait refuses there
 };
 struct Script {
     HMODULE module = nullptr;
@@ -231,7 +232,9 @@ void runPlugin(int slot) {
                 vise_draw_api_v1 api{sizeof(api), &d, w, h, dRect, dOutline, dLine, dText, dMeasure, dTextPx, dMeasurePx,
                                      dGradient, dPushClip, dPopClip, dCreateCanvas, dUpdateCanvas, dDrawCanvas, dDestroyCanvas};
                 for (const Callback& c : huds) {
+                    p.inHud = true;
                     const bool ran = guardHud(reinterpret_cast<vise_hud_fn>(c.fn), c.user, &api);
+                    p.inHud = false;
                     d.clips.closeAll();  // left open, they would cut what others draw too
                     if (!ran) {
                         vhLog("VISE plugin %s: a HUD faulted: it is dropped", p.name.c_str());
@@ -429,9 +432,10 @@ vise_status_t VISE_CALL hUnregisterScript(void* ctx, vise_handle_t h) {
         }
     return VISE_ERR_NOT_FOUND;
 }
-vise_status_t VISE_CALL hScriptWait(void*, double ms) {
+vise_status_t VISE_CALL hScriptWait(void* ctx, double ms) {
     if (!(ms >= 0 && ms <= 60000)) return VISE_ERR_INVALID_ARG;
-    if (!scriptCanWait()) return VISE_ERR_UNAVAILABLE;
+    // Not in a HUD: the clips it has open would cut what others draw in the frame the wait lets through
+    if (!scriptCanWait() || (ctx && pluginOf(ctx)->inHud)) return VISE_ERR_UNAVAILABLE;
     scriptWait(static_cast<DWORD>(ms));
     return VISE_OK;
 }

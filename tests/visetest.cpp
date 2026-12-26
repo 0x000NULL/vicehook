@@ -112,6 +112,7 @@ int wmain(int argc, wchar_t** argv) {
     printf("drawn: %s\n", drawn1.c_str());
     expect(drawn1 == "RLLLLLTT>v(RII())(R)",
            "the HUD's list: gradients to the right and down, clips in pairs, the canvas twice, a clip left open is closed");
+    expect(has(r, "script_wait_in_hud=unavailable"), "script_wait in a HUD is unavailable, so no frame passes with its clips open");
     expect(r.find("key=86/1\n") != std::string::npos && r.find("key=87") == std::string::npos && has(r, "unregister_key=ok"),
            "register_key: a key reaches the plugin until unregister_key");
     expect(pings == 1 && has(r, "event=stub.ping {\"n\":1}") && has(r, "emit_event=ok") &&

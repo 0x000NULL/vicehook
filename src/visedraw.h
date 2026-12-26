@@ -9,7 +9,8 @@ namespace visedraw {
 
 enum class Result { Ok, BadArg, NotFound, NoRoom };
 
-// Limits for one plugin. The bytes count its pictures, their tinted copies, and those let go but maybe still on screen.
+// Limits for one plugin, ours: VISE's header names none. The bytes are the pixels counted once (in memory they take 2 to
+// 3 times that, with the overlay's copies): its pictures, their tinted copies, and those let go but maybe still on screen.
 constexpr uint32_t kMaxSide = 4096;
 constexpr size_t kMaxCanvases = 64, kMaxBytes = size_t(128) << 20;
 

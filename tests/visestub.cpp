@@ -154,6 +154,7 @@ void newDraws(const vise_draw_api_v1* d) {
     d->destroy_canvas(d->ctx, id);
     note("canvas_after_destroy", d->draw_canvas(d->ctx, id, 10, 90, 32, 32, 1, 1, 1, 1) + d->update_canvas(d->ctx, id, px, 16, 0));
     d->push_clip_rect(d->ctx, 0, 0, 200, 200);
+    noteStatus("script_wait_in_hud", H->script_wait(H->ctx, 0));  // with that clip open
     d->draw_rect(d->ctx, 10, 130, 100, 20, 1, 1, 1, 1, 0);
 }
 #endif
