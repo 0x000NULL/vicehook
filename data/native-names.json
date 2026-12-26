@@ -28341,7 +28341,7 @@
   {
    "id": "0x67AB7A0838693A63",
    "name": "VI_IS_VEHICLE_LIGHT_ON",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "ei",
    "gives": "b",
    "about": "(vehicle, light id) -> bool. True when that light of the vehicle is switched on.",
@@ -28353,6 +28353,10 @@
     {
      "kind": "scripts",
      "text": "11 calls in 2 programs. One function asks VI_DOES_VEHICLE_HAVE_LIGHT first and then stores this answer with VI_IS_VEHICLE_LIGHT_FORCED and VI_ARE_ALL_VEHICLE_LIGHT_PARTS_BROKEN for the same light."
+    },
+    {
+     "kind": "game",
+     "text": "In the game it was false for an indicator's light with the lights off. With side 0 switched on, it was true for one indicator's light and false for the other. The test counts one more step as no change, because that step switched nothing on (see VI_IS_VEHICLE_INDICATOR_LIGHT_ON). `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -28417,7 +28421,7 @@
   {
    "id": "0x72108D977846C5D0",
    "name": "VI_IS_VEHICLE_INDICATOR_LIGHT_ON",
-   "confidence": "inferred-descriptive",
+   "confidence": "verified-descriptive",
    "takes": "eb",
    "gives": "b",
    "about": "(vehicle, bool side) -> bool. True when the indicator on that side is switched on. The side is the same value SET_VEHICLE_INDICATOR_LIGHTS takes. That one takes the side first and then on or off.",
@@ -28429,6 +28433,10 @@
     {
      "kind": "scripts",
      "text": "3 calls in 2 programs."
+    },
+    {
+     "kind": "game",
+     "text": "Right in the game, by the lines of the test: false for both sides with the lights off, and with side 0 switched on, true for side 0 and false for side 1. The test counts 1 of 5 as wrong because it took the two values of SET_VEHICLE_INDICATOR_LIGHTS for left and right. They are the side and on or off, so its first switch turned side 1 off. Side 1 switched on wasn't tried. `docs/compat/larp-20261225-names.txt`."
     }
    ]
   },
@@ -28646,6 +28654,9 @@
      "kind": "scripts",
      "text": "39 calls in 27 programs, next to IS_ENTITY_IN_AIR, HAS_ENTITY_COLLIDED_WITH_ANYTHING and IS_ENTITY_IN_WATER. Scripts see with it that a plane, helicopter or car is on the ground."
     }
+   ],
+   "notes": [
+    "Not settled in the game: false for a banshee held in the air, and also false for one put on the ground a second before. That test didn't check if the car really touched the ground. `docs/compat/larp-20261225-names.txt`."
    ]
   },
   {
@@ -35581,6 +35592,9 @@
      "kind": "scripts",
      "text": "Only the script type that holds such a hash calls it. Its place in the game's list fits (after GET_ANGLE_BETWEEN_2D_VECTORS, before GET_COORDS_OF_PROJECTILE_TYPE_WITHIN_DISTANCE)."
     }
+   ],
+   "notes": [
+    "Not settled in the game: the one test gave it plain text, which it doesn't take, so its 4 wrong answers say nothing about the name. `docs/compat/larp-20261225-names.txt`."
    ]
   },
   {

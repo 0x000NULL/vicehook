@@ -9021,7 +9021,7 @@ pub mod VEHICLE {
     #[inline] pub fn VI_IS_VEHICLE_ATTACHED_TO_VEHICLE(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xCF8C9C9D77880E7A, &[&p0, &p1]) } }
     /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_HANDBRAKE_ON(p0: Entity) -> bool { unsafe { invoke::<bool>(0x2BDACD959D4223F0, &[&p0]) } }
-    /// inferred-descriptive, not checked in game
+    /// verified-descriptive
     #[inline] pub fn VI_IS_VEHICLE_INDICATOR_LIGHT_ON(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x72108D977846C5D0, &[&p0, &p1]) } }
     /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_NICE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x9C80E5122448EE26, &[&p0]) } }
@@ -11385,7 +11385,7 @@ pub mod _UNNAMED {
     #[inline] pub fn VI_IS_VEHICLE_BUDDY_DRIVE_FINISHED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xB3B4C0C5D125F2C1, &[&p0]) } }
     /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_LIGHT_FORCED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x4D649D5A69C1BD17, &[&p0, &p1]) } }
-    /// inferred-descriptive, not checked in game
+    /// verified-descriptive
     #[inline] pub fn VI_IS_VEHICLE_LIGHT_ON(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x67AB7A0838693A63, &[&p0, &p1]) } }
     /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_IS_VEHICLE_ON_GROUND(p0: Entity) -> bool { unsafe { invoke::<bool>(0x27E7B33B0CC9215F, &[&p0]) } }
