@@ -5,7 +5,7 @@
 // 28 at 10.7 m/s on a banshee: that times the radius is the car's speed), the load is a float at +0xBBC (newtons: about 3600 at the front and 4100 at the
 // rear of a standing banshee, 15 000 for the car), and the drive share is a float at +8 (0 on a front wheel and 0.5 on each rear wheel of the rear-wheel-drive
 // banshee) with a flag byte at +0x1198 whose bit 0x10 is set on the driven wheels. The rotation speed's place and its use are Kerosene's research (its wheel
-// readers) and the same was seen in game by W21's brake run; the radius, load and drive were found in game here (homePC b38ao). Every read is under SEH.
+// readers) and the same was seen in game by W21's brake run; the radius, load and drive were found in game here (second test PC, b38ao). Every read is under SEH.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"

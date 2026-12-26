@@ -1,7 +1,7 @@
 L2 (Lua): drawing on the phone's screen (B14), vh.phone and phoneScreenShow at fc51479 under larp, 2026-12-19
 
 Two runs. The draw itself ran on this PC's live game (live.ps1, part phonescreen, run live-20261219-131538-phonescreen).
-The Lua side ran on the second test PC (homePC l2ph-fc51479, rt.ps1 -NoMenu -Word lua, ViceHook built there from
+The Lua side ran on the second test PC (l2ph-fc51479, rt.ps1 -NoMenu -Word lua, ViceHook built there from
 fc51479, the mods folder as in larp-20261219-l2-thumb.txt).
 
 The phonescreen part opens the phone (pad CONNECT, then INPUT_PHONE on pads 0 to 2), records a layer (a blue banner, the
@@ -14,14 +14,14 @@ the text region differs from the picture with the layer off by 88%. With it off,
 closes after 3 cancels (it sat in a message thread, where one cancel goes back one screen). No crash, and the
 device-removal recorder (LARP_D3D12_DRED=1) was on.
 
-On homePC the lua part is 28 strict PASS, 0 FAIL, shots 16/0. The new check records a layer and calls
+On a second test PC the lua part is 28 strict PASS, 0 FAIL, shots 16/0. The new check records a layer and calls
 vh.phone.show(layer) (true), vh.phone.show(987654) (nil and "that isn't one of this mod's layers (vh.layer_begin makes
 one)"), hide (true, then false), show again, vh.layer_free (true; the layer comes off the phone first, so hide is then
 false), and vh.phone.screen() (512 x 1024). is_open() is false there, as the part does not open the phone.
 
 It draws with its own D3D12 list right after the game's list that ends the phone's UI pass, so the game's lists are
-never touched (docs/research/phone-screen.md). The earlier route through Direct2D on D3D11On12 crashed homePC's game and
-is gone. The probe of this (b14draw-7f69619) also passed on homePC.
+never touched (docs/research/phone-screen.md). The earlier route through Direct2D on D3D11On12 crashed the second test PC's game and
+is gone. The probe of this (b14draw-7f69619) also passed on a second test PC.
 
 Not covered here: the phone's own content (apps, messages, contacts, calls). Those are read and written through the
 game's scripts and come later.

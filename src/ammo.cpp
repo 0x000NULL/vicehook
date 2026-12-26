@@ -8,7 +8,7 @@
 // in the pointer at owner - 0x70. The record holds the magazine size at -0xC, the rounds in the magazine at -4 and the total (the magazine
 // and the spare rounds; the HUD shows rounds / total - rounds) at +0. A 16-bit copy of the total sits in the high half of the u32 at +0x1198.
 // That layout is Kerosene's research (Gamen0ut, pull request #120, 2026-12-12); where the pool is found and that the walk needs no scan is
-// ViceHook's own (read in game on 2026-12-20: homePC b38aa to b38ad). Only a weapon the game has an object for is listed: one a ped carries
+// ViceHook's own (read in game on 2026-12-20: second test PC, b38aa to b38ad). Only a weapon the game has an object for is listed: one a ped carries
 // without one (not out on the body) isn't. Every read and write is under SEH; a write is a compare-and-swap of the value just read.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"

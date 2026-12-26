@@ -1,6 +1,6 @@
 W21 (one car's handling, not its model's): VH_HANDLING_GRIP, self-test part handling at 74ca2ac under larp, 2026-12-20
 
-A live run (homePC job w21-74ca2ac), the third try. A car's wheels are its own objects, found the way
+A live run (second test PC, job w21-74ca2ac), the third try. A car's wheels are its own objects, found the way
 IS_VEHICLE_TYRE_BURST finds them (the wheel component function and the wheel-by-tag function read out of its handler).
 A wheel's +0xB08 is its tyre grip, 1 on each of a banshee's four. Set, the grip goes on every wheel of the one car and
 is held each frame; reset and a plugin reload put the car's own back.

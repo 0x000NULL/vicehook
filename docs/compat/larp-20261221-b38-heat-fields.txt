@@ -1,4 +1,4 @@
-B38 heat fields: police.heat_tier, police.known_look.appearance, police.known_look.clothing and police.known_look.vehicle, through gameFieldGet and gameFieldSet and Lua vh.game_field and vh.game_field_set. ViceHookTest parts heatfields, heatfieldsafter, heatfieldstier and heatfieldslua, larp on homePC, build 1.0.2.1. Runs b38h15, b38h16, b38h17 and b38h18.
+B38 heat fields: police.heat_tier, police.known_look.appearance, police.known_look.clothing and police.known_look.vehicle, through gameFieldGet and gameFieldSet and Lua vh.game_field and vh.game_field_set. ViceHookTest parts heatfields, heatfieldsafter, heatfieldstier and heatfieldslua, larp on a second test PC, build 1.0.2.1. Runs b38h15, b38h16, b38h17 and b38h18.
 
 == What a plugin does
 gameFieldGet(Entity{}, "police.heat_tier", &v) gives the highest tier (0 to 6) of the player's live heat records, 0 when there is none. The three look fields give 1 while a live record holds that look (what the police know of the player's appearance, clothing or vehicle), else 0.

@@ -1,6 +1,6 @@
 L2 (Lua): vh.picture_dictionary, vh.map_sprite and the picture swaps on W12, self-test part lua at 3372f17 under larp, 2026-12-18
 
-A fresh boot on the second test PC (homePC l2pc-3372f17, rt.ps1 -NoMenu -Word lua), ViceHook built there from 3372f17. The
+A fresh boot on the second test PC (l2pc-3372f17, rt.ps1 -NoMenu -Word lua), ViceHook built there from 3372f17. The
 mods folder was as in larp-20261218-l2-fonts.txt, with W12's loose dictionary vh_w12 (loose\w12\stream\vh_w12.ztd, two
 64 x 64 pictures: player_status_cash_bag a plain white square, player_status_danger a magenta disc) beside W15's. New in
 this run: the test mod loads vh_w12 with vh.picture_dictionary (and asks for one the game hasn't), makes a map sprite
@@ -9,7 +9,7 @@ the game's blip with vh.marker_info, swaps the stock phone icon app_icon_default
 with vh.ui_picture_swap and gives it back, and gives the map sprite back. No picture of the phone or the map: those are
 W12's own part (larp-20261218-w12.txt), which looked at them. Every check is strict.
 
-Two earlier tries (homePC l2pc-d9a2f41 and this commit's parent): the W12 check passed in the first, but the bone check
+Two earlier tries (second test PC, l2pc-d9a2f41 and this commit's parent): the W12 check passed in the first, but the bone check
 of the same mod failed. It compared the left elbow after the last clear with its first reading, and the player's own
 animation had moved from 155 to 92 degrees by then. The check now reads each turn against the reading just before it
 (-80 then +80 degrees about Z, 10 frames apart) and the last clear against the last turn. Here: -80 moved the elbow 155.4

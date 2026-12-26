@@ -1,4 +1,4 @@
-larp, 2026-12-19, homePC job b39c-653b8bc (branch b39-natives 653b8bc): 10 fresh boots through rt.ps1 with ViceHook.ini [debug] detour_drill=1, part drill75. Row B39, vicehook #75. The drill writes a 14-byte far jump (FF 25 00000000 + an 8-byte address) over GET_GAME_TIMER, GET_FRAME_COUNT, GET_FRAME_TIME and GET_ID_OF_THIS_THREAD's handlers, to pass-through stubs, before ViceHook binds the natives, as another mod's detours would be.
+larp, 2026-12-19, second test PC, job b39c-653b8bc (branch b39-natives 653b8bc): 10 fresh boots through rt.ps1 with ViceHook.ini [debug] detour_drill=1, part drill75. Row B39, vicehook #75. The drill writes a 14-byte far jump (FF 25 00000000 + an 8-byte address) over GET_GAME_TIMER, GET_FRAME_COUNT, GET_FRAME_TIME and GET_ID_OF_THIS_THREAD's handlers, to pass-through stubs, before ViceHook binds the natives, as another mod's detours would be.
 Result: 10 of 10 launches on, 20 PASS 0 FAIL; no crash, no device loss.
 
 == b39c-01-larp-nomenu-drill75-20261219-162710-run1

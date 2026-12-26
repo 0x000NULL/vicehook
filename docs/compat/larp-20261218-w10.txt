@@ -1,6 +1,6 @@
 W10 (map files through vicerpf_mods.dll), self-test part map at cf0553a under larp, 2026-12-18
 
-A fresh boot (homePC job w10-cf0553a) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
+A fresh boot (second test PC, job w10-cf0553a) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
 one loose file in mods\loose\w10\stream: ky_40_hd_8_60_90.zmap, a map file of the Keys with the billboard
 prefab_am_billboard_l_10a raised 30 m in its XML, packed with vicerpf mod pack --loose. Nothing was rebuilt. The part
 takes the player to the billboard's old place (let go first, as ViceMenu's teleport does: the save starts the player

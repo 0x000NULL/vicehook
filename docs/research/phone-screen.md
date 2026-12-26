@@ -28,11 +28,11 @@ The picture is a recorded layer. overlay.cpp paints it with Direct2D into a 512 
 
 ## What did not work
 
-- Drawing with Direct2D through D3D11On12 on the game's own device. It crashed homePC's game (larp: "host GPU device removed"). It is gone.
+- Drawing with Direct2D through D3D11On12 on the game's own device. It crashed the second test PC's game (larp: "host GPU device removed"). It is gone.
 - A vertex shader with an `out` parameter made `CreateGraphicsPipelineState` fail with E_INVALIDARG (0x80070057). A plain struct return works.
 
 ## Checked
 
 - `phonescreen` part of ViceHookTest on this PC: a banner, text, a half-clear box and a bar on the phone's screen, then taken off. shotcheck compares the colours.
-- homePC `b14draw` and `pipetest`: no crash.
+- Second test PC, `b14draw` and `pipetest`: no crash.
 - `vh-luatest` has a Lua check for `vh.phone`.

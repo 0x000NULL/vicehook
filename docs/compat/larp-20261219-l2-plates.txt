@@ -1,6 +1,6 @@
 L2 (Lua): vh.vehicle_plate and vh.vehicle_plate_set on W23, self-test part lua at 13c193c under larp, 2026-12-19
 
-A fresh boot on the second test PC (homePC l2pl-13c193c, rt.ps1 -NoMenu -Word lua), ViceHook built there from 13c193c
+A fresh boot on the second test PC (l2pl-13c193c, rt.ps1 -NoMenu -Word lua), ViceHook built there from 13c193c
 (the same code as 73d53fa on main, which only has newer commits from other work under it). The mods folder was as in
 larp-20261218-l2-pics.txt. New in this run: the test mod makes a banshee 9 m ahead of the player with vh.spawn_vehicle,
 gives it KT7  42z with vh.vehicle_plate_set right after (lower case, as the docs say it is made upper), reads it back

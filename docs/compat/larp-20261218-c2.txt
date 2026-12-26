@@ -1,6 +1,6 @@
 C2 (loose streamed props through vicerpf_mods.dll), self-test part stream at a733457 under larp, 2026-12-18
 
-A fresh boot (homePC job c2-a733457) with vicerpf-modloader branch stream-fix 0a4e2d2 and three loose files in
+A fresh boot (second test PC, job c2-a733457) with vicerpf-modloader branch stream-fix 0a4e2d2 and three loose files in
 mods\loose\c2\stream, all made with vicerpf (c3-pack-loose 820bdca): mint_sign_biohazard_01a.zdr, the biohazard sign
 made three times its size through its .glb (mod pack --loose); vh_c2_sign.zdr, the stock sign under a new name (cat
 --loose); am_ld_icons.ztyp with one more archetype, vh_c2_sign (mod pack --loose from its XML). Nothing was rebuilt.

@@ -1,4 +1,4 @@
-larp on homePC (pc2-runner), 2026-12-19, job b32-79afd84: live.ps1 run -Part entowner -Asi ViceLua.asi (built from this commit) -Extra with scripts\vh-owner (tests/luamods). Row B32: who an entity belongs to.
+larp on a second test PC (pc2-runner), 2026-12-19, job b32-79afd84: live.ps1 run -Part entowner -Asi ViceLua.asi (built from this commit) -Extra with scripts\vh-owner (tests/luamods). Row B32: who an entity belongs to.
 Results: runner\results\b32-79afd84\live-20261219-031950-entowner (one boot, all checks passed; no crash, no device loss).
 
 == selftest lines

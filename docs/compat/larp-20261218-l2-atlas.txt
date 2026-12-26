@@ -8,7 +8,7 @@ loose clip dictionary as in larp-20261218-l2-stream.txt, and ViceHook.ini's [vic
 vh.game_atlas, checks its fonts and icons and asks for pricedown's V and H and the first icon it lists, then draws V and
 H with vh.draw.image_part on a dark box for the overlay picture. Every check is strict. One run per try.
 
-Try 1 (homePC l2at-bd00745, at bd00745) failed one check: the atlas was made and V and H were drawn (shotcheck 12 of
+Try 1 (second test PC, l2at-bd00745, at bd00745) failed one check: the atlas was made and V and H were drawn (shotcheck 12 of
 12), but the test asked for an icon named Main_Button_1, which the game doesn't have. The check now asks for the first
 name the atlas lists, and the text has a dark box behind it so the picture shows it (tests/test-changes.md).
 
@@ -44,4 +44,4 @@ the two glyphs in white on the dark box. The V and H look like a lower-case "vh"
 In gfxfontlib_efigs.gfx pricedown's H and h (V and v, A and a) are the same glyph, 17x27 with advance 16.5 at 32 px,
 while futura_book's differ as they should (H 20x26, h 14x29), per vh-world. Lua passes the codes through unchanged.
 
-Build: commit 592f563; ViceHook.dll 80A091DB5114AE8A; ViceHookTest.asi 6DA9209A240F1696 (homePC job l2at-592f563).
+Build: commit 592f563; ViceHook.dll 80A091DB5114AE8A; ViceHookTest.asi 6DA9209A240F1696 (second test PC, job l2at-592f563).

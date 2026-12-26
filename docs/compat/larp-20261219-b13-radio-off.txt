@@ -1,4 +1,4 @@
-larp, 2026-12-19, homePC job b13d-bd20ea8 (branch b13-onoff bd20ea841af548bc19ecef9f7e0dee2cf9bb60a0): one boot, parts radiooff and radiotune2. Row B13: radioStationTune retunes the car radio's own request in place (a request of ViceHook's own in its list made the game hit a breakpoint when the car's menu switched the radio), and a mod station plays only while the radio is on (the radio object's +0x200 is 1).
+larp, 2026-12-19, second test PC, job b13d-bd20ea8 (branch b13-onoff bd20ea841af548bc19ecef9f7e0dee2cf9bb60a0): one boot, parts radiooff and radiotune2. Row B13: radioStationTune retunes the car radio's own request in place (a request of ViceHook's own in its list made the game hit a breakpoint when the car's menu switched the radio), and a mod station plays only while the radio is on (the radio object's +0x200 is 1).
 Result: 5 PASS 0 FAIL; no crash, no device loss.
 
 == live-20261219-212630-radiooff

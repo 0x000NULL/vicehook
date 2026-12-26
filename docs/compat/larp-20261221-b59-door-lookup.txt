@@ -1,6 +1,6 @@
 B59 (a door's name hash to its id, _0xB8F41C8FCC445A9F): self-test part lookups at 1923886 under larp, 2026-12-21
 
-A live run (homePC job b59lookups3-1923886, one fresh boot, no ViceMenu, built from main 1923886b). The native takes a hash and gives a 64-bit id.
+A live run (second test PC, job b59lookups3-1923886, one fresh boot, no ViceMenu, built from main 1923886b). The native takes a hash and gives a 64-bit id.
 The part asks it about the 24 hashes the game's scripts pass it most, each twice, and about 16 made-up hashes. 21 of the 24 gave an id, the same one
 both times. The other 3 gave 0, and so did all 16 made-up hashes. IS_DOOR_CLOSED reads every nonzero id as closed. It reads 0 for the id 0 and for
 four ids that are no door's (1, 0x1949C714, 0xDEADBEEFCAFEF00D and 0x0123456789ABCDEF). An earlier run of the same part (b59lookups2-ca46789) gave

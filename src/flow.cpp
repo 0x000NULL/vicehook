@@ -145,7 +145,7 @@ std::atomic<uint64_t> g_flowFrame{0};  // flowTick's calls: one a script tick
 std::atomic<uint64_t> g_queries{0};    // VirtualQuery calls of readable (the self-test counts them)
 // The regions VirtualQuery last called readable, per thread, kept for the frame: a read inside one asks Windows nothing.
 // A heap walk's reads asked once per 4 KB page each (about a thousand kernel calls for one phone call, so 1.8 s for 229
-// on a busy PC, homePC b41s1). A guard page is never kept, and a read that faults drops its region (the copy is always
+// on a busy PC, second test PC, b41s1). A guard page is never kept, and a read that faults drops its region (the copy is always
 // inside __try), so memory freed or protected within the frame is still refused.
 struct ReadRegion { uint64_t base, end; };
 thread_local ReadRegion t_regions[8];
@@ -879,7 +879,7 @@ int g_homeN = 0;
 std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
 std::atomic<bool> g_phoneSelectNew{false}, g_phoneSelectHome{false};
 
-// The home screen's reminders card (B41, build 1.0.2.1, homePC b41h1-b41h3): the word after the app list's field is a list
+// The home screen's reminders card (B41, build 1.0.2.1, second test PC, b41h1-b41h3): the word after the app list's field is a list
 // (E435BF6C:T723 {type, data, u32 count}) of nodes (E435BF6C:T2061, +8 the item), each item a 17CA1D94:T4641 {+8 its
 // source: a thread, a social account or a news id; +0x10 its title's text label; +0x20 its action's text label; +0x30 a
 // name64 for its kind}. The game builds them each time the phone opens and drops them when it closes, so the watcher
@@ -1777,7 +1777,7 @@ VH_API uint32_t phoneFocusedApp() {
 // free; i32 next; u64 key; value}), each value a T6358 list {+8 native array of u32 message keys, +0x10 u32 count}.
 // A native array: {-0x20 its own tag, -0x18 u32 count, u32 room, -0x10 element size, -0x08 flags, +0 element type,
 // items from +8} for the entries; for a list's keys the element type is at +0x20 and the items from +0x28. Found by the
-// element type in the GC spaces (homePC b41k-b41n, 2026-12-20). A message key is the message's text label.
+// element type in the GC spaces (second test PC, b41k-b41n, 2026-12-20). A message key is the message's text label.
 namespace {
 constexpr uint32_t kThreadEntryType = 16262, kThreadListType = 6358;
 struct PhoneThread { uint32_t thread; std::vector<uint32_t> messages; };
@@ -1865,7 +1865,7 @@ std::string phoneCacheCommand(const std::string& sub) {
 }
 // The read state (B41 slice 2b): each message's flags word, in a table of the script program 48391B87 (type T3715: a
 // native array of {u32 message key, u32 flags}, 5280 slots on 1.0.2.1, the save's ScriptTextMessage #2c453141[] slot
-// for slot; homePC b41u, b41v). The masks are the message script's own, as the save editor decoded them
+// for slot; second test PC, b41u, b41v). The masks are the message script's own, as the save editor decoded them
 // (gta6-save-editor research/pso/findings/content.md). The table is found by its element type, in the native array
 // form the store has, and kept until the store's cache scans again (a save load makes a new store, b41l3); its type
 // is checked on every call too.
@@ -1874,7 +1874,7 @@ struct StateCache { uint64_t table = 0; int storeScan = -1; };
 StateCache g_state;
 bool stateType(uint64_t rec) { return rec && q32(rec + kRecIndex) == kReadStateType && q32(q64(rec + kRecProgram) + 0x10) == kReadStateProgram; }
 // The thread order (B41 slice 2b): a list of the same program (type T1625, 200 slots on 1.0.2.1) holds every thread,
-// newest first; each lead's phone list (type T3972) is that order with the other phone's threads left out (homePC
+// newest first; each lead's phone list (type T3972) is that order with the other phone's threads left out (second test PC,
 // b41z). Found by its element type, as the read state is, and checked on every call to hold only the store's threads.
 constexpr uint32_t kThreadOrderType = 1625;
 struct OrderCache { uint64_t list = 0; int storeScan = -1; };
@@ -1939,7 +1939,7 @@ uint64_t stateTable(std::string* why) {
 }
 // The table's {key, flags} cells, empty with WHY when it can't be read. Read once a frame (flowTick counts them) and kept for
 // the rest of it: a mod asking for every message's state read the whole 42 KB table for each (229 calls 0.19 s, and 0.8 s
-// to 1.2 s when the PC was busy, homePC b41k3 and b41r1).
+// to 1.2 s when the PC was busy, second test PC, b41k3 and b41r1).
 const std::vector<uint32_t>& stateCells(std::string* why) {
     static std::vector<uint32_t> cells;
     static uint64_t frame = ~0ull;
@@ -1961,11 +1961,11 @@ std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
         if (cells[i]) out[cells[i]] = cells[i + 1];
     return out;
 }
-// Contacts and SIMs (B41 slice 3, homePC b41c1 and b41c2, build 1.0.2.1). Each lead's phone is a SIM. Four native arrays,
+// Contacts and SIMs (B41 slice 3, second test PC, b41c1 and b41c2, build 1.0.2.1). Each lead's phone is a SIM. Four native arrays,
 // in the form the store's are, found by element type:
 //   contacts 48391B87:T3384, 200 x 44 bytes {u32 contact = joaat of its name, u32 SIM ids x 8, u32 how many, u32 flag}
 //   SIMs     48391B87:T141,  4 x 28 bytes {u32 SIM id, 5 words not known, u32 the phone's newest thread}; the test
-//            save has 3, the third (26A2B782, its lead 0C5B75FB) with no threads (homePC b41k1)
+//            save has 3, the third (26A2B782, its lead 0C5B75FB) with no threads (second test PC, b41k1)
 //   leads    B6CB0CEB:T9685, Dictionary<int lead, int SIM> entries {i32 hash, i32 next, u32 key, u32 value};
 //            the keys are joaat("player_jason"), joaat("player_lucia") and the third's
 //   lists    B6CB0CEB:T602,  Dictionary<int SIM, List> entries {i32 hash, i32 next, u32 key, pad, u64 value}: the
@@ -2042,7 +2042,7 @@ std::vector<uint32_t> simWords(int k, std::string* why) {
 // The store found (cached or scanned), as phoneMessageState wants it
 // Once found in a frame, taken as found for the rest of it: each look walks the script's imports and checks the store
 // with a VirtualQuery per read, about a thousand of them, so a mod asking for every message's state paid that for each
-// (229 calls 1.8 s on a busy PC, homePC b41s1).
+// (229 calls 1.8 s on a busy PC, second test PC, b41s1).
 bool storeReady() {
     static uint64_t okFrame = ~0ull;
     if (okFrame == g_flowFrame.load() && g_store.entries) return true;

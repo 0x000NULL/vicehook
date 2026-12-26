@@ -24,5 +24,5 @@ Lines from ViceHook.log:
 [13:55:17.182] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.17.0 dev 6fdfe8a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
 [13:55:17.182] ViceLuau: Luau nofilter: nofilter: the game had: the same as held
 
-Build: commit 6fdfe8a; ViceHook.dll 2D1E37F640B65EDE; ViceHookTest.asi 11475B59C7279300 (homePC job l3nf-6fdfe8a). d6b83cc after it changes only ViceLua's vh.timecycle_var_clear, which
+Build: commit 6fdfe8a; ViceHook.dll 2D1E37F640B65EDE; ViceHookTest.asi 11475B59C7279300 (second test PC, job l3nf-6fdfe8a). d6b83cc after it changes only ViceLua's vh.timecycle_var_clear, which
 this run doesn't load.

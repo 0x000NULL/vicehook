@@ -1,6 +1,6 @@
 W13 (the game's glyphs and button icons in one picture), self-test part atlas at 40e112e under larp, 2026-12-18
 
-A live run (homePC job w13-40e112e). gameAtlas has vicerpf copy gfxfontlib_efigs.gfx and input_icons.gfx out of
+A live run (second test PC, job w13-40e112e). gameAtlas has vicerpf copy gfxfontlib_efigs.gfx and input_icons.gfx out of
 data.rpf by their entries' hashes (no name list), draws the 17 fonts and 38 button icons from their outlines into one
 picture, and makes it a texture. The part checks the picture and two places, then the overlay draws VICEHOOK in
 pricedown and the icon Main_Button_23 from it with drawImagePart. Every check is strict. The picture compare is

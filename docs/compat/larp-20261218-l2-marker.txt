@@ -30,4 +30,4 @@ Self-test lines:
 Picture: shotcheck on lua-draw, 10 PASS, 0 FAIL. Looked at: the green box, the yellow outline, the red picture and the
 vh-luatest window with magenta text and two buttons, on the clear overlay.
 
-Build: commit f822afc; ViceHook.dll A31EC41FDDA47DDA; ViceHookTest.asi C6141099AF7A53A8 (homePC job l2mk-f822afc).
+Build: commit f822afc; ViceHook.dll A31EC41FDDA47DDA; ViceHookTest.asi C6141099AF7A53A8 (second test PC, job l2mk-f822afc).

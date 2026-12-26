@@ -1,6 +1,6 @@
 B59 (27 natives named): self-test part names at 5e2f415 under larp, 2026-12-20
 
-A live run (homePC job b59names-5e2f415, one fresh boot, no ViceMenu, 13.4 s from reload to done).
+A live run (second test PC, job b59names-5e2f415, one fresh boot, no ViceMenu, 13.4 s from reload to done).
 
 Three of the new VI_ names are called next to the _0x name they replace. Each pair gives the same answer: a weight of
 40 for Jason by both names, his record id 629037996 by both, and a relationship of 69.0 by both. The player is then

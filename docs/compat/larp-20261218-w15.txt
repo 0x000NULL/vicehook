@@ -1,7 +1,7 @@
 W15 (the custom clip dictionaries the loose-file loader registered), self-test parts streamlist and streamgone at ac3b947
 under larp, 2026-12-18
 
-Two fresh boots (homePC job w15-ac3b947) with vicerpf_mods.dll built from vicerpf-modloader main 5478185, which exports
+Two fresh boots (second test PC, job w15-ac3b947) with vicerpf_mods.dll built from vicerpf-modloader main 5478185, which exports
 vicerpf_stream_files; the kit loads it as vicerpf_mods-5478185.dll, and streamFiles finds it by that export. Boot 1 has
 one loose file, mods\loose\w7\stream\vh_w7_dance.zcd (a clip dictionary the game doesn't ship, which the loader adds);
 part streamlist reads streamFiles(VH_STREAM_CLIP_DICTIONARY). Boot 2 has no loose files; part streamgone reads it again.

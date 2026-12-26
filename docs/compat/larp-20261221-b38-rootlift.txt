@@ -1,4 +1,4 @@
-B38 root lift: lifting a whole ped with pedBoneTransformSet (and Lua vh.bone_transform), ViceHookTest part rootlift, larp on homePC, build 1.0.2.1. Runs b38rl1, b38rl2 and b38rl3.
+B38 root lift: lifting a whole ped with pedBoneTransformSet (and Lua vh.bone_transform), ViceHookTest part rootlift, larp on a second test PC, build 1.0.2.1. Runs b38rl1, b38rl2 and b38rl3.
 
 == What a plugin does
 Set the same offset on SKEL_PELVIS (0xDB88) and SKEL_SPINE_ROOT (0x2D31): pedBoneTransformSet(ped, 0xDB88, 0, 0, h, 1, 1, 1) and pedBoneTransformSet(ped, 0x2D31, 0, 0, h, 1, 1, 1). SKEL_ROOT (0xF936) is refused. The tags come from the formula in main.h ((ElfHash of the upper-case name % 0xFE8F) + 0x170).

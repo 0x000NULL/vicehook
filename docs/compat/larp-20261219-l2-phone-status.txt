@@ -1,6 +1,6 @@
 L2 (Lua): the badges on the phone's home screen and its wallpaper (B14), phoneHomeStatus, vh.phone.home_status, wallpaper_set and wallpaper_restore at 7807ebd under larp, 2026-12-19
 
-All runs on the second test PC (homePC), ViceHook built there from the commit each time, the mods folder as in
+All runs on the second test PC, ViceHook built there from the commit each time, the mods folder as in
 larp-20261219-l2-phone-read.txt.
 
 Tile words (l2pp-13ca549, part phonetiles, a research dump): a tile of the home list is four words: a type, the app id with a

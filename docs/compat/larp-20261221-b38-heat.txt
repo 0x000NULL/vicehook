@@ -1,4 +1,4 @@
-B38 heat: a wanted level on larp, with the game's own natives (no ViceHook export is needed), ViceHookTest parts heatprobe, heatgate, heathold, heatarea and heatstreet, larp on homePC, build 1.0.2.1.
+B38 heat: a wanted level on larp, with the game's own natives (no ViceHook export is needed), ViceHookTest parts heatprobe, heatgate, heathold, heatarea and heatstreet, larp on a second test PC, build 1.0.2.1.
 
 == What a plugin does
 Stand the player on foot outside the larp start area, then call the natives the story calls: SET_MAX_WANTED_LEVEL(5), _SET_MAX_WANTED_LEVEL_2(17010), VI_RAISE_PLAYER_WANTED_LEVEL(ped, value).

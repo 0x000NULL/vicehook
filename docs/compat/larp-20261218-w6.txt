@@ -1,6 +1,6 @@
 W6 (single time-cycle variables), self-test part tcvar at 4ba9c34 under larp, 2026-12-18
 
-A live run (homePC job w6-4ba9c34) on this build, started fresh. The part reads postfx_exposure and light_dir_mult
+A live run (second test PC, job w6-4ba9c34) on this build, started fresh. The part reads postfx_exposure and light_dir_mult
 with timecycleVarGet, holds postfx_exposure at -3 with timecycleVarSet, reads it back, clears it with
 timecycleVarClear and reads it again; pictures before, while set and after, from one scripted camera on the player,
 each 3 s after the change (the game eases exposure in over a second or two; try 2 took its picture at 0.5 s and it was

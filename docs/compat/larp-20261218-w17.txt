@@ -1,6 +1,6 @@
 W17 (the game's fonts as a distance field), self-test part sdf at d973174 under larp, 2026-12-18
 
-A live run (homePC job w17-d973174). gameAtlasSdf("pricedown") makes pricedown alone as a signed distance field at 48
+A live run (second test PC, job w17-d973174). gameAtlasSdf("pricedown") makes pricedown alone as a signed distance field at 48
 px to the em with a 6 px reach (one 2048 x 281 picture). The overlay draws VICEHOOK from it with drawImagePartSdf at
 32, 96 and 200 px to the em on a dark panel; by eye all three are sharp, with clean edges at every size. Every check is
 strict. The run's before-picture spec counted ViceHook's own "Plugins reloaded" toast in its box; the spec now keeps

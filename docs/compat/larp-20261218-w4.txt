@@ -1,6 +1,6 @@
 W4 (shops' item lists), self-test parts shop, shopkeep and shopreload under larp, 2026-12-18
 
-Live runs on this build (homePC jobs w4-b8c7711 at b8c7711 and w4-13d61e9 at 13d61e9), started fresh, nothing saved.
+Live runs on this build (second test PC, jobs w4-b8c7711 at b8c7711 and w4-13d61e9 at 13d61e9), started fresh, nothing saved.
 shopItems, shopItemAdd and shopItemRemove change the gun counter's list (shop 0x15812A9B of catalog_shop_sp) in the item
 database's loaded catalogue, and each check asks the game's own answer to whether a shop offers an item,
 _0xD790C2F4B1F419C5(item, shop, 0, category, 0). Part shop adds 0xF591E1D5 (sold by the second gun list 0xE7D23526, not

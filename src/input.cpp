@@ -208,7 +208,7 @@ std::atomic<bool> g_pressToSay;
 std::atomic<bool> g_padPresent;
 
 // Research (B12, 2026-12-20): ViceHook.ini [debug] pad_probe=1 says, at most every 250 ms and 60 times, when the pad the game reads shows A down and
-// no ViceHook press holds it: whether the stray accepts seen every 10 s in the pause menu on homePC come from this layer.
+// no ViceHook press holds it: whether the stray accepts seen every 10 s in the pause menu on a second test PC come from this layer.
 std::atomic<bool> g_padProbe;
 std::atomic<ULONGLONG> g_padProbeAt;
 std::atomic<int> g_padProbeSaid;
@@ -682,7 +682,7 @@ LRESULT CALLBACK cursorProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return g_gameProcAnsi ? CallWindowProcA(prev, h, m, w, l) : CallWindowProcW(prev, h, m, w, l);
 }
 // The game's window: the largest visible window of this process that isn't ViceHook's overlay or a console. In front
-// or not: Windows asks the window under the cursor either way (homePC's game sits under another program's window).
+// or not: Windows asks the window under the cursor either way (the second test PC's game sits under another program's window).
 HWND gameWindow() {
     struct Best { HWND h; long area; } best{nullptr, 0};
     EnumWindows([](HWND h, LPARAM p) -> BOOL {

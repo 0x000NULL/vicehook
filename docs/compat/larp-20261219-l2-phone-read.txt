@@ -1,7 +1,7 @@
 L2 (Lua): reading the phone's home screen (B14), phoneHomeApps, phoneFocusedApp, phone_select and vh.phone.home_apps and selected_app at 5241b62 under larp, 2026-12-19
 
 Two runs. The engine side ran on this PC's live game (live.ps1, part phoneread, run live-20261219-152701-phoneread, built
-from the same code as 820e751). The Lua side ran on the second test PC (homePC l2pr-5241b62, rt.ps1 -NoMenu -Word lua,
+from the same code as 820e751). The Lua side ran on the second test PC (l2pr-5241b62, rt.ps1 -NoMenu -Word lua,
 ViceHook built there from 5241b62, the mods folder as in larp-20261219-l2-phone-screen.txt).
 
 The phoneread part calls phoneHomeApps(nullptr, 0) before the phone is open, which starts the looking and says 0. It opens
@@ -21,11 +21,11 @@ that screen send ITEM_FOCUSED too (32420F57, 7CB8673B), none of them a tile. pho
 home list, so it stays on the last home tile while the phone is in an app, and phone_select has "home": true when the
 last item focused was a home tile. The part steps back one screen at a time until a move gives a tile focus.
 
-On homePC the lua part is 29 strict PASS, 0 FAIL, shots 16/0. The new check: before the phone has been opened
+On a second test PC the lua part is 29 strict PASS, 0 FAIL, shots 16/0. The new check: before the phone has been opened
 vh.phone.home_apps() is a table with 0 tiles and vh.phone.selected_app() is nil with no reason. The luatest cover the other
 two outcomes (nothing seen yet, and a ViceHook without the exports, which gives nil and "needs a newer ViceHook").
 
-The first homePC run (l2pr-820e751) passed both vh.phone checks but failed the older vh.bone_rotation check: after the clear
+The first run on a second test PC (l2pr-820e751) passed both vh.phone checks but failed the older vh.bone_rotation check: after the clear
 the elbow read 112.3 and then 23.6, because the player's own idle animation moved it again. That check now reads the elbow
 once it has held within 3 degrees for 80 frames (155.1 then 154.9). Nothing in the phone code touches it.
 

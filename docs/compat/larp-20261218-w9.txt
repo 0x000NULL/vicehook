@@ -1,6 +1,6 @@
 W9 (bone poses), self-test parts bone and bonegone at 3134450 under larp, 2026-12-18
 
-A live run (homePC job w9-3134450), parts bone then bonegone in one game, with the plugin reload between them.
+A live run (second test PC, job w9-3134450), parts bone then bonegone in one game, with the plugin reload between them.
 pedBoneRotationSet turns the player's left forearm (SKEL_L_FOREARM 0xD1AB) 80 degrees about its Z axis on top of its
 animation. The check is the left elbow's angle from the upper arm, forearm and hand bones' places, read in pairs
 three frames apart (given back with pedBoneRotationClear, then turned), so the player's own animation (he sits on a

@@ -1,6 +1,6 @@
 W12 (a mod's pictures where the game shows its own), self-test part sprite at 9351840 under larp, 2026-12-18
 
-A live run (homePC job w12-9351840), the fifth try. The mod's pictures are a texture dictionary, vh_w12.ztd, streamed
+A live run (second test PC, job w12-9351840), the fifth try. The mod's pictures are a texture dictionary, vh_w12.ztd, streamed
 as a loose file through vicerpf's mod loader (64 x 64 pictures of our own: a plain white square, and a magenta disc).
 pictureDictionaryLoad loads it. A safehouse marker 8 m from the player, coloured purple, gets a sprite of the mod's own
 from mapSpriteAdd, and the stock phone icon app_icon_default is answered with the magenta picture by uiPictureSwap on a

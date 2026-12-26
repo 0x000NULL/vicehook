@@ -1,4 +1,4 @@
-B54: the player's wardrobe as a list (wardrobeItems), ViceHookTest parts wardrobelist and wardrobelistafter, larp on homePC, build 1.0.2.1. Run b54wl1.
+B54: the player's wardrobe as a list (wardrobeItems), ViceHookTest parts wardrobelist and wardrobelistafter, larp on a second test PC, build 1.0.2.1. Run b54wl1.
 
 == What a plugin does
 wardrobeItems(ped, out, cap) writes the item key of each item in the player's wardrobe to out (at most cap) and returns how many there are in all. With cap 0 and out null it only counts. It is -1 for a ped that is not the player, a negative cap, a null out with a cap above 0, off the script thread, an unknown build, or a wardrobe that can't be read yet. It only reads.

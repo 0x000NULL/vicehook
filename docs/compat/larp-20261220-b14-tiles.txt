@@ -1,6 +1,6 @@
 B14: up to 14 plugin tiles on the phone's home screen, branch b14-tiles at f5889e2e under larp, 2026-12-20
 
-Run on the second test PC (homePC b14t-f5889e2e, rt.ps1 -Layer larp -NoMenu -Word phonemany, ViceHook built there from
+Run on the second test PC (b14t-f5889e2e, rt.ps1 -Layer larp -NoMenu -Word phonemany, ViceHook built there from
 f5889e2e). Run folder phonemany-f5889e2e-larp-nomenu-phonemany-20261220-172336-run1.
 
 The phonemany part adds 14 tiles with phoneAppAdd and a 15th, opens the phone, and walks the focus with the game's own

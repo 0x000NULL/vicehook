@@ -1728,7 +1728,7 @@ void selftestPause() {
     check("B12: the row is in the pause menu's list the game built", stepHas("START", "list 1"), d);
     check("B12: Down reaches the row (the game tells it it has the focus)", lines.find("focus 1") != std::string::npos, d);
     snprintf(d + strlen(d), sizeof(d) - strlen(d), "; callback ran %d time(s)", g_pauseCalls);
-    // at least once: a stray accept reaching the game now and then (seen on homePC, every 10 s) can pick the row again before this is read
+    // at least once: a stray accept reaching the game now and then (seen on a second test PC, every 10 s) can pick the row again before this is read
     check("B12: A on the row opens its page and runs its callback", stepHas("A on the row", "page 1") && g_pauseCalls >= 1, d);
     check("B12: A on Back closes the page", stepHas("A on Back", "page 0"), d);
     check("B12: pauseRowRemove takes the row out", pauseRowRemove(id) && !pauseRowInfo(id, &in), "removed");
@@ -6279,7 +6279,7 @@ void selftestPhoneTileId() {
 
 // ---- part "phonereminders": B41, the reminders card on the phone's home screen. Boot with live.ps1 -NoPresses (nothing
 // else may press A in the phone). The phone is opened and phoneReminders read: on the test save the card holds the six
-// of homePC b41h2 (two group chats, a news item, three social accounts), each with its title. With ViceLua.asi and
+// of the second test PC, b41h2 (two group chats, a news item, three social accounts), each with its title. With ViceLua.asi and
 // scripts\vh-fields beside it the Lua mod's list must be the same. The picture comes after the reads (the run script's
 // LB before a picture moves an app's tab). Then the phone is put away and, 5 s later, phoneReminders must give the same
 // copy: the game drops the card's objects when the phone closes, and ViceHook must not read them again.
@@ -7330,7 +7330,7 @@ void phoneCacheChecks(const std::vector<VhPhoneThread>& before) {
 // The pause menu holds the scripts, so a thread of this plugin drives it through the run script (pipeask pad lines,
 // window pictures), with a picture before every A. Its steps are kLoadDrive, or vh-loaddrive.txt beside the plugin
 // when there is one: CONNECT START DOWN UP A B pad presses, pic:NAME a window picture, wait:MS. kLoadDrive is the path
-// of homePC b41l2-5d25410: Game, Load Game, the 4th save (the autosave is the 1st), YES. Boot with live.ps1 start
+// of the second test PC, b41l2-5d25410: Game, Load Game, the 4th save (the autosave is the 1st), YES. Boot with live.ps1 start
 // -NoPresses -HookIni '[ui]|skip_intro=1': the run scripts' input file presses A every 300 frames otherwise, which
 // pressed rows in the pause menu the drive didn't choose (b41o2, b41l1).
 constexpr const char* kLoadDrive = "CONNECT wait:2500 START wait:3000 pic:L-00 DOWN pic:L-01 A wait:1500 pic:L-02 DOWN pic:L-03 A wait:2000 "
@@ -10509,7 +10509,7 @@ void selftestLoco2() {
 
 // ---- part "wheels": B38, vehicleWheels (read only) on a banshee with a driver: it has four wheels with a radius of about 0.38 m (0.1 to 1.5), a load of 1000 to 10000 N each, no wheel turning
 // while it stands, and, at about 12 m/s, each wheel's rotation speed times its radius is the car's speed (within 25%) and the driven wheels are the ones with a drive share; a car with no wheels
-// to read and a ped are refused or empty; the same from Lua. The radius, load and drive were found in game (homePC b38ao), the rotation speed is Kerosene's research.
+// to read and a ped are refused or empty; the same from Lua. The radius, load and drive were found in game (second test PC, b38ao), the rotation speed is Kerosene's research.
 void selftestWheels() {
     char d[900];
     Entity car{}, driver{};
@@ -16099,7 +16099,7 @@ int logCount(const char* text) {
     for (size_t at = log.find(text); at != std::string::npos; at = log.find(text, at + 1)) n++;
     return n;
 }
-// Outdoors in a car of MODEL, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A
+// Outdoors in a car of MODEL, again until it holds: a run (second test PC, b13b-24d6187) left the player on foot in the loft. A
 // seated player isn't moved, and the save can start in the penthouse, where a car can't stand.
 void seatInCar(Vehicle& v, uint64_t model = 0x4892BE1F9E76DE37ull) {  // a banshee unless asked
     for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
@@ -16132,7 +16132,7 @@ void selftestRadioOff() {
     check("B13: the player sits in a car outdoors", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) != FALSE, d);
     if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return (void)radioStationRemove(ours);
     // "radiooff stock": the same with the game's own Symphony FM tuned instead of ours, to tell whether a crash at the
-    // radio-off press (homePC b13c-fa4543b: a breakpoint in the game under native 0x334FA1E99A0A0520) is our station's
+    // radio-off press (second test PC, b13c-fa4543b: a breakpoint in the game under native 0x334FA1E99A0A0520) is our station's
     bool readWord = false;
     const bool stock = readFileText(besideMe(kWordFile), &readWord).find("stock") != std::string::npos;
     const uint32_t tuneTo = stock ? 0x52D5C2C4u : ours;

@@ -1,6 +1,6 @@
 W7 (streamed clip dictionaries through vicerpf_mods.dll), self-test part anim at 18bfd07 under larp, 2026-12-18
 
-A fresh boot (homePC job w7-18bfd07) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
+A fresh boot (second test PC, job w7-18bfd07) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
 one loose file in mods\loose\w7\stream: the female high-heel walk's clip dictionary, its move clip changed with
 vicerpf's clip import (the left upper arm turned 1.2 rad through the clip's glTF animation), packed with
 vicerpf mod pack --loose. Nothing was rebuilt. The part plays the clip on the player and asks the game whether it

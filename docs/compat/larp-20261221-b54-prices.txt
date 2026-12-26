@@ -1,4 +1,4 @@
-B54 S3a: a price the store finds for an item (itemPriceAdd, itemPriceRemove, itemPriceHas, Lua vh.item_price_add, vh.item_price_remove and vh.item_price_has). ViceHookTest parts priceadd, priceafter, pricehold and pricehold2, larp on homePC, build 1.0.2.1. Run b54s3a1.
+B54 S3a: a price the store finds for an item (itemPriceAdd, itemPriceRemove, itemPriceHas, Lua vh.item_price_add, vh.item_price_remove and vh.item_price_has). ViceHookTest parts priceadd, priceafter, pricehold and pricehold2, larp on a second test PC, build 1.0.2.1. Run b54s3a1.
 
 == What a plugin does
 itemPriceAdd(item, like) gives `item` the price record of `like`, an item the game's acquire-cost table already has (a clothing piece, say), so `item` costs what `like` costs and the game's own lookup finds it. itemPriceRemove takes it out and a plugin reload gives the game's own table back.

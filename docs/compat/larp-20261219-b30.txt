@@ -1,4 +1,4 @@
-larp on homePC (pc2-runner), 2026-12-19, job b30-a957dea: live.ps1 start -Menu (ViceMenu.asi built from this commit beside ViceHookTest), run -Part owners. Row B30: one stack of who has input. The keys went through ViceHook's pipe ("key"), not real key presses.
+larp on a second test PC (pc2-runner), 2026-12-19, job b30-a957dea: live.ps1 start -Menu (ViceMenu.asi built from this commit beside ViceHookTest), run -Part owners. Row B30: one stack of who has input. The keys went through ViceHook's pipe ("key"), not real key presses.
 Results: runner\results\b30-a957dea\live-20261219-031555-owners (one boot, all checks and picture regions passed; no crash, no device loss).
 
 == selftest lines

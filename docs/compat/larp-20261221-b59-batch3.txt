@@ -1,6 +1,6 @@
 B59 batch 3 (message clear and status, the story's relationship level, an award's given check, outfit collections): self-test part names3 under larp, 2026-12-21
 
-Live runs on the second game PC (homePC), one fresh boot each, -NoPresses, the default save row, no loader, ViceHook 0.28.1 dev builds. The save is a copy in the run's test home. The part calls each native by its id before, during and after something that changes what it should read:
+Live runs on the second test PC, one fresh boot each, -NoPresses, the default save row, no loader, ViceHook 0.28.1 dev builds. The save is a copy in the run's test home. The part calls each native by its id before, during and after something that changes what it should read:
 
 - messages: a hint (kind 7) and a tip (kind 4) are posted, read through the status native (kind, id) while up, cleared through the clear native, and read again. A toast (kind 11) did not get an id in these runs, so it was not read.
 - the relationship level: the relationship value is set to 0, 20, 40, 60, 80 and 100 through the game's own set, the level native is read each time, and the value is put back (69, range 0 to 100, not blocked).

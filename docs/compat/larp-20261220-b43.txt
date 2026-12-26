@@ -1,6 +1,6 @@
 B43 (vicehook #86: a mod's map sprite showed as the bank icon on the pause map), self-test part sprite at 6b10c30 under larp, 2026-12-20
 
-A live run (homePC job b43-6b10c30), the third try. mapSpriteAdd makes a sprite by copying the record of the game's
+A live run (second test PC, job b43-6b10c30), the third try. mapSpriteAdd makes a sprite by copying the record of the game's
 blip_location_bank sprite and putting the mod's dictionary and picture in it. That record also names a tail picture,
 blip_location_bank_tail, which the pause map draws for the marker. The copy kept it, so the pause map showed the bank
 icon for every mod sprite while the minimap showed the mod's. mapSpriteAdd now puts the mod's picture there too, and

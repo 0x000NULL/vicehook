@@ -33,7 +33,7 @@ std::vector<Station> g_stations;
 uint8_t* g_list;  // our copy of the wheel's list, room kListRoom (the game's own has no room)
 // The car radio's own first request, retuned in place: its station pointer swapped for ours and given back by untune.
 // (A request of our own put in its list made the game hit a breakpoint when the car's menu switched the radio, with any
-// station in it: B13, homePC b13c and three runs on this PC, 2026-12-19.)
+// station in it: B13, second test PC, b13c and three runs on this PC, 2026-12-19.)
 struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; HMODULE module; } g_tuned;
 int g_sound;
 size_t g_track;
@@ -237,7 +237,7 @@ VH_API uint32_t radioStationNow() {
 // Whether the player's radio is switched on. Its station at +0x1C0 stays the selected one when it's off. The u32 at
 // +0x200 is 1 while it's on and 2 while it's off, but 1 too in a car whose radio nobody has switched yet, with it off
 // (B46). The byte at +0x3d8 is 1 only while it's on, fresh cars included: read against the car menu's TURN ON / TURN
-// OFF in five cars of four models, fresh and switched (homePC b46a-7a853d0). shortcut: both must say on.
+// OFF in five cars of four models, fresh and switched (second test PC, b46a-7a853d0). shortcut: both must say on.
 bool radioOn() {
     uint8_t* mgr = manager();
     uint8_t* radio = mgr && pattern(P_RADIO_EMITTER).at ? radioOf(mgr) : nullptr;

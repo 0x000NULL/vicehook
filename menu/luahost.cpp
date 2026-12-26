@@ -3854,7 +3854,7 @@ int uiPictureSwapKey(lua_State* L, uint64_t key, int dict, int tex) {
 }
 int vhUiPictureSwap(lua_State* L) { return uiPictureSwapKey(L, pictureKeyArg(L, 1), 2, 3); }
 // The phone's wallpaper is the UI store picture with this key (build 1.0.2.1). Found by swapping each of the three pictures the home screen asks
-// for once that are no tile's icon and looking at the phone (homePC l2pw-0bfacbb, 2026-12-20): c58e8a5d46542b25 changed the wallpaper,
+// for once that are no tile's icon and looking at the phone (second test PC, l2pw-0bfacbb, 2026-12-20): c58e8a5d46542b25 changed the wallpaper,
 // 6f2f359f5d2f6df1 is the Reminders widget's icon. A game build that renames it is one edit here.
 constexpr uint64_t kPhoneWallpaperKey = 0xC58E8A5D46542B25ull;
 int vhPhoneWallpaperSet(lua_State* L) { return uiPictureSwapKey(L, kPhoneWallpaperKey, 1, 2); }

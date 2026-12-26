@@ -1,6 +1,6 @@
 W16 (the game's fonts at any size), self-test part atlassize at 053b0cd under larp, 2026-12-18
 
-A live run (homePC job w16-053b0cd). gameAtlasAt makes pricedown alone at 180 px to the em and every font at 64, and
+A live run (second test PC, job w16-053b0cd). gameAtlasAt makes pricedown alone at 180 px to the em and every font at 64, and
 refuses a size out of range; the places scale with the size (pricedown's A advances 16.5 px at 32 and 92.7 at 180,
 5.625 times). The overlay draws VICEHOOK 120 px tall twice on a dark band: on the left from the 180 px atlas, on the
 right the same glyphs from the 32 px atlas stretched. By eye the left one is sharp at every edge and the right one is

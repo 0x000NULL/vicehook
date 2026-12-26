@@ -1,4 +1,4 @@
-larp on homePC (pc2-runner), 2026-12-19, job b33-61dfd61: live.ps1 run -Part manifest -Extra with Needs.asi and Fine.asi (two copies of the reloadtest stand-in plugin, tests/testplugin.cpp) and their manifests. Row B33: a plugin's manifest.
+larp on a second test PC (pc2-runner), 2026-12-19, job b33-61dfd61: live.ps1 run -Part manifest -Extra with Needs.asi and Fine.asi (two copies of the reloadtest stand-in plugin, tests/testplugin.cpp) and their manifests. Row B33: a plugin's manifest.
 Results: runner\results\b33-61dfd61\live-20261219-035909-manifest (one boot, the check passed; no crash, no device loss).
 
 == ViceHook.log

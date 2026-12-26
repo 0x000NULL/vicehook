@@ -29,4 +29,4 @@ shot PASS w11-frame: the game's frame, through the pipe (frameshot) (spread 603)
 
 == Build
 ViceHook.dll B27182C6E8518B2D; ViceHookTest.asi CB2443B2D028FA13; part debuglink; by pc2-runner
-Branch w11-debug, homePC job w11-978e375-menu.
+Branch w11-debug, second test PC, job w11-978e375-menu.

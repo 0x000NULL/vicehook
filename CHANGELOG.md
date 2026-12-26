@@ -4,7 +4,7 @@
 
 - **Native calls are faster.** ViceHook asked Windows about a piece of memory before every native, and that took longer than
   most natives do. It now reads it directly, and a bad address is still caught. A mod that calls many natives a frame gains
-  the most (#99).
+  the most. Measured outside the game only (#99).
 
 - **ViceHook copies your saves on Coroq by itself.** You don't need a `folder=` line in `ViceHook.ini` for it any more. It
   finds Coroq's own data folder, or the one you picked in Coroq's settings. It only reads that folder. If there are no saves
@@ -94,11 +94,15 @@
   installer keeps it and says so. Before, it put its own older one over it.
 
 - **A Lua mod that spawns something isn't named as slow for it.** The wait for the game was counted as the mod's own time.
+  Checked outside the game only.
 
 - **Spawn by name or key makes an add-on ped a ped.** Typing the name of a ped that isn't in the lists made an object.
+  Checked outside the game only.
 
 - **Known issue: a pad can't get to the second mod row in the pause menu.** When two mods each add a row there, only the
   first one can be picked with a pad. This isn't new in this version.
+- **Known issue: a saved position can leave you too high.** When you go to a saved position in ViceMenu while you sit in a
+  vehicle, you can end up about 2 meters above it. We saw it in 1 of 4 test runs of 0.35.0 and don't know the cause yet.
 
 ## 0.34.0 (2026-12-25)
 
@@ -162,11 +166,12 @@
   `_GET_ENTITY_CARRYING_FLAG`, `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA`, `_INVENTORY_USE_MISSION_INVENTORY`,
   `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`, `_SET_ENTITY_CARRYING_FLAG` and `_SET_FISHING_BAIT`.
 
-- **`ADD_SHOCKING_EVENT_FOR_ENTITY` takes an entity as its second value.** Up to 0.33.2 it was a vector. The
-  notes of 0.34.0 left this line out.
+- **`ADD_SHOCKING_EVENT_FOR_ENTITY` takes an entity as its second value.** Up to 0.33.2 it was a vector, and the
+  native had only its `_0x` name. The notes of 0.34.0 left this line out.
 
 - **Known issue: a waypoint teleport can leave the player too high.** After a waypoint teleport in ViceMenu the player can
-  stand a few meters above the ground. We saw it in 1 of 4 test runs of 0.34.0 and don't know the cause yet.
+  stand a few meters above the ground. We saw it in 1 of 4 test runs of 0.34.0, and in older versions too. We don't know the
+  cause yet.
 
 ## 0.33.2 (2026-12-25)
 

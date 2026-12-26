@@ -37,4 +37,4 @@ stream ...\mods\loose\w7\stream\vh_w7_dance.zcd: added (streaming index 000F9B1F
 Picture: shotcheck on lua-draw, 10 PASS, 0 FAIL. Looked at: the green box, the yellow outline, the red picture and the
 vh-luatest window, on the clear overlay; Kerosene's two notices at the bottom left are outside the checked regions.
 
-Build: commit 70124fb; ViceHook.dll 13A5B2067C6FFA2F; ViceHookTest.asi BC43C574A9098EF2 (homePC job l2st-70124fb).
+Build: commit 70124fb; ViceHook.dll 13A5B2067C6FFA2F; ViceHookTest.asi BC43C574A9098EF2 (second test PC, job l2st-70124fb).

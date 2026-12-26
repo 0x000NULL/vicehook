@@ -1,13 +1,13 @@
 W5 (clothing that stays with the save), self-test parts wardrobesave and wardrobeafter at 574a60a under larp, 2026-12-18
 
-A two-boot live job (homePC w5-574a60a, Ethan's OK for the extra tries and for live.ps1 -Backup). Boot 1, part
+A two-boot live job (second test PC, w5-574a60a, Ethan's OK for the extra tries and for live.ps1 -Backup). Boot 1, part
 wardrobesave: reads the locked piece 0xE3C07CEB (not owned, locked), grants award 0xA7328FCC with itemAwardGrant (the
 smallest of the game's awards that gives it), reads it again, then makes the game write its story save through the
 free-roam autosave _0xC558FB942845F764 and waits until it is written. Boot 1's game data folder was then copied to a new
 backup folder, and boot 2 started from that copy (live.ps1 -Backup); the usual save backup was not written. Boot 2,
 part wardrobeafter: reads the piece. Every check is strict.
 
-homePC's list of boot 1's save files: the profile blob Player~333dc56ddffd8ea0 v8 at 16:00:02.548 (at load, before
+The second test PC's list of boot 1's save files: the profile blob Player~333dc56ddffd8ea0 v8 at 16:00:02.548 (at load, before
 the grant), the story save SARC0015~f3ad35e1a05a7da0 v7 at 16:00:09.450 (4.8 s after the grant at 16:00:04.627).
 
 Earlier tries: 1 to 4 found that giveItem is a weapon give, that the first test keys were an unlock entry and a piece

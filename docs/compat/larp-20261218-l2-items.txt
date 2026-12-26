@@ -31,4 +31,4 @@ Self-test lines:
 Picture: shotcheck on lua-draw, 10 PASS, 0 FAIL. Looked at: the green box, the yellow outline, the red picture and the
 vh-luatest window, on the clear overlay; Kerosene's two notices at the bottom left are outside the checked regions.
 
-Build: commit 4421a49; ViceHook.dll 661B9F76F2671D01; ViceHookTest.asi 76D8DD89F1EDA593 (homePC job l2it-4421a49).
+Build: commit 4421a49; ViceHook.dll 661B9F76F2671D01; ViceHookTest.asi 76D8DD89F1EDA593 (second test PC, job l2it-4421a49).

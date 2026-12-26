@@ -1,6 +1,6 @@
 C5 (a new prop made from a cube, vicerpf fit), self-test part cube at 075cf68 under larp, 2026-12-18
 
-A fresh boot (homePC job c5-075cf68) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
+A fresh boot (second test PC, job c5-075cf68) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
 two loose files in mods\loose\c5\stream, both made with vicerpf: vh_c5_cube.zdr, a 0.6 m cube (an OBJ with one normal
 a face) placed into mint_sign_biohazard_01a's .glb with vicerpf fit (12 of its 19 free triangles, the rest folded
 into the cube's centre) and packed with mod pack --loose under a new name; am_ld_icons.ztyp with one more archetype,

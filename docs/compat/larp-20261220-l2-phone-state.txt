@@ -1,6 +1,6 @@
 L2 (Lua): the phone's state for Lua (B14 follow-up), phoneHomeGeneration and vh.phone.state at 9128263 (565e558 on main) under larp, 2026-12-20
 
-All runs on the second test PC (homePC), ViceHook built there from the commit, the mods folder as in
+All runs on the second test PC, ViceHook built there from the commit, the mods folder as in
 larp-20261219-l2-phone-read.txt.
 
 What it is: phoneHomeGeneration() counts changes to the phone's home list. It is 0 until the phone's grid is first built, and

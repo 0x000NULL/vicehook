@@ -1,6 +1,6 @@
 W21 (one car's handling, not its model's): VH_HANDLING_GEAR_COUNT and VH_HANDLING_GEAR_RATIO(n), self-test part handling at e6202ac under larp, 2026-12-20
 
-A live run (homePC job w21-e6202ac), the second try. A car's handling component points at the car's own gear ratios,
+A live run (second test PC, job w21-e6202ac), the second try. A car's handling component points at the car's own gear ratios,
 reverse first (-3.06 2.36 1.44 1.1 0.86 0.69 0.58 on a banshee), with their count after the pointer. Each car has its own
 array, so a ratio is set in place and the car's own are kept to put back on reset and reload.
 

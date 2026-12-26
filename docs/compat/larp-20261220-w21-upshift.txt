@@ -1,6 +1,6 @@
 W21 (one car's handling, not its model's): VH_HANDLING_UPSHIFT, self-test part handling at 13d6f77 under larp, 2026-12-20
 
-A live run (homePC job w21-13d6f77). The car's handling component points at its model's gearbox block, the handling
+A live run (second test PC, job w21-13d6f77). The car's handling component points at its model's gearbox block, the handling
 file's block _0x6FDD2F18, and a value set on one car gives that car its own copy. Field 0x138D6563, at +0x5C in it, is
 the first of the block's fields shown to change how the car drives: it acts as the point the gearbox shifts up at.
 

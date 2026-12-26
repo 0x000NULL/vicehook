@@ -1,6 +1,6 @@
 W18 (the game's catalogues as JSON), self-test part catalog at c767aae under larp, 2026-12-18
 
-A live run (homePC job w18-c767aae, try 2), with vicerpf 0690e51 (its catalog export, which needs no name list) as
+A live run (second test PC, job w18-c767aae, try 2), with vicerpf 0690e51 (its catalog export, which needs no name list) as
 ViceHook.ini's [vicerpf] exe. catalogGet made vicerpf write the eight catalogue files into
 %LOCALAPPDATA%\ViceHook\cache\catalog\1794606036 the first time, ready after 7.6 s, then gave each kind as JSON. The
 part counted each kind and counted the same things again in the game's own tables, read with build 1.0.2.1's addresses:
@@ -11,7 +11,7 @@ paint 830, shopitem 1396. A weapon's name is the game's own text for its label: 
 the game's text table at the time of the call. Two checks are strict. The ped count is accepted one over: vicerpf counts
 the game's 2715 .zkit files, and the game's model table holds 2714 peds.
 
-Try 1 (w18-e17d3c4) failed before any count: the vicerpf then (912ad66) looked its files up by name and homePC's
+Try 1 (w18-e17d3c4) failed before any count: the vicerpf then (912ad66) looked its files up by name and the second test PC's
 vicerpf has no name list. rpf-improve fixed that in 0690e51. ViceHook's code was the same in both tries, but for the
 wording of the error when vicerpf fails.
 

@@ -1,4 +1,4 @@
-B54 S3b: the store's list and price for a made item, as far as they can be read without a store open. ViceHookTest parts shoplist and shoplistafter, larp on homePC, build 1.0.2.1. Run b54sl1.
+B54 S3b: the store's list and price for a made item, as far as they can be read without a store open. ViceHookTest parts shoplist and shoplistafter, larp on a second test PC, build 1.0.2.1. Run b54sl1.
 
 == What it shows
 A made item can be offered by a shop and priced, with calls that are already on main: itemInfoAdd makes the item known, itemPriceAdd gives it the price of a clothing piece, and shopItemAdd puts it in a shop's list under that piece's category. The game's own answer to whether a shop offers an item says yes for it. No hook is needed.

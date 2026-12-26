@@ -1,6 +1,6 @@
 L2 (Lua): vh.game_atlas sizes and vh.game_atlas_sdf (W16, W17) and vh.bone_rotation (W9), self-test part lua at 91afc5f under larp, 2026-12-18
 
-A fresh boot on the second test PC (homePC l2fn-91afc5f, rt.ps1 -NoMenu -Word lua), ViceHook built there from 91afc5f. The
+A fresh boot on the second test PC (l2fn-91afc5f, rt.ps1 -NoMenu -Word lua), ViceHook built there from 91afc5f. The
 mods folder was as in larp-20261218-l2-atlas.txt (ViceLua.asi with tests/luamods/vh-luatest and examples/clock-hud, W15's
 mod loader and loose clip dictionary, Kerosene 0.13.1-alpha, ViceHook.ini's [vicerpf] lines). New in this run: the test
 mod gets pricedown alone as a distance field with vh.game_atlas_sdf and draws its V and H with vh.draw.image_part_sdf at
@@ -12,7 +12,7 @@ first) and reads the left elbow's angle from the upper arm, forearm and hand bon
 By eye (the overlay picture, shots/lua-draw.png of the run): "vh" in pricedown, white from the default atlas on its dark
 box, and "vh" in orange at the three sizes along the bottom, 32, 96 and 200 px, with sharp edges at each size.
 
-The bone check had two earlier tries (homePC l2bn-9cc66d1 and l2bn-db79a9a, branch l2-bone). Try 1 failed: the turn
+The bone check had two earlier tries (second test PC, l2bn-9cc66d1 and l2bn-db79a9a, branch l2-bone). Try 1 failed: the turn
 returned true but the elbow read 155.5 degrees throughout, because the check read it without giving the game frames. Try
 2 passed (the elbow 155.6 to 75.6 with +80). In this run the check also reads the last turn given back 30 frames on. The
 effect takes a few frames: here +80 showed nothing after 3 frames (155.2 to 155.2) while -80 moved it 155.5 to 124.5, and

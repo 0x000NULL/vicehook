@@ -22,7 +22,7 @@ shot PASS picture: nothing between them (0.0% drawn)
 
 == Build
 ViceHook.dll 2853FA31F53D9B8E; ViceHookTest.asi 2D3E2EBC784E2438; part picture; by pc2-runner
-Branch w3-pictures2, homePC job w3-0ee5701.
+Branch w3-pictures2, second test PC, job w3-0ee5701.
 
 == From Lua: part picturelua at e513ebe under larp, 2026-12-18
 
@@ -43,4 +43,4 @@ A live run with ViceMenu (-Menu): vh.texture("game-picture:...") run inside the 
 [10:45:12.294] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev e513ebe; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
 
 ViceHook.dll FB42EA4E7676005D; ViceHookTest.asi 4CAF1CE2ABC78636; part picturelua; by pc2-runner
-Branch w3-lua, homePC job w3lua-e513ebe.
+Branch w3-lua, second test PC, job w3lua-e513ebe.
