@@ -1016,6 +1016,26 @@ float heightOverGround(Entity p, float reach = 3.f) {
     return ray && ray(&from, &to, VH_RAY_ALL, p, VH_RAY_THROUGH_GLASS, &hit) == 1 ? from.z - hit.pos.z : -1.f;
 }
 
+// Where the feet of the ped P are. A ped's position is the middle of its body, but SET_ENTITY_COORDS takes the place
+// under the feet: a body put at another's position hangs in the air, as high as that middle was. FALSE, and P's position
+// as it is, for one that doesn't stand on the ground (it swims, falls or jumps) or has none near under it.
+bool feetOf(Ped p, Vector3* at) {
+    *at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    if (PED::IS_PED_SWIMMING(p) || ENTITY::IS_ENTITY_IN_WATER(p) || PED::IS_PED_FALLING(p) || PED::IS_PED_JUMPING(p)) return false;
+    const float over = heightOverGround(p);
+    if (over < 0) return false;
+    at->z -= over;
+    return true;
+}
+
+// For ViceHook.log: how high the body stands after a change, and how high the one before stood.
+void logStand(float before, bool stood) {
+    char l[200];
+    snprintf(l, sizeof(l), "ViceMenu: change model: the middle of the body was %.2f m over the ground, the new one is %.2f m over it%s", before,
+             heightOverGround(me()), stood ? "" : " (not put on the ground: the one before didn't stand on it)");
+    logLine(l);
+}
+
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
@@ -1024,7 +1044,9 @@ bool changeModel(const SpawnModel& m) {
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
     Ped cur = me();
-    Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
+    const float before = heightOverGround(cur);
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE), feet;
+    const bool stood = feetOf(cur, &feet);
     float h = ENTITY::GET_ENTITY_HEADING(cur);
     park(cur, true);  // out of the new ped's way
     Ped e{};
@@ -1038,6 +1060,7 @@ bool changeModel(const SpawnModel& m) {
         park(cur, false);
         return notify("The game is saving: try again in a moment"), false;
     }
+    if (stood) teleport(e, feet);
     if (!switchTo(e)) {
         deletePed(e);
         park(cur, false);
@@ -1047,6 +1070,7 @@ bool changeModel(const SpawnModel& m) {
     else deletePed(cur);  // the last model's ped (forgetIfReplaced made sure it is)
     g_modelPed = e;
     rememberPeds();
+    logStand(before, stood);
     notifyf("You are now %s", m.label());
     return true;
 }
@@ -1063,7 +1087,10 @@ bool backToOwn() {
     // g_ownPed stays set: the player is still the model, so guardSaves must go on holding the saves
     if (!ENTITY::DOES_ENTITY_EXIST(own)) return notify("Your own character is gone: load a save"), false;
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
-    teleport(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE));
+    const float before = heightOverGround(cur);
+    Vector3 feet;
+    const bool stood = feetOf(cur, &feet);
+    teleport(own, feet);
     ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
     park(cur, true);
     park(own, false);
@@ -1075,6 +1102,7 @@ bool backToOwn() {
     deletePed(cur);
     g_ownPed = g_modelPed = Ped{};
     rememberPeds();
+    logStand(before, stood);
     notify("You are your own character again");
     return true;
 }
