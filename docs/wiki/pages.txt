@@ -67,6 +67,12 @@ lua-hudkit.md | HUD pieces
 ../cookbook.md | Cookbook
 made all-lua-functions | All Lua functions
 
+## Example mods
+../../examples/neon-night/README.md = neon-night | Neon Night
+../../examples/neon-night/GUIDE.md = neon-night-guide | Make Neon Night
+../../examples/year-in-vice-city/README.md = year-in-vice-city | A Year in Vice City
+../../examples/year-in-vice-city/GUIDE.md = year-in-vice-city-guide | Make A Year in Vice City
+
 ## C++ plugins
 asi-mods.md | How an .asi loads
 script-vm.md | The script VM

@@ -185,7 +185,7 @@ indirme gerekmez. 0.31.0 sürümünden beri. VS Code'da ViceHook uzantısı (her
 [vscode/README.md](vscode/README.md)) native adlarını tamamlar, oyunun günlüğünü kodunuzun yanında gösterir ve oyunda
 Lua çalıştırır.
 
-[examples/](examples/) klasöründe, her biri testleriyle birlikte 24 Lua modu vardır.
+[examples/](examples/) klasöründe, her biri testleriyle birlikte 26 Lua modu vardır.
 [examples/garage/](examples/garage/) eksiksiz bir moddur: araçları tüm parçalarıyla kaydeder, F11'de bir favorisi ve
 "Keep my last car" seçeneği vardır. [examples/position-recorder/](examples/position-recorder/) ise küçük bir örnektir;
 konumunuzu bir dosyaya kaydeder.

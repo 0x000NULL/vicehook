@@ -160,7 +160,7 @@ GitHub 上也有：[vicehook-lua-template](https://github.com/0x000NULL/vicehook
 `vicehook-<版本>.vsix`，见 [vscode/README.md](vscode/README.md)）可以补全原生函数名，在代码旁边显示游戏日志，并在游戏里
 运行 Lua。
 
-[examples/](examples/) 有 24 个 Lua 模组，每个都带测试。[examples/garage/](examples/garage/) 是一个完整的模组：它保存载具和
+[examples/](examples/) 有 26 个 Lua 模组，每个都带测试。[examples/garage/](examples/garage/) 是一个完整的模组：它保存载具和
 载具的每个部件，用 F11 生成收藏的载具，还有 “Keep my last car”（保留上一辆车）选项。
 [examples/position-recorder/](examples/position-recorder/) 是一个小模组，把你的位置记录到文件里。
 

@@ -204,4 +204,6 @@ To see values while you work, put `vh.log("speed", speed)` in the code. It write
 - [Drawing](lua-drawing.md) has pictures, shapes and fonts.
 - [Test a mod without the game](test-a-mod.md) runs your mod on your PC in a second.
 - [The cookbook](../cookbook.md) has short mods to copy from.
+- [Neon Night](../../examples/neon-night/README.md) turns the city into a wet neon night, and [its guide](../../examples/neon-night/GUIDE.md) builds a small version in four steps.
+- [A Year in Vice City](../../examples/year-in-vice-city/README.md) shows the four seasons from a camera above you. [Its guide](../../examples/year-in-vice-city/GUIDE.md) takes five steps.
 - [Package and share](package-and-share.md) makes the zip that other people install.

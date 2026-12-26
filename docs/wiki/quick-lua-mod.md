@@ -62,3 +62,5 @@ The script was, on December 22, 2026, with larp. The car came and the plate read
 - [Your first Lua mod](first-lua-mod.md) explains the code and adds a hotkey, a speedometer and a name.
 - [Vehicles in Lua](lua-vehicles.md) has paint, parts and wheels.
 - [The cookbook](../cookbook.md) has short mods to copy from.
+- [Neon Night](../../examples/neon-night/README.md) turns the city into a wet neon night, and [its guide](../../examples/neon-night/GUIDE.md) builds a small version in four steps.
+- [A Year in Vice City](../../examples/year-in-vice-city/README.md) shows the four seasons from a camera above you. [Its guide](../../examples/year-in-vice-city/GUIDE.md) takes five steps.

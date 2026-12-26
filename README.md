@@ -157,7 +157,7 @@ download. Since 0.31.0. In VS Code, the ViceHook extension
 (`vicehook-<version>.vsix` in each release, [vscode/README.md](vscode/README.md)) completes native names, shows the
 game's log beside your code and runs Lua in the game.
 
-[examples/](examples/) has 24 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
+[examples/](examples/) has 26 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
 saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".
 [examples/position-recorder/](examples/position-recorder/) is a small one. It records your position to a file.
 
