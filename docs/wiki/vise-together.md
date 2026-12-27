@@ -34,9 +34,9 @@ Then run `install.bat -Doctor`. It says whose files are where and changes nothin
 | Made for ViceHook (`.asi`, or a script) | ViceHook's `mods` folder. [Add mods](add-mods.md) has the details |
 | Made for VISE | Where VISE wants it. Its plugins go in VISE's `plugins` folder |
 
-Is a ViceHook `.asi` mod in VISE's `plugins` folder already? You can leave it there. [ViceHook loads it from there](add-mods.md#mods-in-vises-plugins-folder), unless the same file runs from your mods folder already. This part is newer than the test above, and we haven't tried it in the game yet.
+Is a ViceHook `.asi` mod in VISE's `plugins` folder already? You can leave it there. [ViceHook loads it from there](add-mods.md#mods-in-vises-plugins-folder), unless VISE or your mods folder runs it already. This part is newer than the test above, and we haven't tried it in the game yet.
 
-`vise.log` counts that mod as failed then, for example `loaded=1, failed=1`, with a line that says `VISE bridge unavailable for` and the mod's file. That's normal, because ViceHook loads the mod instead. `ViceHook.log` says if it did.
+VISE 0.9.8 skips that mod, and `vise.log` counts it as failed then, for example `loaded=1, failed=1`, with a line that says `VISE bridge unavailable for` and the mod's file. That's normal, because ViceHook loads the mod instead. `ViceHook.log` says if it did.
 
 ## Keys
 

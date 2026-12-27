@@ -1,6 +1,7 @@
-- **ViceHook loads the ViceHook mods in VISE's plugins folder.** While ViceHook runs, VISE skips them, so they didn't
-  start at all. Now they load about 10 seconds after VISE starts. If the same file is in your mods folder too, that one
-  is used, also under another name. If VISE already runs one with the same name, yours doesn't load and the log says so.
-  VISE's own plugins stay with VISE, so keep a VISE plugin in only one of the two folders. A mod there that crashed the
-  game is set aside at the next start, like one in the mods folder. `vise_folder=0` under `[plugins]` in `ViceHook.ini`
-  turns it off. This isn't tried in the game yet.
+- **ViceHook loads the ViceHook mods in VISE's plugins folder.** VISE 0.9.8 skips them while ViceHook runs, so they
+  didn't start at all. Now they load about 10 seconds after VISE starts. If VISE loads one itself, ViceHook leaves it
+  alone and the log says `VISE runs it already`. If the same file is in your mods folder too, that one is used, also
+  under another name. If VISE already runs one with the same name, yours doesn't load and the log says so. VISE's own
+  plugins stay with VISE, so keep a VISE plugin in only one of the two folders. A mod there that crashed the game is
+  set aside at the next start, like one in the mods folder. `vise_folder=0` under `[plugins]` in `ViceHook.ini` turns
+  it off. This isn't tried in the game yet.
