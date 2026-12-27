@@ -428,8 +428,8 @@ constexpr Pattern kPatterns[P_COUNT] = {
     {"veh_drive", "89 C8 25 00 00 3E 00 3D 00 00 04 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 12 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 28 01 00 00 48 03 81 20 01 00 00 C3 31 C0 C3 CC CC CC", -1,
      "game fields vehicle.engine.*"},
     // Pause rows (src/pause.cpp), each read in the 1.0.2.1 exe: ui_parse_array (game+0x4062610) acts on a layout node of
-    // type 9, an array (its +0x1D); ui_copy_element (+0x40786E0) allocates a 0x68-byte node and copies one into it;
-    // ui_insert_after (+0x4FB59E0) links a node after another (parent +0x28, next +0x30, previous +0x38); ui_attach
+    // type 9, an array (its +0x1D); ui_rbf_reader (+0x16B3200) makes the reader of an RBF0 file, void*(reader, stream,
+    // options), once the file's first four bytes are read from the stream, which it keeps at +8; ui_attach
     // (+0x57E5AB0) attaches a widget once (its flag at +0x17E); ui_send (+0x591110) calls the widget's own handler
     // (vtable +0x80), then hands the message to its parent (+0x78); ui_route (+0x22BEE30) hands an input event to two
     // handler lists in turn; ui_is_panel (+0x593240) is a type test that returns the object or null. The alert page:
@@ -437,8 +437,9 @@ constexpr Pattern kPatterns[P_COUNT] = {
     // label and a hash of its text and adds it; alert_remove (+0x2358900) and alert_button (+0x2358620) lock the
     // manager (+0x208) and find the page by handle in its table of 0x58-byte entries (+0x18, count +0x14).
     {"ui_parse_array", "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC A8 00 00 00 48 8D AC 24 80 00 00 00 31 C0 48 89 CE 48", -1, "pause rows"},
-    {"ui_copy_element", "41 57 41 56 56 57 53 48 83 EC 20 48 89 CF B9 68", -1, "pause rows"},
-    {"ui_insert_after", "56 57 48 83 EC 28 48 39 CA 74 38", -1, "pause rows"},
+    {"ui_rbf_reader", "48 89 C8 4C 8D 0D ? ? ? ? 4C 89 08 48 89 50 08 48 8D 15 ? ? ? ? 48 89 50 10 C4 C1 78 10 40 08 C5 F8 11 40 18 C5 F8 57 C0 C5 FC 11 40 48 "
+                      "C5 FC 11 40 28 C5 FC 11 40 58 C7 40 78 00 04 00 00 48 C7 80 80 00 00 00 00 00 00 00 C6 80 88 00 00 00 00 41 F6 40 12 20 75 07 "
+                      "C7 40 78 00 40 00 00 48 8D 0D ? ? ? ? 48 89 08 31 C9 89 88 90 00 00 00 48 C7 80 98", -1, "pause rows"},
     {"ui_attach", "41 57 41 56 56 57 53 48 83 EC 50 80 B9 7E", -1, "pause rows"},
     {"ui_send", "56 57 48 83 EC 28 48 8B 01 48 89 D6 48 89 CF FF 90 80", -1, "pause rows"},
     {"ui_route", "56 57 53 48 83 EC 30 48 89 CF 48 89 D6 8B 49 1C", -1, "pause rows"},

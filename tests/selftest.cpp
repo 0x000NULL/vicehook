@@ -8,6 +8,7 @@
 #include "../src/bonetable.h"
 #include "../src/labeltable.h"
 #include "../src/ttpf.h"
+#include "../src/pauselayout.h"
 #include "../src/phonelayout.h"
 #include "callorder.h"
 
@@ -3618,7 +3619,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x1AAC8D0, 0x1AACA00, 0x1614CBB,
                                           0x4D9FA40, 0x4F95310, 0x4DB7870, 0xABC3B18, 0xA95DF30,
                                           0x5056860, 0x50572A0,
-                                          0x4062610, 0x40786E0, 0x4FB59E0, 0x57E5AB0, 0x591110, 0x22BEE30, 0x593240, 0x53D54B0, 0x23598B0,
+                                          0x4062610, 0x16B3200, 0x57E5AB0, 0x591110, 0x22BEE30, 0x593240, 0x53D54B0, 0x23598B0,
                                           0x2358900, 0x2358620, 0x6310470, 0x6317300, 0x6317340, 0x6318160, 0x61A2C90, 0x61A38E0, 0x9DF920,
                                           0x1A67930, 0xAA00F0, 0x4224439, 0x19E4DD0, 0x7A0E80,
                                           0x81790, 0xC91A15, 0xB1D72C, 0xC918BC, 0xC9182C,
@@ -4407,7 +4408,173 @@ void pauseOwnerTest() {
     pauseHooksForTest();
 }
 
-// The pause list as the game builds it: row widgets that each hold a text. A copy of the Settings row has its name and label too.
+// The pause menu's layout file in small: a list of 7 rows, Settings the 6th, or of 8 with larp's own after it. Each row has a name, a link,
+// a picture's path and a text, as the real ones do.
+phonelayout::Tokens pauseLayout(int rows, const char* sixth = "PREFAB_List_Item_Settings", const char* text = "PM_INDX_SET") {
+    using namespace phonelayout;
+    Tokens t{{kVersion, {}, std::string("\1\0", 2)}};
+    put(t, {open("UIScreen"), open("Children"), open("Item", 1), type("rage__fwuiStackPanel")});
+    word(t, "Name", "SP_List");
+    t.push_back(open("Children"));
+    for (int i = 0; i < rows; i++) {
+        const std::string n = std::to_string(i);
+        put(t, {open("Item", 1), type("uiPrefab"), number(kFloat, "height", 60 + i)});
+        word(t, "Link", ("to_" + n).c_str());
+        word(t, "Name", i == 5 ? sixth : i == 6 && rows == 8 ? "PREFAB_List_Item_LarpSettings" : ("Row_" + n).c_str());
+        put(t, {open("Children"), open("Item", 1), type("uiText")});
+        word(t, "Name", "TXT_Label");
+        word(t, "Text", i == 5 ? text : ("PM_INDX_" + n).c_str());
+        put(t, {close(), close(), close()});
+    }
+    put(t, {close(), close(), close(), close()});
+    return t;
+}
+std::vector<std::string> rowNames(const phonelayout::Tokens& t) {  // the names of the rows of the list that has Settings, in order
+    for (size_t i = 0; i < t.size(); i++) {
+        if (t[i].type != phonelayout::kStruct || t[i].name != "Children") continue;
+        std::vector<std::string> names;
+        bool settings = false;
+        for (size_t k = i + 1; k < phonelayout::past(t, i) - 1; k = phonelayout::past(t, k)) {
+            const size_t n = phonelayout::child(t, k, "Name");
+            names.push_back(n ? t[n + 1].value.c_str() : "");
+            settings |= names.back() == pauselayout::kSettingsName;
+        }
+        if (settings) return names;
+    }
+    return {};
+}
+// IN edited for the slots 0 to N-1: the list has the copies after Settings, each is Settings but for its name, and taking them out gives IN again
+bool copiesRight(const std::vector<uint8_t>& in, int n) {
+    using namespace phonelayout;
+    const int slots[] = {0, 1, 2, 3};
+    std::vector<uint8_t> out, again;
+    Tokens was, now;
+    if (pauselayout::addRows(in.data(), in.size(), slots, n, out) || !phonelayout::read(in.data(), in.size(), was) || !phonelayout::read(out.data(), out.size(), now)) return false;
+    std::vector<std::string> names = rowNames(was);
+    for (int i = 0; i < n; i++) names.insert(names.begin() + 6 + i, "ViceHook_Row_" + std::to_string(i + 1));
+    if (rowNames(now) != names) return false;
+    size_t row = 0;  // the Settings row: the element whose own Name says so
+    for (size_t i = 0; i < now.size() && !row; i++)
+        if (now[i].type == kStruct && now[i].name == "Item" && child(now, i, "Name") && pauselayout::says(now, child(now, i, "Name") + 1, pauselayout::kSettingsName)) row = i;
+    const size_t len = past(now, row) - row, name = child(now, row, "Name") + 1 - row;
+    for (int c = 1; c <= n; c++)
+        for (size_t k = 0; k < len; k++) {
+            const Token &a = now[row + k], &b = now[row + c * len + k];
+            if (a.type != b.type || a.name != b.name || (a.value == b.value) == (k == name)) return false;
+        }
+    now.erase(now.begin() + row + len, now.begin() + row + (n + 1) * len);
+    return phonelayout::write(now) == in && pauselayout::addRows(out.data(), out.size(), slots, 1, again) && again.empty();  // never twice
+}
+// What the game's own functions stand in for: the reader is made on a stream of the file, whole or its first bytes, and keeps what it would read
+struct FakeGameRead {
+    int first = 4096;                // bytes in the game's buffer when the reader is made
+    std::vector<uint8_t> larp;       // larp's version of the file, in a stream of its own; empty without larp
+    std::vector<uint8_t> got;        // the bytes the reader gets
+    bool sameStream = false, streamKept = true;
+    int readers = 0;
+} g_fakeRead;
+void* fakeReader(void*, void* stream, void*) {
+    auto& s = *static_cast<pauselayout::Stream*>(stream);
+    g_fakeRead.readers++;
+    if (s.filled > g_fakeRead.first) g_fakeRead.got.assign(s.buffer, s.buffer + s.filled);  // all of it is there, no refill
+    return stream;
+}
+uint64_t fakeGameRead(void* hook, void*, const uint8_t* buf, int size, uint64_t, uint64_t) {
+    const std::vector<uint8_t>& l = g_fakeRead.larp;
+    std::vector<uint8_t> room(buf, buf + (size < g_fakeRead.first ? size : g_fakeRead.first));
+    pauselayout::Stream s{nullptr, 7, l.empty() ? room.data() : l.data(), 0, 4, static_cast<int>(l.empty() ? room.size() : l.size()), static_cast<int>(l.empty() ? room.size() : l.size()), 0};
+    const pauselayout::Stream was = s;
+    g_fakeRead.got.assign(l.empty() ? buf : l.data(), l.empty() ? buf + size : l.data() + l.size());
+    g_fakeRead.sameStream = reinterpret_cast<void* (*)(void*, void*, void*)>(hook)(nullptr, &s, nullptr) == &s;
+    g_fakeRead.streamKept = !memcmp(&s, &was, sizeof(s));
+    return 0;
+}
+
+void pauseLayoutTests(const char* realFile) {
+    using namespace pauselayout;
+    const std::vector<uint8_t> game = phonelayout::write(pauseLayout(7)), larp = phonelayout::write(pauseLayout(8));
+    bool right = true;
+    for (int n = 1; n <= 4; n++) right = right && copiesRight(game, n) && copiesRight(larp, n);
+    expect(right, "pause layout: 1 to 4 rows go in after Settings, each a copy of it with only the name changed, in the game's list and in larp's");
+    const int slots[] = {1, 3};
+    std::vector<uint8_t> out;
+    phonelayout::Tokens t;
+    expect(!addRows(game.data(), game.size(), slots, 2, out) && phonelayout::read(out.data(), out.size(), t) && rowNames(t)[6] == "ViceHook_Row_2" && rowNames(t)[7] == "ViceHook_Row_4",
+           "pause layout: a row is named by its slot");
+    bool left = true;
+    auto leaves = [&](const std::vector<uint8_t>& f) { return out.clear(), addRows(f.data(), f.size(), slots, 1, out) && out.empty(); };
+    for (size_t n = 0; n < game.size(); n++) left = left && leaves({game.begin(), game.begin() + n});
+    expect(left, "pause layout: a file cut short anywhere is left alone");
+    phonelayout::Tokens two = pauseLayout(7), more = pauseLayout(7);
+    two.insert(two.end(), more.begin(), more.end());
+    expect(leaves(phonelayout::write(pauseLayout(6))) && leaves(phonelayout::write(pauseLayout(9))) && leaves(phonelayout::write(pauseLayout(7, "PREFAB_List_Item_Other"))) &&
+               leaves(phonelayout::write(pauseLayout(7, "PREFAB_List_Item_Settings", "PM_INDX_OTHER"))) && leaves(phonelayout::write(two)) && leaves({'P', 'S', 'I', 'N', 0, 0}),
+           "pause layout: a list of 6 or 9, another name or text, two such lists and another kind of file are left alone");
+
+    // From the file reader's hook to the reader: without larp, with it, and rows that come and go between two openings
+    pauseHooksForTest(true);
+    auto opened = [&](const std::vector<uint8_t>& withLarp) {
+        g_fakeRead = {}, g_fakeRead.first = 64, g_fakeRead.larp = withLarp;
+        pauseReadForTest(fakeGameRead, fakeReader, game.data(), static_cast<int>(game.size()));
+        phonelayout::Tokens k;
+        return phonelayout::read(g_fakeRead.got.data(), g_fakeRead.got.size(), k) ? rowNames(k) : std::vector<std::string>{};
+    };
+    using Names = std::vector<std::string>;
+    const Names gameRows = rowNames(pauseLayout(7)), larpRows = rowNames(pauseLayout(8));
+    auto with = [](Names v, std::initializer_list<const char*> ours) { return v.insert(v.begin() + 6, ours.begin(), ours.end()), v; };
+    bool none = opened({}) == gameRows && g_fakeRead.got == game && g_fakeRead.sameStream && g_fakeRead.streamKept;
+    none = none && opened(larp) == larpRows && g_fakeRead.got == larp && g_fakeRead.sameStream && g_fakeRead.streamKept;
+    expect(none, "pause layout: with no mod's row the file goes through untouched, larp's version too");
+    int ids[4] = {pauseRowAdd("One", nullptr, nullptr, nullptr)};
+    const bool one = opened({}) == with(gameRows, {"ViceHook_Row_1"}) && !g_fakeRead.sameStream && g_fakeRead.streamKept;
+    expect(one, "pause layout: without larp the game's own stream stays as it is, and its reader gets ours");
+    expect(opened(larp) == with(larpRows, {"ViceHook_Row_1"}) && g_fakeRead.sameStream && !g_fakeRead.streamKept && opened(larp) == with(larpRows, {"ViceHook_Row_1"}),
+           "pause layout: with larp its row stays, and the stream is still larp's, so larp can free it");
+    ids[1] = pauseRowAdd("Two", nullptr, nullptr, nullptr);
+    bool turns = opened(larp) == with(larpRows, {"ViceHook_Row_1", "ViceHook_Row_2"});
+    pauseRowRemove(ids[0]);
+    turns = turns && opened({}) == with(gameRows, {"ViceHook_Row_2"});
+    for (int i : {0, 2, 3}) ids[i] = pauseRowAdd("More", nullptr, nullptr, nullptr);
+    turns = turns && opened(larp) == with(larpRows, {"ViceHook_Row_1", "ViceHook_Row_2", "ViceHook_Row_3", "ViceHook_Row_4"});
+    for (int id : ids) pauseRowRemove(id);
+    turns = turns && opened(larp) == larpRows && opened({}) == gameRows && g_fakeRead.got == game;
+    expect(turns, "pause layout: each opening has the rows there are then, added and removed, at two openings in a row");
+    ids[0] = pauseRowAdd("One", nullptr, nullptr, nullptr);
+    std::vector<uint8_t> odd = larp;
+    odd[odd.size() / 2] ^= 0xFF, odd.resize(odd.size() - 3);
+    opened(odd);
+    bool safe = g_fakeRead.got == odd && g_fakeRead.sameStream && g_fakeRead.streamKept;
+    odd.assign(game.begin(), game.begin() + 60), odd[40] ^= 1;  // the first bytes in the game's buffer, not as the file has them
+    opened(odd);
+    safe = safe && g_fakeRead.sameStream && g_fakeRead.streamKept;
+    expect(safe && g_fakeRead.readers == 1, "pause layout: a version we don't know goes on to the game as it came");
+    pauseRowRemove(ids[0]);
+    pauseHooksForTest();
+
+    // The game's own file, on a PC that has it: VH_PAUSE_LAYOUT is its path. It is never in the repo.
+    std::vector<uint8_t> real;
+    if (FILE* f = realFile ? fopen(realFile, "rb") : nullptr) {
+        char b[4096];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) real.insert(real.end(), b, b + n);
+        fclose(f);
+    }
+    if (real.empty()) return void(printf("  pause layout: the game's own file is not here (VH_PAUSE_LAYOUT), so it is not tried\n"));
+    std::vector<uint8_t> withLarp;  // larp's row, near enough: Settings again with another name
+    const int slot = 0;
+    addRows(real.data(), real.size(), &slot, 1, withLarp);
+    const char ours[] = "\x0F\0\0\0ViceHook_Row_1", theirs[] = "\x1E\0\0\0PREFAB_List_Item_LarpSettings";
+    const auto at = std::search(withLarp.begin(), withLarp.end(), ours, ours + sizeof(ours));
+    expect(at != withLarp.end(), "pause layout, the game's own file: a row went in");
+    if (at == withLarp.end()) return;
+    withLarp.insert(withLarp.erase(at, at + sizeof(ours)), theirs, theirs + sizeof(theirs));
+    bool all = true, cut = true;
+    for (int n = 1; n <= 4; n++) all = all && copiesRight(real, n) && copiesRight(withLarp, n);
+    expect(all, "pause layout, the game's own file: 1 to 4 rows go in, with 7 rows of the game's and with 8 as under larp");
+    for (size_t n = 0; n < real.size(); n += 997) cut = cut && leaves({real.begin(), real.begin() + n});
+    expect(cut, "pause layout, the game's own file: cut short it is left alone");
+}
+
+// The pause list as the game builds it: row widgets that each hold a text. Our rows have names of their own and the Settings row's label.
 struct FakeWidget {
     alignas(8) uint8_t b[0x200] = {};
     FakeWidget* kid[12] = {};
@@ -4416,77 +4583,57 @@ struct FakeWidget {
 };
 int g_fakeRowVt, g_fakeTextVt, g_fakePanelVt;
 void* fakeIsPanel(void* w) { return *static_cast<void**>(w) == &g_fakeTextVt ? nullptr : w; }
+uint32_t nameHash(std::string t, bool lower) {
+    uint32_t h = 0;
+    for (char c : t) h += static_cast<uint8_t>(lower ? tolower(c) : c), h += h << 10, h ^= h >> 6;
+    return h += h << 3, h ^= h >> 11, h + (h << 15);
+}
 struct FakePauseList {
-    static constexpr uint32_t kSettings = 0xFAD756AB, kSettingsText = 0x2226FB22;  // PREFAB_List_Item_Settings and its text's label
+    static constexpr uint32_t kSettingsText = 0x2226FB22;  // the label of PM_INDX_SET
     FakeWidget root, row[12], text[12];
-    int n;
-    explicit FakePauseList(int copies, uint32_t name = kSettings) : n(6 + copies) {
+    int n = 0;
+    explicit FakePauseList(std::initializer_list<const char*> added, bool lower = true) {
         root.at<void*>(0) = &g_fakePanelVt;
-        for (int i = 0; i < n; i++) {
-            root.kid[i] = &row[i], row[i].kid[0] = &text[i], row[i].kids(1);
-            row[i].at<void*>(0) = &g_fakeRowVt, text[i].at<void*>(0) = &g_fakeTextVt;
-            nameOf(i) = i < 5 ? 0x1000u + static_cast<uint32_t>(i) : i == 5 ? kSettings : name;
-            text[i].at<uint32_t>(0x198) = i < 5 ? 0x2000u + static_cast<uint32_t>(i) : kSettingsText;
-        }
-        root.kids(n);
+        for (int i = 0; i < 5; i++) put(0x1000u + static_cast<uint32_t>(i), 0x2000u + static_cast<uint32_t>(i));
+        put(nameHash("PREFAB_List_Item_Settings", lower), kSettingsText);
+        for (const char* a : added) put(nameHash(a, lower), strncmp(a, "ViceHook", 8) ? 0x53860577 : kSettingsText);
     }
-    uint32_t& nameOf(int i) { return row[i].at<uint32_t>(0x134); }
+    void put(uint32_t name, uint32_t label) {
+        root.kid[n] = &row[n], row[n].kid[0] = &text[n], row[n].kids(1);
+        row[n].at<void*>(0) = &g_fakeRowVt, text[n].at<void*>(0) = &g_fakeTextVt;
+        row[n].at<uint32_t>(0x134) = name, text[n].at<uint32_t>(0x198) = label;
+        root.kids(++n);
+    }
+    uint32_t label(int i) { return text[i].at<uint32_t>(0x198); }
     int walk() { return pauseListForTest(&root, &g_fakeRowVt, &g_fakeTextVt, fakeIsPanel); }
-    // The game's lookup by name takes the first child that has it: whether every row of the list is found as itself
-    bool eachIsItself() {
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < i; j++)
-                if (nameOf(i) == nameOf(j)) return false;
-        return true;
-    }
-    bool gamesRowsKept() {
-        for (int i = 0; i < 5; i++)
-            if (nameOf(i) != 0x1000u + static_cast<uint32_t>(i)) return false;
-        return nameOf(5) == kSettings && text[5].at<uint32_t>(0x198) == kSettingsText;
-    }
+    int pressed(int i) { return pauseRowOfForTest(&row[i], &g_fakeRowVt); }  // whose row it is when it gets the focus
 };
 
-// N49: each of our rows has a name of its own in the game's list, so that the second one can be reached
+// N49: our rows are known by their names, whatever stands beside them in the game's list
 void pauseNameTests() {
+    constexpr uint32_t kOurs = 0x56485031;  // the label of slot 0
     pauseHooksForTest(true);  // no game here: the rows stay for the next try
-    int ids[4] = {};
-    bool each = true, kept = true, twice = true;
-    for (int count = 1; count <= 4; count++) {
-        ids[count - 1] = pauseRowAdd("Row", nullptr, nullptr, nullptr);
-        FakePauseList list(count), again(count);
-        const bool before = !list.eachIsItself();  // the fault itself: the copies have the Settings row's name
-        each = each && before && list.walk() == count && list.eachIsItself();
-        kept = kept && list.gamesRowsKept();
-        std::vector<uint32_t> names;
-        for (int i = 0; i < list.n; i++) names.push_back(list.nameOf(i));
-        twice = twice && list.walk() == count && again.walk() == count;  // the same list seen again, and one built anew
-        for (int i = 0; i < list.n; i++) twice = twice && list.nameOf(i) == names[i] && again.nameOf(i) == names[i];
-    }
-    expect(each, "pause rows: with 1 to 4 rows each one in the list has a name of its own");
-    expect(kept, "pause rows: the game's own six rows keep their names, and Settings its label");
-    expect(twice, "pause rows: a list seen again, or built again, has the same names");
-    FakePauseList lower(4, 0x1503B593), other(4, 0x12345678);
-    expect(lower.walk() == 4 && lower.eachIsItself(), "pause rows: the name's lower case hash is known too");
-    bool left = other.walk() == 4;
-    for (int i = 6; i < other.n; i++) left = left && other.nameOf(i) == 0x12345678;
-    expect(left, "pause rows: a row with a name we don't know is left as it is");
-
-    // The menu is open and a mod's row goes: the name stays with the slot, and the next row in that slot has it
-    FakePauseList open(4);
-    open.walk();
-    const uint32_t first = open.nameOf(6), second = open.nameOf(7);
-    pauseRowRemove(ids[0]);
-    open.walk();
-    const bool gone = open.eachIsItself() && open.nameOf(6) == first && open.gamesRowsKept();
-    ids[0] = pauseRowAdd("Another", nullptr, nullptr, nullptr);
-    const bool back = open.walk() == 4 && open.nameOf(6) == first && open.nameOf(7) == second && open.eachIsItself();
-    pauseDrop(GetModuleHandleW(nullptr));  // the mod unloads: every row of it goes
-    const bool none = open.walk() == 0 && open.eachIsItself() && open.gamesRowsKept();
+    int ids[4];
     for (int& id : ids) id = pauseRowAdd("Row", nullptr, nullptr, nullptr);
-    const bool loaded = open.walk() == 4 && open.nameOf(6) == first && open.nameOf(7) == second && open.eachIsItself();
-    expect(gone && back, "pause rows: a row taken out and added again with the menu open keeps its slot's name");
-    expect(none && loaded, "pause rows: a mod unloaded and loaded with the menu open: the names stay with the slots");
+    for (const bool lower : {true, false}) {
+        FakePauseList list({"ViceHook_Row_1", "ViceHook_Row_2", "ViceHook_Row_3", "ViceHook_Row_4", "PREFAB_List_Item_LarpSettings"}, lower);
+        bool each = list.walk() == 4 && list.walk() == 4;  // built just now, and seen again
+        for (int i = 0; i < 4; i++) each = each && list.label(6 + i) == kOurs + i && list.pressed(6 + i) == i;
+        expect(each, lower ? "pause rows: each of four rows gets its own label, and its press" : "pause rows: the names' hash as written is known too");
+        expect(list.label(5) == FakePauseList::kSettingsText && list.pressed(5) == -1 && list.pressed(0) == -1 && list.label(10) == 0x53860577 && list.pressed(10) == -1 &&
+                   pauseRowOfForTest(&list.text[6], &g_fakeRowVt) == -1 && pauseRowOfForTest(nullptr, &g_fakeRowVt) == -1,
+               "pause rows: Settings, the game's other rows and larp's keep their labels and presses");
+    }
+    // The list on screen was built with four rows, and then a mod's row goes and another comes
+    FakePauseList open({"ViceHook_Row_1", "ViceHook_Row_2", "ViceHook_Row_3", "ViceHook_Row_4"});
+    pauseRowRemove(ids[0]);
+    const bool gone = open.walk() == 3 && open.label(6) == FakePauseList::kSettingsText && open.label(7) == kOurs + 1;
+    ids[0] = pauseRowAdd("Another", nullptr, nullptr, nullptr);
+    expect(gone && open.walk() == 4 && open.label(6) == kOurs, "pause rows: with the menu open a row taken out takes no other row's place, and a new one gets its own");
+    FakePauseList few({"ViceHook_Row_3"});  // built before the others came
+    expect(few.walk() == 1 && few.label(6) == kOurs + 2 && few.pressed(6) == 2, "pause rows: a list built with one row has that one, not the first slot's");
     for (int id : ids) pauseRowRemove(id);
+    expect(open.walk() == 0, "pause rows: none is left when every mod has gone");
     pauseHooksForTest();
 }
 
@@ -5470,6 +5617,7 @@ int wmain(int argc, wchar_t** argv) {
     keyClaimTests();
     pauseOwnerTest();
     pauseNameTests();
+    pauseLayoutTests(getenv("VH_PAUSE_LAYOUT"));
     inputOwnerTests();
     radioTuneTests();
     radioIconTests();
@@ -5556,7 +5704,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 152 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 151 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -6367,7 +6515,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "151 of 151 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
            // ped_register had such a load in its bytes, so it matched here and not in the running game.
             const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
@@ -6407,7 +6555,7 @@ int wmain(int argc, wchar_t** argv) {
                    "gs loads changed as a layer does it: the old ped_register pattern is gone");
             expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
             getPatterns(pats, sizeof(pats));
-            expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0, "the loads are put back");
+            expect(strcmp(pats, "151 of 151 engine patterns resolved") == 0, "the loads are put back");
         }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
@@ -6476,7 +6624,7 @@ int wmain(int argc, wchar_t** argv) {
                 patternsResolve(g_base);
                 pauseHooksForTest();
                 getPatterns(pats, sizeof(pats));
-                expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
+                expect(strcmp(pats, "151 of 151 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
             }
             g_self = self;
         }

@@ -110,6 +110,9 @@ extern thread_local HMODULE t_rowModule;  // the plugin whose row function or Vi
 bool pauseRowsWork();   // pause.cpp: every place in the game that pause rows need was found, and nothing turned them off since
 bool alertPagesWork();  // the same for alertOpen
 void pauseHooksForTest(bool justTried = false);  // selftest: as if no hook was tried yet
+// pause.cpp: the UI file reader's hook on FILE, with the test's own functions as the game's. GAME gets the hook on the RBF reader as its loader.
+void pauseReadForTest(uint64_t (*game)(void*, void*, const uint8_t*, int, uint64_t, uint64_t), void* (*reader)(void*, void*, void*), const uint8_t* file, int size);
+int pauseRowOfForTest(void* widget, void* rowVt);  // pause.cpp: the slot a focus message to WIDGET counts for, -1 for none
 // selftest: the walk of a built pause list, over a made-up one. Our rows found in it, -1 when it isn't a pause list
 int pauseListForTest(void* root, void* rowVt, void* textVt, void* (*isPanel)(void*));
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
@@ -351,7 +354,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_CARRY_LONG, P_CARRY_SHORT, P_CARRY_ROOM,
                      P_ECS_ENTITY, P_PARAM_SET, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B,
                      P_VEH_TRANS, P_VEH_DRIVE,
-                     P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND, P_UI_ROUTE, P_UI_IS_PANEL,
+                     P_UI_PARSE_ARRAY, P_UI_RBF_READER, P_UI_ATTACH, P_UI_SEND, P_UI_ROUTE, P_UI_IS_PANEL,
                      P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                      P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_ITEM_KEY, P_CAM_SWITCH, P_CAM_SITE, P_ASSET_RESIDENT, P_ASSET_REQUEST,
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
