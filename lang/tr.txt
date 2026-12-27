@@ -778,7 +778,7 @@ Working on the backups...	Yedekler üzerinde çalışılıyor...
 Restart the game to finish	Bitirmek için oyunu yeniden başlat
 The record of the restore can't be read. Cancel the restore to delete it.	Geri yükleme bilgisi okunamıyor. Silmek için geri yüklemeyi iptal et.
 The next start finishes the restore. It is too late to cancel it.	Geri yüklemeyi sonraki açılış bitirecek. İptal etmek için çok geç.
-Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Henüz geri yüklenmedi: kayıtlar seçilen yedekten daha yeni ya da bilgisayarın saati geri alınmış. Yine de geri yüklensin mi?
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Henüz geri yüklenmedi: kayıtlar yedek seçildikten sonra yazılmış ya da bilgisayarın saati geri alınmış. Yine de geri yüklensin mi?
 Chosen backup: %s	Seçilen yedek: %s
 Put the chosen backup back	Seçilen yedeği geri yükle
 Cancel the restore	Geri yüklemeyi iptal et
