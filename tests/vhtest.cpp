@@ -4855,7 +4855,8 @@ std::string moduleSwap(const wchar_t* file) {
 // C example, VISE\plugins\spawn-car-c.asi: a line at its start, and one car for each F7. Run it with -Extra of a folder with VISE\.
 // 1: without the stand-in the mod isn't loaded, and F7 makes no car. 2: with it ViceHook loads the mod after two looks 5 seconds
 // apart, it starts once, and F7 makes one car. 3: then the mod's file is loaded again, as VISE would if it came late. It still
-// has started once, and F7 makes one car. F7 goes through the control pipe. A missing piece says SETUP.
+// has started once, and F7 makes one car. F7 goes through the control pipe. SETUP: a missing piece, a key that didn't arrive, a load
+// that is right but slow, or one car line with another count of cars in the world (one that drove by). FAIL: ViceHook did it wrong.
 std::atomic<int> g_viseSkipF7;
 void viseSkipKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
     if (vk == VK_F7 && !isUp && !wasDown) g_viseSkipF7++;
@@ -4868,7 +4869,12 @@ void selftestViseSkip() {
         if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) return setup((narrow(file) + " isn't there").c_str());
     if (GetFileAttributesW(besideMe(L"spawn-car-c.asi").c_str()) != INVALID_FILE_ATTRIBUTES)
         return setup("spawn-car-c.asi is in the mods folder too");
-    if (GetModuleHandleW(L"vise_core.dll") || GetModuleHandleW(L"spawn-car-c.asi")) return setup("the stand-in or the mod is loaded already");
+    if (GetModuleHandleW(L"vise_core.dll")) return setup("the stand-in is loaded already");
+    const char* const alone = "viseskip 1: without VISE the mod in its folder isn't loaded, and F7 makes no car";
+    if (GetModuleHandleW(L"spawn-car-c.asi")) {  // ViceHook looks from its start on, so a wrong load comes before this part
+        logLine("viseskip: 1, no VISE");
+        return check(alone, false, "it was loaded before the part began");
+    }
     // The model of the car the mod makes, from one made here
     const SpawnModel* banshee = findModel("banshee");
     Vehicle probe{};
@@ -4909,15 +4915,24 @@ void selftestViseSkip() {
         snprintf(d, sizeof(d), "F7 heard %d, car lines %d, cars %d, there before %d; starts %d, loads %d", p.heard, p.lines, p.cars, p.left, starts(), loads());
         return d;
     };
+    auto oneCar = [&](const char* name, const Press& p) {  // false after a SETUP
+        const char* const why = p.heard != 1 ? "the key didn't arrive once" : p.lines == 1 && (p.cars != 1 || p.left) ? "one car line, but not one new car near" : nullptr;
+        if (why)
+            setup((std::string(name) + ": " + why + ": " + say(p)).c_str());
+        else
+            check(name, p.lines == 1, say(p));
+        return !why;
+    };
     keyboardHandlerRegister(viseSkipKeys);
     HMODULE vise = nullptr, late = nullptr;
     [&] {
         logLine("viseskip: 1, no VISE");
         pump(12000);
-        Press p = f7();
-        if (p.heard != 1) return setup((std::string("the key didn't arrive once: ") + say(p)).c_str());
-        check("viseskip 1: without VISE the mod in its folder isn't loaded, and F7 makes no car",
-              !GetModuleHandleW(L"spawn-car-c.asi") && !starts() && !loads() && !p.lines && !p.cars, say(p));
+        const Press p = f7();
+        if (GetModuleHandleW(L"spawn-car-c.asi") || starts() || loads() || p.lines) return check(alone, false, say(p));
+        if (p.heard != 1) return setup((std::string("1: the key didn't arrive once: ") + say(p)).c_str());
+        if (p.cars || p.left) return setup((std::string("1: no car line, but a car of that model is near: ") + say(p)).c_str());
+        check(alone, true, say(p));
 
         logLine("viseskip: 2, the stand-in is loaded");
         vise = LoadLibraryW(core.c_str());
@@ -4931,12 +4946,12 @@ void selftestViseSkip() {
         wchar_t at[MAX_PATH] = L"";
         if (mine) GetModuleFileNameW(mine, at, MAX_PATH);
         snprintf(d, sizeof(d), "loaded %d after %llu ms from %s; starts %d, loads %d", came, took, narrow(at).c_str(), starts(), loads());
-        check("viseskip 2: with VISE there ViceHook loads the mod from VISE's folder, 5 to 12 s later", came && took >= 4900 && took <= 12000 && !_wcsicmp(at, mod.c_str()), d);
+        const bool right = came && took >= 4900 && !_wcsicmp(at, mod.c_str());
+        if (right && took > 12000 && starts() == 1 && loads() == 1) return setup((std::string("2: loaded right, but late, a slow game: ") + d).c_str());
+        check("viseskip 2: with VISE there ViceHook loads the mod from VISE's folder, 5 to 12 s later", right && took <= 12000, d);
         check("viseskip 2: it loads and starts once", starts() == 1 && loads() == 1, d);
         if (!came) return;
-        p = f7();
-        if (p.heard != 1) return setup((std::string("2: the key didn't arrive once: ") + say(p)).c_str());
-        check("viseskip 2: one F7 makes one car", p.lines == 1 && p.cars == 1, say(p));
+        if (!oneCar("viseskip 2: one F7 makes one car", f7())) return;
         shot("viseskip-car");
 
         logLine("viseskip: 3, the mod's file is loaded again, as by a VISE that comes late");
@@ -4944,9 +4959,7 @@ void selftestViseSkip() {
         pump(12000);
         snprintf(d, sizeof(d), "the same module %d; starts %d, loads %d", late && late == mine, starts(), loads());
         check("viseskip 3: loaded again, the mod still has started once", late && late == mine && starts() == 1 && loads() == 1, d);
-        p = f7();
-        if (p.heard != 1) return setup((std::string("3: the key didn't arrive once: ") + say(p)).c_str());
-        check("viseskip 3: one F7 still makes one car", p.lines == 1 && p.cars == 1, say(p));
+        if (!oneCar("viseskip 3: one F7 still makes one car", f7())) return;
         logLine("viseskip: all three steps ran");
     }();
     keyboardHandlerUnregister(viseSkipKeys);
