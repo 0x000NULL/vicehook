@@ -10,6 +10,9 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix dist
 ```
 
+The first line of `ViceHook.log` names the commit a build was made from. CMake takes it when it configures, so run the
+first command again before a build you give to somebody.
+
 ## Offline tests
 
 None of these need the game.

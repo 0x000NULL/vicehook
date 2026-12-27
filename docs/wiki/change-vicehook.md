@@ -39,6 +39,12 @@ If a merge conflicts, fix the sources by hand, take either side of the files syn
 
 These generated files are committed too: `menu/nativepictures.h`, `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`, `menu/perflist.h`, `menu/weaponlist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc`, `src/native_old_names.inc` and `sdk/inc/natives.h`. Change the generator in `tools/`, and say in the pull request what you ran it on. [BUILDING.md](../BUILDING.md#generators) lists the generators.
 
+## The changelog
+
+Don't edit `CHANGELOG.md`. In a pull request from a fork you can skip this part, because I write the line.
+
+A change on our own branches adds a file in `changes/`, such as `changes/B41-reminders.md`, with the text as the changelog gets it: `- **What changed.**` and then the details. Each line after the first starts with two spaces. That way two branches never edit the same lines. `python tools/changes.py check` checks the files.
+
 ## Exports and engine code
 
 - A new export in `sdk/inc/main.h` says which thread may call it and since which version. Most are for the script thread only.
@@ -54,9 +60,10 @@ These generated files are committed too: `menu/nativepictures.h`, `menu/spawnlis
 
 - Menu texts go through `tr()` or `notifyf()` as whole sentences, not as pieces put together. Each one gets a line in every file in `lang/`. Log lines stay English.
 - Hotkeys know an item by its English label (`Item::id`). If you rename a toggle or an action, the hotkeys people gave it stop working.
+- Items on a page that is built again with other items get no id. That's the garage and the missions on offer.
 - Never rebuild a page inside an item's own callback. Set a flag, and rebuild at the start of the next input pass (`refreshPages()` in `menu/menu.cpp`).
-- Code that needs no game goes in `menu/settings.h`, or in `menu/places.h` for saved positions, prop sets and typed names. It gets a check in `tests/settingstest.cpp`.
-- A page that only uses natives can be a Lua mod built into ViceMenu, in `menu/mods/<id>/`. The Time page is one: `menu/mods/time`.
+- Code that needs no game goes in `menu/settings.h`, or in `menu/places.h` for saved positions, prop sets and typed names. It gets a check in `tests/settingstest.cpp`. Code that needs the game gets a step in [ViceMenu's self-test](../BUILDING.md#vicemenus-self-test).
+- A page that only uses natives can be a Lua mod built into ViceMenu, in `menu/mods/<id>/`. The Time page is one: `menu/mods/time`. If a player has their own `scripts\<id>\` folder with the same id, it replaces the built-in one.
 
 ## The Lua API
 
@@ -104,7 +111,7 @@ python tools/nativepictures.py "D:\Game" --vicerpf "D:\Tools\vicerpf.exe"
 build\Release\picturetest.exe "D:\Game"
 ```
 
-`D:\Game` is the folder with `data` and `pack` in it. Only `menu/nativepictures.h` is committed. Add `--check` to the first command to compare without writing. `tools/animalpictures.tsv` says which picture an animal gets.
+`D:\Game` is the folder with `data` and `pack` in it. Only `menu/nativepictures.h` is committed. Add `--check` to the first command to compare without writing. To check a game folder with patches, run `picturetest.exe --layers` with the main game folder and then one or more patch folders, such as `D:\Game\pack\core_restofworld`. `tools/animalpictures.tsv` says which picture an animal gets.
 
 ## Next
 

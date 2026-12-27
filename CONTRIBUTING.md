@@ -53,6 +53,7 @@ couldn't try it in the game, say that. It's fine.
 - One topic per pull request.
 - For something big, open an issue or ask in the [Discord server](https://discord.gg/JMUHz5CDF3) first. Someone may
   already be on it.
+- Leave `CHANGELOG.md` alone. I write the line for your change.
 - Pull requests made with an AI coding agent are fine. Say so in the text.
 - On your first pull request, GitHub's checks wait until I start them.
 
