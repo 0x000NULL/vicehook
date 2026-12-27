@@ -88,7 +88,7 @@ These also go under `[menu]`. The number is the place in the list, and the first
 | `layout` | Layout. Since 0.12.0. | 0 Left, 1 Right, 2 Centre, 3 Compact, 4 Sidebar | 0 |
 | `traffic` | Traffic | 0 x0, 1 x0.25, 2 x0.5, 3 x0.75, 4 x1, 5 x1.5, 6 x2 | 4 |
 | `peds` | Pedestrians | The same as `traffic` | 4 |
-| `gravityLevel` | Gravity. Since 0.36.0. | 0 Normal, 1 Low, 2 Very low, 3 Moon | 0 |
+| `gravityLevel` | Gravity. Since 0.37.0. If ViceHook can't change it, for example after a game update, this goes back to 0 and you pick it again later. | 0 Normal, 1 Low, 2 Very low, 3 Moon | 0 |
 
 `language` is the last one: `auto`, `en` or a [language code](#language).
 

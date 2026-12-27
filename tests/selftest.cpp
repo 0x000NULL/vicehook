@@ -1487,6 +1487,8 @@ void gravityTests() {
     gravityDrop(other);
     expect(g_gravityResets == 1 && !gravityReset(other), "gravity: only once");
     expect(gravitySet(mine, 1.6f) && gravityReset(mine) && gravityGet() == 9.8f && g_gravityResets == 2, "gravity: gravityReset puts it back");
+    expect(gravitySet(other, 3.f) && gravitySet(mine, 9.8f) && gravityGet() == 9.8f && g_gravityResets == 3 && !gravityReset(other),
+           "gravity: 9.8 puts the game's own back whoever set it last, and the one before can't undo that");
 
     g_gravityCalls = 0, model(2, 3);  // taken, and only flag bits where its model goes
     expect(gravitySet(mine, 3.f) && !g_gravityCalls && gravityGet() == 9.8f, "gravity: waits while a car has no model yet");
@@ -1508,7 +1510,10 @@ void gravityTests() {
     g_gravityCalls = 0;
     expect(gravitySet(mine, 3.f) && g_gravityCalls == 1, "gravity: a new call tries again");
     for (int i = 0; i < 5; i++) gravityTick();
-    g_gravityFaults = false, gravityReset(mine);
+    g_gravityFaults = false;
+    gravityDrop(mine), g_gravityIs = 3.f;  // nobody holds it, and it isn't the game's own: as when going back was given up
+    expect(!gravityReset(mine) && gravityGet() == 3.f && gravitySet(mine, 9.8f) && gravityGet() == 9.8f, "gravity: 9.8 also works when nobody holds it");
+    gravityDrop(mine);
 
     link(set + 0xC1, car);
     expect(getHookFeature("gravitySet") == 0 && !gravitySet(mine, 3.f) && gravityGet() == 0, "gravity: off when the game's functions don't lead to each other as they did");

@@ -87,7 +87,7 @@ float strengthNow() {
 
 void tryNow() {
     if (!carsReady()) {
-        if (++g_waits == 600) vhLog("gravity: %.1f still waits, a car has no model yet", g_want);
+        if (++g_waits == 600) vhLog("gravity: %.1f still waits, the cars aren't ready yet", g_want);
         return;
     }
     if (callGame(g_want)) {

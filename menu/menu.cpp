@@ -2213,7 +2213,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
         {"noCops", &S.noCops}, {"noTrains", &S.noTrains}, {"noBoats", &S.noBoats}, {"fleePeds", &S.fleePeds},
-        {"gravityLevel", nullptr, &S.gravity, int(std::size(kGravity))},  // "gravity" up to 0.35.0, when it did nothing: an old one stays unread
+        {"gravityLevel", nullptr, &S.gravity, int(std::size(kGravity))},  // "gravity" up to 0.36.0, when it did nothing: an old one stays unread
         {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed}, {"saveWarning", &S.saveWarning},
     };
 }

@@ -3,17 +3,13 @@
 // takes the next page number.
 
 // Gravity, an index into kGravity. The game's own SET_GRAVITY_LEVEL does nothing, so it is ViceHook's gravitySet. ViceHook puts normal gravity
-// back when ViceMenu is switched off or reloaded.
+// back when ViceMenu is switched off or reloaded. Normal is a gravitySet too: gravityReset only works for the plugin that set it last.
 void setGravity(int i) {
     static auto set = hookProc<decltype(::gravitySet)>("gravitySet");
     static auto reset = hookProc<decltype(::gravityReset)>("gravityReset");
-    if (!i) {
-        if (reset) reset(g_module);
-        return;
-    }
     if (set && set(g_module, kGravityStrength[i])) return;
     S.gravity = 0;
-    if (reset) reset(g_module);
+    if (i && reset) reset(g_module);
     if (set) notify("Gravity can't be changed on this version of the game");
     else notify("Gravity needs a newer ViceHook");
 }
