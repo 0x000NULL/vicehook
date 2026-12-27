@@ -87,6 +87,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | Markers on the map | Added and shown | larp | Dec 18 |
 | Taking a picture of the screen from a mod | A picture came back | larp | Dec 18 |
 | [Gradients, clips and canvases from a VISE plugin](cpp-compatibility.md#vise-plugins) | Drawn, and compared with pictures, two times in one start. The plugin was our own test plugin | larp | Dec 26 |
+| [ViceMenu](vicemenu.md) in windows that aren't 16:9 | It kept its shape at 21:9, 32:9 and 4:3. The game kept a 1280x720 picture and stretched it over the window | larp | Dec 26 |
 
 ### Phone and radio
 
@@ -120,6 +121,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | Turning one bone | The left forearm turned 80 degrees on top of the animation | larp | Dec 18 |
 | [Anim scenes](cpp-world.md) | The player walked to a squat rack and did the game's own squat scene, from a C++ plugin and from Lua | larp | Dec 21 |
 | [Peds that mods add](menu-spawn.md#peds-that-mods-add) | With 0.35.0, an add-on ped spawned | larp | Dec 25 |
+| [Change model](menu-player.md#change-model) puts you on the ground | A person, a dog, an alligator and your own body, one time each on flat ground. We measured the height right after and 2 seconds later | larp | Dec 26 |
 | Wanted level | It goes up with the game's own natives, but every number we asked for gave 5 stars. At the place where larp starts, nothing happened | larp | Dec 21 |
 
 ### Game files, without changing the archives
@@ -173,6 +175,9 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 - Turning safe mode on with F8. The setting for it was tested.
 - Finding the mod behind a problem with `culprit`, and the messages about a plugin that crashed or a mod that didn't load.
 - The pause menu's Save being refused while you're another model.
+- ViceMenu's question before a model change when Save can't be refused, and the message that another project's `ViceHook.dll` is running. We checked both outside the game.
+- ViceMenu on an ultrawide screen, or with an ultrawide picture.
+- Change model on a slope, in water or inside a building, with the fix from 0.36.0.
 - Phone calls that ring or come in.
 - Playing on a Mac, with WinMac or Florida Driving Sim.
 - Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work. Of the 755 new names in 0.35.0, we called 71. 65 did what the name says. Four didn't give the answer we expected, and two gave an answer that proves nothing, so those six still say "not checked in game".

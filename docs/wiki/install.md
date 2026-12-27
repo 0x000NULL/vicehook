@@ -172,7 +172,7 @@ If that other mod's updater puts its copy back later and that copy is too old fo
 
 - Since next, Enter installs ViceHook on larp, and N skips it. We started the two together there, and they ran.
 - On any other launcher, Enter skips it and Y installs it. We haven't tested those.
-- Up to 0.35.0, Enter always skips it and Y installs it.
+- Up to 0.36.0, Enter always skips it and Y installs it.
 
 [ViceHook and VISE together](vise-together.md) says what works and which folder a mod goes in.
 
