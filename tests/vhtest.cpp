@@ -15318,8 +15318,9 @@ void selftestOwners() {
 
 // ---- part "menuperf": N22, what ViceMenu costs while it is open. The perf log's line for 10 s with the menu closed, open and closed again.
 // With it open, ViceHook may ask VirtualQuery in one of 100 frames at most (a few now and then are normal, one each frame is not).
-// Five reads of fresh memory must show in the line between the first two, or the counter counts nothing here. The times are only
-// written down. Takes about 75 s, with ViceMenu.asi beside this plugin and its menu closed.
+// First five reads of fresh memory, in a line of their own with the menu still closed: they must show there, all in one frame, or
+// the counter counts nothing here. The times are only written down. Takes about 85 s, with ViceMenu.asi beside this plugin and its
+// menu closed.
 void selftestMenuPerf() {
     char d[1100];
     if (!GetModuleHandleW(L"ViceMenu.asi")) return setupMiss("menuperf: it needs ViceMenu.asi beside this plugin", "not loaded");
@@ -15336,26 +15337,33 @@ void selftestMenuPerf() {
         for (int i = 0; i < 5; i++) fresh += memRead(mem + i * 4096, &v, sizeof(v)) == TRUE;
         VirtualFree(mem, 0, MEM_RELEASE);
     }
+    const PerfLine reads = nextPerfLine();
+    auto answer = [] {  // ViceMenu's tree, asked up to five times: no answer doesn't say whether the menu is open
+        std::string t = menuTree();
+        for (int i = 0; i < 4 && t.empty(); i++) pump(500), t = menuTree();
+        return t;
+    };
     press("F4");
-    const std::string first = treeOpen(menuTree());
-    PerfLine between, open, after;
+    const std::string first = treeOpen(answer());
+    PerfLine open, after;
     std::string last;
     if (!first.empty()) {
-        between = nextPerfLine();  // partly from before the menu opened: only the five reads are looked for
+        nextPerfLine();  // partly from before the menu opened
         open = nextPerfLine();
-        last = treeOpen(menuTree());
+        last = treeOpen(answer());
         if (!last.empty()) press("F4");
         nextPerfLine();  // partly with the menu open
         after = nextPerfLine();
     }
-    const bool shut = treeOpen(menuTree()).empty();
+    const std::string end = answer();
+    const bool shut = !end.empty() && treeOpen(end).empty();
     if (!iniOn) setPerfLog(FALSE);
     snprintf(d, sizeof(d), "F4 opened \"%s\", 10 s later it was on \"%s\", closed at the end %d; %ld frames closed, %ld open, %ld closed again; closed: %.400s",
              first.c_str(), last.c_str(), shut, closed.frames, open.frames, after.frames, closed.text.c_str());
     if (first.empty() || last.empty() || !shut || closed.frames < 100 || open.frames < 100 || after.frames < 100)
         return setupMiss("menuperf: it needs the menu open for one whole perf line and closed for two, with 100 frames or more in each", d);
-    snprintf(d, sizeof(d), "%d of 5 pages read, %.0f calls in that line: %.400s", fresh, between.calls, between.text.c_str());
-    check("N22: the perf line counts VirtualQuery calls (five reads of fresh memory, ViceMenu's part)", fresh == 5 && between.calls >= 5, d);
+    snprintf(d, sizeof(d), "%d of 5 pages read, %.0f calls in that line, most in one frame %.0f: %.400s", fresh, reads.calls, reads.most, reads.text.c_str());
+    check("N22: the perf line counts VirtualQuery calls (five reads of fresh memory, ViceMenu's part)", fresh == 5 && reads.most >= 5, d);
     stInfo("N22 menu closed", closed.text.c_str());
     stInfo("N22 menu open", open.text.c_str());
     stInfo("N22 menu closed again", after.text.c_str());
