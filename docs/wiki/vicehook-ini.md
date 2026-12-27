@@ -59,7 +59,7 @@ ready: console key `, plugin reload key Insert (ViceHook.ini [keys] console_key,
 
 A menu can change these keys for you and writes them to this file. Kerosene does that under **Settings > Hotkeys > Reload Plugins**. Move `reload_key` if you use OptiScaler, because its own menu opens with Insert too.
 
-VISE's menu opens with Insert as well. Since next, plugin reload has no key while VISE runs, unless you set `reload_key` or picked the key in a menu. Your own key always wins, also when it's `Insert`. You can still type `reload` in [the console](console.md).
+VISE's menu opens with Insert as well. Since 0.37.0, plugin reload has no key while VISE runs, unless you set `reload_key` or picked the key in a menu. Your own key always wins, also when it's `Insert`. You can still type `reload` in [the console](console.md).
 
 Since 0.9.1.
 
@@ -129,7 +129,7 @@ Since 0.14.0.
 |---|---|---|
 | `hide_cursor` | 0 | 1 hides the mouse pointer after 3 seconds without moving it. It comes back when you move it or a menu needs it |
 | `skip_intro` | 0 | 1 presses A for you every 2 seconds on the start screens, until the story has loaded |
-| `vise_message` | 1 | Since next. With VISE's own `ViceHook.dll` running, a message says once per start that the mods in the mods folder didn't start. VISE draws it, so with frame generation it may not show. 0 turns the message off. The lines in the log stay |
+| `vise_message` | 1 | Since 0.37.0. With VISE's own `ViceHook.dll` running, a message says once per start that the mods in the mods folder didn't start. VISE draws it, so with frame generation it may not show. 0 turns the message off. The lines in the log stay |
 
 `skip_intro` never presses Y, because that opens the account picker. The log says how many times it pressed A.
 
@@ -147,7 +147,7 @@ START always reaches the game, so you can always open the pause menu. `ViceHook.
 
 ## [plugins]
 
-Since next.
+Since 0.37.0.
 
 | Key | Default | What it does |
 |---|---|---|

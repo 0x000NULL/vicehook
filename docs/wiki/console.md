@@ -484,7 +484,7 @@ The other answers start with `view: in plain view`, `view: covered` or `view: no
 
 ### settingstab and pauserow
 
-These two only answer through the [control pipe](control-pipe.md), because the pause menu stops the console. `settingstab` says how the tabs plugins added to the Settings screen stand. `pauserow ID` does the same for a plugin's row in the pause menu. Since next it ends with the label of the row that got the focus last, as 8 hex digits, also when that's one of the game's own rows. `pauserow rows`, also new in next, gives the whole list as it was when a row last got the focus: which row it was, then the label, the name and the two IDs of each row, all as hex. `rowlosses` counts the rows that were told they lost the focus, and `left` is the label of the last one.
+These two only answer through the [control pipe](control-pipe.md), because the pause menu stops the console. `settingstab` says how the tabs plugins added to the Settings screen stand. `pauserow ID` does the same for a plugin's row in the pause menu. Since 0.37.0 it ends with the label of the row that got the focus last, as 8 hex digits, also when that's one of the game's own rows. `pauserow rows`, also new in next, gives the whole list as it was when a row last got the focus: which row it was, then the label, the name and the two IDs of each row, all as hex. `rowlosses` counts the rows that were told they lost the focus, and `left` is the label of the last one.
 
 ```text
 pauserow 9
