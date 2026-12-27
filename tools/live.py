@@ -57,7 +57,9 @@ the part asks of a run script, as the boot-per-run script does:
 
 and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py compares the pictures with their
 specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
-fails its spec, never came or has no spec fails the part. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
+fails its spec, never came or has no spec fails the part. With --pid it stops when the game ends ("GAME ENDED"). A part
+that logs nothing for 3 minutes while no script runs (an open pause menu holds them all, and the part with them) can't
+come to its done line: it ends there, as "NO DONE LINE" with the reason, not at --minutes. The part "crash" ends
 the game on purpose: it passes when the game ended and a new MODS/ViceHook-crash.txt names vh-crash.asi. Afterwards the word file says "hold" again, so a later reload runs nothing. It
 prints the PASS, FAIL and SETUP lines and one summary line, and exits 0 only when the part said done with no FAIL and
 no SETUP. A part logs "selftest SETUP: <what> (<why>)" for a thing it could not test, such as no car or no road there. A
@@ -108,6 +110,9 @@ SETUPS = re.compile(r"selftest (?:SETUP\b|INFO: [^(]*\bSETUP \()")
 DONE = re.compile(r"selftest: done")
 HOLD = re.compile(r"selftest: hold: in the world")
 RELOADED = re.compile(r"plugins unloaded|Plugins reloaded")
+# ViceHook's answer when no script ran a line within 10 s: an open pause menu holds them all
+NOT_RUN = re.compile(r"not run: no script ran it")
+HUNG = (180.0, 15.0, 3)  # a part that says nothing for this long is asked about, this far apart, and ends after so many such answers
 SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "tests", "shots")
 
 
@@ -958,15 +963,16 @@ def word_text(plugin, part):
 
 
 def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
-             specs=SPECS, any_folder=False):
+             specs=SPECS, any_folder=False, hung=HUNG):
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
     SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, GAME ENDED, RELOAD FAILED or SETUP), passes, fails, lines,
     asks, seconds, out, view. SETUP: the part didn't run and nothing was written, OUT neither, as the game on the pipe
     isn't known to use MODS (folder_check, which takes ANY_FOLDER); "setup" says why. Or the part ran with no FAIL, but
-    said it could not test something: "setups" counts those lines, and "setup" is empty."""
+    said it could not test something: "setups" counts those lines, and "setup" is empty. "held" says why a part that hung
+    behind an open pause menu was ended early (HUNG: seconds of silence, seconds between the questions, how many)."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
-    res = {"verdict": "", "passes": 0, "fails": 0, "setups": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out, "view": ""}
+    res = {"verdict": "", "passes": 0, "fails": 0, "setups": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out, "view": "", "held": ""}
     res["setup"], note = folder_check(mods, pipe, any_folder)
     if res["setup"]:
         res["verdict"] = "SETUP"
@@ -1003,13 +1009,17 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
             res["asks"].append("reload -> " + ans)
             return res
         loaded = done = ended = False
+        heard = asked = time.time()  # the last line that isn't our own question's, and that question
+        not_run = 0
         log = open(os.path.join(out, "log.txt"), "w", encoding="utf-8")
-        while not done and not ended and time.time() - t0 < minutes * 60:
+        while not done and not ended and not res["held"] and time.time() - t0 < minutes * 60:
             time.sleep(0.1)
             if not alive(pid):
                 ended = True  # the lines it wrote last are still read below
             for line in tail.lines():
                 log.write(line + "\n")
+                if "pipe: where: " not in line:
+                    heard, not_run = time.time(), 0
                 if RELOADED.search(line):
                     loaded = True
                 if not loaded:  # the last part's unload handler check comes before the reload
@@ -1124,6 +1134,16 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 # "hold" ends only a run of the part hold: with two test plugins, the other one says it too
                 if DONE.search(line) or (part == "hold" and HOLD.search(line)):
                     done = True
+            # Nothing said for long: does any script still run? (2026-12-27: the menu stayed open and the part waited
+            # behind it for 12 minutes.) One that does, or no answer at all, proves nothing: the part goes on.
+            if not done and not ended and time.time() - heard > hung[0] and time.time() - asked > hung[1]:
+                not_run = not_run + 1 if NOT_RUN.search(pipe_send("where", timeout=30, name=pipe)) else 0
+                asked = time.time()
+                if not_run >= hung[2]:
+                    res["held"] = "nothing logged for %d s and no script ran (%d questions): a pause menu that stayed open" % (
+                        time.time() - heard, not_run)
+                    res["asks"].append("ended early: " + res["held"])
+                    say("part %s: ended early: %s" % (part, res["held"]))
         log.close()
         if part.split()[0:1] == ["crash"]:
             # The crash part ends the game on purpose (vh-crash.asi): the check is the crash report it leaves
@@ -1179,6 +1199,8 @@ def summary(res, part):
         if res.get("unread"):
             why.append("%d pad press%s the game never read" % (res["unread"], "" if res["unread"] == 1 else "es"))
         covered = [a[len("during the part: "):] for a in res["asks"] if a.startswith("during the part: ")]
+        if res.get("held"):
+            why.append("ended early, " + res["held"])
         if covered:
             why.append("covered during the part (%s)" % covered[-1])
     setups = ", %d SETUP" % res["setups"] if res.get("setups") else ""
@@ -1201,6 +1223,7 @@ class FakeGame:
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
         self.checking, self.sticky, self.stuck_in = "not open", 0, False
         self.held = lambda: False  # whether a menu holds the scripts
+        self.no_tick, self.asked = [], 0  # what "where" says once the part plays: True for "not run", the last one stays
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -1234,6 +1257,11 @@ class FakeGame:
         if line == "view":  # asked at every part's start: kept out of got, which tests compare whole
             v = self.view if isinstance(self.view, str) else self.view.pop(0) if len(self.view) > 1 else self.view[0]
             return '{"ok":true,"lines":["%s"]}' % v
+        if line == "where" and self.no_tick and "reload" in self.got:
+            self.asked += 1
+            if self.no_tick.pop(0) if len(self.no_tick) > 1 else self.no_tick[0]:
+                self.write("pipe: where: not run, no script tick within 10 s")
+                return '{"ok":false,"lines":["not run: no script ran it within 10 s (the pause menu holds them)"]}'
         if line == "where":  # the same
             return json.dumps({"ok": True, "lines": ["mods folder: " + self.folder, "log: x"]} if self.folder else
                               {"ok": False, "lines": [self.lost]})
@@ -1759,6 +1787,30 @@ def selftest():
         game.script = ["selftest PASS [strict]: four"]
         res = run_part(mods, "four", plugin="MyTest", out=os.path.join(tmp, "r3"), minutes=0.05, pipe=name)
         expect("a part with no done line is not a pass", res["verdict"] == "NO DONE LINE", summary(res, "four"))
+
+        # a part behind a pause menu that stays open says nothing more: it ends early, and is never a pass or a SETUP
+        fast = (0.4, 0.1, 3)
+        bad, setup1 = "selftest FAIL [strict]: one (it broke)", "selftest SETUP: two (no car)"
+        for what, script, ticks, want, asked in (
+                ("a silent part with no script running ends early", ["selftest PASS [strict]: one"], [True], (True, 1, 0, 0), 3),
+                ("its FAIL is still counted", ["selftest PASS [strict]: one", bad], [True], (True, 1, 1, 0), 3),
+                ("its SETUP line doesn't make it a SETUP", [setup1], [True], (True, 0, 0, 1), 3),
+                ("a silent part whose scripts run goes on", ["selftest PASS [strict]: one"], [False], (False, 1, 0, 0), 4),
+                ("one answer in between starts the count again", ["selftest PASS [strict]: one"],
+                 [True, True, False, True, True, False], (False, 1, 0, 0), 6)):
+            game.script, game.no_tick, game.asked, game.got = script, list(ticks), 0, []
+            t1 = time.time()
+            res = run_part(mods, "hung", plugin="MyTest", out=os.path.join(tmp, "r3h"), minutes=0.05, pipe=name, hung=fast)
+            took, line = time.time() - t1, summary(res, "hung")
+            expect(what, res["verdict"] == "NO DONE LINE" and line.startswith("live: NO DONE LINE ") and
+                   (bool(res["held"]), res["passes"], res["fails"], res["setups"]) == want and (took < 2.5) == want[0] and
+                   ("ended early, nothing logged" in line) == want[0] and
+                   (game.asked == asked if want[0] else game.asked >= asked), "%d asked, %.1f s; %s" % (game.asked, took, line))
+        game.script, game.no_tick, game.asked, game.got = ["selftest PASS [strict]: one", done1], [True], 0, []
+        res = run_part(mods, "hung", plugin="MyTest", out=os.path.join(tmp, "r3i"), minutes=0.5, pipe=name, hung=fast)
+        expect("a part that comes to its done line isn't asked about", res["verdict"] == "PASS" and not game.asked and
+               not res["held"], summary(res, "hung"))
+        game.no_tick, game.got = [], []
 
         # crash: the game (a child process here) ends and leaves a report naming vh-crash.asi
         import subprocess as sp
