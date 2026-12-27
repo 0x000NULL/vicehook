@@ -66,7 +66,7 @@ in each other's way.
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
-- Since next: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
+- Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
   [pause menu and Settings](#pause-menu-and-settings-rows), [bone poses](#bone-poses), and
   [the wardrobe, the gun shop, weapons and add-on cars](#wardrobe-gun-shop-weapons-and-add-on-cars).
 
@@ -189,10 +189,10 @@ Places and sizes are in pixels, colours are four numbers from 0 to 1.
 | `vise.ui.draw_text(x, y, text, r, g, b, a, font)` | Text, 16 pixels high. `font` is an id from `load_font`, and you can leave it out. |
 | `vise.ui.draw_image(file, x, y, w, h, _, _, _, alpha)` | A picture. Only the opacity is used, not the three colours before it. True or false. |
 | `vise.ui.measure_text(text)` | The width and height of a text. |
-| `vise.ui.draw_rect_gradient(x, y, w, h, r0, g0, b0, a0, r1, g1, b1, a1, direction)` | A box that goes from the first colour to the second. `direction` is 0 for left to right, 1 for top to bottom. True or false. Since next. |
-| `vise.ui.draw_text_px(x, y, text, size, r, g, b, a, weight, align)` | Text of any size up to 4096 pixels. `weight` is 0 normal, 1 semibold, 2 bold. `align` is 0 to start at `x`, 1 to centre on it, 2 to end there. Since next. |
-| `vise.ui.measure_text_px(text, size, weight)` | The width and height of that text, or 0 and 0 when it can't be measured. Since next. |
-| `vise.ui.draw_game_atlas(x, y, w, h, u0, v0, u1, v1, r, g, b, a)` | A part of the picture that `vise.gameui.game_atlas()` describes. An icon takes only the opacity, not the colour. True or false. Since next. |
+| `vise.ui.draw_rect_gradient(x, y, w, h, r0, g0, b0, a0, r1, g1, b1, a1, direction)` | A box that goes from the first colour to the second. `direction` is 0 for left to right, 1 for top to bottom. True or false. Since 0.37.0. |
+| `vise.ui.draw_text_px(x, y, text, size, r, g, b, a, weight, align)` | Text of any size up to 4096 pixels. `weight` is 0 normal, 1 semibold, 2 bold. `align` is 0 to start at `x`, 1 to centre on it, 2 to end there. Since 0.37.0. |
+| `vise.ui.measure_text_px(text, size, weight)` | The width and height of that text, or 0 and 0 when it can't be measured. Since 0.37.0. |
+| `vise.ui.draw_game_atlas(x, y, w, h, u0, v0, u1, v1, r, g, b, a)` | A part of the picture that `vise.gameui.game_atlas()` describes. An icon takes only the opacity, not the colour. True or false. Since 0.37.0. |
 | `vise.ui.load_font(file)` | Loads a font. Returns an id or `nil`. |
 | `vise.ui.push_clip_rect(x, y, w, h)` | Hides what is drawn outside this box, until `vise.ui.pop_clip_rect()`. |
 | `vise.ui.canvas_create(w, h)` | A picture you fill yourself, 1 to 4096 pixels each way. Returns an id or `nil`. |
@@ -230,8 +230,8 @@ The widgets work only inside a `window`. Outside one they are an error. `vise.ui
 | `vise.gameui.text_key(text)` | Makes a text label for the text and returns its hash. `vise.gameui.text_key_release(hash)` takes it out. |
 | `vise.gameui.text_set(hash, text)` | Sets the text of a label. |
 | `vise.gameui.text_clear(hash)` | Takes your text off it again. |
-| `vise.gameui.text_override(hash, text)` | The same as `text_set`. Since next. |
-| `vise.gameui.game_atlas()` | The game's own letters and icons as one picture: `width`, `height`, `fonts` and `icons`. `nil` and `"building"` until it is ready, so ask again. Since next. |
+| `vise.gameui.text_override(hash, text)` | The same as `text_set`. Since 0.37.0. |
+| `vise.gameui.game_atlas()` | The game's own letters and icons as one picture: `width`, `height`, `fonts` and `icons`. `nil` and `"building"` until it is ready, so ask again. Since 0.37.0. |
 
 `answers` is a list of up to four texts, and `hud_poll` tells which one was picked:
 
@@ -267,7 +267,7 @@ end)
 | `vise.anim.play(ped, dict, clip, opts)` | Plays a clip. `{ loop = true }` repeats it. Returns a table with `ok` and `status`. Call it again while `status` is `"loading"`. |
 | `vise.anim.stop(ped)` | Stops everything the ped does. `vise.anim.stop(ped, dict, clip)` stops one clip. |
 | `vise.anim.is_playing(entity, dict, clip)` | True while the clip plays. |
-| `vise.anim.list_custom()` | The clip dictionaries that mods added or replaced, each with `name`, `path`, `hash32`, `str_index` and `addon`. `clips` is always empty, because ViceHook doesn't read them. Since next. |
+| `vise.anim.list_custom()` | The clip dictionaries that mods added or replaced, each with `name`, `path`, `hash32`, `str_index` and `addon`. `clips` is always empty, because ViceHook doesn't read them. Since 0.37.0. |
 
 ## Windows and canvases
 
@@ -373,7 +373,7 @@ end)
 
 ### Reading the phone
 
-Since next. Each gives false and why when it can't tell.
+Since 0.37.0. Each gives false and why when it can't tell.
 
 | Function | What it does |
 |---|---|
@@ -389,7 +389,7 @@ Since next. Each gives false and why when it can't tell.
 
 ## Alert pages
 
-The game's own full-screen page with a title, a text and buttons. Since next.
+The game's own full-screen page with a title, a text and buttons. Since 0.37.0.
 
 | Function | What it does |
 |---|---|
@@ -417,7 +417,7 @@ end)
 
 ## Pause menu and Settings rows
 
-Since next.
+Since 0.37.0.
 
 | Function | What it does |
 |---|---|
@@ -433,7 +433,7 @@ ViceHook doesn't keep the value either: save it with `vise.storage`. Rows and ta
 
 ## Bone poses
 
-`vise.anim.pose` turns, moves and resizes a ped's bones on top of the animation that plays. Since next.
+`vise.anim.pose` turns, moves and resizes a ped's bones on top of the animation that plays. Since 0.37.0.
 
 | Function | What it does |
 |---|---|
@@ -468,7 +468,7 @@ It can also have `weight`, from 0 to 1, for a part of the pose, and `ttl`, the m
 
 ## Wardrobe, gun shop, weapons and add-on cars
 
-Since next. An item or a weapon is a name or its hash.
+Since 0.37.0. An item or a weapon is a name or its hash.
 
 | Function | What it does |
 |---|---|
