@@ -2510,10 +2510,10 @@ void openVise(lua_State* L) {
         {"contact_clear", notYet}, {"contact_poll", notYetNil}, {"contact_choose", notYet}, {nullptr, nullptr}};
     lib(L, "phone", phone, "vise.gameui");
     static const luaL_Reg pause[] = {{"row_add", pauseAdd}, {"row_remove", pauseRemove}, {nullptr, nullptr}};
-    lib(L, "pause", pause);
+    lib(L, "pause", pause, "vise.gameui");
     static const luaL_Reg sets[] = {{"section_add", settingsTabAdd}, {"section_remove", settingsTabRemove}, {"row_add", settingsAdd},
                                     {"row_remove", settingsRemove}, {nullptr, nullptr}};
-    lib(L, "settings", sets);
+    lib(L, "settings", sets, "vise.gameui");
     static const luaL_Reg radio[] = {{"station_add", notYet}, {"station_remove", notYet}, {"tile_set", notYet}, {nullptr, nullptr}};
     lib(L, "radio", radio, "vise.gameui");
     static const luaL_Reg map[] = {{"style_add", notYet}, {"style_remove", notYet}, {"sprite_add", notYet}, {"sprite_remove", notYet},

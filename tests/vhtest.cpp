@@ -17586,8 +17586,11 @@ void selftestLuauPress() {
     if (ids.tab <= 0 || ids.row <= 0) return;
 
     // Its row in Settings: the drive of part "settingstab" walks to the last tab, which is the script's, and presses A on its row
-    const int passRow = pauseRowAdd("ViceHook pass row", "This page must not open.", pausePassCb, nullptr);
+    // The script's row in the pause list goes first: with two rows of plugins in the list, Down doesn't get from the first to the second.
     VhPauseRowInfo in{};
+    pauseRowRemove(ids.pause);
+    if (ids.pause <= 0 || pauseRowInfo(ids.pause, &in)) return setupMiss("luaupress: the script's pause row is out before the drive", "no row, or it is still there");
+    const int passRow = pauseRowAdd("ViceHook pass row", "This page must not open.", pausePassCb, nullptr);
     pauseRowInfo(passRow, &in);
     if (passRow <= 0 || !in.ready) return setupMiss("luaupress: the pass row for the drive is in", "no row, or the pause hooks are not ready");
     const size_t from = g_luaEvents.size();
