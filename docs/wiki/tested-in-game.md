@@ -194,6 +194,7 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 - ViceMenu on an ultrawide screen, or with an ultrawide picture.
 - Change model on a slope, in water or inside a building, with the fix from 0.36.0.
 - The waypoint teleport next to other things than that one hedge, or with no room beside it.
+- The Gravity choice on a launcher other than larp, and `gravityReset` in a mod.
 - Phone calls that ring or come in.
 - Playing on a Mac, with WinMac or Florida Driving Sim.
 - Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work. Of the 755 new names in 0.35.0, we called 71. 65 did what the name says. Four didn't give the answer we expected, and two gave an answer that proves nothing, so those six still say "not checked in game".
