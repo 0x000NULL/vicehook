@@ -53,7 +53,7 @@ There's no snow to pick. None of the 167 weather types in build 1.0.2.1 is a sno
 | No random trains | No trains. | Off |
 | No random boats | No boats driving around by chance. | Off |
 | Pedestrians flee | People run away from you. | Off |
-| Gravity | Normal, Low, Very low or Moon: 9.8, 6, 3 or 1.6 m/s2. Cars get lighter than objects do. It did nothing up to 0.36.0. | Normal |
+| Gravity | Normal, Low, Very low or Moon: 9.8, 6, 3 or 1.6 m/s2. It did nothing up to 0.36.0. | Normal |
 | Clear the area (50 m) | Clears the game's area within 50 m of you. | |
 | Explosion ahead | An explosion 12 m in front of you. | |
 

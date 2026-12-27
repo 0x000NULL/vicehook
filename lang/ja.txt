@@ -455,7 +455,7 @@ Saves where you are now right away, as Position and the next number.	今いる�
 Saves where you are now under a name you type.	今いる場所を、入力した名前で保存します。
 Set or freeze the game clock, and change the game speed.	ゲーム内の時計を設定または停止し、ゲーム速度を変更します。
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	メニューのキーをすべて初期設定に戻します。そのキーに割り当てたホットキーは削除されます。
-How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	物が下に引かれる強さです。車は物体より軽くなります。ViceMenu.ini に保存されます。
+How hard things are pulled down. Saved in ViceMenu.ini.	物が下に引かれる強さです。ViceMenu.ini に保存されます。
 Gravity can't be changed on this version of the game	このバージョンのゲームでは重力を変更できません
 Gravity needs a newer ViceHook	重力にはより新しい ViceHook が必要です
 Sets how hard it rains, from none to full.	雨の強さを、なしから最大まで設定します。

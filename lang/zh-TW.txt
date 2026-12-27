@@ -455,7 +455,7 @@ Saves where you are now right away, as Position and the next number.	立即把�
 Saves where you are now under a name you type.	用你輸入的名稱儲存你所在的位置。
 Set or freeze the game clock, and change the game speed.	設定或凍結遊戲時鐘，並變更遊戲速度。
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	把所有選單按鍵恢復為預設。設在這些按鍵上的快速鍵會被移除。
-How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	物體被向下拉的力道。汽車會比物體更輕。儲存在 ViceMenu.ini 中。
+How hard things are pulled down. Saved in ViceMenu.ini.	物體被向下拉的力道。儲存在 ViceMenu.ini 中。
 Gravity can't be changed on this version of the game	此版本的遊戲無法變更重力
 Gravity needs a newer ViceHook	重力需要較新版本的 ViceHook
 Sets how hard it rains, from none to full.	設定雨的大小，從無到最大。

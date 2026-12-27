@@ -121,7 +121,7 @@ inline const std::pair<const char*, const char*> kHelp[] = {
     {"Wind speed", "Sets the wind speed: 0, 3, 8 or 12 m/s."},
     {"Traffic", "Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini."},
     {"Pedestrians", "Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini."},
-    {"Gravity", "How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini."},
+    {"Gravity", "How hard things are pulled down. Saved in ViceMenu.ini."},
     {"Accent", "Changes the menu's highlight colour. A ViceMenu.theme file wins over it."},
     {"Layout", "Where the menu sits and how it looks. A ViceMenu.theme file wins over it."},
     {"Language", "Changes the menu's language. Automatic follows the Windows display language."},

@@ -392,8 +392,6 @@ They are all script only. The kinds are `VH_SCENE_BOOL`, `VH_SCENE_INT`, `VH_SCE
 
 It goes back to 9.8 when your plugin is reloaded or switched off. `SET_GRAVITY_LEVEL` does nothing on build 1.0.2.1.
 
-Cars get lighter than objects do. At 3.0 we saw an object fall with about 30% of the normal pull, and a car with about 9%.
-
 ## Next
 
 - [You don't need to write this yourself](already-built-in.md)

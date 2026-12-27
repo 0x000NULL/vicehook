@@ -1431,15 +1431,16 @@ void fakeToScreen(NativeContext* c) {
     c->ret[0] = g_onScreen;
 }
 // gravitySet and the rest, on stand-ins for the game's functions that lead to each other the way the game's do, and a car pool of three slots.
-float g_gravityIs = 9.8f;
+float g_gravityIs = 9.8f, g_gravityCars = 1.f;
 int g_gravityCalls, g_gravityResets;
 bool g_gravityFaults;
 void fakeGravitySet(const float* v) {
     g_gravityCalls++;
     if (g_gravityFaults) RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
-    g_gravityIs = v[0] || v[1] ? -1.f : -v[2];
+    g_gravityIs = v[0] || v[1] ? -1.f : -v[2], g_gravityCars = g_gravityIs / 9.8f;  // the game's own gives the cars their share as well
 }
-void fakeGravityReset() { g_gravityResets++, g_gravityIs = 9.8f; }
+void fakeGravityReset() { g_gravityResets++, g_gravityIs = 9.8f, g_gravityCars = 1.f; }
+void fakeGravityCars(float share) { g_gravityCars = share; }
 void gravityTests() {
     HMODULE self = g_self;
     g_self = GetModuleHandleW(nullptr);
@@ -1452,6 +1453,7 @@ void gravityTests() {
     auto jumpTo = [](uint8_t* at, void* f) { at[0] = 0x48, at[1] = 0xB8, memcpy(at + 2, &f, 8), at[10] = 0xFF, at[11] = 0xE0; };
     auto link = [](uint8_t* from, uint8_t* to) { const int32_t d = static_cast<int32_t>(to - from - 4); memcpy(from, &d, 4); };
     jumpTo(set, reinterpret_cast<void*>(&fakeGravitySet)), jumpTo(reset, reinterpret_cast<void*>(&fakeGravityReset));
+    jumpTo(cars, reinterpret_cast<void*>(&fakeGravityCars));
     link(reset + 0x16, set), link(set + 0xC1, cars), link(cars + 0x74, car);
     constexpr uint32_t kSize = 0x460;
     static uint8_t bodies[3 * kSize];
@@ -1474,6 +1476,7 @@ void gravityTests() {
     std::thread([&] { off = gravitySet(mine, 3.f) || gravityReset(mine); }).join();
     expect(!off && !g_gravityCalls && !g_gravityResets, "gravity: refused off the script thread");
     expect(gravitySet(mine, 3.f) && gravityGet() == 3.f && g_gravityCalls == 1, "gravity: 3.0 goes in, straight down");
+    expect(g_gravityCars == 1.f, "gravity: and the cars keep their normal share, so it doesn't count twice for them");
     gravityTick();
     expect(g_gravityCalls == 1, "gravity: once it is in, the tick leaves it alone");
     expect(!gravityReset(other) && gravityGet() == 3.f, "gravity: a plugin that doesn't hold it can't put it back");

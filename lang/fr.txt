@@ -455,7 +455,7 @@ Saves where you are now right away, as Position and the next number.	Enregistre 
 Saves where you are now under a name you type.	Enregistre où tu es sous un nom que tu tapes.
 Set or freeze the game clock, and change the game speed.	Règle ou fige l'horloge du jeu, et change la vitesse du jeu.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	Remet toutes les touches du menu par défaut. Un raccourci sur l'une de ces touches est retiré.
-How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	La force qui tire tout vers le bas. Les voitures deviennent plus légères que les objets. Enregistré dans ViceMenu.ini.
+How hard things are pulled down. Saved in ViceMenu.ini.	La force qui tire tout vers le bas. Enregistré dans ViceMenu.ini.
 Gravity can't be changed on this version of the game	La gravité ne peut pas être changée sur cette version du jeu
 Gravity needs a newer ViceHook	La gravité demande un ViceHook plus récent
 Sets how hard it rains, from none to full.	Règle l'intensité de la pluie, de aucune à maximale.
