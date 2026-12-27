@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.36.0 (2026-12-27)
+
+- **VISE plugins get version 1.10 of the plugin interface (#102).** It was 1.8, so a plugin built for a newer version
+  stopped when it started. New are gradients, clips and canvases, which are pictures a plugin makes from its own pixels.
+  Plugins built for an older version still run. If a plugin needs a newer version than ViceHook has, the log now says
+  which one ViceHook has. The log line of a loaded plugin shows the version the plugin gives, not ViceHook's own. We
+  tried the new draw calls in the game on larp, with a test plugin of our own.
+
+- **Change model puts you on the ground.** The new body was put about 1 m above it, and your own body too when you
+  went back. How high depends on the model. It needs ViceHook 0.32.0 or newer.
+
+- **The installer brings vicerpf 0.16.0.** It was 0.15.0. If you use that `vicerpf.exe` in a script of your own, read its
+  release notes first: `extract`, `convert` and more now leave a file that is there, unless you add `--overwrite`.
+
+- **A Lua mod is told when another ViceHook is running.** When a mod needs something the running `ViceHook.dll` doesn't
+  have, and that file is another project's, the message names the file. It used to say the mod needs a newer ViceHook,
+  and updating didn't help. The Mods page and `ViceHook.log` say the same. ViceMenu says it
+  too when it can't run under that file. Your Windows user folder is hidden in the path, and in the text of **Copy for
+  bug report**. Tested outside the game only.
+
+- **ViceMenu asks before a model change when the pause menu's Save can't be refused.** That's the case with a
+  `ViceHook.dll` older than 0.32.0, or another project's file with the same name. A save made as another model may load
+  another lead. You pick Yes or No, and a Yes counts until you close the game. Tested outside the game only.
+
+- **ViceMenu keeps its shape in windows that aren't 16:9.** Its text went by the window's height, but its width went by the
+  window's width. So the menu was too wide at 21:9 and 32:9, and long rows ran out of it at 4:3. Now it has the same shape
+  in all of them. At 16:9 nothing changes. Tried in the game in windows of 21:9, 32:9 and 4:3
+  shape, where the game kept a 1280x720 picture and stretched it. Not tried on an ultrawide screen or with an ultrawide
+  picture.
+- **ViceHook.log says the size of the game's picture and of its window.** It also says how Windows fits one to the other.
+  The line comes once, and again when one of them changes.
+
+- **The known problems now name the saved position issue.** Going to a saved position in ViceMenu while you sit in a
+  vehicle can leave you about 2 m above it. Only the text changed, the cause isn't found yet.
+
 ## 0.35.0 (2026-12-26)
 
 - **Native calls are faster.** ViceHook asked Windows about a piece of memory before every native, and that took longer than
