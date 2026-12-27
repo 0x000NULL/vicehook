@@ -86,6 +86,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | The game's own pictures and button icons | Drawn | larp | Dec 18 to 20 |
 | Markers on the map | Added and shown | larp | Dec 18 |
 | Taking a picture of the screen from a mod | A picture came back | larp | Dec 18 |
+| [Gradients, clips and canvases from a VISE plugin](cpp-compatibility.md#vise-plugins) | Drawn, and compared with pictures, two times in one start. The plugin was our own test plugin | larp | Dec 26 |
 
 ### Phone and radio
 

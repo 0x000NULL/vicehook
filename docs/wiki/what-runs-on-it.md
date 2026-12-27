@@ -31,7 +31,7 @@ A mod made for another hook gets what that hook's own interface gives it, and a 
 | Kind | Interface it answers | Most at once |
 |---|---|---|
 | ScriptHook VI | ABI 1.14 | 16 plugins, 64 scripts |
-| VISE plugins | ABI 1.8 | 16 plugins, 64 scripts |
+| VISE plugins | ABI 1.10. Up to 0.35.0 it was 1.8 | 16 plugins, 64 scripts |
 
 A mod's own launcher, installer or helper program isn't part of what ViceHook runs. If the mod needs one, it's up to that program.
 
