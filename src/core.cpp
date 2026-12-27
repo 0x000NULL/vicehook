@@ -59,7 +59,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x002400;  // 0.36.0
+constexpr uint32_t kHookVersion = 0x002500;  // 0.37.0
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {

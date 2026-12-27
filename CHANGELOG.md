@@ -1,5 +1,128 @@
 # Changelog
 
+## 0.37.0 (2026-12-28)
+
+- **New example: Bad Hurricane.** A Lua mod that builds up a storm from a weather alert to the hurricane. A file edit you
+  make from your own copy of the game puts the game's unused hurricane day in the autumn. The guide is in
+  `examples/bad-hurricane`.
+
+- **New example: Explosion Lab.** A Lua mod that sets off any of the game's 68 explosion types on a row of parked cars, in
+  slow motion. A file edit you make from your own copy of the game adds a new type with a radius of 20 m. The guide is in
+  `examples/explosion-lab`.
+
+- **New example: Neon Night.** A Lua mod that turns the city into a wet neon night. It has three looks. Each one is a list
+  of the game's own time-cycle settings, so it changes no game files. The guide in `examples/neon-night` builds it step by
+  step.
+
+- **New example: Packed City.** A Lua mod that fills the street with people and cars or empties it, with a live count of
+  both. The guide in `examples/packed-city` builds it step by step. A file edit you make from your own
+  copy of the game lets people appear further away. That edit has not been in the game in its last form yet.
+
+- **New example: Six Stars.** A Lua mod that lets you get six stars and counts how long you last. A file edit you make
+  from your own copy of the game sends the five-star units at six stars too. The guide is in `examples/six-stars`.
+
+- **New example: Worst Day in Vice City.** A Lua mod that runs the six other new examples one after the other, with a
+  camera and a title for each. The guide in `examples/worst-day` shows how one mod starts another.
+
+- **New example: A Year in Vice City.** A Lua mod that shows all four seasons in under a minute, from a camera above you.
+  The guide in `examples/year-in-vice-city` builds it step by step.
+
+- **The game's own fonts and icons load again after a game update, also with vicerpf 0.16.0.** When ViceHook can't read
+  them itself, vicerpf copies them out. vicerpf 0.16.0 stops when an older copy with other contents is there, so
+  ViceHook now deletes its old copy first. Not tried in the game yet.
+
+- **The C++ page and `main.h` now say which player states were checked in the game.** `gameState` was right about the map, the pause menu
+  and paused in a test run. Switching, cutscene and shop menu have not been checked yet. Only the text changed.
+
+- **The installer tries again when a file is held for a moment.** A virus scanner or a sync program can have
+  `ViceHook-installed.json` open just as the installer writes it. The installer said "NOT written" and stopped with an
+  error. Now it tries five times within a second first.
+
+- **ViceLuau runs more of VISE's functions.** New are the game's alert pages, reading the phone (its tiles, messages and
+  call), a tab and rows in Settings, a row in the pause menu, bone poses, text in any size, gradients, and reading the
+  wardrobe, the weapons and the add-on cars. A script can also list an item in the gun shop. A script's pages, rows,
+  tabs, shop items and poses go out when it stops. [docs/luau.md](docs/luau.md) lists the functions with what each one
+  can't do yet, and ViceHook.log names a missing function the first time a script calls it.
+
+- **The Luau page said that VISE's own natives do nothing when ViceLuau doesn't have them.** They are an error, and the
+  script is turned off, or not loaded, if it doesn't catch it. docs/luau.md now says which six are there.
+
+- **Each mod's row in the pause menu has a name of its own.** ViceHook copies the game's Settings row for a mod, and every copy
+  kept the Settings row's name too. With two of them, Down stopped at the first one, so a controller couldn't
+  get to the second. A mod that comes with a row of its own beside another mod with one is enough for that.
+  Tried in the game on larp with two rows, one from a plugin and one from a Lua mod. Three rows or more, VODKA and
+  VIctory are not tried.
+- `ViceHook.log` says when the mods' rows went into the pause menu's layout, or why they didn't. A layout that isn't the one
+  ViceHook knows stays the game's own.
+- `pauserow ID` on the control pipe also gives the label of the row that got the focus last, and `pauserow rows` the label, name
+  and IDs of every row in the list, and the last row that lost the focus.
+
+- **Two native names are confirmed in the game:** `VI_IS_VEHICLE_INDICATOR_LIGHT_ON` and `VI_IS_VEHICLE_LIGHT_ON`. Nothing
+  changes for a mod that uses them.
+
+- **The mod list has only our own mods.** `-ListMods` and `-FromList` work as before, and `-ListUrl` still reads your own
+  list. To help people find your mod, add the topic `vicehook` to your GitHub repo.
+
+- **A mod's first pause menu row no longer looks added when rows are off.** `pauseRowAdd` gave the first row an id even if
+  ViceHook couldn't add rows in that game. Only the second one was refused. Now it gives 0 from the first one on.
+- `getHookFeature("pauseRowAdd")` and `getHookFeature("alertOpen")` say 0 when rows or alert pages are off. They always said
+  1 before. In Lua, `vh.pause.row_add` and `vh.alert.open` give nil and say that they're off.
+- `ViceHook.log` says when another mod's jump is on a place in the game's code that ViceHook needs.
+
+- **The wiki has a Lua quick start.** You paste one short script, reload the Lua mods and a car with your own plate stands
+  in front of you. The longer first mod page is the next step.
+
+- **ViceMenu's self-test says more when a saved position leaves you too high.** It logs what is under you, how the vehicle
+  stands and which other vehicle is nearest, and takes a picture. The check is as strict as before.
+
+- **A long row on the Save backups page stays inside the menu.** The row of a backup made before a restore could run
+  out past the menu's edge. It now leaves the save names out when they don't fit. The question before a restore still
+  lists them all.
+
+- **The wiki has a page with what was tested in the game.** It lists each release and feature with the launcher, the date
+  and the result. It also says what failed and what isn't tried yet.
+
+- **More lines in the Turkish README.** README.tr.md now has the Mods page, `config.ini` and finding things near a
+  point.
+
+- **Turkish menu texts in one style.** The newer lines in lang/tr.txt now match the rest of the file: short
+  wording, hardly any direct address and one word for a game start.
+
+- **`install.bat -Doctor` checks a folder that has VISE in it.** It says whose `xinput1_4.dll` and `ViceHook.dll` are there.
+  It also names the ViceHook mods in VISE's `plugins` folder, and says which ones ViceHook loads and which ones may not
+  start. It changes nothing.
+- **`install.bat -Loader` says when the `xinput1_4.dll` it keeps is VISE's.** VISE starts through that file.
+- **The log says when VISE may be why a feature is off.** VISE changes some of the same places in the game's code, so
+  ViceHook may not find them.
+
+- **ViceHook loads the ViceHook mods in VISE's plugins folder.** VISE 0.9.8 skips them while ViceHook runs, so they
+  didn't start at all. Now they load about 10 seconds after VISE starts. If VISE loads one itself, ViceHook leaves it
+  alone and the log says `VISE runs it already`. If VISE loads the same file later, it still starts only once. If the
+  same file is in your mods folder too, that one is used, also under another name. If VISE already runs one with the
+  same name, yours doesn't load and the log says so. VISE's own plugins stay with VISE, so keep a VISE plugin in only
+  one of the two folders. A mod there that crashed the game is set aside at the next start, like one in the mods
+  folder. `vise_folder=0` under `[plugins]` in `ViceHook.ini` turns it off. ViceHook
+  loading a mod that VISE skipped is tried in the game with a stand-in for VISE, not with VISE itself.
+
+- **Insert no longer reloads your plugins while VISE runs.** VISE opens its menu with Insert, so one press did both.
+  With VISE there, plugin reload has no key unless you set `reload_key` in `ViceHook.ini` or picked one in a menu. A key you
+  set always stays, also Insert. The console's `reload` still works.
+- **ViceHook says which mods didn't start when VISE's own `ViceHook.dll` runs.** The log gave the wrong advice.
+  Now it names the mods that didn't start and VISE's folder to try them in. A message on screen says it once per start.
+  `vise_message=0` under `[ui]` in `ViceHook.ini` turns the message off.
+
+- **`install.bat` no longer skips larp by default when VISE is there.** It said two hooks crash the game. ViceHook and VISE
+  ran together on larp in our test, one start for each of two setups. Enter now installs there, and N skips. On every
+  other launcher Enter still skips and Y installs, because that isn't tested. A run that can't ask still skips.
+- **New page: [ViceHook and VISE together](docs/wiki/vise-together.md).** It says which folder a mod goes in, which keys
+  do what, and what to do when VISE's menu is gone.
+- **Known limit:** while VISE runs, a mod's own pause menu rows and alert pages are off.
+
+- **ViceMenu's teleports no longer leave you inside a hedge.** When the spot is inside something solid and you are on
+  foot, ViceMenu puts you beside it, at most 6 m away. Before, you landed inside it and now and then ended on top of it.
+  With no room within 6 m you stay where the spot is. It needs ViceHook 0.32.0 or newer.
+  Tried in the game on larp at one hedge: 4 of 4 teleports ended beside it, on the ground. Other places are not tried.
+
 ## 0.36.0 (2026-12-27)
 
 - **VISE plugins get version 1.10 of the plugin interface (#102).** It was 1.8, so a plugin built for a newer version

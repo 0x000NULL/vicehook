@@ -76,7 +76,7 @@ brackets is the one that runs.
 `VISE's ViceHook.dll (...) loaded first, so ... stays off` and
 `Mods in ... that didn't start: .... To try them on VISE, put them in ...`
 
-Since next. VISE's copy runs, so ViceHook didn't start the mods in your mods folder. Leave VISE's file where it is. To try a
+Since 0.37.0. VISE's copy runs, so ViceHook didn't start the mods in your mods folder. Leave VISE's file where it is. To try a
 mod on VISE, move its `.asi` file to the folder the line names. VISE's copy doesn't have every function ViceHook has, so
 some mods won't work there. A message on screen says it once per start too, about 15 seconds after VISE starts its scripts.
 VISE draws that message, and it doesn't always do that while frame generation is there. The log always has the lines.
@@ -84,21 +84,21 @@ VISE draws that message, and it doesn't always do that while frame generation is
 
 `VISE's ViceHook.dll (...) is loaded too. This one loaded first and keeps running`
 
-Since next. The mods in your mods folder run on ViceHook. The ViceHook mods in VISE's `plugins` folder are left to VISE then,
+Since 0.37.0. The mods in your mods folder run on ViceHook. The ViceHook mods in VISE's `plugins` folder are left to VISE then,
 and they may not start. `install.bat -Doctor` names them. Move those to your mods folder.
 
 `... not found (VISE is here and may have changed it)`,
 `... not found (a jump is there now, VISE is here and may have put it there)` and
 `... not found (a jump is there now, another mod may have put it there)`
 
-Since next. ViceHook looks for places in the game's code when it starts, and VISE changes some of the same places. The
+Since 0.37.0. ViceHook looks for places in the game's code when it starts, and VISE changes some of the same places. The
 feature that needs that place stays off while both run. In our test on larp that was a mod's own rows in the pause menu and
 its alert pages. The rest of ViceHook works. The end of the line says which feature is off. A jump means another mod sends
 the game to its own code there. If you don't have VISE, take your mods out one at a time to find the one that does it.
 
 `plugin ... in VISE's plugins folder not loaded: ...`
 
-Since next. ViceHook also loads the ViceHook mods in VISE's `plugins` folder, but not one that runs already. The rest of the line says
+Since 0.37.0. ViceHook also loads the ViceHook mods in VISE's `plugins` folder, but not one that runs already. The rest of the line says
 which file is used instead, that you turned the mod off in your mods folder, or that the file is left to VISE. For a
 ScriptHook VI plugin it says to move the file to your mods folder.
 `VISE runs it already` means VISE loaded that mod itself. That's normal, and you don't have to do anything.
@@ -108,7 +108,7 @@ line names that file. Keep only the one you want. There is [more about that fold
 
 `plugin ... needs a game restart to reload: something still uses it, so it stays in memory`
 
-Since next. You reloaded the plugins, and a mod in VISE's `plugins` folder is still in use, for example
+Since 0.37.0. You reloaded the plugins, and a mod in VISE's `plugins` folder is still in use, for example
 because VISE loaded it too. Its scripts stopped. Restart the game to run it again.
 
 `... is another program named ViceHook.dll, not ViceHook: plugins can't load under it. Move that file out of the way`

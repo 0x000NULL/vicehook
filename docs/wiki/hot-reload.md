@@ -11,7 +11,7 @@ Lua mods don't need this. A [Lua mod](first-lua-mod.md) loads again by itself wh
 
 Every plugin is unloaded and loaded again, not only yours. A message says `Plugins reloaded: N unloaded, M loaded`. New files in the folder load too, and ones you took out are gone.
 
-You can move the key off Insert with `reload_key` in [`ViceHook.ini`](vicehook-ini.md). Since next, there's no reload key while VISE runs unless you set one, because VISE's menu opens with Insert.
+You can move the key off Insert with `reload_key` in [`ViceHook.ini`](vicehook-ini.md). Since 0.37.0, there's no reload key while VISE runs unless you set one, because VISE's menu opens with Insert.
 
 ## Build straight into the mods folder
 
@@ -117,7 +117,7 @@ The old copy gets no `DLL_PROCESS_DETACH`, because the thread may still need wha
 - **A hook on a game function that calls `PLAYER_PED_ID`** can have ViceHook's tick inside it, and the reload runs in that tick. Then every reload keeps one more old copy of your plugin.
 - **A VISE plugin** has one of 16 places, and a kept copy keeps its place. With a hook like that one, the plugin stops loading at the 16th reload and needs a game restart. The log says there's no room.
 - **A plugin loaded from the mods folder itself**, because ViceHook could not make its copies in `%TEMP%`, isn't loaded again. A message says it needs a game restart, and `getPluginInfo` gives `VH_PLUGIN_NEEDS` for it.
-- **A plugin in VISE's plugins folder** (since next) runs from its own file too. If it was kept, or something else has it loaded too, it isn't loaded again until a game restart. You can't build over the file while it runs, so rename the old one first.
+- **A plugin in VISE's plugins folder** (since 0.37.0) runs from its own file too. If it was kept, or something else has it loaded too, it isn't loaded again until a game restart. You can't build over the file while it runs, so rename the old one first.
 - **The look at the threads stops the game for a moment.** On larp it was up to 2.8 ms with 180 threads.
 
 ViceHook can't see these, so a reload can still crash the game:

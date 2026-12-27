@@ -127,7 +127,7 @@ ViceMenu is one reader of these pages. If you write a menu of your own, it can s
 
 ## Add a row to the pause menu
 
-Since 0.28.1. Your plugin can have its own row in the game's pause menu, below Settings. There's room for 4 rows from all plugins together. Since next each row has a name of its own in the game's list. Before that all of them had the name of the Settings row, and with two rows Down on a controller didn't reach the second one.
+Since 0.28.1. Your plugin can have its own row in the game's pause menu, below Settings. There's room for 4 rows from all plugins together. Since 0.37.0 each row has a name of its own in the game's list. Before that all of them had the name of the Settings row, and with two rows Down on a controller didn't reach the second one.
 
 | Export | |
 |---|---|
@@ -217,7 +217,7 @@ A tab shows the next time the Settings screen opens, and a row the next time its
 
 ## Limits
 
-- Pause rows, alert pages and Settings tabs need code ViceHook finds in the game. Ask `getHookFeature("pauseRowAdd")`, `getHookFeature("alertOpen")` or `getHookFeature("settingsSectionAdd")` before you count on them. Since next the first two say 0 when rows or pages are off. Before that they always said 1. See [Versions and features](cpp-compatibility.md#versions-and-features).
+- Pause rows, alert pages and Settings tabs need code ViceHook finds in the game. Ask `getHookFeature("pauseRowAdd")`, `getHookFeature("alertOpen")` or `getHookFeature("settingsSectionAdd")` before you count on them. Since 0.37.0 the first two say 0 when rows or pages are off. Before that they always said 1. See [Versions and features](cpp-compatibility.md#versions-and-features).
 - While VISE runs, pause rows and alert pages are off. See [ViceHook and VISE together](vise-together.md#what-doesnt-work).
 - Labels are UTF-8. Pause rows and Settings rows can't have control characters such as a line break.
 - Everything a plugin added goes when the plugin unloads.
