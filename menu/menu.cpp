@@ -660,13 +660,13 @@ bool roomAt(Vector3 at, float ground, Entity ignore) {
     return !thingAround(at, ground, ignore);
 }
 
-// No wall, fence or other thing between A and B, 1.2 m over the ground at each: only THING may be in the way. Asked from both
+// No wall, window, fence or other thing between A and B, 1.2 m over the ground at each: only THING may be in the way. Asked from both
 // ends: the one inside THING may not see it, and the other one would stop at it and miss a wall on its far side.
 bool openBetween(Vector3 a, Vector3 b, Entity thing, Entity ignore) {
     static auto ray = hookProc<decltype(::raycast)>("raycast");
     for (int way = 0; way < 2; way++) {
         VhRayHit hit{};
-        const int got = ray ? ray(way ? &b : &a, way ? &a : &b, VH_RAY_ALL, ignore, VH_RAY_THROUGH_GLASS, &hit) : -2;
+        const int got = ray ? ray(way ? &b : &a, way ? &a : &b, VH_RAY_ALL, ignore, VH_RAY_GLASS_STOPS, &hit) : -2;
         if (got != 0 && !(got == 1 && hit.entity.valid() && hit.entity == thing)) return false;
     }
     return true;
@@ -5222,7 +5222,7 @@ void selftestWaypoint() {
         snprintf(d, sizeof(d), "trip %d, landed %d at %.2f %.2f %.2f, highest z %.2f in 11 s, now %.2f %.2f %.2f, ground %.2f, moved %.1f m, inside %016llx; %s; %s", i,
                  landed, at.x, at.y, at.z, top, now.x, now.y, now.z, ground, moved, static_cast<unsigned long long>(thing), things, stand);
         const float ax = now.x - 958.2f, ay = now.y - 659.9f;
-        const bool good = stands && got && clear && moved > 0.5f && ax * ax + ay * ay < 6.5f * 6.5f;
+        const bool good = !g_tp.phase && stands && got && clear && moved > 0.5f && ax * ax + ay * ay < 6.5f * 6.5f;
         check("waypoint: beside the hedge, on the ground", good, d);
         if (i == 1 || !good) shot("waypoint-hedge");
     }
@@ -6638,7 +6638,7 @@ void selftest() {
         const float ax = at.x - from.x - 300.f, ay = at.y - from.y - 300.f, off = std::sqrt(ax * ax + ay * ay);
         const size_t used = strlen(stand);
         snprintf(stand + used, sizeof(stand) - used, "; %.1f m from the asked spot, %s", off, things);
-        stands = stands && clear && off < 6.5f;
+        stands = stands && !g_tp.phase && clear && off < 6.5f;
     }
     if (!stands) {
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(m, FALSE);
