@@ -390,7 +390,7 @@ They are all script only. The kinds are `VH_SCENE_BOOL`, `VH_SCENE_INT`, `VH_SCE
 | `gravityReset(module)` | Puts 9.8 back. Only the plugin that set it last can do that. Script only. Since 0.37.0. |
 | `gravityGet()` | The strength now, whoever set it. 0 when ViceHook can't tell. Since 0.37.0. |
 
-It goes back to 9.8 when your plugin is reloaded or switched off. `SET_GRAVITY_LEVEL` does nothing on build 1.0.2.1.
+`SET_GRAVITY_LEVEL` does nothing on build 1.0.2.1.
 
 ## Next
 
