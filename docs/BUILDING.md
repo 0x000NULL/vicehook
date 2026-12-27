@@ -176,6 +176,7 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
   `tests/pausesave.py`
 - `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
+- `menuperf`: what ViceMenu costs while it is open, from the same lines (75 s, with ViceMenu.asi, its menu closed at the start)
 
 It waits 15 s after reaching the world before it checks anything. `settle N` in the file sets the wait to N seconds. Put
 it first, as `drive` and `others` read the words after them as their own: `settle 1 drive`. `tools/live.py` writes

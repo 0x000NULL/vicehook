@@ -1468,6 +1468,7 @@ void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
 void selftestBonePerf();
+void selftestMenuPerf();
 void selftestLimits();
 void selftestAmmo();
 void selftestWStats();
@@ -2287,7 +2288,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"addonpeds", selftestAddonPeds}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"menuperf", selftestMenuPerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"addonpeds", selftestAddonPeds}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"spawndraw", selftestSpawnDraw}, {"luakeys", selftestLuaKeys}, {"wide", selftestWide}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
@@ -15313,6 +15314,55 @@ void selftestOwners() {
     const int last = inputOwnerTop(top, sizeof(top));
     snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\"", last, top, treeOpen(t).c_str());
     check("B30: F4 closes ViceMenu and the game has input again", last == 0 && treeOpen(t).empty(), d);
+}
+
+// ---- part "menuperf": N22, what ViceMenu costs while it is open. The perf log's line for 10 s with the menu closed, open and closed again.
+// With it open, ViceHook may ask VirtualQuery in one of 100 frames at most (a few now and then are normal, one each frame is not).
+// Five reads of fresh memory must show in the line between the first two, or the counter counts nothing here. The times are only
+// written down. Takes about 75 s, with ViceMenu.asi beside this plugin and its menu closed.
+void selftestMenuPerf() {
+    char d[1100];
+    if (!GetModuleHandleW(L"ViceMenu.asi")) return setupMiss("menuperf: it needs ViceMenu.asi beside this plugin", "not loaded");
+    const std::string before = menuTree();
+    if (before.empty() || !treeOpen(before).empty())
+        return setupMiss("menuperf: ViceMenu has to answer, with its menu closed", before.empty() ? "no answer" : treeOpen(before).c_str());
+    const bool iniOn = logSinceLoad(true).find("perf: on (ViceHook.ini") != std::string::npos;  // then it stays on after the part
+    setPerfLog(TRUE);
+    nextPerfLine();  // partly from before the part
+    const PerfLine closed = nextPerfLine();
+    int fresh = 0;  // pages nothing has touched: a read of each takes one VirtualQuery call
+    if (uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 5 * 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE))) {
+        uint64_t v = 0;
+        for (int i = 0; i < 5; i++) fresh += memRead(mem + i * 4096, &v, sizeof(v)) == TRUE;
+        VirtualFree(mem, 0, MEM_RELEASE);
+    }
+    press("F4");
+    const std::string first = treeOpen(menuTree());
+    PerfLine between, open, after;
+    std::string last;
+    if (!first.empty()) {
+        between = nextPerfLine();  // partly from before the menu opened: only the five reads are looked for
+        open = nextPerfLine();
+        last = treeOpen(menuTree());
+        if (!last.empty()) press("F4");
+        nextPerfLine();  // partly with the menu open
+        after = nextPerfLine();
+    }
+    const bool shut = treeOpen(menuTree()).empty();
+    if (!iniOn) setPerfLog(FALSE);
+    snprintf(d, sizeof(d), "F4 opened \"%s\", 10 s later it was on \"%s\", closed at the end %d; %ld frames closed, %ld open, %ld closed again; closed: %.400s",
+             first.c_str(), last.c_str(), shut, closed.frames, open.frames, after.frames, closed.text.c_str());
+    if (first.empty() || last.empty() || !shut || closed.frames < 100 || open.frames < 100 || after.frames < 100)
+        return setupMiss("menuperf: it needs the menu open for one whole perf line and closed for two, with 100 frames or more in each", d);
+    snprintf(d, sizeof(d), "%d of 5 pages read, %.0f calls in that line: %.400s", fresh, between.calls, between.text.c_str());
+    check("N22: the perf line counts VirtualQuery calls (five reads of fresh memory, ViceMenu's part)", fresh == 5 && between.calls >= 5, d);
+    stInfo("N22 menu closed", closed.text.c_str());
+    stInfo("N22 menu open", open.text.c_str());
+    stInfo("N22 menu closed again", after.text.c_str());
+    snprintf(d, sizeof(d), "calls, frames with one, most in one, frames: closed %.0f, %ld, %.0f, %ld; open on \"%s\" %.0f, %ld, %.0f, %ld; closed again %.0f, %ld, %.0f, %ld",
+             closed.calls, closed.with, closed.most, closed.frames, first.c_str(), open.calls, open.with, open.most, open.frames,
+             after.calls, after.with, after.most, after.frames);
+    check("N22: with ViceMenu open, ViceHook asks VirtualQuery in one of 100 frames at most", open.calls >= 0 && open.with * 100 <= open.frames, d);
 }
 
 // ---- part "textinput": a Lua mod's window with a vh.ui.text_input, with ViceMenu.asi and scripts\vh-textinput. The keys come
