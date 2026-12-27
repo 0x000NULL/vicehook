@@ -483,6 +483,11 @@ struct {
     DWORD wait;                // phase 1: how long it looks for the ground
     ULONGLONG sceneMax;        // phase 3: from then on it goes during a scene of the game too
     ULONGLONG say;             // phase 3: the next notice, so the wait never looks stuck
+    int aside;                 // is the spot inside a thing: 0 not asked yet, from 1 the next spot beside it to try, -1 it wasn't
+                               // at the let-go (the watch asks on), -2 done
+    Entity thing;              // what the spot is inside
+    std::string tried;         // why each spot beside it was no good: g ground, w water, r room, b something between
+    ULONGLONG thingLook;       // the watch's next look for a thing
 } g_tp;
 
 // How long the ground must stay loaded and at one height before the player is let go, and how long the landing is
@@ -574,7 +579,8 @@ void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 80
     g_tp.sceneMax = GetTickCount64() + kSceneMaxMs;
     g_tp.look = g_tp.say = 0;
     g_tp.loadedAt = 0;
-    g_tp.faults = 0;
+    g_tp.faults = g_tp.aside = 0;
+    g_tp.thingLook = 0;
     if (!sceneHolds() || !fresh) return hop(fresh);
     g_tp.phase = 3;
 }
@@ -617,6 +623,101 @@ void putBack(Entity e) {
     notify("The ground did not load: back where you were");
 }
 
+uint64_t modelKey(Entity e);
+
+// The model of the thing the spot AT is inside, 0 for none: level rays from two opposite sides that stop at the same
+// thing have the spot between them. They start outside, as it isn't known that a ray sees a thing it starts in. The map
+// (a wall, a building) and peds don't count. GROUND: the ground's height there. 0 too with a ViceHook older than 0.32.0.
+// THING gets the thing itself.
+uint64_t thingAround(Vector3 at, float ground, Entity ignore, Entity* thing = nullptr) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    if (!ray) return 0;
+    for (float reach : {1.f, 2.f, 4.f})
+        for (float up : {0.4f, 1.2f})
+            for (int a = 0; a < 4; a++) {
+                const float x = std::cos(a * 0.7853982f) * reach, y = std::sin(a * 0.7853982f) * reach;
+                const Vector3 to = vec(at.x, at.y, ground + up), one = vec(at.x + x, at.y + y, to.z), other = vec(at.x - x, at.y - y, to.z);
+                VhRayHit hit{}, back{};
+                if (ray(&one, &to, VH_RAY_ALL, ignore, VH_RAY_THROUGH_GLASS, &hit) != 1 || !hit.entity.valid()) continue;
+                if (ray(&other, &to, VH_RAY_ALL, ignore, VH_RAY_THROUGH_GLASS, &back) != 1 || !(back.entity == hit.entity)) continue;
+                if (ENTITY::IS_ENTITY_A_PED(hit.entity)) continue;
+                if (thing) *thing = hit.entity;
+                return modelKey(hit.entity);
+            }
+    return 0;
+}
+
+// Room for a person at AT: not inside a thing, and nothing within 0.6 m, the map too
+bool roomAt(Vector3 at, float ground, Entity ignore) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    for (float up : {0.4f, 1.2f})
+        for (int a = 0; a < 8; a++) {
+            const Vector3 from = vec(at.x, at.y, ground + up);
+            const Vector3 to = vec(at.x + std::cos(a * 0.7853982f) * 0.6f, at.y + std::sin(a * 0.7853982f) * 0.6f, from.z);
+            VhRayHit hit{};
+            if (!ray || ray(&from, &to, VH_RAY_ALL, ignore, VH_RAY_THROUGH_GLASS, &hit) != 0) return false;
+        }
+    return !thingAround(at, ground, ignore);
+}
+
+// No wall, window, fence or other thing between A and B, 1.2 m over the ground at each: only THING may be in the way. Asked from both
+// ends: the one inside THING may not see it, and the other one would stop at it and miss a wall on its far side.
+bool openBetween(Vector3 a, Vector3 b, Entity thing, Entity ignore) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    for (int way = 0; way < 2; way++) {
+        VhRayHit hit{};
+        const int got = ray ? ray(way ? &b : &a, way ? &a : &b, VH_RAY_ALL, ignore, VH_RAY_GLASS_STOPS, &hit) : -2;
+        if (got != 0 && !(got == 1 && hit.entity.valid() && hit.entity == thing)) return false;
+    }
+    return true;
+}
+
+// Phase 2, just before the player on foot is let go at AT. A spot can be inside a solid thing: 958 660 is in the middle
+// of a hedge, and the player ended inside it, now and then on its top 4 m over the ground. So the nearest spot with room
+// is taken instead, one tried a frame. TRUE while it looks or has moved the player, who is held there anew.
+bool stepAside(Entity e, Vector3 at) {
+    constexpr float kRings[] = {1.f, 1.5f, 2.f, 3.f, 4.5f, 6.f};
+    char l[260];
+    if (g_tp.aside < 0) return false;
+    if (!g_tp.aside) {
+        const uint64_t thing = thingAround(at, g_tp.ground, e, &g_tp.thing);
+        g_tp.aside = thing ? 1 : -1;
+        if (!thing) return false;
+        g_tp.tried.clear();
+        snprintf(l, sizeof(l), "ViceMenu: teleport: %.1f %.1f is inside a thing (model %016llx), looking for room beside it", at.x, at.y,
+                 static_cast<unsigned long long>(thing));
+        logLine(l);
+        return true;
+    }
+    const int i = g_tp.aside++ - 1;
+    if (i >= static_cast<int>(std::size(kRings)) * 8) {
+        g_tp.aside = -2;
+        snprintf(l, sizeof(l), "ViceMenu: teleport: no room within 6 m, so it stays there (%s)", g_tp.tried.c_str());
+        logLine(l);
+        return false;
+    }
+    const float turn = i % 8 * 0.7853982f;
+    const Vector3 p = vec(at.x + std::cos(turn) * kRings[i / 8], at.y + std::sin(turn) * kRings[i / 8], at.z);
+    float z = 0, w = 0;
+    // Another floor, a roof or a drop is no spot beside it, and neither is water
+    char no = 0;
+    if (!probeGround(p, &z) || std::fabs(z - g_tp.ground) > 1.5f) no = 'g';
+    else if (water::calmWater(vec(p.x, p.y, 500.f), &w) && w > z + 0.5f) no = 'w';
+    else if (!roomAt(p, z, e)) no = 'r';
+    else if (!openBetween(vec(at.x, at.y, g_tp.ground + 1.2f), vec(p.x, p.y, z + 1.2f), g_tp.thing, e)) no = 'b';
+    if (no) {
+        g_tp.tried += no;
+        return true;
+    }
+    snprintf(l, sizeof(l), "ViceMenu: teleport: moved %.1f m beside it, to %.1f %.1f, ground %.2f (%s)", kRings[i / 8], p.x, p.y, z, g_tp.tried.c_str());
+    logLine(l);
+    g_tp.aside = -2;
+    g_tp.dest.x = p.x, g_tp.dest.y = p.y;
+    teleport(e, vec(p.x, p.y, z + 1.0f));
+    holdForGround(e, std::max<ULONGLONG>(holdLeft(), 5000));
+    return true;
+}
+
 // For a while after the player was let go: the ground there can still unload. Then the player, and the car they came
 // in, are held again, and put back on the landing spot if they sank.
 void watchLanding() {
@@ -657,9 +758,26 @@ void watchLanding() {
     std::vector<Entity> sank;
     for (Entity h : g_tp.watched)
         if (!skip(h) && sunk(h)) sank.push_back(h);
+    char l[200];
+    // A thing can get solid after the let-go, with the player still at the spot or up on top of it. Not a car: it can drive there.
+    if (sank.empty() && same && g_tp.aside == -1 && e == me() && now >= g_tp.thingLook) {
+        g_tp.thingLook = now + 500;
+        const float dx = at.x - spot.x, dy = at.y - spot.y;
+        Entity thing{};
+        const uint64_t model = dx * dx + dy * dy < 2.25f ? thingAround(spot, g_tp.ground, e, &thing) : 0;
+        if (model && !ENTITY::IS_ENTITY_A_VEHICLE(thing)) {
+            snprintf(l, sizeof(l), "ViceMenu: teleport: the spot is inside a thing (model %016llx) %llu ms after the let-go, z %.1f, looking for room beside it",
+                     static_cast<unsigned long long>(model), now - (g_watchUntil - kWatchMs), at.z);
+            logLine(l);
+            g_tp.aside = 1;
+            g_tp.thing = thing;
+            g_tp.tried.clear();
+            teleport(e, spot);
+            return holdForGround(e, std::max<ULONGLONG>(holdLeft(), 5000));
+        }
+    }
     // With the hold's time used up, only a real fall counts
     if (sank.empty() && (same || now > g_tp.until)) return;
-    char l[160];
     snprintf(l, sizeof(l), "ViceMenu: teleport: the landing gave way %llu ms after it: loaded %d, ground %.1f (was %.1f), z %.1f (was %.1f), sank %d",
              now - (g_watchUntil - kWatchMs), loaded, z, g_tp.ground, at.z, spot.z, static_cast<int>(sank.size()));
     logLine(l);
@@ -739,6 +857,7 @@ void tickWaypointTeleport() {
                            (!g_tp.again || std::fabs(g_tp.ground - g_tp.street) < 1.f);
         const bool lift = under || (steady && !blind && !g_tp.landed && at.z > g_tp.ground + 3.f);
         const bool goBack = (!steady && !g_tp.back && !movedSince(at)) || (under && now > g_tp.until);
+        if (steady && !blind && !lift && !goBack && g_tp.landed && !g_tp.again && e == me() && stepAside(e, at)) return;
         snprintf(l, sizeof(l), "ViceMenu: teleport: %s after %llu ms, steady %d, ground %.1f, z %.1f",
                  goBack ? "put back" : lift ? "put on the ground" : "let go", now - g_tp.since, steady, g_tp.ground, at.z);
         logLine(l);
@@ -3211,6 +3330,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // mode Push and Fly against the way the camera really looks (needs the run script when the camera starts out north).
 // "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
 // the Lua mod badscript in the mods folder).
+// "waypoint" the waypoint teleport to a spot inside a hedge, four times (N53).
 // "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
 bool selftestOnly(const char* word) {
     bool ok = false;
@@ -4977,6 +5097,35 @@ void logUnder(const char* what, Entity e, const char* who) {
 }
 void logUnderPlayer(const char* what) { logUnder(what, mover(), "player"); }
 
+// The player has no thing under the feet and isn't inside one: only the ground or the map counts as ground. WHY gets the
+// models, for the log. No answer from the rays is a no.
+bool clearOfThings(char* why, size_t n) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    const float side[5][2] = {{0, 0}, {0.3f, 0}, {-0.3f, 0}, {0, 0.3f}, {0, -0.3f}};
+    bool asked = ray != nullptr, on = false;
+    uint64_t under = 0;
+    for (int i = 0; i < 5 && ray; i++) {
+        const Vector3 from = vec(at.x + side[i][0], at.y + side[i][1], at.z), to = vec(from.x, from.y, at.z - 30.f);
+        VhRayHit hit{};
+        const int got = ray(&from, &to, VH_RAY_ALL, mover(), VH_RAY_THROUGH_GLASS, &hit);
+        if (got < 0 || (!i && got != 1)) asked = false;
+        if (got == 1 && hit.entity.valid() && !on) on = true, under = modelKey(hit.entity);
+    }
+    float ground = 0;
+    Entity thing{};
+    const bool got = groundZ(at, &ground);
+    const uint64_t inside = got ? thingAround(at, ground, mover(), &thing) : 0;
+    snprintf(why, n, "rays %d, on a thing %d %016llx, inside %016llx", asked && got, on, static_cast<unsigned long long>(under),
+             static_cast<unsigned long long>(inside));
+    return asked && got && !on && !thing.valid();
+}
+
+// Until a trip's landing isn't watched any more: a thing that gets solid late still moves the player
+void waitForWatch(void (*each)()) {
+    for (ULONGLONG end = GetTickCount64() + 60000; (g_tp.phase || g_watchUntil) && GetTickCount64() < end; WAIT(0)) each(), tickWaypointTeleport();
+}
+
 // How E stands, for the log: its speed, if it is in the air, on its wheels or frozen, and the nearest other vehicle.
 void logStanding(const char* what, Entity e) {
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
@@ -4993,6 +5142,90 @@ void logStanding(const char* what, Entity e) {
                             static_cast<unsigned long long>(modelKey(v)), o.x, o.y, o.z, gt::dist(at, o));
     else snprintf(d + used, sizeof(d) - used, "no other vehicle in 50 m");
     stInfo(what, d);
+}
+
+// Word "waypoint": four trips to a spot inside a hedge (958.2 659.9), where the player ended on top of it in 0.34.0's and
+// 0.36.0's release checks, each with a trip to an open spot before it, which has to land where it was asked. The trip
+// has to have moved the player off that spot too: rays that don't see the hedge would call it free, in the check as well.
+// First the control, the same trip without the step aside: it says where the player ends then.
+void selftestWaypoint() {
+    char d[600], stand[320];
+    // What level rays from 3 m out see on their way to the asked spot, and one from 12 m up: the hedge, or why it wasn't found
+    auto logHedge = [&](float ground) {
+        static auto ray = hookProc<decltype(::raycast)>("raycast");
+        int used = snprintf(d, sizeof(d), "ground %.2f, from 8 sides and from above:", ground);
+        for (int a = 0; a <= 8; a++) {
+            const Vector3 from = a == 8 ? vec(958.2f, 659.9f, ground + 12.f)
+                                        : vec(958.2f + std::cos(a * 0.7853982f) * 3.f, 659.9f + std::sin(a * 0.7853982f) * 3.f, ground + 1.2f);
+            const Vector3 to = vec(958.2f, 659.9f, a == 8 ? ground : ground + 1.2f);
+            VhRayHit hit{};
+            const int got = ray ? ray(&from, &to, VH_RAY_ALL, mover(), VH_RAY_THROUGH_GLASS, &hit) : -2;
+            if (got != 1) used += snprintf(d + used, sizeof(d) - used, " none (%d);", got);
+            else used += snprintf(d + used, sizeof(d) - used, " %.2f m %016llx;", gt::dist(hit.pos, to),
+                                  hit.entity.valid() ? static_cast<unsigned long long>(modelKey(hit.entity)) : 0ull);
+        }
+        stInfo("waypoint: what stands at the asked spot (distance to it and model, 0 for the map)", d);
+    };
+    auto trip = [&](float x, float y, bool aside = true) {
+        teleportToward(vec(x, y, 0.f), "the self-test's spot", 30000);
+        if (!aside) g_tp.aside = -2;
+        for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0))
+            keepVehiclesAway(), tickWaypointTeleport();
+        return !g_tp.phase && g_tp.landed;
+    };
+    // The control: the same trip without the step aside. The hedge has to be there, or the four trips can't tell anything.
+    {
+        const bool landed = trip(958.2f, 659.9f, false);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        const float ground = g_tp.ground;
+        const uint64_t thing = landed ? thingAround(vec(958.2f, 659.9f, at.z), ground, mover()) : 0;
+        float top = at.z;
+        for (ULONGLONG end = GetTickCount64() + 11000; GetTickCount64() < end; WAIT(0)) {
+            keepVehiclesAway(), tickWaypointTeleport();
+            top = std::max(top, ENTITY::GET_ENTITY_COORDS(mover(), FALSE).z);
+        }
+        const Vector3 now = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        snprintf(d, sizeof(d), "landed %d at %.2f %.2f %.2f, ground %.2f, the spot is inside %016llx, highest z %.2f in 11 s, then %.2f %.2f %.2f, inside %016llx",
+                 landed, at.x, at.y, at.z, ground, static_cast<unsigned long long>(thing), top, now.x, now.y, now.z,
+                 static_cast<unsigned long long>(landed ? thingAround(now, ground, mover()) : 0));
+        stInfo(thing ? "waypoint: the control, without the step aside" : "waypoint: the control found no hedge, SETUP", d);
+        logUnderPlayer("waypoint: under the player after the control");
+        logHedge(landed ? ground : at.z - 1.f);
+        shot("waypoint-control");
+    }
+    for (int i = 1; i <= 4; i++) {
+        const bool open = trip(658.4f, 359.9f);
+        const Vector3 o = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        const float ox = o.x - 658.4f, oy = o.y - 359.9f;
+        snprintf(d, sizeof(d), "trip %d, landed %d, at %.2f %.2f %.2f", i, open, o.x, o.y, o.z);
+        check("waypoint: an open spot stays where it was asked", open && ox * ox + oy * oy < 0.25f, d);
+        const bool landed = trip(958.2f, 659.9f);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        logUnderPlayer("waypoint: under the player after the landing");
+        float top = at.z;
+        for (ULONGLONG end = GetTickCount64() + 11000; GetTickCount64() < end; WAIT(0)) {
+            keepVehiclesAway(), tickWaypointTeleport();
+            top = std::max(top, ENTITY::GET_ENTITY_COORDS(mover(), FALSE).z);
+        }
+        waitForWatch(keepVehiclesAway);
+        stand[0] = 0;
+        const bool stands = landed && standsOnGround(stand, sizeof(stand), keepVehiclesAway);
+        char things[120];
+        const bool clear = clearOfThings(things, sizeof(things));
+        const Vector3 now = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        float ground = 0;
+        const bool got = groundZ(now, &ground);
+        const uint64_t thing = got ? thingAround(now, ground, mover()) : 0;
+        logUnderPlayer("waypoint: under the player at the end");
+        logHedge(got ? ground : at.z - 1.f);
+        const float mx = g_tp.dest.x - 958.2f, my = g_tp.dest.y - 659.9f, moved = std::sqrt(mx * mx + my * my);
+        snprintf(d, sizeof(d), "trip %d, landed %d at %.2f %.2f %.2f, highest z %.2f in 11 s, now %.2f %.2f %.2f, ground %.2f, moved %.1f m, inside %016llx; %s; %s", i,
+                 landed, at.x, at.y, at.z, top, now.x, now.y, now.z, ground, moved, static_cast<unsigned long long>(thing), things, stand);
+        const float ax = now.x - 958.2f, ay = now.y - 659.9f;
+        const bool good = !g_tp.phase && stands && got && clear && moved > 0.5f && ax * ax + ay * ay < 6.5f * 6.5f;
+        check("waypoint: beside the hedge, on the ground", good, d);
+        if (i == 1 || !good) shot("waypoint-hedge");
+    }
 }
 
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there, or
@@ -6318,6 +6551,11 @@ void selftest() {
         selftestDone("(noplay)");
         return;
     }
+    if (selftestOnly("waypoint")) {
+        selftestWaypoint();
+        selftestDone("(waypoint)");
+        return;
+    }
     if (selftestOnly("noworld")) {
         selftestNoWorld();
         selftestDone("(noworld)");
@@ -6388,8 +6626,20 @@ void selftest() {
     snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
     check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
     logUnderPlayer("waypoint teleport: under the player after the landing");
-    char stand[320] = "";
-    const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand), keepVehiclesAway);
+    // Judged once the landing isn't watched any more. On the ground, with no thing under the feet or around the player, and
+    // within 6.5 m of the spot asked for: a spot inside a thing moves the player beside it. On top of a thing is a FAIL.
+    waitForWatch(keepVehiclesAway);
+    char stand[480] = "";
+    bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand), keepVehiclesAway);
+    {
+        char things[120];
+        const bool clear = clearOfThings(things, sizeof(things));
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(m, FALSE);
+        const float ax = at.x - from.x - 300.f, ay = at.y - from.y - 300.f, off = std::sqrt(ax * ax + ay * ay);
+        const size_t used = strlen(stand);
+        snprintf(stand + used, sizeof(stand) - used, "; %.1f m from the asked spot, %s", off, things);
+        stands = stands && !g_tp.phase && clear && off < 6.5f;
+    }
     if (!stands) {
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(m, FALSE);
         const Vehicle v = nearestVehicle(at, 50.f, [](Vehicle) { return true; });
