@@ -98,7 +98,7 @@ end)
 test("a car that stands where a hidden one waits stays, and the hidden one goes", function()
   setup() local x = fake.mod_vh.exports x.prepare(3) run(20) eq(own("vehicle"), 6)
   local c for _, e in ipairs(fake.entities) do if e.kind == "vehicle" then c = e break end end
-  local other = fake.vehicle(101, {x = c.pos.x + 2, y = c.pos.y, z = 0})
+  local other = fake.vehicle(101, {x = c.pos.x, y = c.pos.y, z = 0})  -- on the spot: the other hidden ones are 8 m or more away
   x.start(3) ok(c.deleted, "the hidden one") ok(not other.deleted, "the other one") eq(own("vehicle"), 5) eq(own("ped"), 35)
 end)
 test("stopping while they are out of sight takes them all away", function()
