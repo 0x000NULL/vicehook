@@ -143,7 +143,7 @@ param(
     [string]$VictoryHome = $env:VICTORY_HOME,
     [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.16.0/vicerpf-v0.16.0-windows-x64.zip',
     [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.7/vicerpf_mods.dll',
-    [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
+    [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0

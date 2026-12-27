@@ -564,6 +564,11 @@ $r = New-Tree
 Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg[0..4] + @('-GameProcess', 'powershell'))
 Assert-Run 'a package while the game runs: refused, nothing written' 1 '^The game is running \(powershell\.exe\): close it' `
     (-not (Test-Path "$r\$mods\Demo.asi"))
+# The names it looks for when -GameProcess isn't given. Get-Process takes a whole name: vodka doesn't find vodka-continued
+$params = [Management.Automation.Language.Parser]::ParseFile("$repo\installer\install.ps1", [ref]$null, [ref]$null).ParamBlock.Parameters
+$names = @(($params | Where-Object { $_.Name.VariablePath.UserPath -eq 'GameProcess' }).DefaultValue.SafeGetValue())
+$missing = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner' | Where-Object { $names -notcontains $_ })
+Assert-Run "a package while the game runs: each program is looked for$(if ($missing) { ", missing: $missing" })" 1 '^The game is running ' (-not $missing)
 
 $r = New-Tree
 Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '1000000') + $pkg)
