@@ -1,0 +1,8 @@
+{
+ "kind": "window",
+ "regions": [
+  {"name": "the pause menu's list (its panel)", "box": [0.05, 0.75, 0.20, 0.18], "expect": "colour", "colour": "#20202D", "tol": 20, "min": 0.7},
+  {"name": "a row is lit", "box": [0.15, 0.20, 0.02, 0.60], "expect": "colour", "colour": "#FFFFFF", "tol": 30, "min": 0.05},
+  {"name": "no second row is lit", "box": [0.15, 0.20, 0.02, 0.60], "expect": "colour", "colour": "#FFFFFF", "tol": 30, "max": 0.13}
+ ]
+}

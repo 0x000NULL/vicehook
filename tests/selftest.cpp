@@ -4590,16 +4590,17 @@ uint32_t nameHash(std::string t, bool lower) {
 }
 struct FakePauseList {
     static constexpr uint32_t kSettingsText = 0x2226FB22;  // the label of PM_INDX_SET
-    FakeWidget root, row[12], text[12];
+    FakeWidget root, holder, row[12], text[12];  // holder: what a row's +0x78 leads to in the game, with no list in it
     int n = 0;
     explicit FakePauseList(std::initializer_list<const char*> added, bool lower = true) {
-        root.at<void*>(0) = &g_fakePanelVt;
+        root.at<void*>(0) = &g_fakePanelVt, holder.at<uint32_t>(0x16C) = 32762;
         for (int i = 0; i < 5; i++) put(0x1000u + static_cast<uint32_t>(i), 0x2000u + static_cast<uint32_t>(i));
         put(nameHash("PREFAB_List_Item_Settings", lower), kSettingsText);
         for (const char* a : added) put(nameHash(a, lower), strncmp(a, "ViceHook", 8) ? 0x53860577 : kSettingsText);
     }
     void put(uint32_t name, uint32_t label) {
         root.kid[n] = &row[n], row[n].kid[0] = &text[n], row[n].kids(1);
+        row[n].at<void*>(0x78) = &holder, row[n].at<uint32_t>(0x80) = 0xA0u + static_cast<uint32_t>(n), row[n].at<uint32_t>(0x84) = 0xB0u + static_cast<uint32_t>(n);
         row[n].at<void*>(0) = &g_fakeRowVt, text[n].at<void*>(0) = &g_fakeTextVt;
         row[n].at<uint32_t>(0x134) = name, text[n].at<uint32_t>(0x198) = label;
         root.kids(++n);
@@ -4624,6 +4625,19 @@ void pauseNameTests() {
                    pauseRowOfForTest(&list.text[6], &g_fakeRowVt) == -1 && pauseRowOfForTest(nullptr, &g_fakeRowVt) == -1,
                "pause rows: Settings, the game's other rows and larp's keep their labels and presses");
     }
+    FakePauseList told({"ViceHook_Row_1"});
+    told.walk();
+    char want[96];
+    snprintf(want, sizeof(want), " 56485031/%08X/000000A6/000000B6", nameHash("ViceHook_Row_1", true));
+    const std::string line = pauseFocusForTest(&told.row[5], &told.row[6], &told.root, &g_fakeRowVt, &g_fakeTextVt, fakeIsPanel);
+    expect(line.rfind("pauserow rows: rowgains 3 rowlosses 1 left 2226FB22 row 7 of 7: 00002000/00001000/000000A0/000000B0 ", 0) == 0 && line.size() > strlen(want) &&
+               line.compare(line.size() - strlen(want), std::string::npos, want) == 0,
+           "pause rows: \"pauserow rows\" gives the label, name and IDs of each row, which has the focus and which lost it");
+    FakePauseList other({"ViceHook_Row_1"});
+    bool none = true;  // no list yet, a row of another list, a list that can't be read
+    for (void* list : {static_cast<void*>(nullptr), static_cast<void*>(&other.root), reinterpret_cast<void*>(8)})
+        none = none && pauseFocusForTest(nullptr, &told.row[6], list, &g_fakeRowVt, &g_fakeTextVt, fakeIsPanel) == "pauserow rows: rowgains 3 rowlosses 0 left 00000000 row 0 of 0:";
+    expect(none, "pause rows: \"pauserow rows\" tells of no list but the one the row is in");
     // The list on screen was built with four rows, and then a mod's row goes and another comes
     FakePauseList open({"ViceHook_Row_1", "ViceHook_Row_2", "ViceHook_Row_3", "ViceHook_Row_4"});
     pauseRowRemove(ids[0]);

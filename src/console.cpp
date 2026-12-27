@@ -1440,7 +1440,7 @@ bool consolePress(const std::string& line, std::string* text, bool* ok) {
     if (!t.empty() && upper(t[0]) == "CURSOR") return *text = cursorCommand(t), *ok = true, true;  // window state only, any thread
     if (t.size() == 1 && upper(t[0]) == "SETTINGSTAB") return *text = settingsTabLine(), *ok = true, true;  // no natives: also while the pause menu holds the scripts
     if (!t.empty() && upper(t[0]) == "PAUSEROW") {  // a pause row's state: no natives, so also while the pause menu holds the scripts
-        *text = pauseRowLine(t.size() > 1 ? atoi(t[1].c_str()) : 1);
+        *text = t.size() > 1 && upper(t[1]) == "ROWS" ? pauseRowsLine() : pauseRowLine(t.size() > 1 ? atoi(t[1].c_str()) : 1);
         *ok = true;
         return true;
     }

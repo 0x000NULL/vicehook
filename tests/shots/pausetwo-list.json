@@ -1,0 +1,7 @@
+{
+ "kind": "window",
+ "regions": [
+  {"name": "the pause menu's list (its panel)", "box": [0.05, 0.75, 0.20, 0.18], "expect": "colour", "colour": "#20202D", "tol": 20, "min": 0.7},
+  {"name": "the list with both mods' rows, read by a person", "box": [0.05, 0.30, 0.25, 0.45], "expect": "drawn"}
+ ]
+}

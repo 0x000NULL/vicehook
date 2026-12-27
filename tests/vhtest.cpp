@@ -2025,11 +2025,16 @@ void selftestSettingsTab() {
 // controller presses as the parts "pause" and "settingstab" ("pad" on the control pipe), and never the keyboard. After every
 // press both rows are asked for, and one line says where the focus is before the next press goes out:
 //   selftest: pausetwo 1 DOWN -> first rowgains 7 label 56485031
-// Three times the menu opens: the walk and a pick on each row, the same rows with their picks passed on to the game, and
-// this plugin's row alone after the Lua mod took its own out. Nothing is checked while paused, as in "settingstab".
+// Three times the menu opens: the walks (Up from the top first, then Down) and a pick on each row, the same rows with their
+// picks passed on to the game, and this plugin's row alone after the Lua mod took its own out. Nothing is checked while
+// paused, as in "settingstab". "pauserow rows" puts the name and IDs of every row in the log beside each press, and which row got
+// a focus out: in 0.35.0 a mod's row never got one and stayed lit. A picture of the open list is taken after both rows were left.
 struct TwoDrive {
     int round = 0, first = 0, second = 0;  // SECOND 0: the round with one row
     std::string at, a, b;                  // where the focus is, and the two rows' last lines
+    std::string label, left;               // the row with the focus, and the last one that got a focus out
+    int losses = -1, told = 0, untold = 0, gameTold = 0, gameUntold = 0;  // steps off our rows with a focus out and without, and off the game's own
+    bool pictured = false;
     int gains = -1, moves = 0, strays = 0;  // presses that moved the focus; pages that opened with no A of ours
     bool in = false;
     int firstPicks = 0, secondPicks = 0, firstByOther = 0, secondByOther = 0, opened = 0, upsFirst = -1, upsSecond = -1;
@@ -2037,6 +2042,8 @@ struct TwoDrive {
     bool firstPage = false, secondPage = false, firstPassed = false, secondPassed = false, settingsOpened = false;
     // the step got to its row, so its check was tried
     bool upTried = false, firstUps = false, secondUps = false, firstTried = false, secondTried = false, settingsTried = false;
+    bool topTried = false, topUp = false;    // Up from the list's first row goes to its last one, and Up again to our last
+    bool pastTried = false, past = false;    // Down from our last row goes to the game's own row after it
 };
 TwoDrive g_two;
 std::atomic<int> g_twoCalls;
@@ -2047,24 +2054,35 @@ void pauseTwoCb(int id, void*) {
 }
 constexpr const char* kTwoSettings = "2226FB22";  // PM_INDX_SET
 constexpr const char* kTwoGame = "A08ABCF1";      // PM_INDX_GAME
+constexpr const char* kTwoTop = "8860E613";       // the list's first row
+constexpr const char* kTwoLast = "53860577";      // and its last one, below ours
 // Asks for both rows and writes the line. DID is the press before it.
 const std::string& twoSee(TwoDrive& d, const char* did) {
     d.a = askFrom("pauserow " + std::to_string(d.first));
     d.b = d.second ? askFrom("pauserow " + std::to_string(d.second)) : "";
+    const std::string all = askFrom("pauserow rows");  // the answer is in the log, for the judge
+    const size_t out = all.find(" left ");
+    d.left = out == std::string::npos ? "" : all.substr(out + 6, 8), d.losses = numAfter(all, "rowlosses", -1);
     d.gains = numAfter(d.a, "rowgains", -1);
     const size_t l = d.a.find("label ");
-    const std::string label = l == std::string::npos ? "" : d.a.substr(l + 6, 8);
+    const std::string label = d.label = l == std::string::npos ? "" : d.a.substr(l + 6, 8);
     const bool on1 = focusOnRow(d.a), on2 = focusOnRow(d.b);
-    d.at = d.a.empty() || (d.second && d.b.empty()) ? "no answer" : on1 && on2 ? "both" : on1 ? "first" : on2 ? "second" : label == kTwoSettings ? "Settings" : label == kTwoGame ? "Game" : "another row";
+    d.at = d.a.empty() || (d.second && d.b.empty()) ? "no answer" : on1 && on2 ? "both" : on1 ? "first" : on2 ? "second" : label == kTwoSettings ? "Settings" : label == kTwoGame ? "Game" : label == kTwoTop ? "top" : label == kTwoLast ? "last" : "another row";
     logLine(("selftest: pausetwo " + std::to_string(d.round) + " " + did + " -> " + d.at + " rowgains " + std::to_string(d.gains) + " label " + label).c_str());
     return d.at;
 }
 const std::string& twoPress(TwoDrive& d, const char* button, int ms = 600) {
-    const int was = d.gains;
+    const int was = d.gains, losses = d.losses;
+    const std::string from = d.label;
+    const bool ours = d.at == "first" || d.at == "second";
     askFrom(std::string("pad ") + button);
     Sleep(ms);
     twoSee(d, button);
     if (d.gains > was && was >= 0) d.moves++;
+    if ((!strcmp(button, "UP") || !strcmp(button, "DOWN")) && was > 0 && d.gains == was + 1 && !from.empty()) {  // one step from one row to another
+        const bool out = losses >= 0 && d.losses > losses && d.left == from;
+        (ours ? out ? d.told : d.untold : out ? d.gameTold : d.gameUntold)++;
+    }
     if (*button != 'A' && (numAfter(d.a, "page", 0) == 1 || numAfter(d.b, "page", 0) == 1)) {  // a second test PC sent an accept of its own now and then
         d.strays++;
         logLine("selftest: pausetwo: a page is open and no A was pressed; closing it");
@@ -2129,10 +2147,18 @@ bool twoSettings(TwoDrive& d) {
 void twoDriveThread() {
     TwoDrive& d = g_two;
     if (twoOpen(d)) {
+        const std::string last = d.second ? "second" : "first";
+        if (d.round != 2 && twoTo(d, "top", "DOWN", 12)) {
+            d.topTried = true;
+            d.topUp = twoStep(d, "UP") == "last" && twoStep(d, "UP") == last;
+        }
         d.reachedFirst = twoTo(d, "first", "DOWN", 20);
         if (d.second && d.reachedFirst) d.reachedSecond = twoStep(d, "DOWN") == "second";
-        const std::string last = d.second ? "second" : "first";
-        if (d.at == last && twoPress(d, "DOWN") != last) twoStep(d, "UP");  // what comes after the last row: only the log says it
+        if (d.at == last) {
+            d.pastTried = true;
+            d.past = twoStep(d, "DOWN") == "last";
+            if (d.at != last) twoStep(d, "UP");
+        }
         if (d.round == 2) {
             if (d.at == "second" || twoTo(d, "second", "DOWN", 10)) d.secondTried = true, d.secondPassed = twoSettings(d);
             if (d.at == "second" ? twoTo(d, "first", "UP", 3) : twoTo(d, "first", "DOWN", 10)) d.firstTried = true, d.firstPassed = twoSettings(d);
@@ -2142,6 +2168,7 @@ void twoDriveThread() {
             d.upTried = true;
             if (d.second) d.backUp = twoStep(d, "UP") == "first" && twoStep(d, "UP") == "Settings" && twoStep(d, "UP") == "another row";
             else d.backUp = twoStep(d, "UP") == "Settings";
+            if (d.second) d.pictured = shot("pausetwo-left", "window", [] { Sleep(100); }), twoSee(d, "PICTURE");  // the run script taps LB first, so the focus is asked for again
             if (twoTo(d, "first", "DOWN", 10)) d.firstUps = true, twoTo(d, "Game", "UP", 8, &d.upsFirst);
             if (d.second && twoTo(d, "second", "DOWN", 10)) d.secondUps = true, twoTo(d, "Game", "UP", 9, &d.upsSecond);
             if (d.second && twoTo(d, "second", "DOWN", 10)) d.secondTried = true, twoPick(d, &d.secondPicks, &d.firstByOther, &d.secondPage);
@@ -2175,6 +2202,7 @@ bool twoRound(int round, int first, int second) {
     WAIT(1500);
     return back;
 }
+bool pausePicture(const char* name);  // below, with the part "textlabel"
 void selftestPauseTwo() {
     char dt[700];
     // A press nobody sent can end up anywhere, so a check that fails beside one says nothing about the rows. TRIED: the drive got
@@ -2211,11 +2239,16 @@ void selftestPauseTwo() {
     if (!w.in) return stSetup("pausetwo", ("the pause list never had both rows: " + w.a.substr(0, 200) + "; " + w.b.substr(0, 200)).c_str());
     if (!w.moves) return stSetup("pausetwo", "the menu was open and no press moved the focus: the controller never reached the game");
     snprintf(dt, sizeof(dt), "last at %s; %s; %s", w.at.c_str(), w.a.substr(0, 160).c_str(), w.b.substr(0, 160).c_str());
+    say("pausetwo: from the top row, two Ups reach the second mod's row", w.topUp, w.topTried);
     say("pausetwo: Down reaches the first mod's row", w.reachedFirst);
     say("pausetwo: one Down more reaches the second mod's row", w.reachedSecond, w.reachedFirst);
+    say("pausetwo: Down from the second mod's row reaches the game's last row", w.past, w.pastTried);
     say("pausetwo: Up goes back over the first row and Settings to the row before it", w.backUp, w.upTried);
     snprintf(dt, sizeof(dt), "%d Ups from the first row to Game, %d from the second", w.upsFirst, w.upsSecond);
     say("pausetwo: Up counts one row more from the second row", w.upsFirst > 0 && w.upsSecond == w.upsFirst + 1, w.firstUps && w.secondUps);
+    snprintf(dt, sizeof(dt), "steps off our rows: %d with a focus out, %d without; off the game's own: %d with, %d without", w.told, w.untold, w.gameTold, w.gameUntold);
+    say("pausetwo: a row of ours that is left gets the game's focus out, as the game's own rows do", !w.untold, w.told + w.untold && w.gameTold && !w.gameUntold);
+    if (!w.pictured) stSetup("pausetwo: the picture after both rows were left", "the run script took none");
     std::string picked, again;
     const bool lua1 = luaEvent("vhpausetwo.picked", &at, 10000, &picked), lua2 = luaEvent("vhpausetwo.picked", &at, 1500, &again);
     snprintf(dt, sizeof(dt), "A on the second: %d for it, %d for the first, page %d, the Lua mod heard %d (again %d); A on the first: %d for it, %d for the second, page %d, its callback ran %d time(s)",
@@ -2224,6 +2257,8 @@ void selftestPauseTwo() {
     say("pausetwo: A on the first row is the plugin's pick only", w.firstPicks == 1 && !w.secondByOther && w.firstPage && (g_twoCalls == 1 || w.strays), w.firstTried);
     check("pausetwo: the menu closed and the scripts run again", back1, "after the first round");
     if (!back1) return;
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) != INVALID_FILE_ATTRIBUTES && !pausePicture("pausetwo-list"))  // both rows in the list, for a person to look at
+        stSetup("pausetwo: the picture of the list", "the run script took none");
 
     g_twoPass = true;
     eventEmit("vhpausetwo.pass", "{}");
@@ -2246,7 +2281,9 @@ void selftestPauseTwo() {
     snprintf(dt, sizeof(dt), "reached %d, back up %d, %d Ups to Game (%d with both rows), A: %d pick(s), page %d; %s", o.reachedFirst, o.backUp, o.upsFirst, w.upsFirst, o.firstPicks, o.firstPage,
              o.a.substr(0, 160).c_str());
     if (!o.in) stSetup("pausetwo: one row alone", "the pause list never had the row in the third round");
-    else say("pausetwo: with the Lua mod's row out, the row left is reached, picked and left as before", o.reachedFirst && o.backUp && o.upsFirst == w.upsFirst && o.firstPicks == 1 && o.firstPage && back3,
+    else say("pausetwo: with one mod's row alone, Down from it reaches the game's last row", o.past, o.pastTried);
+    if (o.in) say("pausetwo: with one mod's row alone, two Ups from the top row reach it", o.topUp, o.topTried);
+    if (o.in) say("pausetwo: with the Lua mod's row out, the row left is reached, picked and left as before", o.reachedFirst && o.backUp && o.upsFirst == w.upsFirst && o.firstPicks == 1 && o.firstPage && back3,
              !o.reachedFirst || (o.firstUps && w.upsFirst > 0 && o.firstTried));
     pauseRowRemove(first);
     if (tab) settingsSectionRemove(tab);

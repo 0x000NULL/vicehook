@@ -62,6 +62,8 @@ bool g_probe;  // ViceHook.ini [debug] pause_probe=1: hooked from the start, and
 std::atomic<int> g_parses, g_attaches;
 std::atomic<int> g_rowGains;  // focus gained by a widget of the pause list's rows: the pause menu opens on the page it was last left on (the map), where Down moves no row
 std::atomic<uint32_t> g_rowLabel;  // the text label of the row that got it last: the game's own, or ours (kTextBase + slot + 1)
+std::atomic<int> g_rowLosses;      // focus out messages to those rows, and the label of the last one that got it: a row that never gets one stays lit
+std::atomic<uint32_t> g_rowLeft;
 
 using ParseFn = void (*)(void*, void*, void*);
 using AttachFn = void (*)(void*, void*, uint8_t);
@@ -101,7 +103,7 @@ ULONGLONG g_hookTried;
 int g_layouts;  // times the pause layout got our rows
 int g_focused = -1;
 bool g_listNew;  // the last list found was not the one before it
-void* g_listNode;  // the pause list's panel when it was last found (a pointer to compare, never followed outside the probe)
+void* g_listNode;  // the pause list's panel when it was last found (it may be gone by now: only read under a guard)
 uint64_t g_page;  // our alert page's handle, 0 when none
 ULONGLONG g_pageClosedAt;  // when the page last closed (tick): the A that closed it can reach the list's router too, and must not open the page again
 
@@ -554,6 +556,39 @@ uint32_t rowLabelGuarded(void* widget) {
         return 0;
     }
 }
+// The list a row is in, as it was when the row got the focus: copied then, on the game's thread, and only read afterwards. It is the list
+// found last, and only when the row is in it: the row's own +0x78 is not its list (seen in game 2026-12-26).
+struct FocusList {
+    int gains, at, n;  // AT: the focused row's place from 1, 0 with no rows when it isn't in the list found last
+    struct {
+        uint32_t label, name, id[2];
+    } row[16];
+} g_focusList;
+void focusListGuarded(void* widget, int gains) {
+    FocusList l{gains};
+    __try {
+        void* list = g_listNode;
+        const uint32_t n = list ? at<uint32_t>(list, kChildCount) : 0;
+        void** kids = list ? at<void**>(list, kChildren) : nullptr;
+        for (uint32_t i = 0; i < n && i < 32 && kids && l.n < 16; i++) {
+            void* k = kids[i];
+            if (!k || at<void*>(k, 0) != g_vtRow) continue;
+            int budget = 256;
+            l.row[l.n++] = {firstLabel(k, &budget, 0), at<uint32_t>(k, kName), {at<uint32_t>(k, 0x80), at<uint32_t>(k, 0x84)}};
+            if (k == widget) l.at = l.n;
+        }
+        if (!l.at) l.n = 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        l.n = l.at = 0;
+    }
+    g_focusList = l;
+}
+void rowFocusMoved(void* widget, bool in) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!in) return void((g_rowLosses++, g_rowLeft = rowLabelGuarded(widget)));
+    g_rowGains++, g_rowLabel = rowLabelGuarded(widget);
+    focusListGuarded(widget, g_rowGains);
+}
 void hkSend(void* widget, void* message) {
     if (g_probe && message) {
         void* vtp = vtableGuarded(message);
@@ -562,7 +597,7 @@ void hkSend(void* widget, void* message) {
     if (g_active.load() && message) {
         void* vt = vtableGuarded(message);
         if (vt && (vt == g_vtFocusIn || vt == g_vtFocusOut)) {
-            if (vt == g_vtFocusIn && vtableGuarded(widget) == g_vtRow) g_rowGains++, g_rowLabel = rowLabelGuarded(widget);
+            if (vtableGuarded(widget) == g_vtRow) rowFocusMoved(widget, vt == g_vtFocusIn);
             // The pause list is built again from its layout as the menu is used, so the row widget recorded when the list was found isn't the one
             // that gets the focus (probe 2026-12-19: 14 different widgets in 5 s, none the recorded one). A row is ours by its name,
             // so that is looked at when the focus message comes.
@@ -1175,6 +1210,22 @@ std::string pauseRowLine(int id) {
     return b;
 }
 
+std::string pauseRowsLine() {
+    FocusList l;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        l = g_focusList;
+    }
+    char b[128];
+    snprintf(b, sizeof(b), "pauserow rows: rowgains %d rowlosses %d left %08X row %d of %d:", l.gains, g_rowLosses.load(), g_rowLeft.load(), l.at, l.n);
+    std::string s = b;
+    for (int i = 0; i < l.n; i++) {
+        snprintf(b, sizeof(b), " %08X/%08X/%08X/%08X", l.row[i].label, l.row[i].name, l.row[i].id[0], l.row[i].id[1]);
+        s += b;
+    }
+    return s;
+}
+
 // From the start, as the game reads the phone's home screen once, on its way into the world.
 void phoneScrollStart() {
     if (!patternNeed({P_UI_READ_RESOURCE}).empty()) return vhLog("phone: this game build's UI file reader is not known, so the home screen does not scroll");
@@ -1206,6 +1257,21 @@ int pauseRowOfForTest(void* widget, void* rowVt) {
     return k;
 }
 
+std::string pauseFocusForTest(void* left, void* widget, void* list, void* rowVt, void* textVt, void* (*isPanel)(void*)) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    void* const was[] = {g_vtRow, g_vtText1, g_vtText2, g_listNode};
+    const auto panelWas = g_isPanel;
+    const FocusList listWas = g_focusList;
+    const int gainsWas = g_rowGains.exchange(2), lossesWas = g_rowLosses.exchange(0);
+    const uint32_t labelWas = g_rowLabel, leftWas = g_rowLeft.exchange(0);
+    g_vtRow = rowVt, g_vtText1 = g_vtText2 = textVt, g_isPanel = isPanel, g_listNode = list;
+    if (left) rowFocusMoved(left, false);
+    rowFocusMoved(widget, true);
+    const std::string s = pauseRowsLine();
+    g_rowGains = gainsWas, g_rowLosses = lossesWas, g_rowLabel = labelWas, g_rowLeft = leftWas;
+    g_vtRow = was[0], g_vtText1 = was[1], g_vtText2 = was[2], g_listNode = was[3], g_isPanel = panelWas, g_focusList = listWas;
+    return s;
+}
 int pauseListForTest(void* root, void* rowVt, void* textVt, void* (*isPanel)(void*)) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     void* const was[] = {g_vtRow, g_vtText1, g_vtText2, g_listNode};
