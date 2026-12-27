@@ -11,7 +11,7 @@
 #include <d2d1_3.h>
 #include <d3d11on12.h>
 #include <d3d12.h>
-#include <dxgi1_4.h>
+#include <dxgi1_6.h>
 #include <intrin.h>
 #include <wincodec.h>
 
@@ -102,6 +102,38 @@ struct Chain {
 std::mutex g_chainLock;
 Chain g_chain;
 
+// ---- the overlay over a back buffer Direct2D can't draw on: the 10-bit one of a game in HDR (format 24). Its picture
+// goes up into a texture of ours and a triangle of ours blends it over the back buffer (drawOverlayTen, below)
+constexpr unsigned kTenSlots = 4;  // a slot is used again four presents later, when the card is done with it
+struct TenPipe {
+    ID3D12RootSignature* root = nullptr;
+    ID3D12PipelineState* pso = nullptr;
+    ID3D12DescriptorHeap* srvHeap = nullptr;
+    ID3D12DescriptorHeap* rtvHeap = nullptr;
+    ID3D12Resource* tex = nullptr;  // the picture, BGRA8 premultiplied
+    int texW = 0, texH = 0;
+    bool haveTex = false;
+    uint64_t serial = 0;
+    ID3D12CommandAllocator* alloc[kTenSlots] = {};
+    ID3D12Resource* upload[kTenSlots] = {};
+    UINT64 uploadSize[kTenSlots] = {};
+    UINT64 done[kTenSlots] = {};
+    unsigned next = 0;
+    ID3D12GraphicsCommandList* list = nullptr;
+    bool pq = true;  // the screen is in HDR: the back buffer holds BT.2020 PQ
+    ULONGLONG pqLook = 0;
+    bool said = false;
+} g_ten;
+std::atomic<int> g_hdrNits{200};
+
+void dropTen() {
+    TenPipe& t = g_ten;
+    for (auto*& a : t.alloc) drop(a);
+    for (auto*& u : t.upload) drop(u);
+    drop(t.list), drop(t.tex), drop(t.rtvHeap), drop(t.srvHeap), drop(t.pso), drop(t.root);
+    t = TenPipe{};
+}
+
 void waitIdle(Chain& c) {
     if (!c.fence || !c.queue) return;
     const UINT64 v = c.fenceNext++;
@@ -127,6 +159,7 @@ void dropBuffers(Chain& c) {
 
 void dropChain(Chain& c) {
     dropBuffers(c);
+    dropTen();
     drop(c.pic);
     drop(c.blurFx);
     drop(c.dc);
@@ -396,8 +429,256 @@ void drawBlurs(Chain& c, const std::vector<BlurPass>& passes) {
     c.blurFx->SetInput(0, nullptr);
 }
 
+// ---- the same picture over a 10-bit back buffer (TenPipe, above). The picture's colours are sRGB; when the screen is in
+// HDR the back buffer holds BT.2020 PQ, so the shader puts them there with the picture's white at [overlay] hdr_nits.
+// The blend is done on the encoded values, as it is for the 8-bit back buffer. Blurs behind widgets are not drawn here.
+typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
+const char kTenShader[] =
+    "Texture2D<float4> pic : register(t0);\n"
+    "SamplerState lin : register(s0);\n"
+    "cbuffer K : register(b0) { float nits; float pq; float2 pad; };\n"
+    "struct VOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
+    "VOut VS(uint id : SV_VertexID) {\n"
+    "  VOut o;\n"
+    "  float2 p = float2((id << 1) & 2, id & 2);\n"
+    "  o.uv = p;\n"
+    "  o.pos = float4(p * float2(2, -2) + float2(-1, 1), 0, 1);\n"
+    "  return o;\n"
+    "}\n"
+    "float3 dec(float3 c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }\n"
+    "float3 enc(float3 l) {\n"  // SMPTE ST 2084, l = nits / 10000
+    "  float3 p = pow(max(l, 0), 0.1593017578125);\n"
+    "  return pow((0.8359375 + 18.8515625 * p) / (1 + 18.6875 * p), 78.84375);\n"
+    "}\n"
+    "float4 PS(VOut i) : SV_Target {\n"
+    "  float4 s = pic.Sample(lin, i.uv);\n"
+    "  if (s.a <= 0) return 0;\n"
+    "  float3 c = saturate(s.rgb / s.a);\n"
+    "  if (pq > 0.5) {\n"
+    "    float3 l = dec(c);\n"
+    "    float3 w = float3(dot(l, float3(0.627404, 0.329283, 0.043313)), dot(l, float3(0.069097, 0.919540, 0.011362)),\n"
+    "                      dot(l, float3(0.016391, 0.088013, 0.895595)));\n"
+    "    c = enc(w * (nits / 10000.0));\n"
+    "  }\n"
+    "  return float4(c, s.a);\n"
+    "}\n";
+
+bool tenSay(const char* what, HRESULT hr) {
+    vhLog("frame: the overlay on a 10-bit back buffer: %s (0x%08lx)", what, static_cast<unsigned long>(hr));
+    return false;
+}
+
+// The root signature, the pipeline, the heaps and the list: once for a device
+bool tenPipe(Chain& c) {
+    TenPipe& t = g_ten;
+    if (t.pso && t.list) return true;
+    static HMODULE comp = LoadLibraryW(L"d3dcompiler_47.dll");
+    const auto compile = comp ? reinterpret_cast<D3DCompileFn>(GetProcAddress(comp, "D3DCompile")) : nullptr;
+    if (!compile) return tenSay("no d3dcompiler_47.dll", 0);
+    ID3DBlob *vs = nullptr, *ps = nullptr, *err = nullptr;
+    HRESULT hr = compile(kTenShader, sizeof(kTenShader) - 1, "ten", nullptr, nullptr, "VS", "vs_5_0", 0, 0, &vs, &err);
+    if (SUCCEEDED(hr)) hr = compile(kTenShader, sizeof(kTenShader) - 1, "ten", nullptr, nullptr, "PS", "ps_5_0", 0, 0, &ps, &err);
+    if (FAILED(hr)) {
+        if (err) vhLog("frame: the overlay on a 10-bit back buffer: shader: %s", static_cast<const char*>(err->GetBufferPointer()));
+        drop(vs), drop(ps), drop(err);
+        return tenSay("the shader did not compile", hr);
+    }
+    drop(err);
+    const D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0};
+    D3D12_ROOT_PARAMETER params[2]{};
+    params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    params[0].DescriptorTable = {1, &range};
+    params[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+    params[1].Constants = {0, 0, 4};
+    params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    D3D12_STATIC_SAMPLER_DESC smp{};
+    smp.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    smp.AddressU = smp.AddressV = smp.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    smp.MaxAnisotropy = 1, smp.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER, smp.MaxLOD = D3D12_FLOAT32_MAX;
+    smp.ShaderRegister = 0, smp.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    const D3D12_ROOT_SIGNATURE_DESC rd{2, params, 1, &smp, D3D12_ROOT_SIGNATURE_FLAG_NONE};
+    ID3DBlob *sig = nullptr, *serr = nullptr;
+    hr = D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &sig, &serr);
+    if (SUCCEEDED(hr)) hr = c.dev->CreateRootSignature(0, sig->GetBufferPointer(), sig->GetBufferSize(), IID_PPV_ARGS(&t.root));
+    drop(sig), drop(serr);
+    if (FAILED(hr)) return drop(vs), drop(ps), tenSay("the root signature", hr);
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC pd{};
+    pd.pRootSignature = t.root;
+    pd.VS = {vs->GetBufferPointer(), vs->GetBufferSize()};
+    pd.PS = {ps->GetBufferPointer(), ps->GetBufferSize()};
+    for (auto& r : pd.BlendState.RenderTarget) {  // every field a valid value, as the usual defaults have them
+        r.BlendEnable = FALSE, r.LogicOpEnable = FALSE;
+        r.SrcBlend = D3D12_BLEND_ONE, r.DestBlend = D3D12_BLEND_ZERO, r.BlendOp = D3D12_BLEND_OP_ADD;
+        r.SrcBlendAlpha = D3D12_BLEND_ONE, r.DestBlendAlpha = D3D12_BLEND_ZERO, r.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        r.LogicOp = D3D12_LOGIC_OP_NOOP, r.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    }
+    pd.DepthStencilState.DepthEnable = FALSE, pd.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+    pd.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS, pd.DepthStencilState.StencilEnable = FALSE;
+    pd.DepthStencilState.StencilReadMask = pd.DepthStencilState.StencilWriteMask = D3D12_DEFAULT_STENCIL_READ_MASK;
+    pd.DepthStencilState.FrontFace = pd.DepthStencilState.BackFace = {D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_COMPARISON_FUNC_ALWAYS};
+    auto& rtb = pd.BlendState.RenderTarget[0];  // the shader gives the colour not premultiplied: SRC_ALPHA and INV_SRC_ALPHA
+    rtb.BlendEnable = TRUE, rtb.SrcBlend = D3D12_BLEND_SRC_ALPHA, rtb.DestBlend = D3D12_BLEND_INV_SRC_ALPHA, rtb.BlendOp = D3D12_BLEND_OP_ADD;
+    rtb.SrcBlendAlpha = D3D12_BLEND_ONE, rtb.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA, rtb.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+    pd.SampleMask = UINT_MAX;
+    pd.RasterizerState = {D3D12_FILL_MODE_SOLID, D3D12_CULL_MODE_NONE, FALSE, 0, 0.f, 0.f, TRUE, FALSE, FALSE, 0, D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF};
+    pd.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+    pd.NumRenderTargets = 1;
+    pd.RTVFormats[0] = DXGI_FORMAT_R10G10B10A2_UNORM;
+    pd.SampleDesc.Count = 1;
+    hr = c.dev->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&t.pso));
+    drop(vs), drop(ps);
+    if (FAILED(hr)) return tenSay("CreateGraphicsPipelineState", hr);
+    const D3D12_DESCRIPTOR_HEAP_DESC sh{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE};
+    const D3D12_DESCRIPTOR_HEAP_DESC rh{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1};
+    if (FAILED(hr = c.dev->CreateDescriptorHeap(&sh, IID_PPV_ARGS(&t.srvHeap))) || FAILED(hr = c.dev->CreateDescriptorHeap(&rh, IID_PPV_ARGS(&t.rtvHeap))))
+        return tenSay("descriptor heaps", hr);
+    for (auto*& a : t.alloc)
+        if (FAILED(hr = c.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a)))) return tenSay("a command allocator", hr);
+    if (FAILED(hr = c.dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, t.alloc[0], nullptr, IID_PPV_ARGS(&t.list))) || FAILED(hr = t.list->Close()))
+        return tenSay("the command list", hr);
+    return true;
+}
+
+// Whether the screen the game is on is in HDR, asked again every 2 s. A swap chain that can't say counts as in HDR: a
+// game picks this format for HDR10
+bool tenScreenHdr(Chain& c) {
+    TenPipe& t = g_ten;
+    const ULONGLONG now = GetTickCount64();
+    if (now < t.pqLook) return t.pq;
+    t.pqLook = now + 2000;
+    IDXGIOutput* o = nullptr;
+    IDXGIOutput6* o6 = nullptr;
+    DXGI_OUTPUT_DESC1 d{};
+    if (SUCCEEDED(c.sc->GetContainingOutput(&o)) && o && SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o6))) && SUCCEEDED(o6->GetDesc1(&d)))
+        t.pq = d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    else
+        t.pq = true;
+    drop(o6), drop(o);
+    return t.pq;
+}
+
+void drawOverlayTen(Chain& c) {
+    TenPipe& t = g_ten;
+    const auto broke = [&](const char* what, HRESULT hr) {
+        if (what) tenSay(what, hr);
+        c.overlayBroken = true;
+        vhLog("frame: the overlay can't be drawn in the game's frame here: its window is used");
+    };
+    {
+        std::lock_guard<std::mutex> lock(g_picLock);
+        if (g_pic.empty() || g_picCW <= 0 || g_picCH <= 0) return;  // nothing to draw (blurs alone are not drawn here)
+    }
+    if (!tenPipe(c)) return broke(nullptr, 0);
+    const unsigned k = t.next++ % kTenSlots;
+    if (c.fence->GetCompletedValue() < t.done[k] && SUCCEEDED(c.fence->SetEventOnCompletion(t.done[k], c.fenceEvent)))
+        WaitForSingleObject(c.fenceEvent, 2000);
+    ID3D12Resource* bb = nullptr;
+    if (FAILED(c.sc->GetBuffer(c.sc->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&bb)))) return;
+    struct Release { ID3D12Resource* r; ~Release() { r->Release(); } } rel{bb};
+    RECT box{};
+    int cw = 0, ch = 0;
+    bool upload = false;
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
+    {
+        std::lock_guard<std::mutex> lock(g_picLock);
+        if (g_pic.empty() || g_picCW <= 0 || g_picCH <= 0) return;
+        box = g_picBox, cw = g_picCW, ch = g_picCH;
+        const int w = box.right - box.left, h = box.bottom - box.top;
+        if (w <= 0 || h <= 0 || g_pic.size() < static_cast<size_t>(w) * h) return;
+        if (!t.tex || t.texW != w || t.texH != h) {
+            waitIdle(c);  // the card may still read the old one
+            drop(t.tex);
+            t.haveTex = false;
+            const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
+            const D3D12_RESOURCE_DESC td{D3D12_RESOURCE_DIMENSION_TEXTURE2D, 0, static_cast<UINT64>(w), static_cast<UINT>(h), 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0}, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3D12_RESOURCE_FLAG_NONE};
+            const HRESULT hr = c.dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, nullptr, IID_PPV_ARGS(&t.tex));
+            if (FAILED(hr)) return broke("the picture's texture", hr);
+            c.dev->CreateShaderResourceView(t.tex, nullptr, t.srvHeap->GetCPUDescriptorHandleForHeapStart());
+            t.texW = w, t.texH = h;
+        }
+        if (!t.haveTex || t.serial != g_picSerial) {
+            UINT rows = 0;
+            UINT64 rowSize = 0, total = 0;
+            const D3D12_RESOURCE_DESC td = t.tex->GetDesc();
+            c.dev->GetCopyableFootprints(&td, 0, 1, 0, &fp, &rows, &rowSize, &total);
+            if (!t.upload[k] || t.uploadSize[k] < total) {
+                drop(t.upload[k]);
+                const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_UPLOAD};
+                const D3D12_RESOURCE_DESC bd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, total, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+                const HRESULT hr = c.dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&t.upload[k]));
+                if (FAILED(hr)) return broke("the upload buffer", hr);
+                t.uploadSize[k] = total;
+            }
+            uint8_t* map = nullptr;
+            const HRESULT hr = t.upload[k]->Map(0, nullptr, reinterpret_cast<void**>(&map));
+            if (FAILED(hr)) return broke("the upload buffer's memory", hr);
+            for (UINT y = 0; y < rows; y++)
+                memcpy(map + fp.Offset + static_cast<size_t>(y) * fp.Footprint.RowPitch, &g_pic[static_cast<size_t>(y) * w], static_cast<size_t>(w) * 4);
+            t.upload[k]->Unmap(0, nullptr);
+            t.serial = g_picSerial;
+            upload = true;
+        }
+    }
+    const bool pq = tenScreenHdr(c);
+    const float nits = static_cast<float>(std::clamp(g_hdrNits.load(), 40, 1000));
+    if (!t.said) {
+        t.said = true;
+        if (pq)
+            vhLog("frame: the back buffer is 10-bit (format %d) and the screen is in HDR: the overlay is drawn in the game's frame by a pass of ViceHook's own, its white at %d nits ([overlay] hdr_nits)",
+                  static_cast<int>(c.format), static_cast<int>(nits));
+        else
+            vhLog("frame: the back buffer is 10-bit (format %d) and the screen is not in HDR: the overlay is drawn in the game's frame by a pass of ViceHook's own",
+                  static_cast<int>(c.format));
+    }
+    ID3D12CommandAllocator* a = t.alloc[k];
+    if (FAILED(a->Reset()) || FAILED(t.list->Reset(a, nullptr))) return broke("the command list could not be used again", 0);
+    D3D12_RESOURCE_BARRIER b{};
+    b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    if (upload) {
+        b.Transition = {t.tex, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST};
+        t.list->ResourceBarrier(1, &b);
+        D3D12_TEXTURE_COPY_LOCATION dst{t.tex, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX}, src{t.upload[k], D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
+        dst.SubresourceIndex = 0;
+        src.PlacedFootprint = fp;
+        t.list->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+        std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+        t.list->ResourceBarrier(1, &b);
+        t.haveTex = true;
+    }
+    b.Transition = {bb, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET};
+    t.list->ResourceBarrier(1, &b);
+    const D3D12_CPU_DESCRIPTOR_HANDLE rtv = t.rtvHeap->GetCPUDescriptorHandleForHeapStart();
+    c.dev->CreateRenderTargetView(bb, nullptr, rtv);
+    const float sx = static_cast<float>(c.width) / cw, sy = static_cast<float>(c.height) / ch;
+    const D3D12_VIEWPORT vp{box.left * sx, box.top * sy, (box.right - box.left) * sx, (box.bottom - box.top) * sy, 0, 1};
+    const D3D12_RECT sr{std::max<LONG>(0, static_cast<LONG>(vp.TopLeftX)), std::max<LONG>(0, static_cast<LONG>(vp.TopLeftY)),
+                        std::min<LONG>(static_cast<LONG>(c.width), static_cast<LONG>(vp.TopLeftX + vp.Width + 0.5f)),
+                        std::min<LONG>(static_cast<LONG>(c.height), static_cast<LONG>(vp.TopLeftY + vp.Height + 0.5f))};
+    const float k4[4] = {nits, pq ? 1.f : 0.f, 0, 0};
+    ID3D12DescriptorHeap* heaps[] = {t.srvHeap};
+    t.list->SetGraphicsRootSignature(t.root);
+    t.list->SetPipelineState(t.pso);
+    t.list->SetDescriptorHeaps(1, heaps);
+    t.list->SetGraphicsRootDescriptorTable(0, t.srvHeap->GetGPUDescriptorHandleForHeapStart());
+    t.list->SetGraphicsRoot32BitConstants(1, 4, k4, 0);
+    t.list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+    t.list->RSSetViewports(1, &vp);
+    t.list->RSSetScissorRects(1, &sr);
+    t.list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    if (sr.right > sr.left && sr.bottom > sr.top) t.list->DrawInstanced(3, 1, 0, 0);
+    std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+    t.list->ResourceBarrier(1, &b);
+    if (FAILED(t.list->Close())) return broke("the command list did not close", 0);
+    ID3D12CommandList* l = t.list;
+    c.queue->ExecuteCommandLists(1, &l);
+    t.done[k] = c.fenceNext++;
+    c.queue->Signal(c.fence, t.done[k]);
+}
+
 void drawOverlay(Chain& c) {
     if (c.overlayBroken) return;
+    if (c.format == DXGI_FORMAT_R10G10B10A2_UNORM) return drawOverlayTen(c);
     std::vector<OverlayBlur> blurs;
     overlayBlurRects(&blurs);
     RECT box{};
@@ -615,7 +896,6 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
 // (docs/research/phone-screen.md).
 typedef void(STDMETHODCALLTYPE* CreateRtvFn)(ID3D12Device*, ID3D12Resource*, const D3D12_RENDER_TARGET_VIEW_DESC*, D3D12_CPU_DESCRIPTOR_HANDLE);
 typedef void(STDMETHODCALLTYPE* Barrier7Fn)(ID3D12GraphicsCommandList7*, UINT32, const D3D12_BARRIER_GROUP*);
-typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
 CreateRtvFn g_createRtv;
 Barrier7Fn g_barrier7;
 std::atomic<ID3D12Resource*> g_phoneRt{nullptr};   // the phone's target (held: a reference of ours)
@@ -1303,6 +1583,7 @@ void fdsStart() {
 }
 
 // ---- for overlay.cpp
+void frameHdrNits(int nits) { g_hdrNits = nits; }
 void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
 void phonePictureSet(const uint32_t* px, int w, int h) {  // overlay.cpp: the picture of the phone's layer, or none (px null)
     {
