@@ -1380,8 +1380,8 @@ std::string otherRunner(const std::vector<Program>& all, DWORD self) {
     }
     for (const Program& p : all) {
         if (own.count(p.pid)) continue;
-        for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"kovak.exe", L"minixs.exe", L"victory.exe",
-                                 L"victory-amd.exe", L"victory-nvidia.exe", L"victory-intel.exe", L"vesper.exe",
+        for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"vodka-continued.exe", L"kovak.exe", L"minixs.exe",
+                                 L"victory.exe", L"victory-amd.exe", L"victory-nvidia.exe", L"victory-intel.exe", L"vesper.exe",
                                  L"kelvaroq-engine.exe", L"coroq-engine.exe", L"leonida.exe", L"darner.exe",
                                  L"game_scarlett_master.exe"})
             if (same(p.name, n)) return utf8(p.name);
