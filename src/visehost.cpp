@@ -773,7 +773,7 @@ bool viseLoad(HMODULE module, const char* name) {
                   hRegisterHook, hUnregisterHook, hReadLog};
     }
     Plugin& p = g_plugins[slot];
-    vise_plugin_info_v1 info{sizeof(info), VISE_ABI_MAJOR, VISE_ABI_MINOR, {}, {}, {}};
+    vise_plugin_info_v1 info{sizeof(info), 0, 0, {}, {}, {}};  // the plugin fills in what it was built for
     DWORD fault = 0;
     const vise_status_t st = guardInit(init, &p.host, &info, &fault);
     if (fault) vhLog("VISE plugin %s: vise_plugin_init faulted (0x%08lX)", name, fault);
@@ -791,10 +791,12 @@ bool viseLoad(HMODULE module, const char* name) {
         visedraw::canvasDropAll(module);
         return false;
     }
-    vhLog("VISE plugin %s: %.*s %.*s by %.*s, ABI %u.%u, on ViceHook's VISE host (ABI %d.%d)", name,
+    char built[48] = "ABI not told";
+    if (info.abi_major || info.abi_minor) snprintf(built, sizeof(built), "ABI %u.%u", info.abi_major, info.abi_minor);
+    vhLog("VISE plugin %s: %.*s %.*s by %.*s, %s, on ViceHook's VISE host (ABI %d.%d)", name,
           static_cast<int>(info.name.len), info.name.data ? info.name.data : "", static_cast<int>(info.version.len),
           info.version.data ? info.version.data : "", static_cast<int>(info.author.len),
-          info.author.data ? info.author.data : "", info.abi_major, info.abi_minor, VISE_ABI_MAJOR, VISE_ABI_MINOR);
+          info.author.data ? info.author.data : "", built, VISE_ABI_MAJOR, VISE_ABI_MINOR);
     scriptRegister(module, kPluginMains[slot]);
     return true;
 }

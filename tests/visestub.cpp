@@ -205,6 +205,7 @@ void VISE_CALL script(void*) {
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (!vise_host_compatible(host)) return VISE_ERR_ABI_MISMATCH;
     H = host;
+    info->abi_major = VISE_ABI_MAJOR, info->abi_minor = VISE_ABI_MINOR;
     info->name = sv("VISE stub"), info->version = sv("1.0"), info->author = sv("ViceHook tests");
     host->log(host->ctx, VISE_LOG_INFO, sv("stub says hello"));
     for (const char* c : {"script_tick", "events", "keyboard", "fibers", "overlay", "overlay_draw", "natives",
