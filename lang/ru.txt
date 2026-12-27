@@ -188,7 +188,7 @@ No update check (Misc turns it on)	Проверки обновлений нет 
 No vehicle within 50 m	Нет машины в 50 m
 No waypoint set	Метка не задана
 No-clip (W/S, Space/Ctrl, Shift)	Ноуклип (W/S, Space/Ctrl, Shift)
-None	Нет
+Moon	Луна
 Noon (12:00)	Полдень (12:00)
 Normal	Обычный
 Not changed	Не менялось
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	Сразу 
 Saves where you are now under a name you type.	Сохраняет, где ты сейчас, под введённым именем.
 Set or freeze the game clock, and change the game speed.	Задай или останови игровые часы и измени скорость игры.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	Возвращает все клавиши меню по умолчанию. Горячая клавиша на одной из них удаляется.
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Задаёт гравитацию: обычная, низкая, очень низкая или нет. Сохраняется в ViceMenu.ini.
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	Насколько сильно всё тянет вниз. Машины становятся легче, чем предметы. Сохраняется в ViceMenu.ini.
+Gravity can't be changed on this version of the game	В этой версии игры гравитацию изменить нельзя
+Gravity needs a newer ViceHook	Для гравитации нужен более новый ViceHook
 Sets how hard it rains, from none to full.	Задаёт силу дождя, от нуля до полной.
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Задаёт, сколько вокруг людей, от нуля до вдвое больше обычного. Сохраняется в ViceMenu.ini.
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Задаёт, сколько на дорогах машин, от нуля до вдвое больше обычного. Сохраняется в ViceMenu.ini.

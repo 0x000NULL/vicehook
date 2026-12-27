@@ -188,7 +188,7 @@ No update check (Misc turns it on)	Keine Update-Suche (in Sonstiges einschalten)
 No vehicle within 50 m	Kein Fahrzeug im Umkreis von 50 m
 No waypoint set	Kein Wegpunkt gesetzt
 No-clip (W/S, Space/Ctrl, Shift)	No-Clip (W/S, Space/Ctrl, Shift)
-None	Keine
+Moon	Mond
 Noon (12:00)	Mittag (12:00)
 Normal	Normal
 Not changed	Nicht geändert
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	Speichert d
 Saves where you are now under a name you type.	Speichert deine Position jetzt unter einem Namen, den du tippst.
 Set or freeze the game clock, and change the game speed.	Stell die Spieluhr ein oder halte sie an, und ändere die Spielgeschwindigkeit.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	Setzt jede Menütaste auf den Standard zurück. Ein Hotkey auf einer dieser Tasten wird entfernt.
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Stellt die Schwerkraft ein: normal, niedrig, sehr niedrig oder keine. Wird in ViceMenu.ini gespeichert.
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	Wie stark alles nach unten gezogen wird. Autos werden leichter als Objekte. Wird in ViceMenu.ini gespeichert.
+Gravity can't be changed on this version of the game	Die Schwerkraft lässt sich in dieser Version des Spiels nicht ändern
+Gravity needs a newer ViceHook	Schwerkraft braucht ein neueres ViceHook
 Sets how hard it rains, from none to full.	Stellt ein, wie stark es regnet, von keinem bis voll.
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Stellt ein, wie viele Leute unterwegs sind, von keinen bis doppelt so viele wie normal. Wird in ViceMenu.ini gespeichert.
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Stellt ein, wie viel Verkehr es gibt, von keinem bis doppelt so viel wie normal. Wird in ViceMenu.ini gespeichert.

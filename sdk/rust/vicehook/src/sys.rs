@@ -187,6 +187,12 @@ extern "C" {
     pub fn pedAmmoSet(ped: Entity, weapon: u32, rounds: i32, total: i32) -> BOOL;
     /// Since ViceHook 0.29.2.
     pub fn vehiclePedal(vehicle: Entity, pedal: i32, value: f32, ms: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gravitySet(module: HMODULE, strength: f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gravityReset(module: HMODULE) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gravityGet() -> f32;
     /// Since ViceHook 0.29.2.
     pub fn itemInfoAdd(newKey: u32, cloneKey: u32) -> BOOL;
     /// Since ViceHook 0.29.2.

@@ -382,6 +382,18 @@ They are all script only. The kinds are `VH_SCENE_BOOL`, `VH_SCENE_INT`, `VH_SCE
 | `timecycleVarSet(var, value)` | Holds that number every frame, over the weather. A plugin reload ends it. Script only. Since 0.18.0. |
 | `timecycleVarClear(var)` | Gives it back. 0 gives them all back. Script only. Since 0.18.0. |
 
+## Gravity
+
+| Export | |
+|---|---|
+| `gravitySet(module, strength)` | Sets how hard the world pulls things down, from 1.6 to 9.8 m/s2. The game's own is 9.8. TRUE when it's in, or goes in within the next frames. Script only. Since 0.36.0. |
+| `gravityReset(module)` | Puts 9.8 back. Only the plugin that set it last can do that. Script only. Since 0.36.0. |
+| `gravityGet()` | The strength now, whoever set it. 0 when ViceHook can't tell. Since 0.36.0. |
+
+It goes back to 9.8 when your plugin is reloaded or switched off. `SET_GRAVITY_LEVEL` does nothing on build 1.0.2.1.
+
+Cars get lighter than objects do. At 3.0 we saw an object fall with about 30% of the normal pull, and a car with about 9%.
+
 ## Next
 
 - [You don't need to write this yourself](already-built-in.md)

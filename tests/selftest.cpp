@@ -1430,6 +1430,92 @@ void fakeToScreen(NativeContext* c) {
     *reinterpret_cast<float*>(c->args[3]) = g_onScreen ? 0.75f : -1.f;
     c->ret[0] = g_onScreen;
 }
+// gravitySet and the rest, on stand-ins for the game's functions that lead to each other the way the game's do, and a car pool of three slots.
+float g_gravityIs = 9.8f;
+int g_gravityCalls, g_gravityResets;
+bool g_gravityFaults;
+void fakeGravitySet(const float* v) {
+    g_gravityCalls++;
+    if (g_gravityFaults) RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+    g_gravityIs = v[0] || v[1] ? -1.f : -v[2];
+}
+void fakeGravityReset() { g_gravityResets++, g_gravityIs = 9.8f; }
+void gravityTests() {
+    HMODULE self = g_self;
+    g_self = GetModuleHandleW(nullptr);
+    g_tickThread = GetCurrentThreadId();
+    const HMODULE mine = g_self, other = GetModuleHandleW(L"kernel32.dll");
+    expect(getHookFeature("gravitySet") == 0 && !gravitySet(mine, 3.f) && !gravityReset(mine) && gravityGet() == 0, "gravity: off when the patterns aren't found");
+
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x4000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    uint8_t *set = code, *reset = code + 0x1000, *cars = code + 0x2000, *car = code + 0x3000;
+    auto jumpTo = [](uint8_t* at, void* f) { at[0] = 0x48, at[1] = 0xB8, memcpy(at + 2, &f, 8), at[10] = 0xFF, at[11] = 0xE0; };
+    auto link = [](uint8_t* from, uint8_t* to) { const int32_t d = static_cast<int32_t>(to - from - 4); memcpy(from, &d, 4); };
+    jumpTo(set, reinterpret_cast<void*>(&fakeGravitySet)), jumpTo(reset, reinterpret_cast<void*>(&fakeGravityReset));
+    link(reset + 0x16, set), link(set + 0xC1, cars), link(cars + 0x74, car);
+    constexpr uint32_t kSize = 0x460;
+    static uint8_t bodies[3 * kSize];
+    uint32_t slots[3] = {0x80000000u, 0, 0x80000000u};  // the second is free
+    auto model = [&](int i, uint64_t v) { memcpy(bodies + i * kSize + 8, &v, 8); };
+    model(0, 0x10000), model(1, 0), model(2, 0x20003);
+    uint8_t pool[0x40]{};
+    auto put = [&](int at, auto v) { memcpy(pool + at, &v, sizeof(v)); };
+    put(0, &bodies[0]), put(8, kSize), put(0xC, uint32_t{3}), put(0x28, &slots[0]), put(0x30, 0x80000000u);
+    uint8_t* poolAt = pool;
+    auto place = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    place(P_GRAVITY_SET, set), place(P_GRAVITY_RESET, reset), place(P_GRAVITY_STRENGTH, &g_gravityIs), place(P_GRAVITY_CARS, cars);
+    place(P_GRAVITY_CAR_POOL, &poolAt), place(P_GRAVITY_CAR, car);
+
+    expect(getHookFeature("gravitySet") == 1 && getHookFeature("gravityGet") == 1 && gravityGet() == 9.8f, "gravity: on with them");
+    expect(!gravitySet(nullptr, 3.f) && !gravitySet(mine, 1.5f) && !gravitySet(mine, 9.9f) && !gravitySet(mine, 0) && !gravitySet(mine, -3.f) &&
+               !gravitySet(mine, NAN) && !gravitySet(mine, INFINITY) && !g_gravityCalls,
+           "gravity: no module, or a strength outside 1.6 to 9.8, changes nothing");
+    BOOL off = TRUE;
+    std::thread([&] { off = gravitySet(mine, 3.f) || gravityReset(mine); }).join();
+    expect(!off && !g_gravityCalls && !g_gravityResets, "gravity: refused off the script thread");
+    expect(gravitySet(mine, 3.f) && gravityGet() == 3.f && g_gravityCalls == 1, "gravity: 3.0 goes in, straight down");
+    gravityTick();
+    expect(g_gravityCalls == 1, "gravity: once it is in, the tick leaves it alone");
+    expect(!gravityReset(other) && gravityGet() == 3.f, "gravity: a plugin that doesn't hold it can't put it back");
+    gravityDrop(other);
+    expect(gravityGet() == 3.f, "gravity: another plugin's end leaves it");
+    expect(gravitySet(other, 6.f) && gravityGet() == 6.f && !gravityReset(mine), "gravity: the last plugin that sets it holds it");
+    gravityDrop(mine);
+    expect(gravityGet() == 6.f, "gravity: the end of the one before it leaves it");
+    gravityDrop(other);
+    expect(gravityGet() == 9.8f && g_gravityResets == 1, "gravity: the holder's end puts the game's own back");
+    gravityDrop(other);
+    expect(g_gravityResets == 1 && !gravityReset(other), "gravity: only once");
+    expect(gravitySet(mine, 1.6f) && gravityReset(mine) && gravityGet() == 9.8f && g_gravityResets == 2, "gravity: gravityReset puts it back");
+
+    g_gravityCalls = 0, model(2, 3);  // taken, and only flag bits where its model goes
+    expect(gravitySet(mine, 3.f) && !g_gravityCalls && gravityGet() == 9.8f, "gravity: waits while a car has no model yet");
+    gravityTick();
+    expect(!g_gravityCalls, "gravity: and goes on waiting");
+    model(2, 0x20003), gravityTick();
+    expect(g_gravityCalls == 1 && gravityGet() == 3.f, "gravity: goes in once the car has one");
+    model(0, 0), gravityDrop(mine);
+    expect(gravityGet() == 3.f, "gravity: going back waits for the car too");
+    model(0, 0x10000), gravityTick();
+    expect(gravityGet() == 9.8f, "gravity: and then it goes back, with the plugin gone");
+    poolAt = nullptr, g_gravityCalls = 0;
+    expect(gravitySet(mine, 3.f) && !g_gravityCalls, "gravity: waits while the game has no car pool");
+    poolAt = pool, put(0xC, uint32_t{0x20001}), gravityTick();
+    expect(!g_gravityCalls, "gravity: a pool larger than the game's index can hold isn't walked");
+    put(0xC, uint32_t{3}), g_gravityFaults = true;
+    for (int i = 0; i < 5; i++) gravityTick();
+    expect(g_gravityCalls == 3 && gravityGet() == 9.8f, "gravity: given up after three faults in the game's function");
+    g_gravityCalls = 0;
+    expect(gravitySet(mine, 3.f) && g_gravityCalls == 1, "gravity: a new call tries again");
+    for (int i = 0; i < 5; i++) gravityTick();
+    g_gravityFaults = false, gravityReset(mine);
+
+    link(set + 0xC1, car);
+    expect(getHookFeature("gravitySet") == 0 && !gravitySet(mine, 3.f) && gravityGet() == 0, "gravity: off when the game's functions don't lead to each other as they did");
+    for (EnginePattern e : {P_GRAVITY_SET, P_GRAVITY_RESET, P_GRAVITY_STRENGTH, P_GRAVITY_CARS, P_GRAVITY_CAR_POOL, P_GRAVITY_CAR}) place(e, nullptr);
+    VirtualFree(code, 0, MEM_RELEASE);
+    g_self = self;
+}
 void raycastTests() {
     HMODULE self = g_self;
     g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
@@ -3629,7 +3715,8 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
                                           0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
                                           0x28BBCF0, 0x78CB770,
-                                          0xA922F30, 0xAB83EC0, 0x32E4E20, 0x32E4A80, 0xA4B9C40, 0xA9E90E0, 0x1831070};
+                                          0xA922F30, 0xAB83EC0, 0x32E4E20, 0x32E4A80, 0xA4B9C40, 0xA9E90E0, 0x1831070,
+                                          0x59B2640, 0x59B2620, 0x6DD5D7C, 0x1CA5040, 0x99AAD98, 0x11D9480};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -5623,7 +5710,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    gravityTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();
@@ -5718,7 +5805,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 151 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 157 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -6527,9 +6614,16 @@ int wmain(int argc, wchar_t** argv) {
             expect(r.matches == 1 && at == kPatternWas[i], what);
             printf("  %s\n", what);
         }
+        {
+            HMODULE was = std::exchange(g_self, GetModuleHandleW(nullptr));
+            expect(getHookFeature("gravitySet") == 1, "gravity: the game's four functions lead to each other the way ViceHook expects");
+            const float* strength = reinterpret_cast<const float*>(pattern(P_GRAVITY_STRENGTH).at);
+            printf("  gravity in the image: %.2f\n", *strength);
+            g_self = was;
+        }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "151 of 151 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "157 of 157 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
            // ped_register had such a load in its bytes, so it matched here and not in the running game.
             const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
@@ -6569,7 +6663,7 @@ int wmain(int argc, wchar_t** argv) {
                    "gs loads changed as a layer does it: the old ped_register pattern is gone");
             expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
             getPatterns(pats, sizeof(pats));
-            expect(strcmp(pats, "151 of 151 engine patterns resolved") == 0, "the loads are put back");
+            expect(strcmp(pats, "157 of 157 engine patterns resolved") == 0, "the loads are put back");
         }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
@@ -6638,7 +6732,7 @@ int wmain(int argc, wchar_t** argv) {
                 patternsResolve(g_base);
                 pauseHooksForTest();
                 getPatterns(pats, sizeof(pats));
-                expect(strcmp(pats, "151 of 151 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
+                expect(strcmp(pats, "157 of 157 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
             }
             g_self = self;
         }

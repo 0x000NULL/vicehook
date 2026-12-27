@@ -200,7 +200,7 @@ Gravity	重力
 Normal	正常
 Low	低
 Very low	很低
-None	无
+Moon	月球
 Clear the area (50 m)	清理周围区域（50 米）
 Explosion ahead	前方爆炸
 Show position	显示坐标
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	立即把�
 Saves where you are now under a name you type.	用你输入的名称保存你所在的位置。
 Set or freeze the game clock, and change the game speed.	设置或冻结游戏时钟，并更改游戏速度。
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	把所有菜单按键恢复为默认。设在这些按键上的快捷键会被删除。
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	设置重力：正常、低、很低或无。保存在 ViceMenu.ini 中。
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	物体被向下拉的力度。汽车会比物体更轻。保存在 ViceMenu.ini 中。
+Gravity can't be changed on this version of the game	此版本的游戏无法更改重力
+Gravity needs a newer ViceHook	重力需要更新版本的 ViceHook
 Sets how hard it rains, from none to full.	设置雨的大小，从无到最大。
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	设置周围的人数，从无到正常的两倍。保存在 ViceMenu.ini 中。
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	设置交通流量，从无到正常的两倍。保存在 ViceMenu.ini 中。

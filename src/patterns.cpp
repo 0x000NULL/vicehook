@@ -643,6 +643,46 @@ constexpr Pattern kPatterns[P_COUNT] = {
     {"ped_register",
      "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 0F 84 ? ? ? ? ? ? ? ? ? ? ? ? ? 48 89 CE 45 31 ED", -1,
      "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
+    // gravity_set: the physics' function that takes the gravity as a vector, called in src/gravity.cpp. Build 1.0.2.1: game+0x59B2640. The whole
+    // function (197 bytes), as ViceHook calls it: every address in it is a wildcard. gravity_strength is the float it stores the strength in.
+    {"gravity_set",
+     "C5 F8 28 01 C5 E8 57 D2 C4 E2 79 18 25 ? ? ? ? C5 F8 59 C8 C4 E3 71 0C CA 08 C5 F3 7C C9 C5 F3 7C C9 C5 F8 52 D1 C5 "
+     "E8 59 DA C5 E0 59 D9 C4 E2 61 AA E4 C5 FA 10 1D ? ? ? ? C4 E2 69 98 E2 C5 E2 C2 D9 02 C5 DA 59 D1 C5 D8 59 C0 C5 E0 "
+     "54 D2 C4 E2 79 18 1D ? ? ? ? C5 FA 11 15 ? ? ? ? C5 E0 C2 C9 01 C5 F0 54 C0 C5 F8 29 05 ? ? ? ? E9 07 00 00 "
+     "00 CC CC CC CC CC CC CC 48 83 EC 28 C5 FA 10 05 ? ? ? ? E8 0F 00 00 00 E8 ? ? ? ? 90 48 83 C4 28 E9 ? ? ? ? "
+     "C5 FA 59 0D ? ? ? ? C5 E8 57 D2 C5 FA C2 C2 00 C4 E2 79 18 15 ? ? ? ? C4 E3 71 4A C2 00 E9 ? ? ? ?", -1,
+     "gravitySet, and Gravity in ViceMenu"},
+    // gravity_reset: calls it with the game's own 9.8. Build 1.0.2.1: game+0x59B2620, the whole function.
+    {"gravity_reset",
+     "48 83 EC 38 C5 F8 28 05 ? ? ? ? 48 8D 4C 24 20 C5 F8 29 01 E8 06 00 00 00 90 48 83 C4 38 C3", -1,
+     "gravitySet, and Gravity in ViceMenu"},
+    {"gravity_strength",
+     "C5 F8 28 01 C5 E8 57 D2 C4 E2 79 18 25 ? ? ? ? C5 F8 59 C8 C4 E3 71 0C CA 08 C5 F3 7C C9 C5 F3 7C C9 C5 F8 52 D1 C5 "
+     "E8 59 DA C5 E0 59 D9 C4 E2 61 AA E4 C5 FA 10 1D ? ? ? ? C4 E2 69 98 E2 C5 E2 C2 D9 02 C5 DA 59 D1 C5 D8 59 C0 C5 E0 "
+     "54 D2 C4 E2 79 18 1D ? ? ? ? C5 FA 11 15 ? ? ? ? C5 E0 C2 C9 01 C5 F0 54 C0 C5 F8 29 05 ? ? ? ? E9 07 00 00 "
+     "00 CC CC CC CC CC CC CC 48 83 EC 28 C5 FA 10 05 ? ? ? ? E8 0F 00 00 00 E8 ? ? ? ? 90 48 83 C4 28 E9 ? ? ? ? "
+     "C5 FA 59 0D ? ? ? ? C5 E8 57 D2 C5 FA C2 C2 00 C4 E2 79 18 15 ? ? ? ? C4 E3 71 4A C2 00 E9 ? ? ? ?", 0x5F,
+     "gravitySet, and Gravity in ViceMenu"},
+    // gravity_cars: what gravity_set ends in, it gives each car in the physics pool its share. Build 1.0.2.1: game+0x1CA5040, the whole
+    // function. gravity_car_pool is the pointer to that pool, which it reads first.
+    {"gravity_cars",
+     "56 57 48 83 EC 38 C5 F8 29 74 24 20 48 8B 35 ? ? ? ? C5 FA 11 05 ? ? ? ? 8B 46 0C 85 C0 74 31 31 FF 4C 8B 46 28 "
+     "89 FA 48 8B 0E 81 E2 FF FF 01 00 45 8B 04 90 C4 62 38 F2 46 30 41 0F 95 C0 48 85 C9 41 0F 94 C1 45 08 C1 74 13 FF C7 39 "
+     "C7 72 D1 C5 F8 28 74 24 20 48 83 C4 38 5F 5E C3 C5 FA 59 0D ? ? ? ? 0F AF 56 08 C5 F8 28 F0 48 01 D1 E8 ? ? ? ? "
+     "8B 46 0C C5 F8 28 C6 EB CC", -1,
+     "gravitySet, and Gravity in ViceMenu"},
+    {"gravity_car_pool",
+     "56 57 48 83 EC 38 C5 F8 29 74 24 20 48 8B 35 ? ? ? ? C5 FA 11 05 ? ? ? ? 8B 46 0C 85 C0 74 31 31 FF 4C 8B 46 28 "
+     "89 FA 48 8B 0E 81 E2 FF FF 01 00 45 8B 04 90 C4 62 38 F2 46 30 41 0F 95 C0 48 85 C9 41 0F 94 C1 45 08 C1 74 13 FF C7 39 "
+     "C7 72 D1 C5 F8 28 74 24 20 48 83 C4 38 5F 5E C3 C5 FA 59 0D ? ? ? ? 0F AF 56 08 C5 F8 28 F0 48 01 D1 E8 ? ? ? ? "
+     "8B 46 0C C5 F8 28 C6 EB CC", 0xF,
+     "gravitySet, and Gravity in ViceMenu"},
+    // gravity_car: the share of one car, by the kind of its model. Build 1.0.2.1: game+0x11D9480, its first 82 bytes.
+    {"gravity_car",
+     "56 57 48 83 EC 48 C5 F8 29 7C 24 30 C5 F8 29 74 24 20 48 8B 41 08 C5 FA 10 3D ? ? ? ? 48 89 CE C5 F9 6F F1 48 83 E0 "
+     "F0 0F B6 88 FA 00 00 00 83 F9 07 0F 84 FF 00 00 00 83 F9 02 0F 84 15 01 00 00 8B 88 9C 00 00 00 E8 ? ? ? ? 8B 48 30 "
+     "85 C9", -1,
+     "gravitySet, and Gravity in ViceMenu"},
 };
 
 // No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would

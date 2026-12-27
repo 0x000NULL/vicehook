@@ -188,7 +188,7 @@ No update check (Misc turns it on)	لا فحص للتحديثات (متفرقا�
 No vehicle within 50 m	لا مركبة ضمن 50 m
 No waypoint set	لم تُحدَّد نقطة طريق
 No-clip (W/S, Space/Ctrl, Shift)	اختراق الجدران (W/S، Space/Ctrl، Shift)
-None	لا شيء
+Moon	القمر
 Noon (12:00)	الظهر (12:00)
 Normal	عادي
 Not changed	لم يتغير
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	يحفظ م
 Saves where you are now under a name you type.	يحفظ موقعك الآن باسم تكتبه.
 Set or freeze the game clock, and change the game speed.	اضبط ساعة اللعبة أو جمّدها، وغيّر سرعة اللعبة.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	يعيد كل مفتاح في القائمة إلى الافتراضي. يُزال أي مفتاح اختصار على أحد هذه المفاتيح.
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	يحدد الجاذبية: عادية أو منخفضة أو منخفضة جدًا أو معدومة. يُحفظ في ViceMenu.ini.
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	مدى قوة سحب الأشياء إلى الأسفل. تصبح السيارات أخف من الأجسام. يُحفظ في ViceMenu.ini.
+Gravity can't be changed on this version of the game	لا يمكن تغيير الجاذبية في هذا الإصدار من اللعبة
+Gravity needs a newer ViceHook	تحتاج الجاذبية إلى إصدار أحدث من ViceHook
 Sets how hard it rains, from none to full.	يحدد شدة المطر، من لا مطر إلى الأقصى.
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	يحدد عدد الناس حولك، من لا أحد إلى ضعف العادي. يُحفظ في ViceMenu.ini.
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	يحدد كثافة حركة المرور، من لا شيء إلى ضعف العادي. يُحفظ في ViceMenu.ini.

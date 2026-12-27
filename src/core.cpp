@@ -1302,6 +1302,7 @@ void onTick() {
     asScript(handlingTick);
     asScript(pedDressTick);
     asScript(radioTick);
+    gravityTick();
     updatesTick();
     addonCarsTick();
     addonPedsTick();
@@ -2115,7 +2116,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), texturesDrop(p.module), inputClaimsDrop(p.module), inputOwnersDrop(p.module), radioDrop(p.module), phoneScreenDrop(p.module), pauseDrop(p.module), animScenesDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), texturesDrop(p.module), inputClaimsDrop(p.module), inputOwnersDrop(p.module), radioDrop(p.module), phoneScreenDrop(p.module), pauseDrop(p.module), animScenesDrop(p.module), gravityDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
@@ -2813,7 +2814,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), bonePosesDropFor(module), texturesDrop(module), radioDrop(module), phoneScreenDrop(module), pauseDrop(module), animScenesDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), bonePosesDropFor(module), texturesDrop(module), radioDrop(module), phoneScreenDrop(module), pauseDrop(module), animScenesDrop(module), gravityDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -3093,6 +3094,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "pauseRow", 8)) return pauseRowsWork();
     if (!strncmp(name, "alert", 5)) return alertPagesWork();
     if (!strncmp(name, "settingsSection", 15)) return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB});
+    if (!strncmp(name, "gravity", 7)) return gravityWorks();
     if (!strncmp(name, "animScene", 9)) return found({P_PIN, P_UNPIN, P_SCENE_METHODS});
     if (!strncmp(name, "settingsRow", 11))
         return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD, P_SETTINGS_GROUP_SHOWN,

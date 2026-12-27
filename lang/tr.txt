@@ -188,7 +188,7 @@ No update check (Misc turns it on)	Güncelleme denetimi yok (Çeşitli)
 No vehicle within 50 m	50 m içinde araç yok
 No waypoint set	İşaret yok
 No-clip (W/S, Space/Ctrl, Shift)	No-clip (W/S, Space/Ctrl, Shift)
-None	Yok
+Moon	Ay
 Noon (12:00)	Öğle (12:00)
 Normal	Normal
 Not changed	Değişmedi
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	Bulunulan y
 Saves where you are now under a name you type.	Bulunulan yeri yazılan adla kaydeder.
 Set or freeze the game clock, and change the game speed.	Oyun saatini ayarla veya dondur, oyun hızını değiştir.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	Tüm menü tuşlarını varsayılana döndürür. Bu tuşlardaki kısayol kaldırılır.
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Yerçekimini ayarlar: normal, düşük, çok düşük veya yok. ViceMenu.ini'ye kaydedilir.
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	Her şeyin aşağı ne kadar güçlü çekildiği. Arabalar nesnelerden daha hafif olur. ViceMenu.ini'ye kaydedilir.
+Gravity can't be changed on this version of the game	Oyunun bu sürümünde yerçekimi değiştirilemiyor
+Gravity needs a newer ViceHook	Yerçekimi için daha yeni bir ViceHook gerekli
 Sets how hard it rains, from none to full.	Yağmurun şiddetini hiç yağmamaktan en şiddetliye kadar ayarlar.
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Çevredeki insan sayısını sıfırdan normalin iki katına kadar ayarlar. ViceMenu.ini'ye kaydedilir.
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Trafik yoğunluğunu sıfırdan normalin iki katına kadar ayarlar. ViceMenu.ini'ye kaydedilir.

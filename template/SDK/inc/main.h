@@ -590,6 +590,14 @@ VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
 #define VH_PEDAL_GAS 0
 #define VH_PEDAL_BRAKE 1
 VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
+// The strength of the world's gravity, in m/s2 (since 0.36.0). The game's own is 9.8, and gravitySet takes 1.6 to 9.8. SET_GRAVITY_LEVEL does nothing on build 1.0.2.1; this goes through the
+// function the game's physics uses. Objects fall by the strength. Cars get lighter than that: at 3.0 an object fell with about 30% of the normal pull and a car with about 9%. MODULE is your
+// plugin's. The last plugin that set it holds it, and it goes back to 9.8 when that plugin is reloaded or switched off. gravityReset puts 9.8 back, only for the plugin that holds it.
+// Both: script thread. TRUE when it is in, or goes in within the next frames (it waits while the game loads a car). FALSE for a bad argument, or on a build where ViceHook can't find the game's
+// code (getHookFeature "gravitySet"). gravityGet is the strength now, whoever set it, 0 when ViceHook can't tell. Any thread.
+VH_API BOOL gravitySet(HMODULE module, float strength);
+VH_API BOOL gravityReset(HMODULE module);
+VH_API float gravityGet();
 // Gives the game an item it didn't have, as a copy of another item's info (since 0.29.2). NEWKEY is the joaat of the new item's id, CLONEKEY the id of an item the game has (a
 // clothing piece, say): the new item is that item's record under the new key, so the game's own lookup finds it. giveItem does not give the player such an item: the game's give is a weapon give and turns it down (seen on 1.0.2.1 for copies of a weapon, a clothing piece and cash); give it through an award (awardAdd, itemAwardGrant). Script thread. TRUE when the
 // game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game already has, a CLONEKEY it doesn't, a build ViceHook can't find the game's code in

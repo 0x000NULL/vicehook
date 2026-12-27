@@ -2,6 +2,22 @@
 // menu's state and helpers above that point. build() calls these in a fixed order, as each addPage() call
 // takes the next page number.
 
+// Gravity, an index into kGravity. The game's own SET_GRAVITY_LEVEL does nothing, so it is ViceHook's gravitySet. ViceHook puts normal gravity
+// back when ViceMenu is switched off or reloaded.
+void setGravity(int i) {
+    static auto set = hookProc<decltype(::gravitySet)>("gravitySet");
+    static auto reset = hookProc<decltype(::gravityReset)>("gravityReset");
+    if (!i) {
+        if (reset) reset(g_module);
+        return;
+    }
+    if (set && set(g_module, kGravityStrength[i])) return;
+    S.gravity = 0;
+    if (reset) reset(g_module);
+    if (set) notify("Gravity can't be changed on this version of the game");
+    else notify("Gravity needs a newer ViceHook");
+}
+
 // World.
 void buildWorldPage() {
     g_pages[WORLD_P] = {tr("World"), {
@@ -11,7 +27,7 @@ void buildWorldPage() {
         toggle("No random trains", &S.noTrains, [](bool on) { if (!on) VEHICLE::SET_RANDOM_TRAINS(TRUE); }),
         toggle("No random boats", &S.noBoats, [](bool on) { if (!on) VEHICLE::SET_RANDOM_BOATS(TRUE); }),
         toggle("Pedestrians flee", &S.fleePeds),
-        choice("Gravity", &S.gravity, names(kGravity, 4), [](int i) { MISC::SET_GRAVITY_LEVEL(i); }),
+        choice("Gravity", &S.gravity, names(kGravity, std::size(kGravity)), setGravity),
         action("Clear the area (50 m)", [] { MISC::CLEAR_AREA(ENTITY::GET_ENTITY_COORDS(me(), FALSE), 50.f, 0); }),
         action("Explosion ahead", [] {
             Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 12, 0));

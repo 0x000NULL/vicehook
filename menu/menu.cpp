@@ -288,7 +288,7 @@ struct {
     bool fly, autoDrive;  // M17: the vehicle flies where the camera points; the game drives it
     int gunMode;          // M16: what a shot does to what the player aims at, an index into kGunModes
     bool fleePeds;
-    int gravity; // SET_GRAVITY_LEVEL 0..3
+    int gravity; // index into kGravity
     bool enterSpawned = true;
     int look[std::size(kLooks)];  // option per looks slot
 } S;
@@ -296,7 +296,8 @@ struct {
 const float kRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
 const float kDensity[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
 const float kPower[] = {1.0f, 2.0f, 5.0f, 10.0f, 25.0f, 50.0f};
-const char* kGravity[] = {"Normal", "Low", "Very low", "None"};
+const char* kGravity[] = {"Normal", "Low", "Very low", "Moon"};
+const float kGravityStrength[] = {9.8f, 6.0f, 3.0f, 1.6f};  // m/s2
 const float kRain[] = {0.0f, 0.25f, 0.5f, 1.0f};
 const float kWind[] = {0.0f, 3.0f, 8.0f, 12.0f};
 const float kWaves[] = {0.0f, 0.5f, 1.0f, 2.0f, 3.0f};
@@ -2212,7 +2213,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
         {"noCops", &S.noCops}, {"noTrains", &S.noTrains}, {"noBoats", &S.noBoats}, {"fleePeds", &S.fleePeds},
-        {"gravity", nullptr, &S.gravity, int(std::size(kGravity))},
+        {"gravityLevel", nullptr, &S.gravity, int(std::size(kGravity))},  // "gravity" up to 0.35.0, when it did nothing: an old one stays unread
         {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed}, {"saveWarning", &S.saveWarning},
     };
 }

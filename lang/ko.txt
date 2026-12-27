@@ -188,7 +188,7 @@ No update check (Misc turns it on)	업데이트 확인 안 함 (기타에서 켤
 No vehicle within 50 m	50 m 안에 차량이 없습니다
 No waypoint set	웨이포인트가 설정되지 않았습니다
 No-clip (W/S, Space/Ctrl, Shift)	노클립 (W/S, Space/Ctrl, Shift)
-None	없음
+Moon	달
 Noon (12:00)	정오 (12:00)
 Normal	보통
 Not changed	변경 안 됨
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	지금 위�
 Saves where you are now under a name you type.	지금 위치를 입력한 이름으로 저장합니다.
 Set or freeze the game clock, and change the game speed.	게임 시계를 설정하거나 멈추고, 게임 속도를 바꿉니다.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	메뉴 키를 모두 기본값으로 되돌립니다. 그 키에 지정한 단축키는 제거됩니다.
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	중력을 설정합니다: 보통, 낮음, 매우 낮음, 없음. ViceMenu.ini에 저장됩니다.
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	물체를 아래로 당기는 힘입니다. 차는 물체보다 더 가벼워집니다. ViceMenu.ini에 저장됩니다.
+Gravity can't be changed on this version of the game	이 게임 버전에서는 중력을 바꿀 수 없습니다
+Gravity needs a newer ViceHook	중력에는 더 새로운 ViceHook이 필요합니다
 Sets how hard it rains, from none to full.	비의 세기를 없음부터 최대까지 설정합니다.
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	주변 사람 수를 없음부터 보통의 두 배까지 설정합니다. ViceMenu.ini에 저장됩니다.
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	교통량을 없음부터 보통의 두 배까지 설정합니다. ViceMenu.ini에 저장됩니다.

@@ -366,7 +366,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS,
                      P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB,
                      P_VEH_CATALOG, P_VEH_ITEMS, P_VEH_UNREGISTER, P_VEH_REGISTER, P_VEH_POOL,
-                     P_PED_MODEL_POOL, P_PED_REGISTER, P_COUNT };
+                     P_PED_MODEL_POOL, P_PED_REGISTER, P_GRAVITY_SET, P_GRAVITY_RESET, P_GRAVITY_STRENGTH, P_GRAVITY_CARS,
+                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -394,6 +395,9 @@ bool heatFieldSet(int which, double v);
 void heatFieldsDrop();     // heatfields.cpp: what the heat fields kept goes back, on reload
 void itemInfoDrop();       // iteminfo.cpp: the item table back as the game had it, on reload
 void costDrop();           // costs.cpp: the acquire-cost table back as the game had it, on reload
+bool gravityWorks();       // gravity.cpp: the game's gravity functions were found and are the ones it knows
+void gravityTick();        // a strength that waited for a car's model goes in
+void gravityDrop(HMODULE module);  // the game's own gravity back when the plugin that changed it goes
 void awardDrop();          // awards.cpp: the awards table back as the game had it, on reload
 bool itemInfoSwapAllowed(unsigned swaps);  // iteminfo.cpp: whether another table swap is allowed after SWAPS of them this session (40 in all)
 // iteminfo.cpp: one of the item catalogue's tables (items, awards, prices) with a bigger copy of ours swapped in. The offsets are the table object's fields: the array's pointer, its u16 count and its u16

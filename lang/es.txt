@@ -188,7 +188,7 @@ No update check (Misc turns it on)	Sin búsqueda de actualizaciones (Varios la a
 No vehicle within 50 m	Ningún vehículo a menos de 50 m
 No waypoint set	Sin punto de ruta
 No-clip (W/S, Space/Ctrl, Shift)	No-clip (W/S, Space/Ctrl, Shift)
-None	Ninguno
+Moon	Luna
 Noon (12:00)	Mediodía (12:00)
 Normal	Normal
 Not changed	Sin cambios
@@ -455,7 +455,9 @@ Saves where you are now right away, as Position and the next number.	Guarda al i
 Saves where you are now under a name you type.	Guarda dónde estás ahora con un nombre que escribas.
 Set or freeze the game clock, and change the game speed.	Ajusta o congela el reloj del juego, y cambia la velocidad del juego.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	Devuelve cada tecla del menú a su valor por defecto. Un atajo en una de esas teclas se quita.
-Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Fija la gravedad: normal, baja, muy baja o ninguna. Se guarda en ViceMenu.ini.
+How hard things are pulled down. Cars get lighter than objects do. Saved in ViceMenu.ini.	Con qué fuerza cae todo. Los coches se vuelven más ligeros que los objetos. Se guarda en ViceMenu.ini.
+Gravity can't be changed on this version of the game	La gravedad no se puede cambiar en esta versión del juego
+Gravity needs a newer ViceHook	La gravedad necesita un ViceHook más reciente
 Sets how hard it rains, from none to full.	Fija qué tan fuerte llueve, de nada a máximo.
 Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Fija cuánta gente hay alrededor, de nadie al doble de lo normal. Se guarda en ViceMenu.ini.
 Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Fija cuánto tráfico hay, de ninguno al doble de lo normal. Se guarda en ViceMenu.ini.
