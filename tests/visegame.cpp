@@ -237,6 +237,7 @@ void VISE_CALL script(void*) {
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (!vise_host_compatible(host)) return VISE_ERR_ABI_MISMATCH;
     H = host;
+    info->abi_major = VISE_ABI_MAJOR, info->abi_minor = VISE_ABI_MINOR;
     info->name = sv("visegame"), info->version = sv("1.0"), info->author = sv("ViceHook tests");
     vise_handle_t h{};
     const vise_status_t s = host->register_hud(host->ctx, hud, nullptr, &h);

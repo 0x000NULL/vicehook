@@ -188,6 +188,8 @@ int wmain(int argc, wchar_t** argv) {
         const std::string o = oldReport ? oldReport(&t, &hud, &ping, &s) : "";
         expect(old && viseHostOf(old) && t == 1 && hud == 1 && has(o, "register_hud=ok") && has(o, "hud_viewport=12800720"),
                "a plugin built for 1.8 loads and runs");
+        expect(logged("VISE plugin visestub18.asi: VISE stub 1.0 by ViceHook tests, ABI 1.8, on ViceHook's VISE host (ABI 1.10)"),
+               "the log says it was built for 1.8");
         expect(late && !viseHostOf(late) && logged("visestub111.asi: vise_plugin_init returned abi_mismatch") &&
                    logged("visestub111.asi: this ViceHook has VISE's plugin interface 1.10: the plugin may need a newer one"),
                "a plugin built for 1.11 stops with abi_mismatch, and the log says which version is here");
