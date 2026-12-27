@@ -167,7 +167,7 @@ void buildSaves() {
     for (auto& c : g_saves.copies) {
         std::string label = savesWhen(c.time);
         if (c.before) label = trf("%s (before a restore)", label.c_str());
-        label += ": " + vm::fitNames(c.saves, kSavesCols - vm::textCols(label) - 2);
+        label = vm::copyRow(label, c.saves, kSavesCols);
         if (v.choose) p.items.push_back(named(action(label, [id = c.id] { askSaves(id); }), ""));
         else p.items.push_back(info(label));
     }
