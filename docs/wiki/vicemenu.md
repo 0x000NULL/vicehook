@@ -217,7 +217,7 @@ Patterns are how ViceHook finds parts of the game's code that have no native. If
 Three rows on **Misc** change the look:
 
 - **Accent**: Pink, Orange, Teal, Green, Purple or Red. It starts on Pink.
-- **Layout**: Left, Right, Centre, Compact or Sidebar. It starts on Left. Left, Right and Centre show 14 rows at a time, Compact 20 and Sidebar 24. Since next, its width goes by the window's height, like its text, so it has the same shape in a 4:3, 16:9 or 21:9 window. In a window too narrow for it, it is as wide as the window.
+- **Layout**: Left, Right, Centre, Compact or Sidebar. It starts on Left. Left, Right and Centre show 14 rows at a time, Compact 20 and Sidebar 24. Since 0.36.0, its width goes by the window's height, like its text, so it has the same shape in a 4:3, 16:9 or 21:9 window. In a window too narrow for it, it is as wide as the window.
 - **Language**: see [languages](menu-settings.md#language).
 
 <!-- picture: vicemenu-layouts | the same main page five times, one per Layout value: Left, Right, Centre, Compact, Sidebar -->

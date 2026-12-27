@@ -99,10 +99,17 @@ the game to its own code there. If you don't have VISE, take your mods out one a
 `plugin ... in VISE's plugins folder not loaded: ...`
 
 Since next. ViceHook also loads the ViceHook mods in VISE's `plugins` folder, but not one that runs already. The rest of the line says
-which file is used instead, that you turned the mod off in your mods folder, or that the file is left to VISE.
+which file is used instead, that you turned the mod off in your mods folder, or that the file is left to VISE. For a
+ScriptHook VI plugin it says to move the file to your mods folder.
+`VISE runs it already` means VISE loaded that mod itself. That's normal, and you don't have to do anything.
 
 `plugin ... in the mods folder not loaded: VISE runs one with the same name already` means VISE started its own first. The
 line names that file. Keep only the one you want. There is [more about that folder](wiki/add-mods.md#mods-in-vises-plugins-folder).
+
+`plugin ... needs a game restart to reload: something still uses it, so it stays in memory`
+
+Since next. You reloaded the plugins, and a mod in VISE's `plugins` folder is still in use, for example
+because VISE loaded it too. Its scripts stopped. Restart the game to run it again.
 
 `... is another program named ViceHook.dll, not ViceHook: plugins can't load under it. Move that file out of the way`
 

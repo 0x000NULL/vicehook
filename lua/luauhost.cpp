@@ -1329,6 +1329,44 @@ int uiCanvasDestroy(lua_State* L) {
     if (!scriptOf(L).canvases.erase(id)) return lua_pushboolean(L, 0), 1;
     return scriptOf(L).host->dropCanvas(id), lua_pushboolean(L, 1), 1;
 }
+// draw_rect_gradient(x, y, w, h, r0, g0, b0, a0, r1, g1, b1, a1, direction?): 0 left to right, 1 top to bottom
+int uiGradient(lua_State* L) {
+    const float x = fx(L, luaL_checknumber(L, 1)), y = fy(L, luaL_checknumber(L, 2));
+    const float w = fx(L, luaL_checknumber(L, 3)), h = fy(L, luaL_checknumber(L, 4));
+    const bool down = luaL_optnumber(L, 13, 0) == 1;
+    return lua_pushboolean(L, w > 0 && h > 0 && gameOf(L).drawGradient(x, y, w, h, rgba(L, 5), rgba(L, 9), !down, 0, 0)), 1;
+}
+bool textSize(lua_State* L, int i, double* px) { return *px = luaL_checknumber(L, i), *px > 0 && *px <= 4096; }
+int textWeight(lua_State* L, int i) { return scriptOf(L).host->weight(static_cast<int>(luaL_optnumber(L, i, 0))); }
+int uiDrawTextPx(lua_State* L) {  // x, y, text, size_px, r, g, b, a, weight?, align? (0 left, 1 centre, 2 right of x)
+    const float x = fx(L, luaL_checknumber(L, 1)), y = fy(L, luaL_checknumber(L, 2));
+    const char* s = luaL_checkstring(L, 3);
+    double px = 0;
+    if (!textSize(L, 4, &px)) return lua_pushboolean(L, 0), 1;
+    const int align = static_cast<int>(luaL_optnumber(L, 10, 0));
+    gameOf(L).drawText(s, x, y, fy(L, px), rgba(L, 5), align == 1 || align == 2 ? align : 0, textWeight(L, 9));
+    return lua_pushboolean(L, 1), 1;
+}
+int uiMeasurePx(lua_State* L) {  // text, size_px, weight?: its width and height in pixels, 0 and 0 when it can't be measured
+    const char* s = luaL_checkstring(L, 1);
+    double px = 0;
+    if (!textSize(L, 2, &px) || !*s) return lua_pushnumber(L, 0), lua_pushnumber(L, 0), 2;
+    const int font = textWeight(L, 3);
+    const double w = gameOf(L).textWidthFont(s, fy(L, px), font) * ui(L).w;
+    const double h = gameOf(L).textHeight(s, fy(L, px), font) * ui(L).h;
+    if (!(w > 0)) return lua_pushnumber(L, 0), lua_pushnumber(L, 0), 2;
+    return lua_pushnumber(L, w), lua_pushnumber(L, h > 0 ? h : px), 2;
+}
+int uiDrawAtlas(lua_State* L) {  // x, y, w, h, u0, v0, u1, v1, r?, g?, b?, a? (1 each): a part of vise.gameui.game_atlas
+    double n[8];
+    for (int i = 0; i < 8; i++) n[i] = luaL_checknumber(L, i + 1);
+    uint32_t c = 0;
+    for (int i = 0; i < 4; i++) c = c << 8 | static_cast<uint32_t>(std::clamp(luaL_optnumber(L, 9 + i, 1), 0.0, 1.0) * 255 + 0.5);
+    GameAtlas& a = scriptOf(L).host->atlas();
+    if (a.ask(gameOf(L)) != 1 || !(n[2] > 0 && n[3] > 0)) return lua_pushboolean(L, 0), 1;
+    a.draw(gameOf(L), fx(L, n[0]), fy(L, n[1]), fx(L, n[2]), fy(L, n[3]), n[4], n[5], n[6], n[7], c);
+    return lua_pushboolean(L, 1), 1;
+}
 int uiPushFont(lua_State* L) { return lua_pushboolean(L, 0), 1; }
 int uiPopFont(lua_State*) { return 0; }
 
@@ -1434,12 +1472,134 @@ int gameuiMissionFlag(lua_State* L) {
     if (!gameOf(L).flowState(&f)) return nilWith(L, "the story flow can't be read");
     return lua_pushboolean(L, !f.ticking), 1;
 }
-int notYet(lua_State* L) { return failWith(L, kNotYet); }
-int notYetNil(lua_State* L) { return nilWith(L, kNotYet); }
+// A function ViceHook doesn't have yet (addFns gives it its full name): the log says so once, for a script that
+// doesn't look at the answer.
+void logMissing(lua_State* L, const char* name) {
+    Script& s = scriptOf(L);
+    if (name && s.missing.insert(name).second)
+        gameOf(L).log("Luau " + s.name + ": " + name + " isn't in ViceHook yet, so it does nothing (logged once)");
+}
+int notYet(lua_State* L) { return logMissing(L, lua_tostring(L, lua_upvalueindex(1))), failWith(L, kNotYet); }
+int notYetNil(lua_State* L) { return logMissing(L, lua_tostring(L, lua_upvalueindex(1))), nilWith(L, kNotYet); }
 int returnFalse(lua_State* L) { return lua_pushboolean(L, 0), 1; }
 int returnZero(lua_State* L) { return lua_pushnumber(L, 0), 1; }
 int returnNil(lua_State* L) { return lua_pushnil(L), 1; }
 int returnEmpty(lua_State* L) { return lua_newtable(L), 1; }
+void setNumber(lua_State* L, const char* key, double v) { lua_pushnumber(L, v), lua_setfield(L, -2, key); }
+void setFlag(lua_State* L, const char* key, bool v) { lua_pushboolean(L, v), lua_setfield(L, -2, key); }
+void setText(lua_State* L, const char* key, const std::string& v) { lua_pushlstring(L, v.data(), v.size()), lua_setfield(L, -2, key); }
+int gameuiAtlas(lua_State* L) {  // the page GameAtlas lays out, in VISE's shape
+    GameAtlas& a = scriptOf(L).host->atlas();
+    const int st = a.ask(gameOf(L));
+    if (!st) return nilWith(L, "building");
+    if (st < 0) return nilWith(L, a.error().c_str());
+    constexpr const char* kName = "vicehook_game_atlas";
+    lua_createtable(L, 0, 8);
+    pushHex(L, mm3(kName)), lua_setfield(L, -2, "key");
+    setText(L, "name", kName);
+    setNumber(L, "hash", joaat(kName, false));
+    setNumber(L, "width", GameAtlas::kWidth);
+    setNumber(L, "height", a.height());
+    lua_newtable(L);
+    int n = 0;
+    for (const auto& f : a.fonts()) {
+        lua_createtable(L, 0, 9);
+        setText(L, "face", f.name);
+        setNumber(L, "size", a.em()), setNumber(L, "line", f.line), setNumber(L, "ascent", f.ascent), setNumber(L, "descent", f.descent);
+        setNumber(L, "pad", f.pad), setNumber(L, "cap", f.cap), setNumber(L, "cap_top", f.ascent - f.cap);
+        lua_createtable(L, static_cast<int>(f.glyphs.size() * 7), 0);
+        int k = 0;
+        for (const auto& g : f.glyphs)
+            for (const double v : {double(g.code), double(g.x), double(g.y), double(g.w), double(g.h), double(g.xoff), double(g.advance)})
+                lua_pushnumber(L, v), lua_rawseti(L, -2, ++k);
+        lua_setfield(L, -2, "glyphs");
+        lua_rawseti(L, -2, ++n);
+    }
+    lua_setfield(L, -2, "fonts");
+    lua_newtable(L), lua_setfield(L, -2, "shapes");
+    lua_newtable(L);
+    for (const auto& i : a.icons()) {
+        lua_createtable(L, 4, 0);
+        int k = 0;
+        for (const int v : {i.x, i.y, i.w, i.h}) lua_pushnumber(L, v), lua_rawseti(L, -2, ++k);
+        lua_setfield(L, -2, i.name.c_str());
+    }
+    lua_setfield(L, -2, "icons");
+    return 1;
+}
+
+// vise.gameui.page: the game's alert page (alertOpen). A handle is a string; only the script that opened it can use it.
+constexpr const char* kNoPage = "no such page";
+constexpr const char* kNewer = "needs a newer ViceHook";
+int pageArg(lua_State* L) {  // the page's id, or 0 when it isn't one of this script's
+    const uint64_t v = check64(L, 1);
+    const auto& all = scriptOf(L).alerts;
+    return v < 0x7FFFFFFF && std::find(all.begin(), all.end(), static_cast<int>(v)) != all.end() ? static_cast<int>(v) : 0;
+}
+void pageForget(lua_State* L, int id) {
+    auto& all = scriptOf(L).alerts;
+    all.erase(std::remove(all.begin(), all.end(), id), all.end());
+}
+bool pageText(lua_State* L, int i, size_t most, std::string* out) {
+    size_t n = 0;
+    const char* s = luaL_checklstring(L, i, &n);
+    return out->assign(s, n), n && n <= most && strlen(s) == n;
+}
+bool pageButtons(lua_State* L, int i, std::string* out, const char** why) {
+    luaL_checktype(L, i, LUA_TTABLE);
+    const int n = lua_objlen(L, i);
+    if (n < 1 || n > 4) return *why = "a page has 1 to 4 buttons", false;
+    for (int k = 1; k <= n; k++) {
+        lua_rawgeti(L, i, k);
+        size_t len = 0;
+        const char* s = lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &len) : nullptr;
+        const bool ok = s && len && len <= 63 && strlen(s) == len && !memchr(s, '\n', len);
+        if (ok) out->append(k > 1 ? "\n" : "").append(s, len);
+        lua_pop(L, 1);
+        if (!ok) return *why = "a button is a text of 1 to 63 bytes, on one line", false;
+    }
+    return true;
+}
+int gameuiPage(lua_State* L) {  // title, body, buttons (1 to 4), priority and background (both unused)
+    Script& s = scriptOf(L);
+    std::string title, body, buttons;
+    const char* why = nullptr;
+    if (!pageText(L, 1, 127, &title)) return failWith(L, "the title is 1 to 127 bytes");
+    if (!pageText(L, 2, 4095, &body)) return failWith(L, "the body is 1 to 4095 bytes");
+    if (!pageButtons(L, 3, &buttons, &why)) return failWith(L, why);
+    auto& game = gameOf(L);
+    s.alerts.erase(std::remove_if(s.alerts.begin(), s.alerts.end(), [&](int id) { return game.alertState(id) == -1; }), s.alerts.end());
+    if (s.alerts.size() >= 4) return failWith(L, "a script has 4 pages at most: close one first");  // ViceHook has 8 for every mod
+    const int id = game.alertOpen(title.c_str(), body.c_str(), buttons.c_str());
+    if (id <= 0) return failWith(L, id == -2 ? "alert pages are off (ViceHook.log says why)" : id ? kNewer : "the page didn't open: ViceHook.log says why");
+    s.alerts.push_back(id);
+    return pushHex(L, static_cast<uint64_t>(id)), 1;
+}
+int gameuiPageUpdate(lua_State* L) {  // handle, title?, body, buttons?: shows a page again that a press closed
+    const int id = pageArg(L);
+    std::string title, body, buttons;
+    const char* why = nullptr;
+    const bool named = !lua_isnoneornil(L, 2), pressed = !lua_isnoneornil(L, 4);
+    if (named && !pageText(L, 2, 127, &title)) return failWith(L, "the title is 1 to 127 bytes");
+    if (!pageText(L, 3, 4095, &body)) return failWith(L, "the body is 1 to 4095 bytes");
+    if (pressed && !pageButtons(L, 4, &buttons, &why)) return failWith(L, why);
+    if (!id) return failWith(L, kNoPage);
+    const int r = gameOf(L).alertUpdate(id, named ? title.c_str() : nullptr, body.c_str(), pressed ? buttons.c_str() : nullptr);
+    if (r == 1) return lua_pushboolean(L, 1), 1;
+    return failWith(L, r ? kNewer : "the page didn't change: ViceHook.log says why");
+}
+int gameuiPagePoll(lua_State* L) {  // the button pressed since the last call (1 to 4), or 0
+    const int id = pageArg(L), n = id ? gameOf(L).alertPoll(id) : -1;
+    if (n >= 0) return lua_pushnumber(L, n), 1;
+    if (id) pageForget(L, id);
+    return failWith(L, n == -2 ? kNewer : kNoPage);
+}
+int gameuiPageClose(lua_State* L) {
+    const int id = pageArg(L);
+    if (!id) return failWith(L, kNoPage);
+    pageForget(L, id);
+    return lua_pushboolean(L, gameOf(L).alertClose(id)), 1;
+}
 // Text labels (ViceHook's textLabelSet): by hash, or a key made for a text of the script's own
 int textSet(lua_State* L) {
     Script& s = scriptOf(L);
@@ -1601,6 +1761,615 @@ int animPlaying(lua_State* L) {
                                   static_cast<uint32_t>(r)), 1;
 }
 
+// ---- the phone, the wardrobe, shops, weapons, add-on cars, pause and settings rows, bone poses ------------------------
+
+const char* kOlder = "needs a newer ViceHook";
+// Any native through GAME, without a Lua state (what a script leaves is cleared after its state may be gone)
+bool nativeOn(lh::Game& g, const char* name, std::vector<uint64_t> cells, uint64_t (&r)[4]) {
+    const LuaNative* n = findNative(name);
+    std::string why;
+    return n && g.native(n->id, cells.data(), static_cast<int>(cells.size()), r, &why);
+}
+bool playerPed(lh::Game& g, Entity* e) {
+    uint64_t r[4] = {};
+    if (!nativeOn(g, "PLAYER::PLAYER_PED_ID", {}, r)) return false;
+    return e->a = r[0], e->b = r[1], r[0] || r[1];
+}
+bool hexDigits(const char* s, int n, uint64_t* out) {
+    *out = 0;
+    for (int i = 0; i < n; i++) {
+        const int ch = tolower(static_cast<uint8_t>(s[i]));
+        if (!isxdigit(ch)) return false;
+        *out = *out << 4 | static_cast<uint64_t>(ch <= '9' ? ch - '0' : ch - 'a' + 10);
+    }
+    return true;
+}
+// A ped as VISE takes one: the 16 bytes a native gives, 32 hex digits (lo, then hi) or {lo =, hi =}. A number is an
+// address there; ViceHook takes none, so that is false.
+bool pedArg(lua_State* L, int i, Entity* e) {
+    if (lua_istable(L, i)) {
+        const int top = lua_gettop(L);
+        lua_getfield(L, i, "lo"), lua_getfield(L, i, "hi");
+        const bool ok = !lua_isnil(L, -1) && !lua_isnil(L, -2);
+        if (ok) e->a = check64(L, top + 1), e->b = check64(L, top + 2);
+        return lua_settop(L, top), ok && (e->a || e->b);
+    }
+    if (lua_type(L, i) != LUA_TSTRING) return false;
+    size_t n = 0;
+    const char* s = lua_tolstring(L, i, &n);
+    if (n == 16) return memcpy(e, s, 16), e->a || e->b;
+    if (n == 34 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2, n -= 2;
+    uint64_t lo = 0, hi = 0;
+    if (n != 32 || !hexDigits(s, 16, &lo) || !hexDigits(s + 16, 16, &hi)) return false;
+    return e->a = lo, e->b = hi, lo || hi;
+}
+bool noPed(lua_State* L, int i) { return lua_isnoneornil(L, i) || (lua_type(L, i) == LUA_TNUMBER && lua_tonumber(L, i) == 0); }
+const char* kNoPedHere = "give the ped as its 16-byte handle";
+
+// The phone, read only. The game's own tiles; a tile a mod added isn't in its list.
+void pushPhoneApp(lua_State* L, uint32_t id, int slot) {
+    lua_createtable(L, 0, 6);
+    setNumber(L, "id", id), setNumber(L, "tile_id", id), setNumber(L, "label_hash", 0), setNumber(L, "slot", slot);
+    setFlag(L, "custom", gameOf(L).phoneShown(id) >= 0), setFlag(L, "locked", false);
+}
+int phoneHomeApps(lua_State* L) {
+    std::vector<uint32_t> ids;
+    const int r = gameOf(L).phoneHome(&ids);
+    if (r <= 0) return failWith(L, r < 0 ? kOlder : "the phone's home screen has not been open yet");
+    lua_createtable(L, static_cast<int>(ids.size()), 0);
+    for (size_t i = 0; i < ids.size(); i++) pushPhoneApp(L, ids[i], static_cast<int>(i)), lua_rawseti(L, -2, static_cast<int>(i + 1));
+    return 1;
+}
+int phoneSlot(lh::Game& g, uint32_t id) {  // from 0, or -1
+    std::vector<uint32_t> ids;
+    if (!id || g.phoneHome(&ids) <= 0) return -1;
+    const auto it = std::find(ids.begin(), ids.end(), id);
+    return it == ids.end() ? -1 : static_cast<int>(it - ids.begin());
+}
+int phoneSelected(lua_State* L) {
+    uint32_t id = 0;
+    const int r = gameOf(L).phoneFocused(&id);
+    if (r < 0) return failWith(L, kOlder);
+    if (!r || !id) return failWith(L, "not_found");
+    return pushPhoneApp(L, id, phoneSlot(gameOf(L), id)), 1;
+}
+int phoneMessageList(lua_State* L) {
+    lh::Game& g = gameOf(L);
+    std::vector<std::array<uint32_t, 4>> threads;
+    const int r = g.phoneThreads(&threads);
+    if (r <= 0) return failWith(L, r < 0 ? kOlder : "the phone's messages can't be read here");
+    lua_newtable(L);
+    int n = 0;
+    std::vector<uint32_t> keys;
+    for (const auto& t : threads) {
+        if (g.phoneMessages(t[0], &keys) <= 0) continue;
+        for (uint32_t key : keys) {
+            uint32_t flags = 0;
+            if (g.phoneMessageState(key, &flags) <= 0) flags = 0;
+            lua_createtable(L, 0, 4);
+            setNumber(L, "slot", n), setNumber(L, "message_hash", key), setNumber(L, "thread_hash", t[0]), setNumber(L, "state", flags);
+            lua_rawseti(L, -2, ++n);
+        }
+    }
+    return 1;
+}
+int phoneIsOpen(lua_State* L) { return lua_pushboolean(L, gameOf(L).phoneOpen() > 0), 1; }
+int phoneReminders(lua_State* L) { return failWith(L, "not_supported"); }
+int phoneAppDot(lua_State* L) {
+    const int r = gameOf(L).phoneBadge(static_cast<uint32_t>(luaL_checknumber(L, 1)), lua_toboolean(L, 2));
+    if (r <= 0) return failWith(L, r < 0 ? kOlder : "no such tile");
+    return lua_pushboolean(L, 1), 1;
+}
+int phoneScreenState(lua_State* L) {
+    lh::Game& g = gameOf(L);
+    int gen = 0;
+    uint32_t focus = 0;
+    const int open = g.phoneOpen();
+    if (open < 0 || g.phoneGeneration(&gen) < 0 || g.phoneFocused(&focus) < 0) return failWith(L, kOlder);
+    const int slot = phoneSlot(g, focus);
+    const bool ours = focus && slot < 0 && g.phoneShown(focus) >= 0;
+    if (slot < 0 && !ours) focus = 0;
+    lua_createtable(L, 0, 11);
+    setFlag(L, "home_active", open > 0), setFlag(L, "home_fill_active", false), setFlag(L, "native_overlay_busy", false);
+    setNumber(L, "focused_app_id", focus), setNumber(L, "focused_tile_id", focus), setNumber(L, "focused_slot", slot);
+    setText(L, "focused_app_kind", ours ? "vise_app" : focus ? "stock_app" : "none");
+    for (const char* k : {"home_fill_generation", "home_clear_generation", "home_change_generation"}) setNumber(L, k, gen);
+    setNumber(L, "overlay_token", 0);
+    return 1;
+}
+int phoneCallState(lua_State* L) {
+    VhPhoneCall c{};
+    const int r = gameOf(L).phoneCall(&c);
+    if (r < 0) return failWith(L, "the phone's call can't be read here");
+    const bool on = c.state >= VH_CALL_RINGING && c.state <= VH_CALL_TALKING;
+    lua_createtable(L, 0, 6);
+    setText(L, "state", c.state == VH_CALL_TALKING ? "connected" : on ? "ringing" : c.state == VH_CALL_ENDED ? "ended" : "idle");
+    setNumber(L, "active_id", on ? c.handle : 0);
+    setFlag(L, "screen_registered", false), setFlag(L, "applied", false);
+    setFlag(L, "is_on_call", c.state == VH_CALL_TALKING), setFlag(L, "can_launch", false);
+    return 1;
+}
+
+// The wardrobe, read only
+bool wardrobeOf(lua_State* L, int pedAt, std::vector<uint32_t>* out, const char** why) {
+    lh::Game& g = gameOf(L);
+    Entity e{};
+    if (noPed(L, pedAt)) {
+        if (!playerPed(g, &e)) return *why = "there is no player yet", false;
+    } else if (!pedArg(L, pedAt, &e)) return *why = kNoPedHere, false;
+    const int r = g.wardrobeItems(e, out);
+    if (r <= 0) *why = r < 0 ? kOlder : "that wardrobe can't be read";
+    return r > 0;
+}
+int wardrobeCount(lua_State* L) {
+    std::vector<uint32_t> v;
+    const char* why = "";
+    if (!wardrobeOf(L, 1, &v, &why)) return nilWith(L, why);
+    return lua_pushnumber(L, static_cast<double>(v.size())), 1;
+}
+int wardrobeGet(lua_State* L) {  // index, or ped and index; from 0
+    const bool two = !lua_isnoneornil(L, 2);
+    const double at = luaL_checknumber(L, two ? 2 : 1);
+    std::vector<uint32_t> v;
+    const char* why = "";
+    if (!wardrobeOf(L, two ? 1 : 3, &v, &why)) return nilWith(L, why);
+    if (!(at >= 0 && at < static_cast<double>(v.size()))) return nilWith(L, "no item at that index");
+    return lua_pushnumber(L, v[static_cast<size_t>(at)]), 1;
+}
+int wardrobeHas(lua_State* L) {
+    const uint32_t item = hashArg(L, 1);
+    std::vector<uint32_t> v;
+    const char* why = "";
+    if (!wardrobeOf(L, 2, &v, &why)) return nilWith(L, why);
+    return lua_pushboolean(L, std::find(v.begin(), v.end(), item) != v.end()), 1;
+}
+
+// The clip dictionaries a mod added or replaced through the mod loader. Their clips aren't read: CLIPS is empty.
+int animCustom(lua_State* L) {
+    lh::Game& g = gameOf(L);
+    constexpr uint32_t kClips = 67;
+    std::vector<VhStreamFile> files;
+    int n = g.streamFiles(kClips, nullptr, 0);
+    if (n > 0) files.resize(static_cast<size_t>(n)), n = std::min(n, g.streamFiles(kClips, files.data(), n));
+    lua_newtable(L);
+    for (int i = 0; i < n; i++) {
+        const VhStreamFile& f = files[static_cast<size_t>(i)];
+        const std::string path(f.name, strnlen(f.name, sizeof(f.name)));
+        std::string name = path.substr(path.find_last_of("/\\") + 1);
+        name = name.substr(0, name.find('.'));
+        lua_createtable(L, 0, 7);
+        setText(L, "kind", "clip_dictionary"), setText(L, "name", name), setText(L, "path", path);
+        setNumber(L, "hash32", f.hash ? f.hash : joaat(name.c_str(), false)), setNumber(L, "str_index", f.index), setFlag(L, "addon", f.flags & 2);
+        lua_newtable(L), lua_setfield(L, -2, "clips");
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
+// A list of the game's catalogue: {key, id, name} of each row. 1, or catalogGet's own answer below 0 with WHY.
+struct CatalogRow { std::string key, id, name; };
+int catalogRows(lua_State* L, const char* kind, std::vector<CatalogRow>* out, std::string* why) {
+    std::string json;
+    const int r = gameOf(L).catalog(kind, &json, why);
+    if (r == -2) *why = "the list is being made: ask again in a few seconds";
+    if (r == -3) *why = kOlder;
+    if (r != 1) return r;
+    const int top = lua_gettop(L);
+    if (!decode(L, json) || !lua_istable(L, -1)) return lua_settop(L, top), *why = "the list can't be read", -1;
+    const int n = lua_objlen(L, -1);
+    for (int i = 1; i <= n; i++) {
+        lua_rawgeti(L, top + 1, i);
+        if (lua_istable(L, -1)) {
+            auto text = [&](const char* k) {
+                lua_getfield(L, top + 2, k);
+                std::string s = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "";
+                return lua_pop(L, 1), s;
+            };
+            out->push_back({text("key"), text("id"), text("name")});
+        }
+        lua_settop(L, top + 1);
+    }
+    return lua_settop(L, top), 1;
+}
+int addonCarList(lua_State* L) {
+    std::vector<CatalogRow> rows;
+    std::string why;
+    catalogRows(L, "addon-vehicle", &rows, &why);
+    lua_createtable(L, static_cast<int>(rows.size()), 0);
+    int n = 0;
+    for (const auto& r : rows) {
+        lua_createtable(L, 0, 7);
+        setText(L, "id", r.id), setText(L, "name", r.name.empty() ? r.id : r.name), setText(L, "model", r.id), setText(L, "hash", r.key);
+        setText(L, "maker", ""), setText(L, "category", ""), setText(L, "path", "");
+        lua_rawseti(L, -2, ++n);
+    }
+    return 1;
+}
+int addonCarHas(lua_State* L) {  // the model's name, the name it shows, its 16 hex digits (0x or not), or the hash as a number
+    std::vector<CatalogRow> rows;
+    std::string why;
+    uint64_t key = 0;
+    const bool number = lua_type(L, 1) == LUA_TNUMBER;
+    const std::string s = number ? "" : luaL_checkstring(L, 1);
+    const bool x = s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
+    bool hex = false;
+    if (number) hex = lua_tonumber(L, 1) >= 1 && lua_tonumber(L, 1) <= 9007199254740992.0, key = hex ? static_cast<uint64_t>(lua_tonumber(L, 1)) : 0;
+    else if (x) hex = s.size() <= 18 && hexDigits(s.c_str() + 2, static_cast<int>(s.size()) - 2, &key);
+    else if (s.size() == 16) hex = hexDigits(s.c_str(), 16, &key);
+    bool found = false;
+    catalogRows(L, "addon-vehicle", &rows, &why);
+    for (const auto& r : rows) {
+        uint64_t k = 0;
+        if (!s.empty() && (!_stricmp(r.id.c_str(), s.c_str()) || !_stricmp(r.name.c_str(), s.c_str()))) found = true;
+        if (hex && r.key.size() == 16 && hexDigits(r.key.c_str(), 16, &k) && k == key) found = true;
+    }
+    return lua_pushboolean(L, found), 1;
+}
+
+// The weapons the game has. The list comes from its files; the group and the ammo are asked of the game.
+const std::vector<Host::Weapon>* weaponsOf(lua_State* L, std::string* why) {
+    auto& all = scriptOf(L).host->weapons();
+    if (!all.empty()) return &all;
+    std::vector<CatalogRow> rows;
+    if (catalogRows(L, "weapon", &rows, why) != 1) return nullptr;
+    bool asked = false;
+    for (const auto& r : rows) {
+        uint64_t key = 0, group = 0, ammo = 0;
+        if (r.key.size() != 8 || !hexDigits(r.key.c_str(), 8, &key) || !key) continue;
+        callN(L, "WEAPON::GET_WEAPONTYPE_GROUP", {key}, &group);
+        callN(L, "WEAPON::_GET_AMMO_RECOMMENDED_TYPE_FOR_WEAPON", {key}, &ammo);
+        asked |= static_cast<uint32_t>(group) != 0;
+        all.push_back({static_cast<uint32_t>(key), static_cast<uint32_t>(group), static_cast<uint32_t>(ammo)});
+    }
+    if (all.empty()) return *why = "the game's list of weapons is empty", nullptr;
+    if (asked) return &all;
+    static thread_local std::vector<Host::Weapon> once;  // the game gave no group yet: ask again next time
+    return once.swap(all), all.clear(), &once;
+}
+void pushWeapon(lua_State* L, const Host::Weapon& w) {
+    lua_createtable(L, 0, 4);
+    setNumber(L, "hash", w.hash), setNumber(L, "group_hash", w.group), setNumber(L, "default_ammo", w.ammo);
+    lua_newtable(L), lua_setfield(L, -2, "ammo_slots");
+}
+int weaponAvailable(lua_State* L) { std::string why; return lua_pushboolean(L, weaponsOf(L, &why) != nullptr), 1; }
+int weaponCatalog(lua_State* L) {
+    std::string why;
+    const auto* all = weaponsOf(L, &why);
+    const int n = all ? static_cast<int>(all->size()) : 0;
+    lua_createtable(L, 0, 4);
+    setFlag(L, "available", all != nullptr), setNumber(L, "count", n), setNumber(L, "capacity", n);
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) pushWeapon(L, (*all)[static_cast<size_t>(i)]), lua_rawseti(L, -2, i + 1);
+    lua_setfield(L, -2, "weapons");
+    if (all) return 1;
+    return lua_pushlstring(L, why.data(), why.size()), 2;
+}
+const Host::Weapon* weaponBy(lua_State* L, std::string* why) {
+    const uint32_t hash = hashArg(L, 1);
+    const auto* all = weaponsOf(L, why);
+    if (!all) return nullptr;
+    for (const auto& w : *all) if (w.hash == hash) return &w;
+    return *why = "no such weapon", nullptr;
+}
+int weaponFind(lua_State* L) {
+    std::string why;
+    const Host::Weapon* w = weaponBy(L, &why);
+    if (!w) return nilWith(L, why.c_str());
+    return pushWeapon(L, *w), 1;
+}
+int weaponDefaultAmmo(lua_State* L) {
+    std::string why;
+    const Host::Weapon* w = weaponBy(L, &why);
+    if (!w) return nilWith(L, why.c_str());
+    return lua_pushnumber(L, w->ammo), 1;
+}
+int weaponAmmoCatalog(lua_State* L) {
+    lua_createtable(L, 0, 4);
+    setFlag(L, "available", false), setNumber(L, "count", 0), setNumber(L, "capacity", 0);
+    lua_newtable(L), lua_setfield(L, -2, "ammo");
+    logMissing(L, "vise.weapon.ammo_catalog");
+    return lua_pushstring(L, kNotYet), 2;
+}
+
+// Items in the gun counter's list. A script takes out only what it put in.
+constexpr uint32_t kGunCounter = 0x15812A9B;
+bool inShop(const std::vector<uint32_t>& list, uint32_t item, uint32_t category) {  // CATEGORY 0: under any
+    for (size_t i = 0; i + 1 < list.size(); i += 2)
+        if (list[i] == item && (!category || list[i + 1] == category)) return true;
+    return false;
+}
+int shopAvailable(lua_State* L) { std::vector<uint32_t> list; return lua_pushboolean(L, gameOf(L).shopItems(kGunCounter, &list) >= 0), 1; }
+int shopAddItem(lua_State* L) {
+    lh::Game& g = gameOf(L);
+    const uint32_t item = hashArg(L, 1);
+    uint32_t category = 0;
+    if (!item) return failWith(L, "an item is a name or a hash that isn't 0");
+    if (lua_istable(L, 2)) {
+        lua_getfield(L, 2, "category");
+        if (!lua_isnil(L, -1)) category = hashArg(L, lua_gettop(L));
+        lua_getfield(L, 2, "price");
+        if (lua_type(L, -1) == LUA_TNUMBER && lua_tonumber(L, -1) >= 0) return failWith(L, "a price can't be set here: leave it out");
+        lua_getfield(L, 2, "filter_mask");
+        if (lua_type(L, -1) == LUA_TNUMBER && lua_tonumber(L, -1) != 0) return failWith(L, "a filter can't be set here: leave it out");
+        lua_pop(L, 3);
+    }
+    std::vector<uint32_t> list;
+    if (g.shopItems(kGunCounter, &list) < 0) return failWith(L, "the shop's list isn't loaded yet");
+    if (inShop(list, item, category)) return lua_pushboolean(L, 1), 1;  // there already: nothing of ours to take out
+    if (!category) return failWith(L, "give the category: ViceHook lists an item under one");
+    if (!g.shopAdd(kGunCounter, item, category)) return failWith(L, "the shop took no item");
+    scriptOf(L).shop.push_back({item, category});
+    return lua_pushboolean(L, 1), 1;
+}
+int shopRemoveItem(lua_State* L) {
+    const uint32_t item = hashArg(L, 1);
+    auto& mine = scriptOf(L).shop;
+    bool any = false;
+    for (size_t i = mine.size(); i-- > 0;)
+        if (mine[i].first == item) gameOf(L).shopRemove(kGunCounter, item, mine[i].second), mine.erase(mine.begin() + static_cast<ptrdiff_t>(i)), any = true;
+    if (!any) return failWith(L, "this script put no such item in");
+    return lua_pushboolean(L, 1), 1;
+}
+void shopGiveBack(lh::Game& g, Script& s) {
+    for (size_t i = s.shop.size(); i-- > 0;) g.shopRemove(kGunCounter, s.shop[i].first, s.shop[i].second);
+    s.shop.clear();
+}
+int shopClear(lua_State* L) { return shopGiveBack(gameOf(L), scriptOf(L)), lua_pushboolean(L, 1), 1; }
+
+// A row in the pause menu (a pick opens a page with its label), and tabs and rows in Settings
+int rowId(lua_State* L, const std::vector<int>& mine) {  // the id in the first argument, or 0 when it isn't this script's
+    const double d = luaL_checknumber(L, 1);
+    const int id = d >= 1 && d <= 0x7FFFFFFF ? static_cast<int>(d) : 0;
+    return std::find(mine.begin(), mine.end(), id) == mine.end() ? 0 : id;
+}
+int pauseAdd(lua_State* L) {
+    Script& s = scriptOf(L);
+    const int id = gameOf(L).pauseRowAdd(s.uid, luaL_checkstring(L, 1), "");
+    if (id <= 0) return failWith(L, id == -2 ? "pause rows are off (ViceHook.log says why)" : id < 0 ? kOlder : "the pause menu took no row (ViceHook.log says why)");
+    s.pauseRows.push_back(id);
+    return lua_pushnumber(L, id), 1;
+}
+int pauseRemove(lua_State* L) {
+    auto& mine = scriptOf(L).pauseRows;
+    const int id = rowId(L, mine);
+    if (!id) return failWith(L, "no such row");
+    mine.erase(std::find(mine.begin(), mine.end(), id));
+    return lua_pushboolean(L, gameOf(L).pauseRowRemove(id)), 1;
+}
+int settingsTabAdd(lua_State* L) {
+    const int id = gameOf(L).settingsSectionAdd(luaL_checkstring(L, 1));
+    if (id <= 0) return failWith(L, id < 0 ? kOlder : "Settings took no tab (ViceHook.log says why)");
+    scriptOf(L).settingsTabs.push_back(id);
+    return lua_pushnumber(L, id), 1;
+}
+int settingsTabRemove(lua_State* L) {
+    Script& s = scriptOf(L);
+    const int id = rowId(L, s.settingsTabs);
+    if (!id) return failWith(L, "no such section");
+    s.settingsTabs.erase(std::find(s.settingsTabs.begin(), s.settingsTabs.end(), id));
+    for (size_t i = s.settingsRows.size(); i-- > 0;)  // its rows go with it
+        if (s.settingsRows[i].tab == id) {
+            if (s.settingsRows[i].fn) lua_unref(L, s.settingsRows[i].fn);
+            s.settingsRows.erase(s.settingsRows.begin() + static_cast<ptrdiff_t>(i));
+        }
+    return lua_pushboolean(L, gameOf(L).settingsSectionRemove(id)), 1;
+}
+int settingsAdd(lua_State* L) {  // section, label, "bool" or 0, value, on_change(value)
+    Script& s = scriptOf(L);
+    const int tab = rowId(L, s.settingsTabs);
+    const char* label = luaL_checkstring(L, 2);
+    if (!tab) return failWith(L, "no such section");
+    const bool boolean = lua_isnoneornil(L, 3) || (lua_type(L, 3) == LUA_TNUMBER ? lua_tonumber(L, 3) == 0 : !strcmp(luaL_checkstring(L, 3), "bool"));
+    if (!boolean) return failWith(L, "a row is \"bool\" (0)");
+    const bool value = lua_type(L, 4) == LUA_TNUMBER ? lua_tonumber(L, 4) != 0 : lua_toboolean(L, 4) != 0;
+    if (!lua_isnoneornil(L, 5)) luaL_checktype(L, 5, LUA_TFUNCTION);
+    const int id = gameOf(L).settingsRowAdd(s.uid, tab, label);
+    if (id <= 0) return failWith(L, id < 0 ? kOlder : "Settings took no row (ViceHook.log says why)");
+    s.settingsRows.push_back({id, tab, lua_isnoneornil(L, 5) ? 0 : ref(L, 5), value});
+    return lua_pushnumber(L, id), 1;
+}
+int settingsRemove(lua_State* L) {
+    auto& rows = scriptOf(L).settingsRows;
+    const double id = luaL_checknumber(L, 1);
+    for (size_t i = 0; i < rows.size(); i++)
+        if (rows[i].id == id) {
+            if (rows[i].fn) lua_unref(L, rows[i].fn);
+            const int gone = rows[i].id;
+            rows.erase(rows.begin() + static_cast<ptrdiff_t>(i));
+            return lua_pushboolean(L, gameOf(L).settingsRowRemove(gone)), 1;
+        }
+    return failWith(L, "no such row");
+}
+
+// vise.anim.pose: a bone's turn, place and size on top of its animation (ViceHook's pedBonesSet)
+constexpr int kBones = 512;  // what ViceHook has room for
+int boneTag(const char* name) {  // the ElfHash of the upper-case name, % 0xFE8F, + 0x170
+    uint32_t h = 0;
+    for (const char* p = name; *p; p++) {
+        h = (h << 4) + static_cast<uint8_t>(toupper(static_cast<uint8_t>(*p)));
+        const uint32_t top = h & 0xF0000000u;
+        h ^= top >> 24;
+        h &= ~top;
+    }
+    return static_cast<int>(h % 0xFE8F + 0x170);
+}
+// The bone at I on PED into TAG; why not, or null
+const char* boneAt(lua_State* L, int i, const Entity& ped, int* tag) {
+    if (lua_type(L, i) == LUA_TNUMBER)
+        return *tag = 0, lua_tonumber(L, i) == 0 ? nullptr : "a bone by its number isn't in ViceHook: give its name, such as \"skel_head\"";
+    if (lua_type(L, i) != LUA_TSTRING) return "a bone is a name, such as \"skel_head\"";
+    *tag = boneTag(lua_tostring(L, i));
+    uint64_t r = 0;
+    return callN(L, "PED::GET_PED_BONE_INDEX", {ped.a, ped.b, static_cast<uint64_t>(*tag)}, &r) && static_cast<int32_t>(r) == -1 ? "bone_not_found" : nullptr;
+}
+float axis(lua_State* L, int t, const char* k, float none) {
+    lua_getfield(L, t, k);
+    const float v = static_cast<float>(luaL_optnumber(L, -1, none));
+    return lua_pop(L, 1), v;
+}
+void vec3At(lua_State* L, int t, float none, float (&v)[3]) {  // {x =, y =, z =} or a vector
+    if (const float* p = lua_tovector(L, t)) { v[0] = p[0], v[1] = p[1], v[2] = p[2]; return; }
+    luaL_checktype(L, t, LUA_TTABLE);
+    v[0] = axis(L, t, "x", none), v[1] = axis(L, t, "y", none), v[2] = axis(L, t, "z", none);
+}
+// What a whole call shares: weight, additive and ttl, from the shared options and any row
+struct PoseShared { double weight = 1, ttl = 0; bool additive = true, hasWeight = false, hasTtl = false, hasAdd = false; };
+bool poseShared(lua_State* L, int t, PoseShared* p) {  // false when T says something else than what is there already
+    bool ok = true;
+    auto number = [&](const char* k, double* v, bool* has) {
+        lua_getfield(L, t, k);
+        if (!lua_isnil(L, -1)) {
+            const double d = luaL_checknumber(L, -1);
+            ok = ok && (!*has || *v == d), *v = d, *has = true;
+        }
+        lua_pop(L, 1);
+    };
+    number("weight", &p->weight, &p->hasWeight), number("ttl", &p->ttl, &p->hasTtl), number("ttl_ms", &p->ttl, &p->hasTtl);
+    lua_getfield(L, t, "additive");
+    if (!lua_isnil(L, -1)) {
+        const bool b = lua_toboolean(L, -1);
+        ok = ok && (!p->hasAdd || p->additive == b), p->additive = b, p->hasAdd = true;
+    }
+    return lua_pop(L, 1), ok;
+}
+struct PoseRow { int tag, flags; float q[4], pos[3], scale[3]; };
+const char* poseRow(lua_State* L, int t, PoseRow* r) {  // T's rot, pos and scale; why not, or null
+    r->flags = 0;
+    r->q[0] = r->q[1] = r->q[2] = 0, r->q[3] = 1;
+    for (int k = 0; k < 3; k++) r->pos[k] = 0, r->scale[k] = 1;
+    lua_getfield(L, t, "rot");
+    const int at = lua_gettop(L);
+    if (!lua_isnil(L, at)) {
+        luaL_checktype(L, at, LUA_TTABLE);
+        const char* k[] = {"x", "y", "z", "w"};
+        float len = 0;
+        for (int i = 0; i < 4; i++) r->q[i] = axis(L, at, k[i], i == 3 ? 1.f : 0.f), len += r->q[i] * r->q[i];
+        len = std::sqrt(len);
+        if (!(len > 1e-6f && len < 1e6f)) return "a rot is a quaternion {x, y, z, w} that isn't 0";
+        for (float& v : r->q) v /= len;
+        r->flags |= VH_BONE_ROTATION;
+    }
+    lua_getfield(L, t, "pos");
+    if (!lua_isnil(L, at + 1)) vec3At(L, at + 1, 0, r->pos), r->flags |= VH_BONE_TRANSFORM;
+    lua_getfield(L, t, "scale");
+    if (lua_type(L, at + 2) == LUA_TNUMBER) r->scale[0] = r->scale[1] = r->scale[2] = static_cast<float>(lua_tonumber(L, at + 2)), r->flags |= VH_BONE_TRANSFORM;
+    else if (!lua_isnil(L, at + 2)) vec3At(L, at + 2, 1, r->scale), r->flags |= VH_BONE_TRANSFORM;
+    lua_settop(L, at - 1);
+    for (float v : r->pos) if (!(std::fabs(v) <= 1)) return "a pos is at most 1 m each way";
+    for (float v : r->scale) if (!(v >= 0.1f && v <= 4)) return "a scale is 0.1 to 4";
+    return r->flags ? nullptr : "a bone needs rot, pos or scale";
+}
+// Q's turn, WEIGHT of the way, as X, then Y, then Z degrees about the bone's own axes
+void poseEuler(const float (&in)[4], double weight, float (&deg)[3]) {
+    double q[4] = {in[0], in[1], in[2], in[3]};
+    if (q[3] < 0) for (double& v : q) v = -v;  // the short way round
+    const double half = std::acos(std::min(1.0, q[3])), s = std::sin(half), k = s > 1e-9 ? std::sin(half * weight) / s : weight;
+    const double x = q[0] * k, y = q[1] * k, z = q[2] * k, w = std::cos(half * weight), out = 180 / 3.14159265358979323846;
+    const double sinY = std::clamp(2 * (x * z + w * y), -1.0, 1.0);
+    double a = std::atan2(2 * (w * x - y * z), 1 - 2 * (x * x + y * y)), c = std::atan2(2 * (w * z - x * y), 1 - 2 * (y * y + z * z));
+    if (std::fabs(sinY) > 0.999999) a = std::atan2(2 * (y * z + w * x), 1 - 2 * (x * x + z * z)), c = 0;
+    deg[0] = static_cast<float>(a * out), deg[1] = static_cast<float>(std::asin(sinY) * out), deg[2] = static_cast<float>(c * out);
+}
+int posePut(lua_State* L, const Entity& ped, const std::vector<PoseRow>& rows, const PoseShared& p) {
+    if (!p.additive) return failWith(L, "a pose goes on top of the animation here: additive = false isn't in ViceHook");
+    if (!(p.weight >= 0 && p.weight <= 1)) return failWith(L, "a weight is 0 to 1");
+    if (!(p.ttl >= 0 && p.ttl <= 86400000)) return failWith(L, "a ttl is 0 to 86400000 ms");
+    Script& s = scriptOf(L);
+    std::vector<VhBonePose> b;
+    auto held = [&](int tag) { return std::find_if(s.bones.begin(), s.bones.end(), [&](const Script::Bone& o) { return o.ped.a == ped.a && o.ped.b == ped.b && o.tag == tag; }); };
+    for (const PoseRow& r : rows) {
+        VhBonePose o{};
+        o.tag = r.tag, o.flags = held(r.tag) == s.bones.end() ? r.flags : VH_BONE_ROTATION | VH_BONE_TRANSFORM;  // the new pose replaces all of the old one
+        poseEuler(r.q, p.weight, o.rot);
+        for (int k = 0; k < 3; k++) o.pos[k] = static_cast<float>(r.pos[k] * p.weight), o.scale[k] = static_cast<float>(1 + (r.scale[k] - 1) * p.weight);
+        b.push_back(o);
+    }
+    if (s.host->game().bonesSet(ped, b.data(), static_cast<int>(b.size())) < 0) return failWith(L, "anim pose service unavailable");
+    const uint64_t until = p.ttl > 0 ? s.host->game().ticks() + static_cast<uint64_t>(p.ttl) : 0;
+    bool all = true;
+    for (const VhBonePose& o : b) {
+        if (o.result != 1) { all = false; continue; }
+        const auto it = held(o.tag);
+        if (it != s.bones.end()) it->until = until;
+        else s.bones.push_back({ped, o.tag, until});
+    }
+    if (!all) return failWith(L, "the ped took not every bone");
+    return lua_pushboolean(L, 1), 1;
+}
+int poseSet(lua_State* L) {
+    Entity ped{};
+    if (!pedArg(L, 1, &ped)) return failWith(L, kNoPedHere);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    PoseRow r{};
+    PoseShared p;
+    int tag = 0;
+    if (const char* why = boneAt(L, 2, ped, &tag)) return failWith(L, why);
+    if (const char* why = poseRow(L, 3, &r)) return failWith(L, why);
+    if (!poseShared(L, 3, &p)) return failWith(L, "pose_option_conflict");
+    r.tag = tag;
+    return posePut(L, ped, {r}, p);
+}
+int poseSetMany(lua_State* L) {  // {[bone] = {...}} or {{bone =, ...}, ...}; a row that has `bone` is a list row
+    Entity ped{};
+    if (!pedArg(L, 1, &ped)) return failWith(L, kNoPedHere);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    lua_settop(L, 3);
+    std::vector<PoseRow> rows;
+    PoseShared p, shared;
+    lua_pushnil(L);
+    while (lua_next(L, 2)) {  // 4 the key, 5 the row
+        luaL_checktype(L, 5, LUA_TTABLE);
+        lua_getfield(L, 5, "bone");
+        if (lua_isnil(L, 6)) lua_pop(L, 1), lua_pushvalue(L, 4);
+        PoseRow r{};
+        int tag = 0;
+        if (const char* why = boneAt(L, 6, ped, &tag)) return failWith(L, why);
+        if (const char* why = poseRow(L, 5, &r)) return failWith(L, why);
+        if (!poseShared(L, 5, &p)) return failWith(L, "pose_option_conflict");
+        r.tag = tag;
+        const auto same = std::find_if(rows.begin(), rows.end(), [&](const PoseRow& o) { return o.tag == tag; });
+        if (same != rows.end()) *same = r;
+        else rows.push_back(r);
+        if (rows.size() > kBones) return failWith(L, "a call takes at most 512 bones");
+        lua_settop(L, 4);
+    }
+    if (rows.empty()) return failWith(L, "pose batch is empty");
+    if (lua_istable(L, 3)) {
+        if (!poseShared(L, 3, &shared)) return failWith(L, "pose_option_conflict");
+        if (!p.hasWeight) p.weight = shared.weight;
+        if (!p.hasTtl) p.ttl = shared.ttl;
+        if (!p.hasAdd) p.additive = shared.additive;
+    }
+    return posePut(L, ped, rows, p);
+}
+// Gives back S's bones WHICH says yes to. A handle can be a new ped's by now, so only on a ped that is there.
+template <class F>
+int poseGiveBack(lh::Game& g, Script& s, F which) {
+    int n = 0;
+    for (size_t i = s.bones.size(); i-- > 0;) {
+        const Script::Bone o = s.bones[i];
+        if (!which(o)) continue;
+        uint64_t r[4] = {};
+        VhBonePose b{};
+        b.tag = o.tag, b.flags = VH_BONE_CLEAR;
+        if (nativeOn(g, "ENTITY::DOES_ENTITY_EXIST", {o.ped.a, o.ped.b}, r) && static_cast<uint32_t>(r[0])) g.bonesSet(o.ped, &b, 1);
+        s.bones.erase(s.bones.begin() + static_cast<ptrdiff_t>(i)), n++;
+    }
+    return n;
+}
+int poseClear(lua_State* L) {
+    Entity ped{};
+    if (!pedArg(L, 1, &ped)) return failWith(L, kNoPedHere);
+    const bool one = !lua_isnoneornil(L, 2);
+    int tag = 0;
+    if (one)
+        if (const char* why = boneAt(L, 2, ped, &tag)) return failWith(L, why);
+    poseGiveBack(gameOf(L), scriptOf(L), [&](const Script::Bone& o) { return o.ped.a == ped.a && o.ped.b == ped.b && (!one || o.tag == tag); });
+    return lua_pushboolean(L, 1), 1;
+}
+int poseClearAll(lua_State* L) { return poseGiveBack(gameOf(L), scriptOf(L), [](const Script::Bone&) { return true; }), lua_pushboolean(L, 1), 1; }
+int poseAvailable(lua_State* L) { return lua_pushboolean(L, gameOf(L).bonesSet(Entity{}, nullptr, 0) >= 0), 1; }
+
 // ---- require: scripts\lib\<name>.luau only ---------------------------------------------------------------------------
 
 bool compileInto(lua_State* L, const std::string& source, const std::string& chunk, std::string* why) {
@@ -1653,9 +2422,18 @@ int viseRequire(lua_State* L) {
 
 // ---- the vise table ----------------------------------------------------------------------------------------------
 
-void lib(lua_State* L, const char* name, const luaL_Reg* fns) {
+// Puts FNS in the table on top. PATH is that table's name in a script, for the log line of a missing function.
+void addFns(lua_State* L, const std::string& path, const luaL_Reg* fns) {
+    for (; fns->name; fns++) {
+        const bool missing = fns->func == notYet || fns->func == notYetNil;
+        if (missing) lua_pushstring(L, (path + "." + fns->name).c_str());
+        lua_pushcclosure(L, fns->func, fns->name, missing ? 1 : 0);
+        lua_setfield(L, -2, fns->name);
+    }
+}
+void lib(lua_State* L, const char* name, const luaL_Reg* fns, const char* parent = "vise") {
     lua_newtable(L);
-    for (; fns->name; fns++) lua_pushcfunction(L, fns->func, fns->name), lua_setfield(L, -2, fns->name);
+    addFns(L, std::string(parent) + "." + name, fns);
     lua_setfield(L, -2, name);
 }
 void openVise(lua_State* L) {
@@ -1703,37 +2481,44 @@ void openVise(lua_State* L) {
         {"draw_image", uiDrawImage}, {"load_font", uiLoadFont}, {"push_font", uiPushFont}, {"pop_font", uiPopFont},
         {"measure_text", uiMeasure}, {"canvas_create", uiCanvasCreate}, {"canvas_update", uiCanvasUpdate},
         {"canvas_draw", uiCanvasDraw}, {"canvas_destroy", uiCanvasDestroy}, {"viewport_size", uiViewport},
-        {"push_clip_rect", uiClip}, {"pop_clip_rect", uiUnclip}, {"draw_rect_outline", uiDrawOutline}, {nullptr, nullptr}};
+        {"push_clip_rect", uiClip}, {"pop_clip_rect", uiUnclip}, {"draw_rect_outline", uiDrawOutline},
+        {"draw_rect_gradient", uiGradient}, {"draw_text_px", uiDrawTextPx}, {"measure_text_px", uiMeasurePx},
+        {"draw_game_atlas", uiDrawAtlas}, {nullptr, nullptr}};
     lib(L, "ui", u);
     // vise.gameui: the HUD parts ViceHook has; the rest answer false and "not in ViceHook yet"
     lua_newtable(L);
     static const luaL_Reg gu[] = {{"generation", gameuiGeneration}, {"available", uiAvailable}, {"status", gameuiStatus},
         {"notice", gameuiNotice}, {"cancel", gameuiCancel}, {"hud", gameuiHud}, {"hud_poll", gameuiHudPoll}, {"prompt", gameuiPrompt},
         {"prompt_pressed", gameuiPromptPressed}, {"prompt_hide", gameuiPromptHide}, {"group", gameuiGroup}, {"group_poll", gameuiGroupPoll},
-        {"group_close", gameuiGroupClose}, {"page", notYet}, {"page_update", notYet}, {"page_poll", notYet}, {"page_close", notYet},
+        {"group_close", gameuiGroupClose}, {"page", gameuiPage}, {"page_update", gameuiPageUpdate}, {"page_poll", gameuiPagePoll},
+        {"page_close", gameuiPageClose},
         {"picture_load", notYet}, {"picture_rgba", notYet}, {"picture_release", notYet}, {"picture_bind", notYet},
-        {"mission_flag", gameuiMissionFlag}, {"save_get", notYet}, {"save_set", notYet}, {"game_atlas", notYetNil},
+        {"mission_flag", gameuiMissionFlag}, {"save_get", notYet}, {"save_set", notYet}, {"game_atlas", gameuiAtlas},
+        {"need_text", notYet}, {"glyph_atlas", notYetNil}, {"save_reset", notYet}, {"text_override", textSet},
         {"texture_set", notYetNil}, {"texture_set_release", notYet}, {"phone_contact_add", notYet},
         {"phone_contact_remove", notYet}, {"phone_contact_poll", notYet}, {"text_key", textKey}, {"text_key_release", textClear},
         {"text_set", textSet}, {"text_clear", textClear}, {nullptr, nullptr}};
-    for (const luaL_Reg* f = gu; f->name; f++) lua_pushcfunction(L, f->func, f->name), lua_setfield(L, -2, f->name);
+    addFns(L, "vise.gameui", gu);
     static const luaL_Reg phone[] = {{"app_add", phoneAppAdd}, {"app_remove", phoneAppRemove}, {"app_poll", phoneAppPoll},
-        {"home_apps", notYet}, {"unlocked_apps", notYet}, {"home_status", notYet}, {"threads", notYet}, {"message_state", notYet}, {"selected_app", notYet},
-        {"open_app", notYet}, {"messages", notYet}, {"reminders", notYet}, {"app_lock", notYet}, {"label_watch", notYet},
+        {"home_apps", phoneHomeApps}, {"unlocked_apps", phoneHomeApps}, {"home_status", notYet}, {"threads", notYet}, {"message_state", notYet}, {"selected_app", phoneSelected},
+        {"open_app", notYet}, {"messages", phoneMessageList}, {"reminders", phoneReminders}, {"app_lock", notYet}, {"app_dot", phoneAppDot}, {"label_watch", notYet},
         {"label_show", notYet}, {"label_rows", notYet}, {"reminder_add", notYet}, {"message_send", notYet},
-        {"feed_post", notYet}, {"wallpaper_set", notYet}, {"picture_set", notYet}, {"is_open", returnFalse},
+        {"feed_post", notYet}, {"wallpaper_set", notYet}, {"picture_set", notYet}, {"is_open", phoneIsOpen},
         {"screen_rect", returnNil}, {"set_screen_rect", notYet}, {"call_show", notYet}, {"call_update", notYet},
-        {"call_end", notYet}, {"call_state", notYet}, {"screen_state", notYet}, {"overlay_set", notYet}, {nullptr, nullptr}};
-    lib(L, "phone", phone);
-    static const luaL_Reg pause[] = {{"row_add", notYet}, {"row_remove", notYet}, {nullptr, nullptr}};
-    lib(L, "pause", pause);
-    static const luaL_Reg sets[] = {{"section_add", notYet}, {"section_remove", notYet}, {"row_add", notYet}, {"row_remove", notYet}, {nullptr, nullptr}};
-    lib(L, "settings", sets);
+        {"call_end", notYet}, {"call_state", phoneCallState}, {"screen_state", phoneScreenState}, {"overlay_set", notYet},
+        {"select_watch", notYet}, {"select_poll", notYet}, {"contact_add", notYet}, {"contact_remove", notYet},
+        {"contact_clear", notYet}, {"contact_poll", notYetNil}, {"contact_choose", notYet}, {nullptr, nullptr}};
+    lib(L, "phone", phone, "vise.gameui");
+    static const luaL_Reg pause[] = {{"row_add", pauseAdd}, {"row_remove", pauseRemove}, {nullptr, nullptr}};
+    lib(L, "pause", pause, "vise.gameui");
+    static const luaL_Reg sets[] = {{"section_add", settingsTabAdd}, {"section_remove", settingsTabRemove}, {"row_add", settingsAdd},
+                                    {"row_remove", settingsRemove}, {nullptr, nullptr}};
+    lib(L, "settings", sets, "vise.gameui");
     static const luaL_Reg radio[] = {{"station_add", notYet}, {"station_remove", notYet}, {"tile_set", notYet}, {nullptr, nullptr}};
-    lib(L, "radio", radio);
+    lib(L, "radio", radio, "vise.gameui");
     static const luaL_Reg map[] = {{"style_add", notYet}, {"style_remove", notYet}, {"sprite_add", notYet}, {"sprite_remove", notYet},
                                    {"sprite_swap", notYet}, {"row_add", notYet}, {"row_remove", notYet}, {nullptr, nullptr}};
-    lib(L, "map", map);
+    lib(L, "map", map, "vise.gameui");
     lua_setfield(L, -2, "gameui");
     static const luaL_Reg story[] = {{"run_flow", storyRun}, {"is_mission_active", storyMissionActive}, {"list_missions", storyList},
         {"flow_status", storyStatus}, {"flow_is_running", storyIsRunning}, {"flow_active_count", storyActiveCount},
@@ -1741,14 +2526,15 @@ void openVise(lua_State* L) {
     lib(L, "story", story);
     static const luaL_Reg sub[] = {{"show", subtitleShow}, {"clear", subtitleClear}, {nullptr, nullptr}};
     lib(L, "subtitle", sub);
-    static const luaL_Reg ward[] = {{"count", notYetNil}, {"get", notYetNil}, {"has", notYetNil}, {"add", notYetNil}, {nullptr, nullptr}};
+    static const luaL_Reg ward[] = {{"count", wardrobeCount}, {"get", wardrobeGet}, {"has", wardrobeHas}, {"add", notYetNil}, {nullptr, nullptr}};
     lib(L, "wardrobe", ward);
     lua_newtable(L);
     static const luaL_Reg anim[] = {{"hash", animHashL}, {"dict_exists", animExists}, {"request_dict", animRequest},
         {"has_dict_loaded", animLoaded}, {"release_dict", animRelease}, {"play", animPlay}, {"stop", animStop},
-        {"is_playing", animPlaying}, {"list_custom", returnEmpty}, {nullptr, nullptr}};
+        {"is_playing", animPlaying}, {"list_custom", animCustom}, {nullptr, nullptr}};
     for (const luaL_Reg* f = anim; f->name; f++) lua_pushcfunction(L, f->func, f->name), lua_setfield(L, -2, f->name);
-    static const luaL_Reg pose[] = {{"set", notYet}, {"clear", notYet}, {"clear_all", notYet}, {"is_available", returnFalse}, {nullptr, nullptr}};
+    static const luaL_Reg pose[] = {{"set", poseSet}, {"set_many", poseSetMany}, {"clear", poseClear}, {"clear_all", poseClearAll},
+                                    {"is_available", poseAvailable}, {nullptr, nullptr}};
     lib(L, "pose", pose);
     static const luaL_Reg graph[] = {{"list", returnEmpty}, {"has", returnFalse}, {"send_signal", returnFalse},
         {"trigger_event", returnFalse}, {"set_bool", returnFalse}, {"set_float", returnFalse}, {"set_int", returnFalse},
@@ -1758,9 +2544,15 @@ void openVise(lua_State* L) {
     lua_newtable(L), lua_setfield(L, -2, "flags");
     lua_newtable(L), lua_setfield(L, -2, "ik_flags");
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg shop[] = {{"is_available", returnFalse}, {"add_item", notYet}, {"remove_item", notYet},
-                                    {"clear", notYet}, {"observed_count", returnZero}, {nullptr, nullptr}};
+    static const luaL_Reg shop[] = {{"is_available", shopAvailable}, {"add_item", shopAddItem}, {"remove_item", shopRemoveItem},
+                                    {"clear", shopClear}, {"observed_count", returnZero}, {"observed_collections", returnEmpty}, {nullptr, nullptr}};
     lib(L, "shop", shop);
+    static const luaL_Reg weapon[] = {{"is_available", weaponAvailable}, {"catalog", weaponCatalog}, {"find", weaponFind},
+        {"default_ammo", weaponDefaultAmmo}, {"ammo_catalog", weaponAmmoCatalog}, {"can_register", returnFalse}, {"register", notYet},
+        {"is_registered", returnFalse}, {"registered_count", returnZero}, {"list_registered", returnEmpty}, {nullptr, nullptr}};
+    lib(L, "weapon", weapon);
+    static const luaL_Reg addonCars[] = {{"list", addonCarList}, {"has", addonCarHas}, {nullptr, nullptr}};
+    lib(L, "vehicle_addons", addonCars);
     static const luaL_Reg spawn[] = {{"available", returnFalse}, {"is_enabled", returnFalse}, {"set_enabled", returnFalse},
         {"stats", returnNil}, {"add_rule", notYet}, {"on_ped", notYet}, {"on_vehicle", notYet}, {"on_spawn", notYet},
         {"remove", returnFalse}, {"clear", returnZero}, {nullptr, nullptr}};
@@ -1904,8 +2696,14 @@ void Host::dropGameThings(Script& s) {
     for (int id : s.prompts) game_.hudClear(200, id);
     for (auto& c : s.choices)
         for (int p : c.prompts) game_.hudClear(200, p);
+    for (int id : s.alerts) game_.alertClose(id);
     for (auto& c : s.canvases) dropCanvas(c.first);
-    s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear(), s.canvases.clear();
+    for (int id : s.pauseRows) game_.pauseRowRemove(id);
+    for (int id : s.settingsTabs) game_.settingsSectionRemove(id);  // with its rows
+    shopGiveBack(game_, s);
+    poseGiveBack(game_, s, [](const Script::Bone&) { return true; });
+    s.pauseRows.clear(), s.settingsTabs.clear(), s.settingsRows.clear();
+    s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear(), s.alerts.clear(), s.canvases.clear();
 }
 
 int Host::canvas(int w, int h) {
@@ -1915,6 +2713,13 @@ int Host::canvas(int w, int h) {
         return freeCanvases_.pop_back(), id;
     }
     return game_.pixels(-1, px.data(), w, h);
+}
+
+int Host::weight(int w) {
+    w = std::clamp(w, 0, 2);
+    if (w == 1) return 0;  // ViceHook's own font is the semibold one
+    if (weights_[w] < 0) weights_[w] = std::max(0, game_.font("Segoe UI", w ? 700 : 400, false));
+    return weights_[w];
 }
 
 void Host::dropCanvas(int id) {
@@ -1979,6 +2784,7 @@ void Host::fail(Script& s, const std::string& why) {
 bool Host::load(Script& s) {
     std::string text, why;
     s.stamp = fileStamp(s.path);
+    s.uid = ++uids_;
     if (!readAll(s.path, &text)) return s.error = "can't read the file", false;
     if (text.size() > 256 * 1024) return s.error = "over the 256 KiB source limit", false;
     s.mem = 0;
@@ -2016,6 +2822,7 @@ bool Host::load(Script& s) {
     if (st != LUA_OK) {
         s.error = errorText(T);
         s.on = false;
+        dropGameThings(s);  // what it put in before the error
         return false;
     }
     return s.on;
@@ -2258,6 +3065,21 @@ void Host::frame() {
                     else lua_pop(s.L, 1), fail(s, why);
                 }
         }
+    std::vector<std::pair<int, int>> picks;  // rows picked in Settings
+    game_.settingsRowFires(&picks);
+    for (auto& [uid, id] : picks)
+        for (auto& sp : scripts_) {
+            Script& s = *sp;
+            if (!s.on || s.uid != uid) continue;
+            for (auto& row : s.settingsRows)
+                if (row.id == id) {
+                    row.value = !row.value;
+                    if (row.fn) lua_getref(s.L, row.fn), lua_pushboolean(s.L, row.value), run(s, s.L, 1);
+                    break;  // the call may have changed the list
+                }
+        }
+    for (auto& sp : scripts_)
+        if (sp->on && !sp->bones.empty()) poseGiveBack(game_, *sp, [&](const Script::Bone& o) { return o.until && now >= o.until; });
     for (auto& sp : scripts_) {
         Script& s = *sp;
         const int newer = s.nextId;  // a timer one of these starts is for the next frame

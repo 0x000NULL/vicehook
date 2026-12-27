@@ -129,3 +129,4 @@ mcp.md | MCP server
 ../vh.md | The vh command
 vscode.md | VS Code
 what-runs-on-it.md | What runs on it
+change-vicehook.md | Change ViceHook

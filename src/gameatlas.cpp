@@ -107,9 +107,11 @@ bool copyMovie(const std::wstring& game, const Movie& m, std::vector<uint8_t>& b
     wchar_t rpf[40], file[40];
     swprintf_s(rpf, L"%016llx.rpf", static_cast<unsigned long long>(m.rpf));
     swprintf_s(file, L"%016llx.gfx", static_cast<unsigned long long>(m.file));
+    const std::wstring copy = dir + L"\\data.rpf\\" + rpf + L"\\" + file;
+    DeleteFileW(copy.c_str());  // one from before a game update: vicerpf 0.16.0 stops at a file with other contents
     std::wstring found;
     const int code = vicerpfRunNow({L"extract", game + L"\\data.rpf/" + rpf, L"-p", file, L"-o", dir, L"--names", noNames}, &out, &found);
-    if (code == 0 && readFile(dir + L"\\data.rpf\\" + rpf + L"\\" + file, bytes)) return true;
+    if (code == 0 && readFile(copy, bytes)) return true;
     while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
     if (out.size() > 300) out.erase(0, out.size() - 300);
     return false;

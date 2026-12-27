@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../menu/luahost.h"  // lh::Game
+#include "luauatlas.h"
 
 struct lua_State;
 
@@ -39,13 +40,22 @@ struct Script {
     std::vector<int> uiFns;          // vise.ui.on_hud and on_menu: called each frame
     std::vector<std::string> exports;  // names it provides through vise.exports
     std::vector<int> sounds;
+    std::set<std::string> missing;   // functions it called that ViceHook doesn't have yet: each is logged once
     std::vector<uint32_t> labels;    // vise.gameui.text_set and text_key: given back when the script closes
     std::vector<int> prompts;        // vise.gameui.prompt: hidden when the script closes
     // vise.gameui.group, and a notice with answers: a prompt per choice on A, B, X and Y. ID is the group's own id, or
     // the notice's id for answers (NOTICE then holds the notice's kind for cancel).
     struct Choice { int id; std::vector<int> prompts; bool notice; };
     std::vector<Choice> choices;
+    std::vector<int> alerts;         // vise.gameui.page: closed when the script closes
     std::map<int, std::pair<int, int>> canvases;  // vise.ui.canvas_create: each texture and the size it was made with
+    std::vector<int> pauseRows, settingsTabs;  // vise.gameui.pause and settings: taken out when the script closes
+    struct SettingsRow { int id, tab, fn; bool value; };  // FN 0: none
+    std::vector<SettingsRow> settingsRows;
+    std::vector<std::pair<uint32_t, uint32_t>> shop;  // vise.shop: the item and category of each it put in
+    struct Bone { Entity ped; int tag; uint64_t until; };  // vise.anim.pose; UNTIL 0: it stays
+    std::vector<Bone> bones;
+    int uid = 0;                     // its number in this run, for the rows the game tells us were picked
     int store = -1;                  // vise.storage: its table in the registry, read from .data\<name>.json on first use
     bool storeBlocked = false;       // that file is there but could not be read at the last try: log it once
     bool down[256] = {}, pressed[256] = {};  // vise.input, per script: what changed since its last tick
@@ -133,14 +143,22 @@ public:
     // For the bindings (luauhost.cpp).
     bool run(Script& s, lua_State* L, int nargs);  // calls the function under its args; turns the script off on error
     void fail(Script& s, const std::string& why);
-    void dropGameThings(Script& s);  // sounds, labels, prompts, choices and canvases go back to the game
+    void dropGameThings(Script& s);  // sounds, labels, prompts, choices, pages and canvases go back to the game
     Ui& ui();                        // with the game window's size read once a frame
     int canvas(int w, int h);        // an empty texture, one given back if there is one; -1 if it can't be made
+    GameAtlas& atlas() { return atlas_; }
+    struct Weapon { uint32_t hash, group, ammo; };
+    std::vector<Weapon>& weapons() { return weapons_; }  // vise.weapon's list, once the game has given it
+    int weight(int w);               // vise.ui.draw_text_px's font: 0 regular, 1 semibold, 2 bold
     void dropCanvas(int id);         // one pixel from here on, and free for the next canvas
     static constexpr size_t kMemCap = 16u << 20;    // per script VM
     static constexpr int64_t kBudget = 50000000;    // VM interrupts per call, about instructions
 
 private:
+    GameAtlas atlas_;
+    std::vector<Weapon> weapons_;
+    int uids_ = 0;
+    int weights_[3] = {-1, -1, -1};  // weight()'s fonts, made when first asked for
     void builtinDefaults();  // the VISE:: natives ViceHook has, through the Game
     bool load(Script& s);
     void unload(Script& s, const char* reason);

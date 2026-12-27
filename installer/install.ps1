@@ -141,7 +141,7 @@ param(
     [switch]$GetVicerpf,
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
-    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.15.0/vicerpf-v0.15.0-windows-x64.zip',
+    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.16.0/vicerpf-v0.16.0-windows-x64.zip',
     [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.7/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
 )
@@ -149,7 +149,7 @@ $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
 # its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (signed since 0.2.5). When the loader's pin
 # moves on, add the old one to $oldLoaders.
-$vicerpfPin = @{ Version = '0.15.0'; Sha256 = 'c95def087943988aa046ae418bfb84063af3e0c9ca9875551581012c483c6fb7' }
+$vicerpfPin = @{ Version = '0.16.0'; Sha256 = '7c93c4b297fa52685500054eaf790e7a3dce61c9094ce59f2f96f4269d0bfc5a' }
 $loaderPin = @{ Version = '0.2.7'; Sha256 = '16e38cc67bef19b324ff9493ecbf9af4e2be0d38d78164de951ebe27ca143424' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
@@ -245,6 +245,8 @@ $official = @{
     '9ace9d5415f2cc0593a29c26ec26d3eb6e978112d6e610d8b43c87c90d9959ca' = 'ViceMenu.asi 0.34.0'
     '8a23190bd840d741e31838d3c08adbee7949986533a022630ef1b0b9851df192' = 'ViceHook.dll 0.35.0'
     '890d49788d710643b15caf06361f5093c5accef64666d18316a861ef7d504bb3' = 'ViceMenu.asi 0.35.0'
+    '89f57942e101234732946901a0f1a494d11836335d24a78bf91e06b7d124819a' = 'ViceHook.dll 0.36.0'
+    '628f2d6a8e73d474cd24245517f493727632ee76d4dd1825f398669feea1daff' = 'ViceMenu.asi 0.36.0'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it
@@ -1836,7 +1838,8 @@ function Read-Installed([string]$dir) {
     [pscustomobject]@{ version = $null; menu = $null; kerosene = $null; files = $list; outside = 0 }
 }
 # TEXT in the file TO: written to a file beside it, then swapped in, so a write that stops halfway leaves the old one
-# whole. Throws when TO can't be replaced (read-only, in use).
+# whole. A virus scanner or a sync program can hold a file for a moment, so the swap is tried five times within a second.
+# Throws when TO can't be replaced (read-only, still in use).
 function Write-Whole([string]$to, [string]$text) {
     $bytes = [Text.Encoding]::UTF8.GetBytes($text)
     $temp = "$to.new"
@@ -1844,10 +1847,16 @@ function Write-Whole([string]$to, [string]$text) {
     try {
         $out = [IO.File]::Create($temp)
         try { $out.Write($bytes, 0, $bytes.Length); $out.Flush($true) } finally { $out.Dispose() }
-        if ($had) {
-            try { [IO.File]::Replace($temp, $to, [NullString]::Value) }
-            catch { if ([IO.File]::Exists($to)) { throw }; [IO.File]::Move($temp, $to) }  # the old one went, the new one didn't come
-        } else { [IO.File]::Move($temp, $to) }
+        for ($try = 1; ; $try++) {
+            try {
+                # A Replace that failed can leave the old one gone and the new one not there yet: then the next try moves it
+                if ([IO.File]::Exists($to)) { [IO.File]::Replace($temp, $to, [NullString]::Value) } else { [IO.File]::Move($temp, $to) }
+                break
+            } catch {
+                if ($try -ge 5 -or ([IO.File]::Exists($to) -and (Get-Item -LiteralPath $to -Force).IsReadOnly)) { throw }
+                Start-Sleep -Milliseconds 200
+            }
+        }
     } catch {
         # The new one stays when it is the only one left
         if (-not $had -or [IO.File]::Exists($to)) { try { [IO.File]::Delete($temp) } catch { } }
@@ -2020,9 +2029,9 @@ function Doctor-Here([string]$dir) {
 }
 
 # The folder DIR that VISE is in: whose loader and ViceHook.dll are there, and which ViceHook mods sit in VISE's plugins
-# folder. VISE skips those while ViceHook runs, and ViceHook loads them itself, but not when it is too old for that, when
-# vise_folder=0 is set, when VISE's own ViceHook.dll is loaded too, or when it is a VISE plugin. Only reads; returns how many
-# problems.
+# folder. ViceHook loads those that VISE didn't (0.9.8 skips them while ViceHook runs), but not when it is too old for that,
+# when vise_folder=0 is set, when VISE's own ViceHook.dll is loaded too, or when it is a VISE or ScriptHook VI plugin. Only
+# reads; returns how many problems.
 function Doctor-Vise([string]$dir) {
     $script:doctorProblems = 0
     Say 'vise_core.dll' 'VISE is here'
@@ -2062,7 +2071,7 @@ function Doctor-Vise([string]$dir) {
             $b = Read-Bytes $a.FullName
             if ($null -ne $b -and [Text.Encoding]::ASCII.GetString($b).IndexOf('ViceHook.dll', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
                 $pe = Get-PeInfo $b
-                if ($looks -and -not ($pe -and $pe.Names -contains 'vise_plugin_init')) { Say "plugins\$($a.Name)" "a ViceHook mod. ViceHook loads it from here, unless $ours has it too" }
+                if ($looks -and -not ($pe -and ($pe.Names -contains 'vise_plugin_init' -or $pe.Names -contains 'shvi_plugin_load'))) { Say "plugins\$($a.Name)" "a ViceHook mod. It runs from here, unless $ours has it too" }
                 else { Say "plugins\$($a.Name)" "a ViceHook mod in VISE's folder. ViceHook is in $ours, so this may not start: move it to $ours" $true }
             }
         }

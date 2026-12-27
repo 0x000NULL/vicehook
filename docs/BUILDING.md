@@ -10,6 +10,9 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix dist
 ```
 
+The first line of `ViceHook.log` names the commit a build was made from. CMake takes it when it configures, so run the
+first command again before a build you give to somebody.
+
 ## Offline tests
 
 None of these need the game.
@@ -20,7 +23,8 @@ None of these need the game.
   (`src/patterns.cpp`) matches exactly once, at the address build 1.0.2.1 used. It only maps the file. No game code
   runs.
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths plugins
-  see, and hot reload. It also loads mods from a stand-in for VISE's plugins folder, and checks that none loads twice.
+  see, and hot reload. It also loads mods from a stand-in for VISE's plugins folder, and checks that none loads
+  or starts twice, also when VISE loads one later.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications into a PNG. It
   uses the overlay's paint code. It also checks that repainting only the changed part gives the same pixels as a
   whole repaint. It does that for the kind of changes a menu makes.
@@ -88,7 +92,8 @@ failed checks can go out with `-KnownIssues` ([TESTING.md](TESTING.md#known-issu
 the draft and adds the two SHA-256 to `installer/install.ps1` on main. It pushes each template to its template repo as
 one commit, "From ViceHook X.Y.Z". When a higher version is already published, the template repos stay as they are. The
 repos are made on first use. The originals live here, so change the templates in ViceHook and never in their repos.
-[CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
+[CONTRIBUTING.md](../CONTRIBUTING.md) has the steps for a pull request, and [Change ViceHook](wiki/change-vicehook.md)
+has the rules the code follows.
 
 ## Generators
 
@@ -171,6 +176,7 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
   `tests/pausesave.py`
 - `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
+- `menuperf`: what ViceMenu costs while it is open, from the same lines (85 s, with ViceMenu.asi, its menu closed at the start)
 
 It waits 15 s after reaching the world before it checks anything. `settle N` in the file sets the wait to N seconds. Put
 it first, as `drive` and `others` read the words after them as their own: `settle 1 drive`. `tools/live.py` writes

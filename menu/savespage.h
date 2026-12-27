@@ -300,5 +300,10 @@ inline std::string fitNames(const std::vector<std::string>& names, int cols) {
     if (i < names.size()) out += " +" + std::to_string(names.size() - i);
     return out;
 }
+// A copy's row: LABEL with the names that fit in COLS after it, or LABEL alone when not one does. The question page has them all.
+inline std::string copyRow(const std::string& label, const std::vector<std::string>& names, int cols) {
+    const std::string row = label + ": " + fitNames(names, cols - textCols(label) - 2);
+    return names.empty() || textCols(row) > cols ? label : row;
+}
 
 }  // namespace vm

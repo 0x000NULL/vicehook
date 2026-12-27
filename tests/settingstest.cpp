@@ -1097,6 +1097,12 @@ int main() {
         check(fitNames({"Player", "SARC0001", "SARC0002", "SARC0003"}, 20) == "Player, SARC0001 +2" && fitNames({"a", "b"}, 20) == "a, b" &&
                   fitNames({"SARC0001", "b"}, 1) == "SARC0001 +1" && fitNames({}, 9).empty(),
               "saves: as many names as fit");
+        const std::vector<std::string> seven = {"Player", "SARC0001", "SARC0002", "SARC0003", "SARC0004", "SARC0005", "SARC0006"};
+        check(copyRow("2026-12-22 11:31 AM", seven, 44) == "2026-12-22 11:31 AM: Player, SARC0001 +5" &&
+                  copyRow("2026-12-22 11:31 AM (before a restore)", seven, 44) == "2026-12-22 11:31 AM (before a restore)" &&
+                  copyRow("today 9:14 PM (before a restore)", seven, 44) == "today 9:14 PM (before a restore): Player +6" &&
+                  copyRow("today 9:14 PM", {}, 44) == "today 9:14 PM",
+              "saves: a row whose names don't fit has none, so it stays in the menu");
         const auto lines = wrapText("one two three", 7);
         check(lines.size() == 2 && lines[0] == "one two" && lines[1] == "three", "saves: a long line is cut at a space");
         check(wrapText("abcdefgh", 3).size() == 3 && wrapText("", 3).empty(), "saves: a word too long for a line");

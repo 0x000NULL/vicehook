@@ -282,6 +282,7 @@ struct Game {
     virtual void boneTransformClear(Entity, int) {}
     // B91: pedBonesSet (N entries, one per bone; the call writes each entry's result): how many were done, -1 not in this ViceHook, -2 this
     // game build isn't known.
+    // With N 0 nothing is done: 0 when it can, less than 0 when it can't.
     virtual int bonesSet(Entity, VhBonePose*, int) { return -1; }
     // B38: the on-foot camera's view mode. cameraViewMode: 0 third person, 2 first person, -1 can't tell yet, -2 refused (an unknown build or
     // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
@@ -353,6 +354,8 @@ struct Game {
     virtual int phoneContacts(std::vector<std::array<uint32_t, 6>>*) { return -1; }
     virtual int phoneSims(std::vector<std::array<uint32_t, 3>>*) { return -1; }
     virtual int phoneSimThreads(uint32_t, std::vector<uint32_t>*) { return -1; }
+    // The call on the phone, as phoneCall gives it (sdk/inc/main.h): 1, no call (0), it can't be read or not in this ViceHook (-1)
+    virtual int phoneCall(VhPhoneCall*) { return -1; }
     // B41: the home screen's reminders card as last seen, {source, title label, action label, kind} each, into OUT (1), none readable
     // here (0: this game build's phone isn't known), not in this ViceHook (-1).
     virtual int phoneReminders(std::vector<std::array<uint32_t, 4>>*) { return -1; }

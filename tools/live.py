@@ -276,6 +276,68 @@ def lit_tab(w, h, rows):
     return next((name for name, lo, hi in MAP_TABS if sum(lo <= x <= hi for x in pink) >= .9 * len(pink)), "")
 
 
+# The arrow, the first icon of the pause map's column on the left, in a picture 681 pixels high: its top left corner is at (53, 81)
+ARROW = """\
+........##.......
+.......###.......
+.......####......
+......#####......
+......######.....
+.....#######.....
+.....########....
+.....########....
+....##########...
+....##########...
+...###########...
+...############..
+..#############..
+..##############.
+.######...######.
+.#####......#####
+.###..........###"""
+
+
+def index_list(w, h, rows):
+    """Whether a window picture shows the pause map with its index list open: a title in white capitals at the top left,
+    the arrow under it, and the panel dark beside them. The panel's own colour can't tell, as the map shines through it."""
+    s = h / 681
+    left = (w - h * 16 / 9) / 2 - 27 * s  # the picture is 16:9 in the middle, and starts at 27 where these were measured
+
+    def at(x, y):
+        return rows[min(int((y + .5) * s), h - 1)][max(0, min(int(left + (x + .5) * s), w - 1))][:3]
+
+    def white(y0, y1):
+        return sum(min(at(x, y)) > 150 for y in range(y0, y1) for x in range(47, 350, 2))
+    edges = [max(at(x, y)) < 90 for x in (30, 34, 38, 352, 358, 364) for y in range(112, 670, 6)]
+    if sum(edges) < .97 * len(edges):
+        return False
+    if white(28, 36) < 20 or white(43, 48) < 12 or white(12, 25) or white(52, 70):  # the map's clock ends above 43
+        return False
+    on, off = [], []
+    for y, line in enumerate(ARROW.split("\n")):
+        for x, c in enumerate(line):
+            (on if c == "#" else off).append(min(at(53 + x, 81 + y)) > 120)
+    return abs(sum(on) / len(on) - sum(off) / len(off)) > .8  # abs: dark on white when the arrow is the chosen icon
+
+
+def draw_index(path, w, h, tile=False, behind=20, title=21, arrow=True, wide=370):
+    """A picture like the pause map's index list, for the selftest: the map BEHIND shines through the panel, which is WIDE
+    wide, the title is TITLE high, and the arrow is light on dark, or dark on a white TILE."""
+    s, px, white = h / 681, bytearray(), (250, 250, 250)
+    left, drawn = (w - h * 16 / 9) / 2 - 27 * s, ARROW.split("\n")
+    for j in range(h):
+        y = int((j + .5) / s)
+        for i in range(w):
+            x = int((i + .5 - left) / s)
+            c = (int(24 + .15 * behind),) * 3 if 27 <= x < wide else (behind,) * 3
+            if 47 <= x < 200 and 28 <= y < 28 + title and x % 12 < 6 or tile and 47 <= x < 77 and 74 <= y < 104:
+                c = white
+            if arrow and 53 <= x < 70 and 81 <= y < 98 and drawn[y - 81][x - 53] == "#":
+                c = (20, 20, 20) if tile else white
+            px += bytes(c) + b"\xff"
+    write_png(path, w, h, bytes(px))
+
+
 def map_screen(path):
     """What a window picture of the game shows: "index" (the map's index list on the left), "map", "tab" (another tab of
     the pause menu, such as JASON & LUCIA), "pause" (the pause menu's own list) or "game", which is also what it says of a
@@ -291,7 +353,7 @@ def map_screen(path):
                 n += 1
                 near += all(abs(rows[y][x][i] - col[i]) <= tol for i in range(3))
         return near / max(n, 1)
-    if share(.04, .26, .45, .95, (0x1C, 0x20, 0x2C), 6) > .9:  # the index list's panel
+    if w and h and index_list(w, h, rows):
         return "index"
     lit = lit_tab(w, h, rows)
     if lit:
@@ -1375,6 +1437,19 @@ def selftest():
             expect("map_screen: the map tab and the three others told at %dx%d, pink in another way is the game" % (w, h),
                    said == {"jason & lucia": "tab", "map": "map", "brief": "tab", "progress": "tab", "pink sky": "game",
                             "pink bar": "game", "bright bar": "game"}, repr(said))
+        # the index list over a dark and a white map, with the arrow light and as the chosen icon. With only a part of it, or
+        # with the clock where the title is, it isn't one
+        cases = (("a dark map", {}, True), ("a white map", {"behind": 255}, True),
+                 ("the arrow chosen", {"behind": 255, "tile": True}, True), ("no title", {"title": 0}, False),
+                 ("the clock", {"title": 13}, False), ("no arrow", {"arrow": False}, False),
+                 ("only the column of icons", {"behind": 255, "wide": 90}, False))
+        for w, h in ((1264, 681), (1008, 537), (1580, 851)):
+            said = {}
+            for what, drawn, _ in cases:
+                draw_index(os.path.join(tmp, "index.png"), w, h, **drawn)
+                said[what] = map_screen(os.path.join(tmp, "index.png")) == "index"
+            expect("map_screen: the index list over any map at %dx%d, and nothing that has only a part of it" % (w, h),
+                   said == {what: want for what, _, want in cases}, repr(said))
         write_png(os.path.join(tmp, "none.png"), 0, 0, b"")
         expect("map_screen: an empty picture is the game", map_screen(os.path.join(tmp, "none.png")) == "game")
 
@@ -1431,7 +1506,9 @@ def selftest():
                     px += bytes(c) + b"\xff"
             write_png(png, w, h, bytes(px))
             return True
-        was_shoot = window_picture
+        was_shoot, was_index = window_picture, index_list
+        # these screens are too small for a title and an arrow, which have their own cases above: the panel's colour tells here
+        globals()["index_list"] = lambda w, h, rows: rows[h - 1][0][:3] == (0x1C, 0x20, 0x2C)
         globals()["PAD_SETTLE"], globals()["window_picture"] = 0.01, fake_shoot
         game.held = lambda: screen_now(game.got)[0] != "game"
         try:
@@ -1616,6 +1693,7 @@ def selftest():
                    any("back in the game" in a for a in res["asks"]), "%s; %r" % (res["asks"], game.got))
         finally:
             globals()["PAD_SETTLE"], globals()["window_picture"] = 1.0, was_shoot
+            globals()["index_list"] = was_index
             game.held = lambda: False
 
         # fixtures: a player seated on a stool lets go and stands at the place; a car; a scenario that won't let go

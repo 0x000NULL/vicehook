@@ -117,6 +117,7 @@ The old copy gets no `DLL_PROCESS_DETACH`, because the thread may still need wha
 - **A hook on a game function that calls `PLAYER_PED_ID`** can have ViceHook's tick inside it, and the reload runs in that tick. Then every reload keeps one more old copy of your plugin.
 - **A VISE plugin** has one of 16 places, and a kept copy keeps its place. With a hook like that one, the plugin stops loading at the 16th reload and needs a game restart. The log says there's no room.
 - **A plugin loaded from the mods folder itself**, because ViceHook could not make its copies in `%TEMP%`, isn't loaded again. A message says it needs a game restart, and `getPluginInfo` gives `VH_PLUGIN_NEEDS` for it.
+- **A plugin in VISE's plugins folder** (since next) runs from its own file too. If it was kept, or something else has it loaded too, it isn't loaded again until a game restart. You can't build over the file while it runs, so rename the old one first.
 - **The look at the threads stops the game for a moment.** On larp it was up to 2.8 ms with 180 threads.
 
 ViceHook can't see these, so a reload can still crash the game:
