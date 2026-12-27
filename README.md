@@ -373,6 +373,8 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
 Most of this code is written by an AI coding agent. I set the goals and the rules, write some
 of the code myself and review the rest. I test releases in the game before they ship.
 
+portwatch-verify-vbcr3bt4ak3m
+
 ## Licence
 
 MIT for ViceHook's code ([LICENSE](LICENSE)). The native database and `natives.h` are CC BY
