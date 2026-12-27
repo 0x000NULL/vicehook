@@ -4,7 +4,7 @@ This is where ViceHook is going, in rough order. There are no dates. A release s
 offline tests and the in-game self-test under VIctory and larp. The [CHANGELOG](CHANGELOG.md) says what each
 release has, and [STABILITY.md](STABILITY.md) says what stays the same for plugin and Lua mod authors.
 
-## Now (0.32)
+## Now
 
 - Loads plugins and `.asi` files into the game, binds the game's natives by id and calls them.
 - Lua mods, an SDK for C and C++ plugins, events, hooks, memory reads and writes, and fault isolation, so one bad
@@ -12,6 +12,7 @@ release has, and [STABILITY.md](STABILITY.md) says what stays the same for plugi
 - Mods in Rust, C#, JavaScript and TypeScript, and Luau scripts written for VISE.
 - VISE plugins, ScriptHook VI plugins and gta6-mod-sdk mods run on it.
 - ViceMenu, with the keyboard, the mouse and the pad. It also turns mods on and off and checks for updates.
+- Add-on cars and people from your mods, listed in ViceMenu and for plugins and Lua.
 - The native console, the call tracer and hot reload.
 - Sound, map markers, phone apps, a pause menu row and the game's HUD, from plugins and Lua. Radio stations of your
   own, from plugins and Lua.

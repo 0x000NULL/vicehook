@@ -4,8 +4,8 @@ What checks ViceHook before a release, and which setups nothing checks yet.
 
 ## Every push (CI, no game)
 
-CI builds everything and runs the tests in `.github/workflows/build.yml`. [CONTRIBUTING.md](../CONTRIBUTING.md) lists
-how to run them yourself. The ones about loading:
+CI builds everything and runs the tests in `.github/workflows/build.yml`. [BUILDING.md](BUILDING.md#offline-tests)
+has how to run them yourself. The ones about loading:
 
 - `earlyhost`: ViceHook.dll loaded before the game exists, the way VODKA and larp load it. ViceHook scans the
   layer's own exe, finds it isn't the game and waits; then it gets a made-up game image. It must keep running, log,

@@ -285,7 +285,7 @@ cmake --install build --config Release --prefix dist
 ```
 
 [docs/BUILDING.md](docs/BUILDING.md) has the offline tests, the release script and the generators. The tests don't
-need the game. [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
+need the game. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a pull request.
 
 ## How it works
 
