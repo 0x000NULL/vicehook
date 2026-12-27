@@ -953,6 +953,17 @@ void recallPeds() {
         g_ownPed = {n[0], n[1]}, g_modelPed = {n[2], n[3]};
 }
 
+// The yes to askModel's question counts until the game closes, so it is kept the same way.
+bool g_modelRiskYes;
+void rememberRiskYes() {
+    g_modelRiskYes = true;
+    SetEnvironmentVariableW(L"VICEMENU_MODEL_RISK", L"1");
+}
+void recallRiskYes() {
+    wchar_t v[4];
+    g_modelRiskYes = GetEnvironmentVariableW(L"VICEMENU_MODEL_RISK", v, 4) == 1 && v[0] == L'1';
+}
+
 // The game gave the player another ped since the change (a load, a respawn): nothing to undo, the own one is put back.
 bool forgetIfReplaced() {
     if (!g_ownPed.valid() || sameEntity(me(), g_modelPed)) return false;
@@ -1030,6 +1041,9 @@ bool feetOf(Ped p, Vector3* at) {
 
 // For ViceHook.log: how high the body stands after a change, and how high the one before stood.
 void logStand(float before, bool stood) {
+    static const bool measures = hookProc<decltype(::raycast)>("raycast") != nullptr;
+    if (!measures)
+        return logLine("ViceMenu: change model: not put on the ground: this ViceHook.dll can't measure how high a body stands (ViceHook 0.32.0 and newer can)");
     char l[200];
     snprintf(l, sizeof(l), "ViceMenu: change model: the middle of the body was %.2f m over the ground, the new one is %.2f m over it%s", before,
              heightOverGround(me()), stood ? "" : " (not put on the ground: the one before didn't stand on it)");
@@ -1039,7 +1053,7 @@ void logStand(float before, bool stood) {
 // A ViceHook.dll without holdPauseSave (an old one, or another project's) can't refuse that Save, and a save made as a
 // model can load as the other lead. So the first change of a game run waits for a yes there. A yes counts until the game
 // closes.
-bool g_modelRiskYes, g_modelAsked;
+bool g_modelAsked;
 std::function<void()> g_modelAskThen;  // the change that waits
 void askModel();  // menu/pages/model.cpp: the question
 bool modelRiskTaken() {
@@ -7161,6 +7175,7 @@ void scriptMain() {
     startSaves();
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     recallPeds();
+    recallRiskYes();
     loadSettings();
     syncUpdateAnswer();  // with no ViceMenu.ini yet, nothing above asked ViceHook
     pickLanguage();

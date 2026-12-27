@@ -39,7 +39,7 @@ void answerModelAsk(bool yes) {
     const std::function<void()> change = std::move(g_modelAskThen);
     g_modelAskThen = nullptr;
     if (!yes) return;
-    g_modelRiskYes = true;
+    rememberRiskYes();
     if (change) change();
 }
 
@@ -55,9 +55,11 @@ void buildModelAsk() {
 
 void askModel() {
     buildModelAsk();
-    g_modelAskOpened = !g_open;
-    if (!g_open) g_stack = {MAIN}, g_open = true;
-    if (g_stack.back() != MODEL_ASK_P) g_stack.push_back(MODEL_ASK_P);
+    if (std::find(g_stack.begin(), g_stack.end(), MODEL_ASK_P) == g_stack.end()) {  // else asked again while it is up
+        g_modelAskOpened = !g_open;
+        if (!g_open) g_stack = {MAIN}, g_open = true;
+        g_stack.push_back(MODEL_ASK_P);
+    }
     forgetPresses();  // the press that asked for the change isn't an answer
 }
 
