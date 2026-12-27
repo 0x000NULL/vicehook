@@ -59,7 +59,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 
 ## Known problems
 
-- After a teleport to your waypoint you can stand about 4 m above the ground, in the air or on something you can't see. It happened at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0, where the player stood on top of a big plant. Older versions had it too. We don't know the cause yet. Teleport again, or turn on No-clip and go down with Ctrl on a keyboard.
+- Up to 0.36.0, after a teleport to your waypoint you could stand about 4 m above the ground, in the air or on something you can't see. We saw it at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0. The waypoint there is inside a big hedge. Since next, ViceMenu puts you beside the hedge. In one game run on larp that worked 4 out of 4 times. We haven't tried other places. If you still end up too high, teleport again, or turn on No-clip and go down with Ctrl on a keyboard.
 - When you go to a saved position in ViceMenu while you sit in a vehicle, you can end up about 2 m above it. We saw it in 1 of 4 test runs of 0.35.0 and don't know the cause yet.
 - Up to 0.31.0, a car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.

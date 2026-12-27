@@ -25,7 +25,7 @@ Since 0.32.0, ViceMenu also holds you on the spot until the ground is loaded and
 
 Right after a save loads, the game plays a short scene of its own and then puts you on the save's spot. Since 0.32.0, a teleport you ask for in that time waits until 3 seconds after the scene, 35 seconds at most. A notice says that it waits. "Back to where I was", a saved position or an interior ends the wait. If you load a save while the game is already running, a teleport in the few seconds before the scene can still be undone.
 
-**Known issue:** after a waypoint teleport you can end up about 4 m above the ground, standing still in the air or on something you can't see. It happened at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0, where the player stood on top of a big plant. Older versions had it too. We don't know the cause yet. Teleport again, or turn on [No-clip](#no-clip) and go down with Ctrl on a keyboard.
+Up to 0.36.0, after a teleport to your waypoint you could stand about 4 m above the ground, in the air or on something you can't see. We saw it at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0. The waypoint there is inside a big hedge. Since next, ViceMenu puts you beside the hedge. In one game run on larp that worked 4 out of 4 times. We haven't tried other places. If you still end up too high, teleport again, or turn on [No-clip](#no-clip) and go down with Ctrl on a keyboard.
 
 **Known issue up to 0.31.0:** a car you spawn in the first seconds after a teleport can sink into the ground or disappear, so wait until the street has loaded. With the two changes above we didn't see that in three test starts at one street.
 
