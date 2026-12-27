@@ -197,7 +197,8 @@ To take it out: `vicerpf mod uninstall "D:\Games\GTA VI" bad-hurricane`.
 ## What we tried
 
 - The storm ran in the game with ViceHook 0.32.0. Rain went from none to full, and the game's wind value from 1.6 to 29.
-- The game reads the edited file, but we haven't played to an autumn hurricane day yet.
-- The game ran with the file edit as a loose file. `vicerpf mod install` made the same file in a test folder, and
-  `vicerpf mod uninstall` took it out again. We haven't started the game with it installed that way.
+- With the file edit we set the game's date to two of the autumn hurricane days. Both had the hurricane at 8:30 PM, with full
+  rain. Without the edit those two days were dry. We haven't played up to such a day, and didn't look for the alert.
+- The game also ran with the file edit installed by the commands on this page with `--layer larp` (ViceHook 0.35.0). The edits of
+  three other example mods were in at the same time.
 - The small version on this page was only run in the offline test, not in the game.

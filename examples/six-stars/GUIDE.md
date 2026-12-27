@@ -168,9 +168,11 @@ officers on foot 39 to 62 and helicopters 51 to 70. They are the same kinds of u
 ## What we tried
 
 - The full mod and the file edit ran in the game with ViceHook 0.32.0, at one spot with the player standing still.
+- At another spot, going to six stars with the file edit brought 23 officers and 2 helicopters in 55 seconds. A second try
+  there ended with an arrest after 51 seconds, with 15 officers there. Without the edit only ordinary street police came.
 - The raise to six worked at one place and did nothing at another. If nothing happens, try it somewhere else.
 - Standing still for a minute can get you arrested. That ends the clock.
 - The police can remember you for a few minutes after you end it. In two test runs five stars came back 4 times, 2 to 4 minutes after the end.
-- The game ran with the file edit as a loose file. `vicerpf mod install` made the same file in a test folder, and
-  `vicerpf mod uninstall` took it out again. We haven't started the game with it installed that way.
+- The game also ran with the file edit installed by the commands on this page with `--layer larp` (ViceHook 0.35.0). The edits of
+  three other example mods were in at the same time.
 - The small version on this page was only run in the offline test, not in the game.

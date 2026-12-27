@@ -179,24 +179,17 @@ page:toggle("Nobody new", empty, function(on) empty = on end)
 These natives hold for one frame, as the end of their names says. So the mod calls them on every frame, and the game is normal again as
 soon as it stops. The people who are already there stay until you walk away.
 
-## 6. Keep them out in the rain
+## 6. Let them appear further away
 
-The game puts fewer people on the pavements when it rains. It has a number for the rain, from 0 to 1. This step changes the
-game file that says how many people stay:
+The game fills the streets in a circle round you. This step makes that circle larger, in the game file
 `levels.rpf/levels/americas/ai/shapespawnerinfo.zmt`.
 
 | Tag | What it is | Stock | Edited |
 | --- | --- | --- | --- |
-| `_0x77CFCD5B` | Share of the people when the rain is 0.1 or more | 0.8 | 1 |
-| `_0xDE08874E` | The same from 0.675 | 0.5 | 1 |
-| `_0xEBEAD1A6` | The same from 0.9 | 0.2 | 1 |
-| `_0x92BCD5DB` | With more rain than this, a group has 2 people at the most | 0.3 | 1 |
 | `_0x9817394B` | How far round you the game fills the streets, in metres | 112 | 144 |
 | `_0xC1C561AF` | The most it can be when you are high up | 160 | 192 |
 
-The rain never goes over 1, so with 1 the groups stay whole.
-
-[files.json](files.json) has these six. The file is in `levels.rpf`, and installing the edit rebuilds that archive. You need
+[files.json](files.json) has these two. The file is in `levels.rpf`, and installing the edit rebuilds that archive. You need
 about 76 GB of free space for it. The mod works without it.
 
 Close the game. From the folder with `make-files.ps1`, run:
@@ -230,5 +223,11 @@ To take it out: `vicerpf mod uninstall "D:\Games\GTA VI" packed-city`.
 
 - The full mod ran in the game with ViceHook 0.32.0, on one street. With Packed, the people within 60 m went from 60 to 128 at the most.
 - While it fills, text that mods draw blinks, because ViceHook waits for the game at each new person.
-- The file edit has not been tried in the game. The numbers in the table are from the file, and what they do is what we read in the game's code.
+- The numbers in the table are from the game's file, and what they do is what we read in the game's code.
+- The file edit was tried on larp with ViceHook 0.35.0, on one street and one PC, together with four rain values that are out now.
+  The new file, with only the two distances, has not been in the game yet.
+- With the edit about 58 people stood 144 to 192 m away, and without it 1. The total was about the same (about 265 and 245), so fewer
+  were close to you: about 145 within 112 m, not 215.
+- The first version of the file edit had four more values, to keep the streets full in rain. They didn't do that, so they are out.
+  In heavy rain, after about a minute, about a quarter of the people were left. Without the edit it was about a sixth.
 - The small version on this page was only run in the offline test, not in the game.

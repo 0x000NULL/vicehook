@@ -213,9 +213,9 @@ To take the edit out: `vicerpf mod uninstall "D:\Games\GTA VI" explosion-lab`.
 ## What we tried
 
 - The numbers in the tables are from the game's file. We didn't test the growth or the part about walls in the game.
-- The full mod ran in the game with ViceHook 0.32.0. The new explosion destroyed a parked car 15 m away 3 out of 3 times. Type 43,
-  the one it is made from, did nothing to it at that distance. One try each: a car at 17 m was destroyed too, one at
-  nearly 20 m was not touched.
-- The game ran with the file edit as a loose file. `vicerpf mod install` made the same file in a test folder, and
-  `vicerpf mod uninstall` took it out again. We haven't started the game with it installed that way.
+- The full mod ran in the game with ViceHook 0.32.0 and 0.35.0. The new explosion destroyed a parked car 15 m away 6 out
+  of 7 times. We don't know why it missed once. Type 43, the one it is made from, did nothing to it at that distance.
+  One try each: a car at 17 m was destroyed too, one at nearly 20 m was not touched.
+- The game also ran with the file edit installed by the commands on this page with `--layer larp` (ViceHook 0.35.0). The edits of
+  three other example mods were in at the same time.
 - The small version on this page was only run in the offline test, not in the game.
