@@ -309,6 +309,14 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
+      # The door example builds against the template's SDK, and what it decides is tested with no game.
+      - name: unlock doors example builds
+        working-directory: examples/unlock-doors
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release
+          build\Release\doors_test.exe
       # The porting guides' worked ports (docs/porting): the VISE and ScriptHook VI plugins as written and their
       # ViceHook ports build, and the Luau script's Lua port passes its test.
       - name: porting examples build

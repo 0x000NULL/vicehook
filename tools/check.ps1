@@ -23,13 +23,14 @@ $checks = [ordered]@{}
 # The slow ones come first
 $checks['installtest'] = 'powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release'
 $vs = '-G "Visual Studio 17 2022" -A x64'
-foreach ($p in 'template', 'examples\phone-app', 'examples\ports') {
+foreach ($p in 'template', 'examples\phone-app', 'examples\unlock-doors', 'examples\ports') {
     $out = "build\check\$(Split-Path $p -Leaf)-build"
     $checks[(Split-Path $p -Leaf)] = "cmake -S $p -B $out $vs && cmake --build $out --config Release"
 }
 $checks['template'] += ' && for %s in (build\check\template-build\vhsim\vhsim.exe build\vhsim\vhsim.exe) do (%s build\check\template-build\Release\MyPlugin.asi' +
     ' --result PLAYER_PED_ID=7 --result GET_ENTITY_MAX_HEALTH=200 --select "My plugin/Heal me"' +
     ' --expect "native ENTITY::SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: My plugin: healed" || exit 1)'
+$checks['unlock-doors'] += ' && build\check\unlock-doors-build\Release\doors_test.exe'
 $checks['ports'] += ' && cd examples\ports && ..\..\build\Release\lua.exe test.lua'
 $checks['vhcli'] = 'pwsh -NoProfile -File tests\vhcli.ps1 -Lua build\Release\lua.exe -Kinds lua,js,cs,cpp'  # rust gets the crate from GitHub
 $checks['vhzip'] = 'pwsh -NoProfile -File tests\vhzip.ps1'
