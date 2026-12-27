@@ -20,8 +20,8 @@ You need ViceHook 0.32.0 or newer.
 2. Pick ViceMenu > Lua mods > Reload Lua mods.
 3. Pick a level in ViceMenu > Lua mods > Packed City.
 
-In the stock game 80% of the people stay in light rain and 20% in heavy rain. The file edit keeps all of them out, and
-lets them appear further away. You need vicerpf 0.12.0 or newer for that. Close the game, then run:
+The file edit lets the game's own people appear further away, up to 192 m. You need vicerpf 0.12.0 or newer for that.
+Close the game, then run:
 
 ```powershell
 .\make-files.ps1 -Game "D:\Games\GTA VI" -Mods packed-city -Out packed-city-files
@@ -47,13 +47,19 @@ Delete `scripts\packed-city`. If you put in the file edit, close the game and ru
 - `LEVELS` is how many people and cars each level adds.
 - `CARS` is the models of the cars.
 - `RADIUS` is how far round you the count goes, in metres.
-- In `files.json`, `144` is how far away people appear, in metres. Stock is 112.
+- In `files.json`, `144` is how far away people appear, in metres. Stock is 112. `192` is the most it can be when you are
+  high up. Stock is 160.
 
 ## Limits
 
 - Tried in the game with ViceHook 0.32.0, on one street. With Packed, the people within 60 m went from 60 to 128
   at the most, and the vehicles within 150 m from 140 to 151. Most of the new cars are not close to you.
-- The file edit has not been tried in the game.
+- The file edit was tried on larp with ViceHook 0.35.0, on one street and one PC, together with four rain values that are out now.
+  The new file, with only the two distances, has not been in the game yet.
+- With the edit about 58 people stood 144 to 192 m away, and without it 1. The total was about the same (about 265 and 245), so fewer
+  were close to you: about 145 within 112 m, not 215.
+- The first version of the file edit had four more values, to keep the streets full in rain. They didn't do that, so they are out.
+  In heavy rain, after about a minute, about a quarter of the people were left. Without the edit it was about a sixth.
 - It takes about 20 seconds until Busy is full and about 50 seconds for Packed. While it fills, text and pictures that
   mods draw on the screen blink, because ViceHook waits for the game at each new person.
 - Another mod can get round the blinking. `vh.import("packed-city").prepare(4)` makes them all where nobody sees them,
