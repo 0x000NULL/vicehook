@@ -10,6 +10,9 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix dist
 ```
 
+The first line of `ViceHook.log` names the commit a build was made from. CMake takes it when it configures, so run the
+first command again before a build you give to somebody.
+
 ## Offline tests
 
 None of these need the game.
@@ -89,7 +92,8 @@ failed checks can go out with `-KnownIssues` ([TESTING.md](TESTING.md#known-issu
 the draft and adds the two SHA-256 to `installer/install.ps1` on main. It pushes each template to its template repo as
 one commit, "From ViceHook X.Y.Z". When a higher version is already published, the template repos stay as they are. The
 repos are made on first use. The originals live here, so change the templates in ViceHook and never in their repos.
-[CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
+[CONTRIBUTING.md](../CONTRIBUTING.md) has the steps for a pull request, and [Change ViceHook](wiki/change-vicehook.md)
+has the rules the code follows.
 
 ## Generators
 
