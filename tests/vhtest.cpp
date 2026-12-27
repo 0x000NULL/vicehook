@@ -2133,7 +2133,8 @@ void twoPick(TwoDrive& d, int* own, int* other, bool* page) {
     *page = numAfter(onFirst ? d.a : d.b, "page", 0) == 1;
     for (int i = 0; i < 3 && (numAfter(d.a, "page", 0) == 1 || numAfter(d.b, "page", 0) == 1); i++) twoPress(d, "A", 1500);
 }
-// A on the row with the focus, whose pick goes on to the game: the Settings screen builds its tabs when it opens.
+// A on the row with the focus, whose pick goes on to the game: the Settings screen builds its tabs when it opens. The first one in a
+// run doesn't take a B that comes early, so B is sent again, but only when no row got the focus: a second B in the list closes the menu.
 bool twoSettings(TwoDrive& d) {
     const int was = numAfter(askFrom("settingstab"), "built", 0);
     askFrom("pad A");
@@ -2141,7 +2142,8 @@ bool twoSettings(TwoDrive& d) {
     for (int i = 0; i < 25 && now <= was; i++) Sleep(200), now = numAfter(askFrom("settingstab"), "built", 0);
     logLine(("selftest: pausetwo " + std::to_string(d.round) + " A on " + d.at + " -> Settings builds " + std::to_string(was) + " then " + std::to_string(now)).c_str());
     Sleep(1000);
-    if (now > was) twoPress(d, "B", 1500);
+    const int gains = d.gains;
+    for (int t = 0; t < 3 && now > was && d.gains == gains; t++) twoPress(d, "B", 3000);
     return now > was;
 }
 void twoDriveThread() {
@@ -2274,6 +2276,7 @@ void selftestPauseTwo() {
     if (!back2) return check("pausetwo: the menu closed after the second round", false, "the scripts are still held");
 
     g_twoPass = false;
+    if (!pauseRowPass(first, FALSE)) return check("pausetwo: the first row's picks open its page again", false, "pauseRowPass(first, FALSE) said no");  // TRUE stays until then
     eventEmit("vhpausetwo.drop", "{}");
     if (!luaEvent("vhpausetwo.dropped", &at, 5000, &got) || got != "true") return stSetup("pausetwo: one row alone", ("vh.pause.row_remove: " + got).c_str());
     const bool back3 = twoRound(3, first, 0);
