@@ -697,12 +697,17 @@ void selftestLock() {
     scriptWait(2000);
     const int frames = MISC::GET_FRAME_COUNT() - frame0;
     const std::string log = logSinceLoad();
-    const bool faulted = log.find("native 0xC3D4FD797BAE1782: faulted") != std::string::npos;
+    const size_t line = log.find("native 0xC3D4FD797BAE1782: faulted (0x");
+    const bool faulted = line != std::string::npos;
+    const std::string said = faulted ? log.substr(line, log.find_first_of("\r\n", line) - line) : "no line";
     const bool given = log.find("native 0xC3D4FD797BAE1782: faulted holding the natives' lock: given back") != std::string::npos;
     snprintf(d, sizeof(d), "the native %s; the lock %s; %d frames in the 2 s after", faulted ? "faulted" : "did NOT fault",
              given ? "was given back" : "was NOT given back (or never taken)", frames);
     check("lock: a native that faults holding the natives' lock gives it back, and the game keeps running",
           faulted && given && frames > 10, d);
+    check("lock: the log line names the plugin and the native, and says the game may hang",
+          said.find(". ViceHookTest.asi called it (GET_INTERIOR_LOCATION_AND_NAMEHASH). ViceHook caught it, but the game may hang now") != std::string::npos,
+          said.c_str());
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
     snprintf(d, sizeof(d), "player at %.1f %.1f %.1f", at.x, at.y, at.z);
     check("lock: natives answer after it", ENTITY::DOES_ENTITY_EXIST(me()) && (at.x || at.y), d);
@@ -17765,7 +17770,7 @@ void selftestNearCar() {
         // no WAIT from here to the end of the checks: the traffic stands still
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(bare, FALSE);
         const bool seats = vehicleHasSeats(bare);
-        // ViceHook logs a native's first fault only, so the line can be from an earlier part of this game: then no answer counts
+        // ViceHook logs a native's first fault from each plugin only, so the line can be from an earlier part of this game: then no answer counts
         const bool faulted = !VEHICLE::GET_CLOSEST_VEHICLE(at, 3.f, 0, 70).valid() &&
                              logSinceLoad(true).find("native 0xC9BAE7E4AD0BA2FC: faulted") != std::string::npos;
         if (faulted) {

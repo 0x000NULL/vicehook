@@ -1665,6 +1665,10 @@ void wheelRemoveTests() {
     expect(!wheelChosen(hand, 0x29E48687, true, 500), "wheel items: in hand by ViceHook's own give isn't a choice");
 }
 
+// What a Lua host's .asi exports (menu/luahost.h): this program stands in for one in cutoffTests
+const char* g_runningMod;
+extern "C" __declspec(dllexport) const char* vicehookRunningMod() { return g_runningMod; }
+
 // Issue #9: a native that faults 3 plugin calls in a row is not called again; the console's calls
 // neither count nor are cut off.
 void cutoffTests() {
@@ -1686,6 +1690,42 @@ void cutoffTests() {
         for (auto& l : said) where |= l.second.find("native 0x0000000000002222: faulted (0xC0000005) at ") != std::string::npos &&
                                       l.second.find(", writing 0x0") != std::string::npos;
         expect(where, "a fault's log line says where it was and the address written");
+    }
+    {   // N51: the line names the native and the mod, once for each pair, and a Lua host says which of its mods runs
+        g_natives[0xB8F41C8FCC445A9Full] = reinterpret_cast<void*>(&flakyNative);
+        auto lines = [](const char* part) {
+            std::vector<std::pair<uint64_t, std::string>> said;
+            logHistory(0, &said);
+            int n = 0;
+            for (auto& l : said) n += l.second.find("native 0xB8F41C8FCC445A9F: faulted (0xC0000005) at ") != std::string::npos &&
+                                      l.second.find(part) != std::string::npos;
+            return n;
+        };
+        auto from = [](HMODULE module, const char* mod) {
+            Script s{module, nullptr};
+            g_current = &s;
+            g_runningMod = mod;
+            for (int i = 0; i < 2; i++) nativeInit(0xB8F41C8FCC445A9Full), nativeCallUncounted();
+            g_runningMod = nullptr;
+            g_current = &standIn;
+        };
+        from(nullptr, "nobody asks for this");
+        expect(lines(". A script called it (VI_GET_DOOR_ID_FROM_NAME_HASH). ViceHook caught it, but the game may hang now") == 1 && lines("") == 1,
+               "a fault's log line: the native's name, and a script when the plugin isn't known");
+        from(GetModuleHandleW(L"kernel32.dll"), "nobody asks for this");
+        expect(lines(". KERNEL32.DLL called it (") + lines(". kernel32.dll called it (") == 1 && lines("") == 2,
+               "a fault's log line: another plugin's fault in the same native gets a line of its own, with its file");
+        from(GetModuleHandleW(nullptr), "doors");
+        from(GetModuleHandleW(nullptr), "houses");
+        from(GetModuleHandleW(nullptr), "doors");
+        expect(lines(". doors in ") == 1 && lines(". houses in ") == 1 && lines("") == 4,
+               "a fault's log line: a Lua host's plugin is asked which mod runs, and each mod is said once");
+        const std::string longName(400, 'x');
+        from(GetModuleHandleW(nullptr), longName.c_str());
+        from(GetModuleHandleW(nullptr), reinterpret_cast<const char*>(1));  // a bad pointer from the plugin
+        expect(lines((". " + std::string(127, 'x') + " in ").c_str()) == 1 && lines("") == 6,
+               "a fault's log line: a long name is cut and a bad one is left out");
+        g_natives.erase(0xB8F41C8FCC445A9Full);
     }
     g_faultNow = false;
     expect(call(true) == 7, "a success after two faults: still called");

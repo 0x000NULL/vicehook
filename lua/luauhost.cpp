@@ -495,7 +495,11 @@ int exportsCall(lua_State* L) {
     lua_State* T = t.L;
     const int64_t budget = t.budget;
     t.budget = s.budget;
-    const int st = lua_cpcall(T, crossOver, &c);
+    int st;
+    {
+        const lh::Running now(t.name.c_str());
+        st = lua_cpcall(T, crossOver, &c);
+    }
     const int64_t left = t.budget;
     t.budget = budget;
     s.budget = left;
@@ -2678,7 +2682,11 @@ static bool pushSafe(lua_State* L, std::string* why, F make) {
 bool Host::run(Script& s, lua_State* L, int nargs) {
     s.budget = kBudget;
     const uint64_t t0 = GetTickCount64();
-    const int st = lua_pcall(L, nargs, 0, 0);
+    int st;
+    {
+        const lh::Running now(s.name.c_str());
+        st = lua_pcall(L, nargs, 0, 0);
+    }
     s.tickMs += GetTickCount64() - t0;
     uiDone();
     if (st != LUA_OK) {
@@ -2817,7 +2825,11 @@ bool Host::load(Script& s) {
     if (!compileInto(T, text, "=" + s.name + ".luau", &why)) return s.error = why, false;
     s.on = true;
     s.budget = kBudget;
-    const int st = lua_pcall(T, 0, 0, 0);
+    int st;
+    {
+        const lh::Running now(s.name.c_str());
+        st = lua_pcall(T, 0, 0, 0);
+    }
     uiDone();
     if (st != LUA_OK) {
         s.error = errorText(T);
@@ -2840,6 +2852,7 @@ void Host::unload(Script& s, const char* reason) {
             if (!strcmp(reason, "reload") && s.on) {  // vise.hot.keep's provider: its value for the next load
                 s.budget = kBudget;
                 std::string json;
+                const lh::Running now(s.name.c_str());
                 lua_cpcall(s.L, [](lua_State* L) {
                     lua_getfield(L, LUA_REGISTRYINDEX, "vise.hot");
                     if (!lua_isnumber(L, -1)) return 0;
@@ -3024,7 +3037,11 @@ void Host::resumeTick(Script& s, Script::Tick& t, double dt) {
     }
     s.budget = kBudget;
     const uint64_t t0 = GetTickCount64();
-    const int st = lua_resume(t.co, nullptr, nargs);
+    int st;
+    {
+        const lh::Running now(s.name.c_str());
+        st = lua_resume(t.co, nullptr, nargs);
+    }
     s.tickMs += GetTickCount64() - t0;
     uiDone();
     if (st == LUA_YIELD) {
@@ -3043,6 +3060,7 @@ void Host::resumeTick(Script& s, Script::Tick& t, double dt) {
 }
 
 void Host::frame() {
+    lh::Running::name = nullptr;  // as in menu/luahost.cpp: a fault that ViceHook caught can leave one behind
     const uint64_t now = game_.ticks();
     const double dt = lastFrame_ ? (now - lastFrame_) / 1000.0 : 0;
     lastFrame_ = now;
@@ -3104,3 +3122,5 @@ void Host::frame() {
 }
 
 }  // namespace lu
+
+const char* vicehookRunningMod() { return lh::Running::name; }

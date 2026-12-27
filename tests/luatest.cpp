@@ -51,6 +51,7 @@ struct FakeGame : lh::Game {
     uint64_t now = 1000;
     // Every native call comes through here. One with the wrong number of cells for the native's arguments fails the
     // test and names it: the game itself reads whatever is there. An Entity or a Vector3 is two cells.
+    std::string ran;  // N51: whose code ran at each call of native 0x51, which is what ViceHook asks for after a fault
     bool countFails = true;  // false: the check of this check itself, which reads badCount
     std::string badCount;
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) final {
@@ -77,6 +78,7 @@ struct FakeGame : lh::Game {
             deletedAligned = deletedAligned && cells[0] % 16 == 0;
         }
         calls.push_back({id, std::vector<uint64_t>(cells, cells + n)});
+        if (id == 0x51ull) ran += std::string(ran.empty() ? "" : " ") + (vicehookRunningMod() ? vicehookRunningMod() : "nobody");
         auto r = results.find(id);
         for (int i = 0; i < 4; i++) ret[i] = r != results.end() && i < static_cast<int>(r->second.size()) ? r->second[i] : 0;
         return true;
@@ -1160,6 +1162,43 @@ end)
               last("bank") == "bank 5 15 keep true | false bank.fail failed: bank/main.lua:4: no money | false exports no gone | false",
               last("bank"));
         check("exports: the other mod stays on after its function failed", rh.find("bank")->on);
+    }
+    // N51: the name ViceHook's log gets for a native that faulted
+    CreateDirectoryW((g_root + L"\\whose").c_str(), nullptr);
+    put(L"whose\\doors\\main.lua", R"(
+vh.native(0x51)
+vh.exports.ask = function() vh.native(0x51) end
+vh.exports.fail = function() error("no") end
+)");
+    put(L"whose\\houses\\main.lua", R"(
+local doors = vh.import("doors")
+vh.on("go", function() vh.native(0x51) doors.ask() vh.native(0x51) pcall(doors.fail) vh.native(0x51) end)
+vh.on("bad", function() vh.native(0x51) error("stop") end)
+vh.on("slow", function() vh.native(0x51) vh.wait(0) vh.native(0x51) end)
+)");
+    {
+        FakeGame wg;
+        wg.bus = true;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\whose");
+        check("whose code runs: a mod's own while it loads, nobody's after it", wg.ran == "doors" && !vicehookRunningMod(), wg.ran);
+        auto run = [&](const char* event, const char* json) {
+            wg.ran.clear();
+            wh.event(event, json);
+            for (int i = 0; i < 3; i++) wg.now += 16, wh.frame();
+            return wg.ran + (vicehookRunningMod() ? " and it stayed" : "");
+        };
+        std::string r = run("go", "{}");
+        check("whose code runs: an export is the other mod's, then it's the caller's again, also after an error", r == "houses doors houses houses", r);
+        r = run("vicehook.lua.run", R"x({"id":1,"code":"vh.native(0x51)"})x");
+        check("whose code runs: a console line is the console's", r == "the console", r);
+        r = run("vicehook.lua.run", R"x({"id":2,"mod":"doors","code":"vh.native(0x51)"})x");
+        check("whose code runs: a console line for a mod is that mod's", r == "doors", r);
+        lh::Running::name = "gone";  // what a fault in the host leaves, when ViceHook catches it and ~Running doesn't run
+        r = run("go", "{}");
+        check("whose code runs: a name left by a caught fault goes with the next frame", r == "houses doors houses houses", r);
+        r = run("bad", "{}");
+        check("whose code runs: nobody's after a mod's error", r == "houses", r);
     }
     {   // the libraries built into the host (lua/lib): used when neither folder has the name
         const std::wstring bl = g_root + L"\\builtinlib", sl = g_root + L"\\sharedlib";

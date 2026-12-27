@@ -2819,7 +2819,11 @@ int callExport(lua_State* L) {
     // the same mod.
     const int64_t budget = other->budget;
     other->budget = me.budget;
-    const int st = lua_pcall(O, 1, 0, top + 1);
+    int st;
+    {
+        const Running now(other->folder.c_str());
+        st = lua_pcall(O, 1, 0, top + 1);
+    }
     const int64_t left = other->budget;
     other->budget = budget;
     me.budget = left;
@@ -4656,7 +4660,11 @@ bool Host::run(Mod& m, int nargs) {
     lua_insert(L, fn);
     m.budget = kBudget;
     const double t0 = nowMs();
-    int st = lua_pcall(L, nargs, 0, fn);
+    int st;
+    {
+        const Running now(m.folder.c_str());
+        st = lua_pcall(L, nargs, 0, fn);
+    }
     if (m.recording) game_.layerEnd(), m.recording = false;  // vh.layer_begin with no vh.layer_end: ended here
     for (; m.clips > 0; --m.clips) m.maskClips ? game_.mask(nullptr, 0, 0) : game_.clipEnd();  // left open: ended here
     m.frameMs += nowMs() - t0;
@@ -4885,7 +4893,11 @@ void Host::resume(Mod& m, lua_State* co, int ref) {
     m.budget = kBudget;
     int results = 0;
     const double t0 = nowMs();
-    const int st = lua_resume(co, m.L, 0, &results);
+    int st;
+    {
+        const Running now(m.folder.c_str());
+        st = lua_resume(co, m.L, 0, &results);
+    }
     m.frameMs += nowMs() - t0;
     if (st == LUA_YIELD) {
         // Only vh.wait yields to the host: a mod's own coroutine.yield here is the same as vh.wait(0).
@@ -5032,6 +5044,7 @@ static int eventArgs(lua_State* L) {
 }
 
 void Host::frame() {
+    Running::name = nullptr;  // no mod's code runs here. A fault in the host itself, caught by ViceHook, can leave one behind
     if (const uint64_t now = game_.ticks(); now - watchedAt_ >= 500) {  // edited files: that mod alone reloads
         watchedAt_ = now;
         for (size_t i = 0; i < mods_.size(); i++)
@@ -5331,6 +5344,7 @@ void Host::consoleRun(const std::string& json) {
     }
     lua_settop(m.L, 0);
     if (modName.empty()) {
+        const Running now("the console");
         ok = consoleExec(m.L, code, &out);
     } else {  // W11: in a running mod's own state, so the line sees its globals
         Mod* target = nullptr;
@@ -5340,6 +5354,7 @@ void Host::consoleRun(const std::string& json) {
         else {
             const int64_t budget = target->budget;
             target->budget = kBudget;
+            const Running now(target->folder.c_str());
             ok = consoleExec(target->L, code, &out);
             target->budget = budget;
             inMod = true;
@@ -5362,3 +5377,5 @@ void Host::consoleRun(const std::string& json) {
 }
 
 }  // namespace lh
+
+const char* vicehookRunningMod() { return lh::Running::name; }

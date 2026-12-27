@@ -2528,6 +2528,31 @@ void warnOnce(uint64_t id, const char* what) {
     vhLog("native 0x%016llX: %s", static_cast<unsigned long long>(id), what);
 }
 
+// N51: who called a native that faulted. A Lua host exports the name of the mod it is running (menu/luahost.h). All of
+// this runs after a fault only. The guard: another plugin's export could have the same name, and the pointer can be old.
+bool runningMod(HMODULE host, char* out, size_t size) {
+    __try {
+        const auto ask = reinterpret_cast<const char* (*)()>(GetProcAddress(host, "vicehookRunningMod"));
+        const char* name = ask ? ask() : nullptr;
+        return name && *name && (strncpy_s(out, size, name, _TRUNCATE), true);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+std::string faultCaller(HMODULE module) {  // "MyMod.asi", "mymod in ViceLua.asi", or "" when nobody knows
+    wchar_t path[MAX_PATH];
+    if (!module || !GetModuleFileNameW(module, path, MAX_PATH)) return {};
+    const wchar_t* slash = wcsrchr(path, L'\\');
+    const std::string file = utf8(slash ? slash + 1 : path);
+    char mod[128];
+    return runningMod(module, mod, sizeof(mod)) ? std::string(mod) + " in " + file : file;
+}
+std::string nativeInBrackets(uint64_t id) {
+    const NativeInfo* const info = nativeInfo(id);
+    return info && info->name ? std::string(" (") + info->name + ")" : "";
+}
+std::unordered_map<std::string, bool> g_faultSaid;  // a fault is logged once for each native and mod
+
 // Where the last handler fault was: the instruction, and for an access violation the address read (0) or written (1)
 uintptr_t g_faultAt, g_faultData;
 int g_faultWrite = -1;
@@ -2546,6 +2571,25 @@ int callHandler(void* handler, NativeContext* ctx) {
     } __except (faultFilter(GetExceptionInformation())) {
         return static_cast<int>(GetExceptionCode());
     }
+}
+void nativeFaulted(int code, uint32_t held, HMODULE module) {  // g_id faulted in MODULE's script
+    const auto id = static_cast<unsigned long long>(g_id);
+    const std::string name = nativeInBrackets(g_id);
+    // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
+    if (const int n = nativeLockReleaseTo(held))
+        vhLog("native 0x%016llX: faulted holding the natives' lock: given back (%d)%s", id, n, name.c_str());
+    const std::string by = faultCaller(module);
+    if (!g_faultSaid.emplace(std::to_string(g_id) + " " + by, true).second) return;
+    char at[64], data[48] = "";
+    const uintptr_t base = reinterpret_cast<uintptr_t>(g_base);
+    // shortcut: an address 0x10000000 or more past the image's start is shown as it is, not as game+
+    if (base && g_faultAt >= base && g_faultAt - base < 0x10000000) snprintf(at, sizeof(at), "game+0x%llX", static_cast<unsigned long long>(g_faultAt - base));
+    else snprintf(at, sizeof(at), "%p", reinterpret_cast<void*>(g_faultAt));
+    if (g_faultWrite >= 0)
+        snprintf(data, sizeof(data), ", %s 0x%llX", g_faultWrite == 1 ? "writing" : g_faultWrite == 8 ? "running" : "reading",
+                 static_cast<unsigned long long>(g_faultData));
+    vhLog("native 0x%016llX: faulted (0x%08X) at %s%s. %s called it%s. ViceHook caught it, but the game may hang now", id,
+          static_cast<unsigned>(code), at, data, by.empty() ? "A script" : by.c_str(), name.c_str());
 }
 }  // namespace
 
@@ -2597,26 +2641,13 @@ uint64_t* callNative(bool counted) {
     caller->inNative--, t_rowModule = row;
     g_answered = !code;
     if (code) {
-        // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
-        if (const int n = nativeLockReleaseTo(held))
-            vhLog("native 0x%016llX: faulted holding the natives' lock: given back (%d)", static_cast<unsigned long long>(g_id), n);
-        char msg[200], at[64];
-        const uintptr_t base = reinterpret_cast<uintptr_t>(g_base);
-        if (base && g_faultAt >= base && g_faultAt - base < 0x10000000) snprintf(at, sizeof(at), "game+0x%llX", static_cast<unsigned long long>(g_faultAt - base));
-        else snprintf(at, sizeof(at), "%p", reinterpret_cast<void*>(g_faultAt));
-        // shortcut: an address 0x10000000 or more past the image's start is shown as it is, not as game+
-        char data[48] = "";
-        if (g_faultWrite >= 0)
-            snprintf(data, sizeof(data), ", %s 0x%llX", g_faultWrite == 1 ? "writing" : g_faultWrite == 8 ? "running" : "reading",
-                     static_cast<unsigned long long>(g_faultData));
-        snprintf(msg, sizeof(msg), "faulted (0x%08X) at %s%s", static_cast<unsigned>(code), at, data);
-        warnOnce(g_id, msg);
+        nativeFaulted(code, held, caller->module);
         memset(g_ret, 0, sizeof(g_ret));
         g_lastFault = code;
     }
     if (counted && (run = code ? run + 1 : 0) == kFaultCutoff)
-        vhLog("native 0x%016llX: faulted %d calls in a row: not called again this session",
-              static_cast<unsigned long long>(g_id), kFaultCutoff);
+        vhLog("native 0x%016llX: faulted %d calls in a row: not called again this session%s",
+              static_cast<unsigned long long>(g_id), kFaultCutoff, nativeInBrackets(g_id).c_str());
     return g_ret;
 }
 

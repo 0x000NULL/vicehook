@@ -507,6 +507,7 @@
    "confidence": "verified-descriptive",
    "takes": "i",
    "gives": "a",
+   "about": "Gives the id of a door from the hash of its name. The game makes a record for each name it doesn't know, and it only has room for so many. Ask for few names and keep the answer.",
    "evidence": [
     {
      "kind": "game",

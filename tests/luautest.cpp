@@ -28,6 +28,7 @@ void check(const char* what, bool ok, const std::string& detail = "") {
 
 struct FakeGame : lh::Game {
     std::vector<std::string> logs, notes;
+    std::string ran;
     uint64_t now = 1000;
     uint64_t deleted[2] = {};  // the handle DELETE_ENTITY's pointer led to
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
@@ -43,6 +44,10 @@ struct FakeGame : lh::Game {
         if (id == 0x42E65B68B32C7387ull && n == 1) {  // ENTITY::DELETE_ENTITY: a pointer to the 16-byte handle
             memcpy(deleted, reinterpret_cast<const void*>(cells[0]), 16);
             return true;
+        }
+        if (id == 0x51ull) {  // N51: whose code runs now, which is what ViceHook asks for after a fault
+            ran += std::string(ran.empty() ? "" : " ") + (vicehookRunningMod() ? vicehookRunningMod() : "nobody");
+            return ret[0] = 0, true;
         }
         if (id == 0x1111ull) return *why = "not in this game", false;
         if (id == 0xD1F0E9882BD42914ull) return ret[0] = there, true;                              // ENTITY::DOES_ENTITY_EXIST
@@ -692,6 +697,37 @@ end)
                   got.find(std::string(names[i]) + " false") != std::string::npos && got.find("over 16 MB as JSON") != std::string::npos, got);
         }
         check("a copy over a script's memory limit: both scripts stay on", eh.find("bank")->on && eh.find("shop")->on, last(eg));
+    }
+
+    // N51: the name ViceHook's log gets for a native that faulted
+    put(L"whose\\doors.luau", R"(
+vise.native.call("0x51", "->")
+vise.exports.provide("ask", function() vise.native.call("0x51", "->") end)
+vise.exports.provide("fail", function() error("no") end)
+)");
+    put(L"whose\\houses.luau", R"(
+local function call() vise.native.call("0x51", "->") end
+vise.events.on("t.go", function() call() vise.exports.call("ask") call() pcall(vise.exports.call, "fail") call() end)
+local once = false
+vise.on_tick(function() if not once then once = true call() vise.wait(1) call() end end)
+)");
+    {
+        FakeGame wg;
+        lu::Host wh(wg);
+        wh.loadAll(g_root + L"\\whose");
+        check("whose code runs: a script's own while it loads, nobody's after it", wg.ran == "doors" && !vicehookRunningMod(), wg.ran);
+        wg.ran.clear();
+        for (int i = 0; i < 3; i++) wg.now += 16, wh.frame();
+        check("whose code runs: a tick's, also after its wait", wg.ran == "houses houses" && !vicehookRunningMod(), wg.ran + "; " + tail(wg));
+        wg.ran.clear();
+        goes(wg, wh);
+        check("whose code runs: an export is the other script's, then it's the caller's again, also after an error",
+              wg.ran == "houses doors houses houses" && !vicehookRunningMod(), wg.ran + "; " + tail(wg));
+        wg.ran.clear();
+        lh::Running::name = "gone";  // what a fault in the host leaves, when ViceHook catches it and ~Running doesn't run
+        goes(wg, wh);
+        check("whose code runs: a name left by a caught fault goes with the next frame",
+              wg.ran == "houses doors houses houses" && !vicehookRunningMod(), wg.ran + "; " + tail(wg));
     }
 
     // An export runs on what is left of its caller's instructions, and a pcall doesn't give a script more of them.

@@ -685,4 +685,17 @@ private:
 // "0.9.0" -> 0x000900; 0 when it isn't a version.
 uint32_t parseVersion(const std::string& s);
 
+// The mod whose code runs now, while one of these lives. Both hosts use it (this one and lua/luauhost.cpp).
+struct Running {
+    static inline const char* name = nullptr;
+    const char* was = name;
+    explicit Running(const char* mod) { name = mod; }
+    ~Running() { name = was; }
+    Running(const Running&) = delete;
+    Running& operator=(const Running&) = delete;
+};
+
 }  // namespace lh
+
+// ViceHook.dll asks for this by name after a native faulted, so its log line names the mod. Null when no mod's code runs.
+extern "C" __declspec(dllexport) const char* vicehookRunningMod();

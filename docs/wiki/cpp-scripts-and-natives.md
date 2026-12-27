@@ -76,7 +76,7 @@ You rarely call the first three yourself. `vh::invoke<R>(id, args...)` in `nativ
 
 Natives work **only from a script**, or from a callback that this wiki says may call them, such as a menu item's. Anywhere else the call is refused, the answer is zeros, and the log says so once.
 
-When a native crashes on what you gave it, ViceHook catches that. The answer is zeros and the log has the native's id. After three crashes in a row it isn't called again until the game restarts. A native that isn't in this build gives zeros too.
+When a native crashes on what you gave it, ViceHook catches that. The answer is zeros and the log has the native's id. Since next, the line also has the native's name and which mod called it. The game can still hang after such a crash, so fix the call. After three crashes in a row it isn't called again until the game restarts. A native that isn't in this build gives zeros too.
 
 ## Saves
 

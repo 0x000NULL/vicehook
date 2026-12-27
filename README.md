@@ -299,8 +299,8 @@ need the game. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a pull reque
 4. It loads every `.asi` next to it. It loads them from copies in `%TEMP%\ViceHook` so hot reload works. Each one
    registers its scripts from `DllMain`.
 
-Every native call is guarded. If one faults, it's caught and logged once for that native. It returns zeros. A native
-that faults on 3 plugin calls in a row doesn't get called again until the game restarts.
+Every native call is guarded. If one faults, it's caught and logged once for that native and mod. It returns zeros. A
+native that faults on 3 plugin calls in a row doesn't get called again until the game restarts.
 
 The code has no addresses from the game build. Natives are bound by an id each handler has. 6,820 of the 6,829 known
 ids bind on 1.0.2.1. The engine functions that aren't natives are found by byte pattern. There's a longer version on
