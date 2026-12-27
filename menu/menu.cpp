@@ -5071,9 +5071,26 @@ void logStanding(const char* what, Entity e) {
 }
 
 // Word "waypoint": four trips to a spot inside a hedge (958.2 659.9), where the player ended on top of it in 0.34.0's and
-// 0.36.0's release checks, each with a trip to an open spot before it, which has to land where it was asked.
+// 0.36.0's release checks, each with a trip to an open spot before it, which has to land where it was asked. The trip
+// has to have moved the player off that spot too: rays that don't see the hedge would call it free, in the check as well.
 void selftestWaypoint() {
     char d[600], stand[320];
+    // What level rays from 3 m out see on their way to the asked spot, and one from 12 m up: the hedge, or why it wasn't found
+    auto logHedge = [&](float ground) {
+        static auto ray = hookProc<decltype(::raycast)>("raycast");
+        int used = snprintf(d, sizeof(d), "ground %.2f, from 8 sides and from above:", ground);
+        for (int a = 0; a <= 8; a++) {
+            const Vector3 from = a == 8 ? vec(958.2f, 659.9f, ground + 12.f)
+                                        : vec(958.2f + std::cos(a * 0.7853982f) * 3.f, 659.9f + std::sin(a * 0.7853982f) * 3.f, ground + 1.2f);
+            const Vector3 to = vec(958.2f, 659.9f, a == 8 ? ground : ground + 1.2f);
+            VhRayHit hit{};
+            const int got = ray ? ray(&from, &to, VH_RAY_ALL, mover(), VH_RAY_THROUGH_GLASS, &hit) : -2;
+            if (got != 1) used += snprintf(d + used, sizeof(d) - used, " none (%d);", got);
+            else used += snprintf(d + used, sizeof(d) - used, " %.2f m %016llx;", gt::dist(hit.pos, to),
+                                  hit.entity.valid() ? static_cast<unsigned long long>(modelKey(hit.entity)) : 0ull);
+        }
+        stInfo("waypoint: what stands at the asked spot (distance to it and model, 0 for the map)", d);
+    };
     auto trip = [&](float x, float y) {
         teleportToward(vec(x, y, 0.f), "the self-test's spot", 30000);
         for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0))
@@ -5101,10 +5118,12 @@ void selftestWaypoint() {
         const bool got = groundZ(now, &ground);
         const uint64_t thing = got ? thingAround(now, ground, mover()) : 0;
         logUnderPlayer("waypoint: under the player at the end");
-        snprintf(d, sizeof(d), "trip %d, landed %d at %.2f %.2f %.2f, highest z %.2f in 11 s, now %.2f %.2f %.2f, ground %.2f, inside %016llx; %s", i,
-                 landed, at.x, at.y, at.z, top, now.x, now.y, now.z, ground, static_cast<unsigned long long>(thing), stand);
-        check("waypoint: beside the hedge, on the ground", stands && got && !thing && top < at.z + 0.5f, d);
-        if (i == 1 || !stands || thing) shot("waypoint-hedge");
+        logHedge(got ? ground : at.z - 1.f);
+        const float mx = g_tp.dest.x - 958.2f, my = g_tp.dest.y - 659.9f, moved = std::sqrt(mx * mx + my * my);
+        snprintf(d, sizeof(d), "trip %d, landed %d at %.2f %.2f %.2f, highest z %.2f in 11 s, now %.2f %.2f %.2f, ground %.2f, moved %.1f m, inside %016llx; %s", i,
+                 landed, at.x, at.y, at.z, top, now.x, now.y, now.z, ground, moved, static_cast<unsigned long long>(thing), stand);
+        check("waypoint: beside the hedge, on the ground", stands && got && !thing && moved > 0.5f && top < at.z + 0.5f, d);
+        if (i == 1 || !stands || thing || moved <= 0.5f) shot("waypoint-hedge");
     }
 }
 
