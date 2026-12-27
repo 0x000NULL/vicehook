@@ -19,7 +19,7 @@ The Teleport page of ViceMenu takes you anywhere on the GTA VI map: your waypoin
 | Down 5 m | Moves you 5 m down. |
 | No-clip (W/S, Space/Ctrl, Shift) | [Fly through anything](#no-clip). It isn't saved. |
 
-After a jump across the map, the game has to load the ground. ViceMenu holds you in the air until it's there: up to 8 seconds for the waypoint, up to 20 seconds for a place. So you may hang there for a moment. If the ground never loads, you land at the waypoint's own height, or on the water. If it knows neither, it leaves you in the air and says so. If the spot is under water, ViceMenu looks for dry ground within 150 m.
+After a jump across the map, the game has to load the ground. ViceMenu holds you in the air until it's there: up to 8 seconds for the waypoint, up to 20 seconds for a place. So you may hang there for a moment. If the ground never loads, you land at the waypoint's own height, or on the water. If it knows neither, it leaves you in the air and says so. If the spot is inside something solid, like a hedge, and you are on foot, you land beside it, at most 8 m away. If the spot is under water, ViceMenu looks for dry ground within 150 m.
 
 Since 0.32.0, ViceMenu also holds you on the spot until the ground is loaded and has stayed at one height for 2 seconds. That takes 30 seconds at most. If the ground doesn't get there, you go back to where you were, and a notice says so. For 10 seconds after it lets go, it still checks the landing, and holds you and your car again if the ground unloads.
 
