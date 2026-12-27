@@ -34,6 +34,14 @@
 - **The C++ page and `main.h` now say which player states were checked in the game.** `gameState` was right about the map, the pause menu
   and paused in a test run. Switching, cutscene and shop menu have not been checked yet. Only the text changed.
 
+- **Gravity in ViceMenu's World page works.** The choice did nothing before, because the game's own function for it does
+  nothing. Now it goes through a new call. The steps are Normal, Low, Very low and Moon: 9.8, 6, 3 and 1.6 m/s2. A Gravity
+  setting saved by an older version isn't used. Tried in the game on larp in one run, with one car model and a barrel.
+  Both fell at about 61%, 30% and 16% of their normal speed-up, and as fast as before on Normal again. People fell slower
+  too. Other launchers are not tried.
+- **C++ mods can set the gravity.** `gravitySet` takes 1.6 to 9.8 m/s2, `gravityReset` puts 9.8 back and `gravityGet`
+  reads it. ViceMenu's choice uses `gravitySet`. `gravityReset` is not tried in the game yet.
+
 - **The installer tries again when a file is held for a moment.** A virus scanner or a sync program can have
   `ViceHook-installed.json` open just as the installer writes it. The installer said "NOT written" and stopped with an
   error. Now it tries five times within a second first.

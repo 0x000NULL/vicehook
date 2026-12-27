@@ -110,6 +110,12 @@ These ran one at a time, most of them once and in a build from before the releas
 | A short press on the gas or brake | The game takes both | larp | Dec 20 |
 | [Cars that mods add](menu-spawn.md#cars-that-mods-add) | With 0.35.0, two add-on cars drove. The other seven add-on vehicles in that test were added but not driven | larp | Dec 25 |
 
+### World
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| [Gravity](menu-world.md#world) in ViceMenu | On Low, Very low and Moon, a car and a barrel fell at about 61%, 30% and 16% of their normal speed-up. A new car and one the player had sat in did the same on Very low. People fell slower too. Normal put it back. One run, one car model | larp | Dec 27 |
+
 ### Player, weapons and items
 
 | What | Seen in the game | Launcher | Date |
