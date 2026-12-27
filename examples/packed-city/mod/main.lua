@@ -1,5 +1,5 @@
 -- Packed City: fills the street round you with people and cars, or empties it, with a live count of both on the screen.
--- The menu has how many. The file edit (files.json) also keeps the game's own people out in the rain.
+-- The menu has how many. The file edit (files.json) lets the game's own people appear further away.
 -- The game takes a lower number of people and cars from a mod, but not a higher one. So Empty uses the game's own
 -- setting, and Busy and Packed put in people and cars of their own.
 

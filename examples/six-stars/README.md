@@ -40,10 +40,12 @@ Delete `scripts\six-stars`. If you put in the file edit, close the game and run
 ## Limits
 
 - Tried in the game with ViceHook 0.32.0. The wanted level went to 6, stayed there until the mod was stopped, and then went to 0.
-- The game ran with the file edit as a loose file. `vicerpf mod install` made the same file in a test folder, and
-  `vicerpf mod uninstall` took it out again. We haven't started the game with it installed that way.
+- The game also ran with the file edit installed by the commands on this page with `--layer larp` (ViceHook 0.35.0). The edits of
+  three other example mods were in at the same time.
 - The file edit was tried in the game twice, on its own, at one spot with the player standing still. Going from 0 to 6 stars
   brought up to 20 police units in 150 seconds the first time and 17 the second time. Without the edit none came.
+- At another spot, going to six stars with the file edit brought 23 officers and 2 helicopters in 55 seconds. A second try
+  there ended with an arrest after 51 seconds, with 15 officers there. Without the edit only ordinary street police came.
 - The first vehicle took 16 to 36 seconds, officers on foot 39 to 62 and helicopters 51 to 70.
 - They are the same kinds of units as at five stars, and fewer than a start at five stars brought (31).
 - The sixth star on the screen lights up at six stars. At five stars it is there but dim.
