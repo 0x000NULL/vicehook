@@ -149,7 +149,7 @@ ViceLuau: Luau scripts: 3 of 3 running
 
 ## Mods in VISE's plugins folder
 
-Since next. A mod made for ViceHook also runs from VISE's `plugins` folder, so you don't have to move it. We haven't tried this part in the game yet, only in our own tests outside it.
+Since next. A mod made for ViceHook also runs from VISE's `plugins` folder, so you don't have to move it. ViceHook loading a mod that VISE skipped isn't tried in the game yet, only in our own tests outside it.
 
 - **If VISE skips the mod:** ViceHook loads it, about 10 seconds after VISE starts. VISE 0.9.8 skips these mods while ViceHook runs.
 - **If VISE loads the mod itself:** ViceHook leaves it alone, and `ViceHook.log` says `VISE runs it already`.

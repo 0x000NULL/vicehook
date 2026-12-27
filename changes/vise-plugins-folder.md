@@ -4,4 +4,5 @@
   same file is in your mods folder too, that one is used, also under another name. If VISE already runs one with the
   same name, yours doesn't load and the log says so. VISE's own plugins stay with VISE, so keep a VISE plugin in only
   one of the two folders. A mod there that crashed the game is set aside at the next start, like one in the mods
-  folder. `vise_folder=0` under `[plugins]` in `ViceHook.ini` turns it off. This isn't tried in the game yet.
+  folder. `vise_folder=0` under `[plugins]` in `ViceHook.ini` turns it off. ViceHook
+  loading a mod that VISE skipped isn't tried in the game yet.
