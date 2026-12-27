@@ -158,9 +158,10 @@ A few rules:
 
 - VISE's own plugins stay with VISE. ViceHook doesn't touch them. Keep a VISE plugin in only one of the two folders.
 - ViceHook checks that a mod doesn't load twice. If the same file is in your mods folder too, that one is used, also under another name. If VISE already runs a mod with the same name, that one stays and yours doesn't load, so keep only the one you want. A mod you turned off in the mods folder stays off.
-- ViceHook looks once, so if VISE goes through its folder after that, a mod can still start twice. If you see that, move the mod to your mods folder.
+- If VISE goes through its folder later and loads the same file, the mod still starts only once.
+- These mods run from their own file, not from a copy. To replace one while the game runs, rename the old file first (`SomeMod.asi.old`), then put the new one there. If VISE uses the mod too, it needs a game restart to reload.
 - If you remove a mod from your mods folder and VISE's folder has it too, the one in VISE's folder loads the next time. To keep it off, turn it off in ViceMenu instead.
-- A ScriptHook VI plugin that uses ViceHook too doesn't load from there while `enable_plugin_watch` is on in `vise.ini`, because VISE could start it a second time. Put it in your mods folder.
+- ViceHook doesn't load a ScriptHook VI plugin that uses ViceHook too from there, because VISE could start it a second time. Put it in your mods folder.
 - If VISE's own `ViceHook.dll` runs too, ViceHook leaves the folder to VISE.
 - The **Mods** page lists these mods, but it can't change them.
 - Only `.asi` files load from there. Scripts and game files of a VISE package don't.

@@ -20,7 +20,8 @@ None of these need the game.
   (`src/patterns.cpp`) matches exactly once, at the address build 1.0.2.1 used. It only maps the file. No game code
   runs.
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths plugins
-  see, and hot reload. It also loads mods from a stand-in for VISE's plugins folder, and checks that none loads twice.
+  see, and hot reload. It also loads mods from a stand-in for VISE's plugins folder, and checks that none loads
+  or starts twice, also when VISE loads one later.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications into a PNG. It
   uses the overlay's paint code. It also checks that repainting only the changed part gives the same pixels as a
   whole repaint. It does that for the kind of changes a menu makes.

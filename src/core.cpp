@@ -76,7 +76,6 @@ bool g_renamed;      // this copy's file name isn't ViceHook.dll, so it is off w
 std::wstring g_dir;  // folder of ViceHook.dll: plugins, log
 // VISE's plugins folder, from the first time mods load from it. Set once and never freed: any thread may be reading it.
 std::atomic<const std::wstring*> g_viseDir{nullptr};
-bool g_viseWatched;  // VISE looks for changed plugins there while the game runs (visePluginsDir)
 FILE* g_log;
 std::mutex g_logLock;
 
@@ -1434,7 +1433,12 @@ struct Plugin {
     bool slowSaid = false;
 };
 std::vector<Plugin> g_plugins;
-std::vector<HMODULE> g_kept;  // old copies a reload left in memory: a game thread was still in one of their hooks
+struct Kept {
+    HMODULE module;
+    std::wstring path;  // as loaded: another module can come to the same address later
+    const char* why;
+};
+std::vector<Kept> g_kept;  // what a reload left in memory. Its scripts and hooks are gone
 // What getPluginCount / getPluginInfo report, kept apart from g_plugins so a plugin's own thread can read it while
 // the tick thread reloads: every .asi of the last load, loaded (error 0) or not (the Windows error).
 struct PluginEntry {
@@ -1453,12 +1457,19 @@ using ModNameA = DWORD(WINAPI*)(HMODULE, LPSTR, DWORD);
 ModNameW g_modNameW = GetModuleFileNameW;
 ModNameA g_modNameA = GetModuleFileNameA;
 
-// The path a plugin copy came from, else empty: the mods folder, or VISE's plugins folder for a copy in a "<pid>-<n>v".
+// The path in the mods folder that a plugin copy came from, else empty.
 std::wstring unshadow(const wchar_t* path) {
     if (g_shadowRoot.empty() || _wcsnicmp(path, g_shadowRoot.c_str(), g_shadowRoot.size()) != 0) return {};
-    const wchar_t* file = wcsrchr(path, L'\\');
-    const std::wstring* vise = g_viseDir;
-    return (vise && file[-1] == L'v' ? *vise : g_dir) + file;
+    return g_dir + wcsrchr(path, L'\\');
+}
+
+// Why a reload left M in memory, null when it didn't.
+const char* keptWhy(HMODULE m) {
+    wchar_t at[MAX_PATH] = L"";
+    g_modNameW(m, at, MAX_PATH);
+    for (const Kept& k : g_kept)
+        if (k.module == m && !_wcsicmp(k.path.c_str(), at)) return k.why;
+    return nullptr;
 }
 
 template <typename C>
@@ -1608,8 +1619,9 @@ void tellSetAside(const char* name, const std::string& why, ModAside aside) {
                       ". Turn it back on on the Mods page, or type \"mods on " + name + "\" in the console.").c_str());
 }
 
-// ---- The ViceHook mods in VISE's plugins folder. While this ViceHook runs, VISE leaves them out, so they load here.
+// ---- The ViceHook mods in VISE's plugins folder. VISE 0.9.8 leaves them out while this ViceHook runs, so they load here.
 // Never twice: not one that is in the mods folder too, on or off, under this name or another, nor one that runs already.
+// They load from that folder itself, not from a copy: if VISE loads one later, Windows gives it the module that is there.
 
 // Two files with the same bytes
 bool sameFile(const std::wstring& a, const std::wstring& b) {
@@ -1650,7 +1662,7 @@ DWORD asiImage(const wchar_t* path, bool* visePlugin, bool* shviPlugin) {
 }
 
 // The path under which a file with the bytes of the .asi at PATH (IMAGE bytes in memory) runs already, loaded by VISE or
-// an ASI loader, or with OURS by this ViceHook. Empty when none does. A copy of ours that stayed in memory after a reload
+// an ASI loader, or with OURS by this ViceHook. Empty when none does. One of ours that stayed in memory after a reload
 // doesn't count: its scripts are gone.
 std::wstring runsAs(const std::wstring& path, DWORD image, bool ours) {
     std::vector<HMODULE> mods(4096);
@@ -1664,7 +1676,7 @@ std::wstring runsAs(const std::wstring& path, DWORD image, bool ours) {
             continue;
         const std::wstring from = unshadow(at);
         const bool loaded = std::any_of(g_plugins.begin(), g_plugins.end(), [&](const auto& p) { return p.module == mods[i]; });
-        if ((loaded && !ours) || (!loaded && !from.empty()) || !sameFile(path, at)) continue;
+        if ((loaded && !ours) || (!loaded && (!from.empty() || keptWhy(mods[i]))) || !sameFile(path, at)) continue;
         return from.empty() ? std::wstring(at) : from;
     }
     return {};
@@ -1672,7 +1684,7 @@ std::wstring runsAs(const std::wstring& path, DWORD image, bool ours) {
 
 // Does the FILE in VISE's plugins folder DIR load here? Only a mod made for ViceHook does. The log says why one doesn't,
 // except for files that are VISE's own business.
-bool viseModLoads(const std::wstring& dir, const wchar_t* file, bool watched) {
+bool viseModLoads(const std::wstring& dir, const wchar_t* file) {
     const std::wstring path = dir + L"\\" + file;
     const std::string name = utf8(file);
     char missing[1024];
@@ -1683,18 +1695,16 @@ bool viseModLoads(const std::wstring& dir, const wchar_t* file, bool watched) {
         vhLog("plugin %s in VISE's plugins folder not loaded: %s", name.c_str(), why.c_str());
         return false;
     };
-    if (visePlugin) return no("it's a VISE plugin, so it's left to VISE. It uses ViceHook too, and VISE skips those while ViceHook runs");
-    if (HMODULE there = GetModuleHandleW(path.c_str())) {
-        if (std::find(g_kept.begin(), g_kept.end(), there) != g_kept.end()) return true;  // ours, kept by a reload: loadPlugins says so
-        return no("VISE runs it already");
-    }
+    if (visePlugin) return no("it's a VISE plugin, so it's left to VISE. It uses ViceHook too, and VISE 0.9.8 skips those while ViceHook runs");
+    HMODULE const there = GetModuleHandleW(path.c_str());
+    const bool kept = there && keptWhy(there);
+    if (there && !kept) return no("VISE runs it already");
     const std::wstring ours = g_dir + L"\\" + file;
     if (GetFileAttributesW(ours.c_str()) != INVALID_FILE_ATTRIBUTES) return no("the one in the mods folder is used");
     for (const wchar_t* off : {L".off", L".disabled"})
         if (GetFileAttributesW((ours + off).c_str()) != INVALID_FILE_ATTRIBUTES) return no("it's switched off in the mods folder");
-    // VISE can load a changed one again while the game runs, also one that uses ViceHook when VISE was there first
-    if (shviPlugin && watched)
-        return no("VISE watches this folder (enable_plugin_watch in vise.ini) and may start it itself. Move it to the mods folder to use it here");
+    // VISE calls shvi_plugin_load itself, and a module that runs here already doesn't stop it
+    if (shviPlugin) return no("it's a ScriptHook VI plugin, so VISE may start it itself. Move it to the mods folder to use it here");
     auto ends = [](const std::wstring& s, const wchar_t* e) {
         const size_t n = wcslen(e);
         return s.size() > n && _wcsicmp(s.c_str() + s.size() - n, e) == 0;
@@ -1709,20 +1719,19 @@ bool viseModLoads(const std::wstring& dir, const wchar_t* file, bool watched) {
         FindClose(h);
     }
     if (!twin.empty()) return no("it's the same file as " + utf8(twin.c_str()) + " in the mods folder");
+    if (kept) return true;  // loadPlugins says why it can't load again
     // Loaded by VISE or an ASI loader, or from this folder a moment ago under another name
     if (const std::wstring as = runsAs(path, image, true); !as.empty()) return no("the same file is loaded already, as " + utf8(as.c_str()));
     return true;
 }
 
-// The folder VISE loads plugins from: "plugins" beside vise_core.dll, or plugins_dir in the vise.ini there. WATCHED says
-// whether VISE looks for changed plugins in it (enable_plugin_watch, off unless set). Both keys stand above every
-// [section], where Windows' ini functions don't find them, or under [vise]. VISE takes only a folder inside its own, and
-// it uses none of a file that has a section it doesn't know.
-std::wstring visePluginsDir(const std::wstring& root, bool* watched = nullptr) {
+// The folder VISE loads plugins from: "plugins" beside vise_core.dll, or plugins_dir in the vise.ini there. The key stands
+// above every [section], where Windows' ini functions don't find it, or under [vise]. VISE takes only a folder inside its
+// own, and it uses none of a file that has a section it doesn't know.
+std::wstring visePluginsDir(const std::wstring& root) {
     const std::wstring usual = root + L"\\plugins";
     std::wstring dir = L"plugins";
-    bool watch = false, mine = true;
-    if (watched) *watched = false;
+    bool mine = true;
     std::string text;
     if (FILE* f = _wfsopen((root + L"\\vise.ini").c_str(), L"rb", _SH_DENYNO)) {
         text.resize((256 << 10) + 1);  // VISE takes no bigger file
@@ -1749,14 +1758,8 @@ std::wstring visePluginsDir(const std::wstring& root, bool* watched = nullptr) {
         }
         const size_t eq = s.find('=');
         if (!mine || eq == std::string::npos) continue;
-        const std::string key = trim(s.substr(0, eq));
+        if (_stricmp(trim(s.substr(0, eq)).c_str(), "plugins_dir")) continue;
         std::string v = trim(s.substr(eq + 1));
-        if (!_stricmp(key.c_str(), "enable_plugin_watch")) {
-            v = trim(v.substr(0, v.find_first_of("#;")));
-            const bool on = v == "1" || !_stricmp(v.c_str(), "true");
-            if (on || v == "0" || !_stricmp(v.c_str(), "false")) watch = on;
-        }
-        if (_stricmp(key.c_str(), "plugins_dir")) continue;
         if (!v.empty() && v[0] == '"') v = v.substr(1, v.find('"', 1) - 1);
         else v = trim(v.substr(0, v.find_first_of("#;")));
         wchar_t w[512] = L"";
@@ -1768,21 +1771,20 @@ std::wstring visePluginsDir(const std::wstring& root, bool* watched = nullptr) {
                             (L"\\" + d + L"\\").find(L"\\..\\") == std::wstring::npos;
         if (inside) dir = d;
     }
-    if (watched) *watched = watch;
     return root + L"\\" + dir;
 }
 
-// VISE's plugins folder, empty without VISE. WATCHED as in visePluginsDir.
-std::wstring viseFolder(bool* watched = nullptr) {
+// VISE's plugins folder, empty without VISE.
+std::wstring viseFolder() {
     HMODULE core = GetModuleHandleW(L"vise_core.dll");
     wchar_t at[MAX_PATH] = L"";
     if (!core || !g_modNameW(core, at, MAX_PATH)) return {};
     *wcsrchr(at, L'\\') = 0;
-    return visePluginsDir(at, watched);
+    return visePluginsDir(at);
 }
 
 // The path of a module named FILE that VISE runs from its plugins folder or one below it, else empty. One that this
-// ViceHook loaded from there doesn't count.
+// ViceHook loaded from there doesn't count, also when a reload left it in memory.
 std::wstring viseRuns(const wchar_t* file) {
     std::wstring dir = viseFolder();
     if (dir.empty() || !_wcsicmp(dir.c_str(), g_dir.c_str())) return {};
@@ -1793,7 +1795,7 @@ std::wstring viseRuns(const wchar_t* file) {
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 4096); i++) {
         wchar_t at[MAX_PATH] = L"";
         if (!g_modNameW(mods[i], at, MAX_PATH) || _wcsnicmp(at, dir.c_str(), dir.size()) || _wcsicmp(wcsrchr(at, L'\\') + 1, file)) continue;
-        if (std::none_of(g_plugins.begin(), g_plugins.end(), [&](const auto& p) { return p.module == mods[i]; })) return at;
+        if (!keptWhy(mods[i]) && std::none_of(g_plugins.begin(), g_plugins.end(), [&](const auto& p) { return p.module == mods[i]; })) return at;
     }
     return {};
 }
@@ -1824,24 +1826,24 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         vhLog("no .asi plugins in %s (ViceMenu.asi and other plugins go beside ViceHook.dll)", utf8(g_dir).c_str());
         return 0;
     }
-    std::wstring copies;
-    if (!g_shadowRoot.empty()) {
-        copies = g_shadowRoot + L"\\" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++g_generation) + (vise ? L"v" : L"");
+    std::wstring copies;  // not for VISE's folder: VISE would load the file beside our copy, and the mod would run twice
+    if (!vise && !g_shadowRoot.empty()) {
+        copies = g_shadowRoot + L"\\" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++g_generation);
         CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
         CreateDirectoryW(copies.c_str(), nullptr);
     }
     do {
-        if (vise && !viseModLoads(dir, fd.cFileName, g_viseWatched)) continue;
+        if (vise && !viseModLoads(dir, fd.cFileName)) continue;
         std::wstring path = dir + L"\\" + fd.cFileName;
         char name[MAX_PATH];
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         // Under an ASI loader (a PC build) the loader may have loaded the .asi files already: none is loaded twice.
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
         if (HMODULE there = GetModuleHandleW(path.c_str())) {
-            if (std::find(g_kept.begin(), g_kept.end(), there) != g_kept.end()) {  // loaded in place, and kept by a reload
-                vhLog("plugin %s needs a game restart to reload: a game thread was still in its hook, so it stays in memory", name);
+            if (const char* kept = keptWhy(there)) {  // loaded in place, and kept by a reload
+                vhLog("plugin %s needs a game restart to reload: %s, so it stays in memory", name, kept);
                 showNotification((std::string(name) + " needs a game restart to reload").c_str());
-                const std::string why = "needs a game restart to reload: a game thread was still in its hook";
+                const std::string why = std::string("needs a game restart to reload: ") + kept;
                 list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, why});
                 loadreport::skipped(fd.cFileName, why + ".");
                 continue;
@@ -1927,6 +1929,7 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
         g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
+        g_kept.erase(std::remove_if(g_kept.begin(), g_kept.end(), [&](const Kept& k) { return k.module == m; }), g_kept.end());
         list.push_back({fd.cFileName, 0});
         loadreport::loaded(fd.cFileName);
         FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
@@ -1960,7 +1963,7 @@ size_t loadViseMods() {
         return g_plugins.size();
     }
     if (!g_viseDir) {
-        const std::wstring dir = viseFolder(&g_viseWatched);
+        const std::wstring dir = viseFolder();
         if (dir.empty() || _wcsicmp(dir.c_str(), g_dir.c_str()) == 0) return g_plugins.size();
         AddDllDirectory(dir.c_str());
         modGuardAlso(dir);
@@ -2046,7 +2049,8 @@ void runUnloadHandlers(HMODULE module) {
 }
 
 // Frees the old plugins, but keeps one that a game thread is still in (stacklook.h): it stays until the game closes, and its
-// DllMain isn't told, because the thread may still use what that would free. Their hooks are out already.
+// DllMain isn't told, because the thread may still use what that would free. Their hooks are out already. One loaded in
+// place also stays when something else has loaded it too, or it keeps itself in memory.
 void freePlugins(uintptr_t myStart) {
     StackLook look;
     if (g_base) look.game = StackLook::codeOf(g_base);
@@ -2058,12 +2062,16 @@ void freePlugins(uintptr_t myStart) {
     look.run(myStart);
     for (auto& p : g_plugins) {
         const auto kept = std::find_if(look.mods.begin(), look.mods.end(), [&](const StackLook::Mod& m) { return m.module == p.module; });
+        wchar_t at[MAX_PATH] = L"";
+        g_modNameW(p.module, at, MAX_PATH);
         if (kept == look.mods.end()) {
             FreeLibrary(p.module);
-            viseFreed(p.module);
+            if (unshadow(at).empty() && GetModuleHandleW(at) == p.module)
+                g_kept.push_back({p.module, at, "something still uses it"});
+            else viseFreed(p.module);
             continue;
         }
-        g_kept.push_back(p.module);
+        g_kept.push_back({p.module, at, "a game thread was still in its hook"});
         std::string name;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);

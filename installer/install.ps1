@@ -2020,9 +2020,9 @@ function Doctor-Here([string]$dir) {
 }
 
 # The folder DIR that VISE is in: whose loader and ViceHook.dll are there, and which ViceHook mods sit in VISE's plugins
-# folder. VISE skips those while ViceHook runs, and ViceHook loads them itself, but not when it is too old for that, when
-# vise_folder=0 is set, when VISE's own ViceHook.dll is loaded too, or when it is a VISE plugin. Only reads; returns how many
-# problems.
+# folder. ViceHook loads those that VISE didn't (0.9.8 skips them while ViceHook runs), but not when it is too old for that,
+# when vise_folder=0 is set, when VISE's own ViceHook.dll is loaded too, or when it is a VISE or ScriptHook VI plugin. Only
+# reads; returns how many problems.
 function Doctor-Vise([string]$dir) {
     $script:doctorProblems = 0
     Say 'vise_core.dll' 'VISE is here'
@@ -2062,7 +2062,7 @@ function Doctor-Vise([string]$dir) {
             $b = Read-Bytes $a.FullName
             if ($null -ne $b -and [Text.Encoding]::ASCII.GetString($b).IndexOf('ViceHook.dll', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
                 $pe = Get-PeInfo $b
-                if ($looks -and -not ($pe -and $pe.Names -contains 'vise_plugin_init')) { Say "plugins\$($a.Name)" "a ViceHook mod. ViceHook loads it from here, unless $ours has it too" }
+                if ($looks -and -not ($pe -and ($pe.Names -contains 'vise_plugin_init' -or $pe.Names -contains 'shvi_plugin_load'))) { Say "plugins\$($a.Name)" "a ViceHook mod. It runs from here, unless $ours has it too" }
                 else { Say "plugins\$($a.Name)" "a ViceHook mod in VISE's folder. ViceHook is in $ours, so this may not start: move it to $ours" $true }
             }
         }

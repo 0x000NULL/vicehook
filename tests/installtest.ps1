@@ -1533,8 +1533,13 @@ $off = "$t\vise-folder-off.ini"
 [IO.File]::WriteAllText($off, "[plugins]`r`nvise_folder = 0`r`n")
 $files = { @(Get-ChildItem -LiteralPath $d -Recurse -File | ForEach-Object { "$($_.FullName) $(Get-Hash $_.FullName)" }) -join '|' }
 Invoke-Install $d @('-Doctor')
-Assert-Run '-Doctor, VISE: a ViceHook mod in plugins is fine, ViceHook loads it' 0 `
-    '^  ok +plugins\\Horn\.asi +a ViceHook mod\. ViceHook loads it from here, unless mods has it too$' (-not ($script:out -match 'Other\.asi'))
+Assert-Run '-Doctor, VISE: a ViceHook mod in plugins is fine' 0 `
+    '^  ok +plugins\\Horn\.asi +a ViceHook mod\. It runs from here, unless mods has it too$' (-not ($script:out -match 'Other\.asi'))
+Put "$Build\viseplug_shvi.asi" "$d\$vd\plugins\Script.asi"
+Invoke-Install $d @('-Doctor')
+Assert-Run '-Doctor, VISE: a ScriptHook VI plugin that uses ViceHook has to move' 1 `
+    "^  PROBLEM plugins\\Script\.asi +a ViceHook mod in VISE's folder\. .*move it to mods$" (@($script:out -match '^1 problem\(s\) found').Count -eq 1)
+Remove-Item -LiteralPath "$d\$vd\plugins\Script.asi"
 Put $off "$d\$vd\mods\ViceHook.ini"
 $was = & $files
 Invoke-Install $d @('-Doctor')

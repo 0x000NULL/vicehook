@@ -22,7 +22,7 @@ Plugins load one after the other, in the order Windows lists the files. On an NT
 ## What happens to each file
 
 1. ViceHook reads the plugin's [manifest](#the-manifest), if it has one. If something it needs is missing, the plugin isn't loaded.
-2. The file is copied to a folder in `%TEMP%\ViceHook` and loaded from there. So the file in the mods folder is never locked, and you can build over it while the game runs. `GetModuleFileName` still gives your plugin its path in the mods folder.
+2. The file is copied to a folder in `%TEMP%\ViceHook` and loaded from there. So the file in the mods folder is never locked, and you can build over it while the game runs. `GetModuleFileName` still gives your plugin its path in the mods folder. A plugin in [VISE's plugins folder](add-mods.md#mods-in-vises-plugins-folder) isn't copied, it runs from its own file.
 3. Windows calls your `DllMain` with `DLL_PROCESS_ATTACH`. Register your script, key handler and events there. Don't call natives or wait in it.
 4. ViceHook calls your `ViceHookOnLoad`, if you export one.
 5. A plugin made for VISE or ScriptHook VI gets that hook's own start call. See [Compatibility](cpp-compatibility.md).
