@@ -663,7 +663,7 @@ function vh.pixels(data, w, h, texture) end
 ---@return integer? w, integer? h
 function vh.screen() end
 ---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes. false when it
----was not set: all mods and plugins together have room for 896 labels, and `[text] labels=0` in ViceHook.ini turns them off.
+---was not set: all mods and plugins together have room for 1,024 labels, and `[text] labels=0` in ViceHook.ini turns them off.
 ---@return boolean
 function vh.text_label(label, text) end
 ---Gives the game's text back, when this mod set the label last.

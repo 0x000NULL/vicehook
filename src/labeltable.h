@@ -13,8 +13,8 @@
 #include <mutex>
 #include <shared_mutex>
 
-constexpr int kLabels = 1024;
-constexpr int kLabelsKept = 128;    // of them for ViceHook's own (pause rows and pages, radio names): plugins get the rest
+constexpr int kLabels = 1152;
+constexpr int kLabelsKept = 128;    // of them for ViceHook's own (pause rows and pages, radio names): plugins get the other 1,024
 constexpr size_t kTextMax = 512;    // bytes with the NUL, UTF-8
 
 // An entry of the game's text: slot 1 of its table writes the text pointer to the record's +0x18.
@@ -35,7 +35,7 @@ inline const void* const kEntryVtable[16] = {
     reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo),
     reinterpret_cast<const void*>(&entryNo)};
 
-// All zeros at the start, so its 1.6 MB take no room in the file: the entry's table is written with the first text.
+// All zeros at the start, so its 1.8 MB take no room in the file: the entry's table is written with the first text.
 class LabelTable {
 public:
     // The entry of a label set here, or null. Any thread, no lock. ASKED counts the finds.

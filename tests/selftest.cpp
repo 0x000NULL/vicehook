@@ -5412,10 +5412,10 @@ static void labelTableTests() {
     const bool refused = table.set(one, false, hash(5000), "x") == LabelTable::kFull && !table.find(hash(5000));
     const bool changed = table.set(one, false, hash(3), "changed") == LabelTable::kSet && text(hash(3)) == "changed" &&
                          table.set(one, false, hash(3), "text 3") == LabelTable::kSet;
-    expect(halfOne + halfTwo == kTheirs && refused && changed, "label table: plugins get 896 labels, the next is refused, and one that is set can still change");
+    expect(kTheirs == 1024 && halfOne + halfTwo == kTheirs && refused && changed, "label table: plugins get 1,024 labels, the next is refused, and one that is set can still change");
     const int own = fill(kTheirs, kLabelsKept - 1, nullptr, true) + fill(kLabels - 1, 1, two, true);  // the last as a plugin's radio station
     expect(own == kLabelsKept && right(0, kLabels) && table.set(nullptr, true, hash(5000), "x") == LabelTable::kFull,
-           "label table: ViceHook's own 128 still fit, each of the 1,024 labels has its own text, and the next is refused");
+           "label table: ViceHook's own 128 still fit, each of the 1,152 labels has its own text, and the next is refused");
     expect(!table.find(hash(0) + 4096) && !table.find(hash(0) + 1), "label table: a label that was not set isn't found, also one whose low bits are those of one that was");
     table.clear(hash(7));
     const bool reused = !table.find(hash(7)) && fill(5000, 1, one, false) == 1 && right(5000, 1) && table.set(one, false, hash(5001), "x") == LabelTable::kFull;
@@ -5426,7 +5426,7 @@ static void labelTableTests() {
            "label table: a plugin that is switched off loses its labels and its radio names, the others stay");
     table.dropOwner(one);
     const int again = fill(0, kTheirs + 5, one, false);
-    expect(again == kTheirs, "label table: the count of plugins' labels is right after that, 896 fit again");
+    expect(again == kTheirs, "label table: the count of plugins' labels is right after that, 1,024 fit again");
     table.dropAll();
     expect(!table.find(hash(0)) && !table.find(hash(kTheirs)), "label table: all of them dropped");
 

@@ -10201,12 +10201,12 @@ void selftestBonePerf() {
 // On foot, with no ViceMenu.asi and no ViceLua.asi (their labels would count too). First with both keys on, which is the control:
 // 20 of the player's bones and one that doesn't exist in one pedBonesSet call (the left elbow turns and the upper arm doubles, eight
 // pairs as in parts bone and bonexform), the bone table filled with changes that change nothing until it refuses, and labels until the
-// 897th is refused, the last one read back with textLabelGet. Times go to the log as INFO: a look-up with no, one and all labels, a pose
+// 1,025th is refused, the last one read back with textLabelGet. Times go to the log as INFO: a look-up with no, one and all labels, a pose
 // pass with none and all bones. Then the part writes tiles=0 to ViceHook.ini and reloads the plugins, then labels=0 in its place, then
 // neither, and asks for a tile and a label each time. ViceHookTest.limits beside the plugin says where it is and what the keys were
 // (with the game's process id: one left by an earlier game only gives the keys back). It reloads by itself, no run script is needed.
 namespace limitspart {
-constexpr int kBonesMost = 512, kLabelsMost = 896;  // 1,024 labels, 128 of them kept for ViceHook's own
+constexpr int kBonesMost = 512, kLabelsMost = 1024;  // ViceHook's own have 128 more
 constexpr uint32_t kTile = 0x56485401, kFirstLabel = 0x56480000;
 const char kOurs[] = "VICEHOOK LAST LABEL";
 struct Keep {
@@ -10417,7 +10417,8 @@ void bones() {
     setPerfLog(TRUE);
     stInfo("B91 pose pass, no bone set", passLine(0).c_str());
 
-    // the table filled, on the player and as many peds as it takes, then one bone more
+    // the table filled, on the player and as many peds as it takes, then one bone more. The player gets 100 of the places at most:
+    // with all of theirs the table is full before the first ped, and the bones of a ped that is gone can't be tested.
     const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     std::vector<Entity> peds;
     auto another = [&] {
@@ -10430,7 +10431,7 @@ void bones() {
         for (int tag : of) all.push_back(entry(tag, VH_BONE_TRANSFORM));
         return all.empty() ? 0 : setAll(ped, all);
     };
-    int made = fill(p, tags), onPlayer = made;
+    int made = fill(p, {tags.begin(), tags.begin() + std::min<size_t>(tags.size(), 100)}), onPlayer = made;
     while (made < kBonesMost && peds.size() < 8) {
         const Entity e = another();
         if (!e.valid()) break;
@@ -10488,7 +10489,7 @@ void labels(const std::string& stock) {
     textLabelClear(kFirstLabel);
     const double empty = lookUp(kSettingsLabel);
     int n = 0;
-    for (; n <= 1024; n++) {
+    for (; n <= kLabelsMost + 200; n++) {
         snprintf(t, sizeof(t), "label %d", n);
         if (!textLabelSet(kFirstLabel + n, t)) break;
     }
@@ -10500,7 +10501,7 @@ void labels(const std::string& stock) {
     const bool logged = logSinceLoad().find("text labels: full, label") != std::string::npos;
     snprintf(d, sizeof(d), "%d taken; the last one, on the Settings row, %d and reads '%s'; the second one reads '%s'; one more %d; ViceHook.log says so: %d", n, last, read.c_str(),
              other.c_str(), more, logged);
-    check("B91: a plugin gets 896 labels, the last one shows, and the next is refused with a line in the log",
+    check("B91: a plugin gets 1,024 labels, the last one shows, and the next is refused with a line in the log",
           n == kLabelsMost && last && read == kOurs && other == "label 1" && !more && logged, d);
     const double found = lookUp(kSettingsLabel);
     textLabelClear(kSettingsLabel);

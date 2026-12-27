@@ -947,8 +947,8 @@ VH_API void hudPromptDelete(int handle);
 // Text labels: the text the game shows for a label, by the label's 32-bit hash. textLabelSet gives it TEXT (UTF-8, up to
 // 511 bytes) wherever the game shows that label, its own labels included, and can change it while it shows; FALSE when
 // the text is too long, the labels are full, the player turned them off (ViceHook.ini [text] labels=0) or this game build's text
-// lookup wasn't found (getHookFeature is 0 for the last two). Since 0.32.0 there is room for 1,024 labels, 256 before: plugins
-// can set 896 in all, and 128 are kept for ViceHook's own, which are the pause rows, its pages and the radio names.
+// lookup wasn't found (getHookFeature is 0 for the last two). Plugins can set 1,024 labels in all
+// since next, 896 since 0.32.0 and 256 before. ViceHook's own (the pause rows, its pages and the radio names) have 128 more.
 // textLabelClear gives the game's own text back. A plugin's labels are cleared when it is reloaded. textLabelGet copies
 // the text the game would show for LABEL now (a plugin's or the game's own) into OUT, and returns its length, 0 for a
 // label the game doesn't have. Any thread; since 0.16.0 (look them up with GetProcAddress).
