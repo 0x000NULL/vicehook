@@ -67,6 +67,6 @@ If the game gets an update, wait for a ViceHook release that names it.
 - The game can lose the graphics device and close. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. It has also happened in the game without ViceHook. We don't know the cause yet. The [release notes](https://github.com/0x000NULL/vicehook/releases) say more.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
 
-We don't know the cause of the first two yet. If you see one of those, [tell us](report-a-bug.md) where you were and what you did.
+If you see one of the first two, [tell us](report-a-bug.md) where you were and what you did.
 
 The [release notes](https://github.com/0x000NULL/vicehook/releases) have the known problems of each version.

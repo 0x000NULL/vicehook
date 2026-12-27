@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.37.0 | Dec 28 | 15 | No failed check |
 | 0.36.0 | Dec 27 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The other three starts with ViceMenu passed |
 | 0.35.0 | Dec 26 | 15 | 14 with no failed check. In one, going to a saved position left the player about 2 m above it. The other three starts with ViceMenu passed |
 | 0.34.0 | Dec 25 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The other three starts with ViceMenu passed |
@@ -63,7 +64,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1 and 0.29.2, see [the first table](#every-release) | Dec 19 to 27 |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1 and 0.29.2, see [the first table](#every-release) | Dec 19 to 28 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
@@ -129,6 +130,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | [Anim scenes](cpp-world.md) | The player walked to a squat rack and did the game's own squat scene, from a C++ plugin and from Lua | larp | Dec 21 |
 | [Peds that mods add](menu-spawn.md#peds-that-mods-add) | With 0.35.0, an add-on ped spawned | larp | Dec 25 |
 | [Change model](menu-player.md#change-model) puts you on the ground | A person, a dog, an alligator and your own body, one time each on flat ground. We measured the height right after and 2 seconds later | larp | Dec 26 |
+| [Waypoint teleport](menu-teleport.md) at a big hedge | ViceMenu put the player beside the hedge, 4 of 4 times. At an open spot it didn't move the player, also 4 of 4. One hedge, one run | larp | Dec 27 |
 | Wanted level | It goes up with the game's own natives, but every number we asked for gave 5 stars. At the place where larp starts, nothing happened | larp | Dec 21 |
 
 ### Game files, without changing the archives
@@ -154,12 +156,14 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 | [The MCP server](mcp.md) | A client used it on the running game | larp | Dec 18 |
 | Skipping the start screen and hiding the cursor | Both work | larp, VODKA 0.8.1 | Dec 20 |
 | [Putting a save copy back](files-and-logs.md#copies-of-your-saves) | The copy came back at the next start. One run, on copied saves | larp | Dec 22 |
+| [Pause menu rows](cpp-menu-pages.md#add-a-row-to-the-pause-menu) from two mods | A pad got to both rows, and A opened each mod's own page. One row was from a plugin and one from a Lua mod | larp | Dec 27 |
+| [ViceLuau's newer functions](../luau.md) | An alert page, a pause menu row, a tab in Settings and a bone pose came from a script and went away with it. It listed an item in the gun shop and read the phone's tiles and messages. Its row in Settings was pressed once | larp | Dec 26 |
 | Starting when another mod has patched the same natives | 10 of 10 starts. ViceHook made the patches itself for the test | larp | Dec 19 |
 | A game version ViceHook doesn't know | It keeps the parts off that need the right version. We made it believe that, there's no other version to try | larp, VIctory-NVIDIA | Dec 16 |
 
 ## What failed
 
-- **Waypoint teleport:** you can end up about 1 to 4 m above the ground. We saw it at one place on the map, in 1 of 4 test runs of 0.34.0 and in 1 of 4 of 0.36.0. In 0.36.0 the player stood on top of a big plant there. We don't know the cause yet.
+- **Waypoint teleport:** up to 0.36.0 you could end up about 1 to 4 m above the ground. We saw it at one place on the map, in 1 of 4 test runs of 0.34.0 and in 1 of 4 of 0.36.0. The waypoint there is inside a big hedge. Since 0.37.0, ViceMenu puts you beside it. We haven't tried other places.
 - **Saved positions:** when you go to one in ViceMenu while you sit in a vehicle, you can end up about 2 m above it. We saw it in 1 of 4 test runs of 0.35.0 and don't know the cause yet.
 - **The game can lose the graphics device and close.** It has happened without ViceHook too. We haven't found the cause, and we don't know yet if ViceHook makes it more likely. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. If it happens to you, please send us `ViceHook.log`, your graphics card and your driver version.
 - **A crash at startup in 0.25.0 to 0.27.0,** under larp on Wine and on some VODKA setups. Our test had no VODKA in it then. It's fixed in 0.27.1.
@@ -177,14 +181,19 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 - A real DualShock 4 over Bluetooth. We only used made-up reports from one.
 - The installer on the launchers added in 0.31.0. We used made-up folders.
 - Putting a save copy back on any launcher but larp.
+- A save restore that waits while Vodka Continued runs. We tested it without the game. ViceHook itself hasn't run on Vodka Continued here.
 - The save copies on Coroq that 0.35.0 makes by itself. We used made-up folders.
 - The VS Code extension inside VS Code itself. We ran its code on its own.
 - Turning safe mode on with F8. The setting for it was tested.
 - Finding the mod behind a problem with `culprit`, and the messages about a plugin that crashed or a mod that didn't load.
 - The pause menu's Save being refused while you're another model.
 - ViceMenu's question before a model change when Save can't be refused, and the message that another project's `ViceHook.dll` is running. We checked both outside the game.
+- Three or more mods with a pause menu row each. Two such mods on VODKA or VIctory.
+- Buying the item a script lists in the gun shop, and reading a real phone call from a script.
+- The game's fonts and icons loading again after a game update.
 - ViceMenu on an ultrawide screen, or with an ultrawide picture.
 - Change model on a slope, in water or inside a building, with the fix from 0.36.0.
+- The waypoint teleport next to other things than that one hedge, or with no room beside it.
 - Phone calls that ring or come in.
 - Playing on a Mac, with WinMac or Florida Driving Sim.
 - Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work. Of the 755 new names in 0.35.0, we called 71. 65 did what the name says. Four didn't give the answer we expected, and two gave an answer that proves nothing, so those six still say "not checked in game".
