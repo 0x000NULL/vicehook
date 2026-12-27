@@ -1836,7 +1836,8 @@ function Read-Installed([string]$dir) {
     [pscustomobject]@{ version = $null; menu = $null; kerosene = $null; files = $list; outside = 0 }
 }
 # TEXT in the file TO: written to a file beside it, then swapped in, so a write that stops halfway leaves the old one
-# whole. Throws when TO can't be replaced (read-only, in use).
+# whole. A virus scanner or a sync program can hold a file for a moment, so the swap is tried five times within a second.
+# Throws when TO can't be replaced (read-only, still in use).
 function Write-Whole([string]$to, [string]$text) {
     $bytes = [Text.Encoding]::UTF8.GetBytes($text)
     $temp = "$to.new"
@@ -1844,10 +1845,16 @@ function Write-Whole([string]$to, [string]$text) {
     try {
         $out = [IO.File]::Create($temp)
         try { $out.Write($bytes, 0, $bytes.Length); $out.Flush($true) } finally { $out.Dispose() }
-        if ($had) {
-            try { [IO.File]::Replace($temp, $to, [NullString]::Value) }
-            catch { if ([IO.File]::Exists($to)) { throw }; [IO.File]::Move($temp, $to) }  # the old one went, the new one didn't come
-        } else { [IO.File]::Move($temp, $to) }
+        for ($try = 1; ; $try++) {
+            try {
+                # A Replace that failed can leave the old one gone and the new one not there yet: then the next try moves it
+                if ([IO.File]::Exists($to)) { [IO.File]::Replace($temp, $to, [NullString]::Value) } else { [IO.File]::Move($temp, $to) }
+                break
+            } catch {
+                if ($try -ge 5 -or ([IO.File]::Exists($to) -and (Get-Item -LiteralPath $to -Force).IsReadOnly)) { throw }
+                Start-Sleep -Milliseconds 200
+            }
+        }
     } catch {
         # The new one stays when it is the only one left
         if (-not $had -or [IO.File]::Exists($to)) { try { [IO.File]::Delete($temp) } catch { } }

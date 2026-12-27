@@ -1421,6 +1421,29 @@ $lock = [IO.File]::Open("$r\$rec", 'Open', 'Read', 'Read')
 try { Invoke-Install $r @('-Uninstall') } finally { $lock.Dispose() }
 Assert-Run '-Uninstall: a list in use is said' 1 '^  ViceHook-installed\.json NOT removed' ((& $left) -eq 'ViceHook-installed.json')
 
+# The write of that list (Write-Whole) on its own, while something else holds the file: for a moment, and all the time
+$ast = [Management.Automation.Language.Parser]::ParseFile("$repo\installer\install.ps1", [ref]$null, [ref]$null)
+$fn = $ast.Find({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Write-Whole' }, $true)
+. ([scriptblock]::Create($fn.Extent.Text))
+$held = "$(New-Tree)\held.json"
+foreach ($long in $false, $true) {
+    [IO.File]::WriteAllText($held, 'old')
+    $lock = [IO.File]::Open($held, 'Open', 'Read', 'Read')
+    $up = New-Object Threading.ManualResetEvent $false  # the other thread runs: it can take a second to start
+    $ps = [PowerShell]::Create().AddScript('param($f, $up) [void]$up.Set(); [Threading.Thread]::Sleep(300); $f.Dispose()').AddArgument($lock).AddArgument($up)
+    $wait = if (-not $long) { $ps.BeginInvoke(); [void]$up.WaitOne(30000) }
+    $threw = $false
+    try { Write-Whole $held 'new' } catch { $threw = $true } finally {
+        if ($wait) { [void]$ps.EndInvoke($wait) }
+        $ps.Dispose()
+        $lock.Dispose()
+    }
+    $script:code = [int]$threw
+    $script:out = @("threw $threw, now: $([IO.File]::ReadAllText($held))")
+    if ($long) { Assert-Run 'a list held all the time: given up, the old one whole, nothing left beside it' 1 'now: old$' (-not (Test-Path "$held.new")) }
+    else { Assert-Run 'a list held for a moment: written' 0 'now: new$' (-not (Test-Path "$held.new")) }
+}
+
 # Only the list left of ViceHook.dll, ViceMenu.ini and it, in the second of larp's two folders: still a folder of ours
 $r = New-Tree @{ 'Games\L\larp.exe' = $dummy }
 Remove-Item -LiteralPath "$r\LocalAppData\victory" -Recurse
