@@ -1608,7 +1608,8 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // pointer that calls the function as it was. With EXPECTED (up to 64 bytes) the hook is made only when the bytes at
 // TARGET are those: a check that the game build is the one the plugin knows. Returns an id over 0, or 0: refused
 // while ViceHook stands down, a bad argument, the bytes differ, TARGET is already hooked through this function, or it
-// is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). hookRemove
+// is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). Since next
+// ViceHook.log names the plugin that was refused, and the module that has the function when it's known. hookRemove
 // takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. ORIGINAL still
 // works for a thread that is in the detour at that moment, and the DLL then stays in memory with no DLL_PROCESS_DETACH
 // ("Hot reload" in docs/PLUGINS.md, which also lists the threads ViceHook can't see there). Any thread.

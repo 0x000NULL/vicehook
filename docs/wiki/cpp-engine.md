@@ -237,12 +237,26 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 - Give `expected`: up to 64 bytes the function has to start with. When they differ, ViceHook makes no hook and says so in the log. That's how a plugin stays safe in a game build it doesn't know. Null and 0 skip the check.
 - Check that a pattern matches once. Two matches mean it isn't exact enough.
-- `hookInstall` gives 0 when the bytes differ, something is null, the code can't be hooked, ViceHook has stood down, or another plugin already hooked that function through ViceHook. There is one hook per function.
+- `hookInstall` gives 0 when the bytes differ, something is null, the code can't be hooked, ViceHook has stood down, or another plugin already hooked that function through ViceHook. There is one hook per function. [The log says who has it](#when-two-mods-hook-the-same-function).
 - It always gives 0 for the native `PLAYER_PED_ID`, because ViceHook runs your scripts from inside it. Since 0.31.0 the log says so. To do something every frame, use a script with `WAIT(0)`.
 - A reload takes your hooks out before your DLL goes. Since 0.32.0, a game thread that is in your detour at that moment can go on: `original` still works, and the old DLL stays in memory. [Hot reload](hot-reload.md#a-thread-in-your-hook) says what that costs and when ViceHook can't see it.
 - Your detour has to have the function's own parameters and return type.
 - ViceHook takes your hooks out before it unloads your plugin. So a [reload](hot-reload.md) is safe.
 - To see the game's calls of one native, you don't need a hook. Use [nativeWatch](cpp-scripts-and-natives.md#watch-the-games-own-calls).
+
+### When two mods hook the same function
+
+The first plugin gets the function. The second gets 0 from `hookInstall`, so that part of it doesn't work. Since next, `ViceHook.log` names both, once for each function:
+
+| The log says | What it means |
+|---|---|
+| `b.asi can't hook game+0x12AB340: a.asi has hooked it already` | `a.asi` asked first. It says `the same plugin` when `b.asi` has the hook itself |
+| `b.asi can't hook game+0x12AB340: ViceHook itself has hooked it` | ViceHook needs that function for one of its own features |
+| `... the bytes there are not the ones it expects (they are a jump into a.asi)` | `a.asi` changed the function itself, without `hookInstall` |
+| `... (another game build, or something changed them)` | The bytes differ and there's no jump to another file. Most often the game was updated |
+| `b.asi hooked game+0x12AB340, which starts with a jump into a.asi already` | It worked, because `b.asi` gave no expected bytes. `a.asi` still gets the call when `b.asi` calls `original` |
+
+Any other text after the address is MinHook's own reason, like `MH_ERROR_UNSUPPORTED_FUNCTION`. `memory some module allocated` means the jump goes to memory that isn't in any file, so there's no name to give. ViceHook doesn't see a change another mod makes after your hook is in.
 
 ## Read and write memory without a crash
 

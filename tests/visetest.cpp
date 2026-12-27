@@ -124,6 +124,13 @@ int wmain(int argc, wchar_t** argv) {
     expect(has(r, "register_hook=ok") && hooked == 22 && has(r, "register_hook_wrong_bytes=not_found") &&
                has(r, "unregister_hook=ok") && call(1) == 11,
            "register_hook: a detour on a function of the image (11 then 22); wrong expected bytes are not_found; removed");
+    {
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        logHistory(0, &lines);
+        int refused = 0;
+        for (auto& l : lines) refused += l.second.find("hooks: visestub.asi can't hook game+0x") != std::string::npos;
+        expect(refused == 1, "register_hook: a refused hook is in ViceHook.log, once");
+    }
     expect(has(r, "read_log=ok") && has(r, "read_log_last_moved=1") && has(r, "log_seen=1"),
            "read_log: the host's log lines, with the plugin's own");
     expect(has(r, "menu_ext=1") && has(r, "menu_ext_version=11") && has(r, "menu_submenu=ok") && has(r, "menu_action=ok") &&

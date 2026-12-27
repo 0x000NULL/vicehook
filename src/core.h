@@ -128,6 +128,7 @@ void menuPageDrop(int id);          // one page
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 bool hooksHad(HMODULE module);  // it had a hook since it was loaded; asked once, as it goes
+void hookBytesDiffer(HMODULE module, void* target);  // hooks.cpp: logs why MODULE can't hook TARGET, whose bytes are not the expected ones
 // A switch of ViceHook.ini that turns one thing off: SECTION KEY=0. It is read at the first use, and again at the first use after
 // each plugin reload. SAID goes to the log each time it is read as off.
 class IniSwitch {

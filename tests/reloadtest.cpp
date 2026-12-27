@@ -1128,6 +1128,80 @@ int wmain(int argc, wchar_t** argv) {
         expect(!hookInstall(first, nullptr, reinterpret_cast<void*>(&addTenDetour), reinterpret_cast<void**>(&g_addTenOriginal), nullptr, 0),
                "hooks: a null target is refused");
     }
+    // Refused hooks are logged once each, with the names of both modules.
+    {
+        const HMODULE exe = GetModuleHandleW(nullptr);
+        static uint64_t seen;
+        auto logged = [] {  // the hook lines since the last look, one after the other
+            std::vector<std::pair<uint64_t, std::string>> lines;
+            seen = logHistory(seen, &lines);
+            std::string s;
+            for (auto& l : lines)
+                if (l.second.find("hooks: ") != std::string::npos) s += l.second + "\n";
+            return s;
+        };
+        auto has = [](const std::string& s, const char* what) { return s.find(what) != std::string::npos; };
+        logged();  // what the checks above logged
+        void* const target = reinterpret_cast<void*>(&addTen);
+        void* const detour = reinterpret_cast<void*>(&addTenDetour);
+        int (*original)(int) = nullptr;
+        void** const out = reinterpret_cast<void**>(&original);
+        const uint8_t wrong[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+
+        expect(!hookInstall(exe, target, detour, out, nullptr, 0), "hooks: another module's hook on a hooked function is refused");
+        std::string s = logged();
+        expect(has(s, "reloadtest.exe can't hook ") && has(s, "testplugin.asi has hooked it already"),
+               ("hooks: the log names the module that asked and the one that has it: " + s).c_str());
+        hookInstall(exe, target, detour, out, nullptr, 0);
+        hookInstall(exe, target, detour, out, wrong, 4);
+        expect(logged().empty(), "hooks: the same refusal is logged once, with expected bytes too");
+
+        // A patch no hookInstall made: a jump to a stub, and from there into testplugin.asi. Never called.
+        auto page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x20000, MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        VirtualAlloc(page, 4096, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+        memset(page, 0xCC, 4096);
+        const void* theirs = reinterpret_cast<const void*>(GetProcAddress(first, "menuCalls"));
+        const uint8_t jmp[5] = {0xE9, 0x3B, 0, 0, 0}, relay[6] = {0xFF, 0x25, 0, 0, 0, 0};
+        memcpy(page, jmp, 5);
+        memcpy(page + 0x40, relay, 6);
+        memcpy(page + 0x46, &theirs, 8);
+        expect(!hookInstall(exe, page, detour, out, wrong, 4), "hooks: a function another module patched, with expected bytes: refused");
+        s = logged();
+        expect(has(s, "the bytes there are not the ones it expects (they are a jump into testplugin.asi)"),
+               ("hooks: the log names the module the patch leads to: " + s).c_str());
+        const int over = hookInstall(exe, page, detour, out, nullptr, 0);
+        s = logged();
+        expect(over > 0 && has(s, "which starts with a jump into testplugin.asi already"),
+               ("hooks: without expected bytes it is hooked, and the log says what was there: " + s).c_str());
+        hookRemove(over);
+        // Bytes that look like a jump, but to memory with no code in it (another build's code, read in the middle)
+        const uint8_t nowhere[5] = {0xE9, 0, 0, 1, 0};
+        memcpy(page + 0x80, nowhere, 5);
+        expect(!hookInstall(exe, page + 0x80, detour, out, wrong, 4) && has(logged(), "(another game build, or something changed them)"),
+               "hooks: a jump to nowhere is not taken for another module's patch");
+        // A hook of ViceHook's own (here the test program is ViceHook), through MinHook's way and the gate.
+        const uint8_t one[6] = {0xB8, 1, 0, 0, 0, 0xC3};  // mov eax, 1; ret
+        memcpy(page + 0x100, one, 6);
+        void* way = nullptr;
+        expect(gateOpen(page + 0x100, detour, &way) == MH_OK && !hookInstall(exe, page + 0x100, detour, out, one, 6) &&
+                   has(logged(), "(they are a jump into reloadtest.exe)"),
+               "hooks: the bytes differ because of ViceHook's own hook: the log names ViceHook's file");
+        expect(!hookInstall(exe, page + 0x100, detour, out, nullptr, 0) && has(logged(), "ViceHook itself has hooked it"),
+               "hooks: ViceHook's own hook, no expected bytes: refused, and the log says who has it");
+        gateClose(page + 0x100);
+        VirtualFree(page, 0, MEM_RELEASE);
+
+        // Plain code that differs, and a function hooked without hookInstall (as ViceHook does for itself).
+        static int (*volatile plain)(int) = [](int x) { volatile int y = x * 3; return y + 7; };
+        void* const other = reinterpret_cast<void*>(plain);
+        expect(!hookInstall(exe, other, detour, out, wrong, 4) && has(logged(), "(another game build, or something changed them)"),
+               "hooks: bytes that differ and are no jump: the log says so");
+        void* before = nullptr;
+        const bool own = MH_CreateHook(other, detour, &before) == MH_OK;
+        expect(own && !hookInstall(exe, other, detour, out, nullptr, 0) && has(logged(), "ViceHook itself has hooked it (one hook a function)"),
+               "hooks: a function ViceHook has hooked for itself: refused, and the log says so");
+        MH_RemoveHook(other);
+    }
     // The menu registry: the plugin's page, read as a menu would, used, and a value kept.
     auto pageNow = [] {
         int ids[8];
