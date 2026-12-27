@@ -4952,7 +4952,6 @@ void selftestViseSkip() {
         check("viseskip 2: it loads and starts once", starts() == 1 && loads() == 1, d);
         if (!came) return;
         if (!oneCar("viseskip 2: one F7 makes one car", f7())) return;
-        shot("viseskip-car");
 
         logLine("viseskip: 3, the mod's file is loaded again, as by a VISE that comes late");
         late = LoadLibraryW(mod.c_str());
