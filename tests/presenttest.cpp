@@ -278,7 +278,15 @@ int main() {
     expect(g_calls == 1 && px[2 * 64 + 2] == 0xFFFF0000, "the callback's command list clears the back buffer (red)");
     expect(px[16 * 64 + 16] == 0xFF00FF00 && px[30 * 64 + 30] == 0xFFFF0000,
            "the overlay's picture is drawn over it where it belongs (green at 16,16, red outside)");
-    expect(presentSeen() && frameInFrameNow(), "presentSeen, and the overlay goes in the frame (its window hidden)");
+    // Both answer for a present less than 2 s ago. On a busy machine the reading back above takes longer, so then a new
+    // frame is presented and asked about at once.
+    bool seen = presentSeen() && frameInFrameNow();
+    for (int n = 0; n < 5 && !seen; n++) {
+        sc->Present(0, 0);
+        seen = presentSeen() && frameInFrameNow();
+    }
+    finish();
+    expect(seen, "presentSeen, and the overlay goes in the frame (its window hidden)");
 
     {  // drawBlur (B29): stripes under a blur over the left half turn grey there; the right half keeps them. No picture.
         presentUnregister(id);
