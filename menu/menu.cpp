@@ -5073,6 +5073,7 @@ void logStanding(const char* what, Entity e) {
 // Word "waypoint": four trips to a spot inside a hedge (958.2 659.9), where the player ended on top of it in 0.34.0's and
 // 0.36.0's release checks, each with a trip to an open spot before it, which has to land where it was asked. The trip
 // has to have moved the player off that spot too: rays that don't see the hedge would call it free, in the check as well.
+// First the control, the same trip without the step aside: it says where the player ends then.
 void selftestWaypoint() {
     char d[600], stand[320];
     // What level rays from 3 m out see on their way to the asked spot, and one from 12 m up: the hedge, or why it wasn't found
@@ -5091,12 +5092,33 @@ void selftestWaypoint() {
         }
         stInfo("waypoint: what stands at the asked spot (distance to it and model, 0 for the map)", d);
     };
-    auto trip = [&](float x, float y) {
+    auto trip = [&](float x, float y, bool aside = true) {
         teleportToward(vec(x, y, 0.f), "the self-test's spot", 30000);
+        if (!aside) g_tp.aside = -1;
         for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0))
             keepVehiclesAway(), tickWaypointTeleport();
         return !g_tp.phase && g_tp.landed;
     };
+    // The control: the same trip without the step aside. The hedge has to be there, or the four trips can't tell anything.
+    {
+        const bool landed = trip(958.2f, 659.9f, false);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        const float ground = g_tp.ground;
+        const uint64_t thing = landed ? thingAround(vec(958.2f, 659.9f, at.z), ground, mover()) : 0;
+        float top = at.z;
+        for (ULONGLONG end = GetTickCount64() + 11000; GetTickCount64() < end; WAIT(0)) {
+            keepVehiclesAway(), tickWaypointTeleport();
+            top = std::max(top, ENTITY::GET_ENTITY_COORDS(mover(), FALSE).z);
+        }
+        const Vector3 now = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        snprintf(d, sizeof(d), "landed %d at %.2f %.2f %.2f, ground %.2f, the spot is inside %016llx, highest z %.2f in 11 s, then %.2f %.2f %.2f, inside %016llx",
+                 landed, at.x, at.y, at.z, ground, static_cast<unsigned long long>(thing), top, now.x, now.y, now.z,
+                 static_cast<unsigned long long>(landed ? thingAround(now, ground, mover()) : 0));
+        stInfo(thing ? "waypoint: the control, without the step aside" : "waypoint: the control found no hedge, SETUP", d);
+        logUnderPlayer("waypoint: under the player after the control");
+        logHedge(landed ? ground : at.z - 1.f);
+        shot("waypoint-control");
+    }
     for (int i = 1; i <= 4; i++) {
         const bool open = trip(658.4f, 359.9f);
         const Vector3 o = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
