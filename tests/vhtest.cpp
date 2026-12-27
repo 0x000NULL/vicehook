@@ -1381,6 +1381,7 @@ void selftestScripts();
 void selftestPools();
 void selftestPlates();
 void selftestModPlates();
+void selftestViseSkip();
 void selftestPaintNearest();
 void selftestPhoneScreen();
 void selftestTextCard();
@@ -2283,7 +2284,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -4848,6 +4849,111 @@ std::string moduleSwap(const wchar_t* file) {
     WAIT(0);
     return pipeSay("module");
 }
+
+// ---- part "viseskip": a ViceHook mod that VISE left alone in its plugins folder. No VISE is needed: VISE\vise_core.dll beside
+// this file is a stand-in that does nothing (a copy of testplugin.asi), and only its name counts for ViceHook. The mod is the
+// C example, VISE\plugins\spawn-car-c.asi: a line at its start, and one car for each F7. Run it with -Extra of a folder with VISE\.
+// 1: without the stand-in the mod isn't loaded, and F7 makes no car. 2: with it ViceHook loads the mod after two looks 5 seconds
+// apart, it starts once, and F7 makes one car. 3: then the mod's file is loaded again, as VISE would if it came late. It still
+// has started once, and F7 makes one car. F7 goes through the control pipe. A missing piece says SETUP.
+std::atomic<int> g_viseSkipF7;
+void viseSkipKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
+    if (vk == VK_F7 && !isUp && !wasDown) g_viseSkipF7++;
+}
+void selftestViseSkip() {
+    char d[700];
+    const std::wstring core = besideMe(L"VISE\\vise_core.dll"), mod = besideMe(L"VISE\\plugins\\spawn-car-c.asi");
+    auto setup = [](const char* why) { setupMiss("viseskip", why); };
+    for (const std::wstring& file : {core, mod})
+        if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) return setup((narrow(file) + " isn't there").c_str());
+    if (GetFileAttributesW(besideMe(L"spawn-car-c.asi").c_str()) != INVALID_FILE_ATTRIBUTES)
+        return setup("spawn-car-c.asi is in the mods folder too");
+    if (GetModuleHandleW(L"vise_core.dll") || GetModuleHandleW(L"spawn-car-c.asi")) return setup("the stand-in or the mod is loaded already");
+    // The model of the car the mod makes, from one made here
+    const SpawnModel* banshee = findModel("banshee");
+    Vehicle probe{};
+    for (int i = 0; i < 3 && !probe.valid(); i++) {
+        if (!spawnVehicle(banshee->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 0.f, &probe)) probe = {};
+        pump(1000);
+    }
+    if (!probe.valid()) return setup("no test car could be made here");
+    const Hash model = ENTITY::GET_ENTITY_MODEL(probe);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&probe));
+
+    // The cars of that model within 12 m, deleted when CLEAR
+    auto cars = [&](bool clear) {
+        static Entity near_[256];
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        const int all = std::min(worldGetNear(VH_WORLD_VEHICLES, &at, 12.f, near_, 256), 256);
+        int n = 0;
+        for (int i = 0; i < all; i++) {
+            if (!ENTITY::DOES_ENTITY_EXIST(near_[i]) || ENTITY::GET_ENTITY_MODEL(near_[i]) != model) continue;
+            n++;
+            if (clear) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&near_[i]));
+        }
+        return n;
+    };
+    auto starts = [] { return countOf(logSinceLoad(), "spawn-car (C): started"); };
+    auto made = [] { return countOf(logSinceLoad(), "spawn-car (C): a banshee at"); };
+    auto loads = [] { return countOf(logSinceLoad(), "1 ViceHook mod loaded from VISE's plugins folder"); };
+    struct Press { int heard, lines, cars, left; };
+    auto f7 = [&] {  // one F7, and what came of it in 10 seconds
+        cars(true);
+        pump(1500);
+        const int left = cars(false), heard = g_viseSkipF7, lines = made();
+        pipeSay("key F7 200");
+        pump(10000);
+        return Press{g_viseSkipF7 - heard, made() - lines, cars(false) - left, left};
+    };
+    auto say = [&](const Press& p) {
+        snprintf(d, sizeof(d), "F7 heard %d, car lines %d, cars %d, there before %d; starts %d, loads %d", p.heard, p.lines, p.cars, p.left, starts(), loads());
+        return d;
+    };
+    keyboardHandlerRegister(viseSkipKeys);
+    HMODULE vise = nullptr, late = nullptr;
+    [&] {
+        logLine("viseskip: 1, no VISE");
+        pump(12000);
+        Press p = f7();
+        if (p.heard != 1) return setup((std::string("the key didn't arrive once: ") + say(p)).c_str());
+        check("viseskip 1: without VISE the mod in its folder isn't loaded, and F7 makes no car",
+              !GetModuleHandleW(L"spawn-car-c.asi") && !starts() && !loads() && !p.lines && !p.cars, say(p));
+
+        logLine("viseskip: 2, the stand-in is loaded");
+        vise = LoadLibraryW(core.c_str());
+        if (!vise || GetModuleHandleW(L"vise_core.dll") != vise) return setup("the stand-in didn't load");
+        const ULONGLONG from = GetTickCount64();
+        const bool came = waitUntil([] { return GetModuleHandleW(L"spawn-car-c.asi") != nullptr; }, 30000);
+        const ULONGLONG took = GetTickCount64() - from;
+        waitUntil([&] { return starts() > 0; }, 10000);
+        pump(12000);  // more looks, which must not load it again
+        HMODULE const mine = GetModuleHandleW(L"spawn-car-c.asi");
+        wchar_t at[MAX_PATH] = L"";
+        if (mine) GetModuleFileNameW(mine, at, MAX_PATH);
+        snprintf(d, sizeof(d), "loaded %d after %llu ms from %s; starts %d, loads %d", came, took, narrow(at).c_str(), starts(), loads());
+        check("viseskip 2: with VISE there ViceHook loads the mod from VISE's folder, 5 to 12 s later", came && took >= 4900 && took <= 12000 && !_wcsicmp(at, mod.c_str()), d);
+        check("viseskip 2: it loads and starts once", starts() == 1 && loads() == 1, d);
+        if (!came) return;
+        p = f7();
+        if (p.heard != 1) return setup((std::string("2: the key didn't arrive once: ") + say(p)).c_str());
+        check("viseskip 2: one F7 makes one car", p.lines == 1 && p.cars == 1, say(p));
+        shot("viseskip-car");
+
+        logLine("viseskip: 3, the mod's file is loaded again, as by a VISE that comes late");
+        late = LoadLibraryW(mod.c_str());
+        pump(12000);
+        snprintf(d, sizeof(d), "the same module %d; starts %d, loads %d", late && late == mine, starts(), loads());
+        check("viseskip 3: loaded again, the mod still has started once", late && late == mine && starts() == 1 && loads() == 1, d);
+        p = f7();
+        if (p.heard != 1) return setup((std::string("3: the key didn't arrive once: ") + say(p)).c_str());
+        check("viseskip 3: one F7 still makes one car", p.lines == 1 && p.cars == 1, say(p));
+        logLine("viseskip: all three steps ran");
+    }();
+    keyboardHandlerUnregister(viseSkipKeys);
+    cars(true);
+    if (late) FreeLibrary(late);  // the stand-in stays: ViceHook has seen it, and the game ends after this part
+}
+
 void selftestModPlates() {
     const char* const back = "last stop: 0 hooks left by it, the game's own bytes are back at 1 of 1";
     const auto setup = [](const std::string& why) { logLine(("selftest SETUP: modplates: " + why + "; nothing was tested").c_str()); };
