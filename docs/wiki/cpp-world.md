@@ -264,7 +264,7 @@ These make an item the game doesn't have, from one it does. They are all since 0
 | `itemPriceAdd(item, like)` | Gives an item the same price as `like`. FALSE when it has a price already. |
 | `itemPriceRemove(item)` | Takes out a price you added. |
 | `itemPriceHas(item)` | Whether the game finds a price for an item. |
-| `shopItemAdd(shop, item, category)` | Puts an item in a shop's list, under a category key. `shop` is the shop's joaat key: the gun counter is `0x15812A9B`. Since 0.19.0. FALSE while the game still loads its items, or when there's no room for a new list. |
+| `shopItemAdd(shop, item, category)` | Puts an item in a shop's list, under a category key. `shop` is the shop's joaat key: the gun counter is `0x15812A9B`. Since 0.19.0. FALSE while the game still loads its items, or when there's no room for a new list. We haven't seen an added item in a shop's menu yet. |
 | `shopItemRemove(shop, item, category)` | Takes an item out of a shop's list. Category 0 is any. Since 0.19.0. |
 | `shopItems(shop, out, cap)` | Copies a shop's list as pairs of item and category. `cap` counts pairs. Returns how many, or -1 for no such shop. Since 0.19.0. It's -1 too while the game still loads its items. |
 
@@ -289,7 +289,7 @@ if (itemInfoAdd(kJacket, kStockJacket) && awardAdd(kJacketAward, kJacket, kStock
 - Shop lists have the same limits: when the game loads its items again, your changes are gone, and `shopItems` shows that. Each new list stays in memory until the game closes, and a session has room for 4,096 over all shops. After that `shopItemAdd` gives FALSE when it needs a new one. Taking out still works, and the same item in and out again uses the same lists.
 - A plugin reload puts the game's own tables and shop lists back.
 
-This puts a gun of another shop on the gun counter:
+This adds a gun of another shop to the gun counter's list. The game accepts the call, but we haven't seen the gun on the counter:
 
 ```cpp part
 shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);

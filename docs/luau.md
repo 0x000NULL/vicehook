@@ -476,7 +476,7 @@ Since 0.37.0. An item or a weapon is a name or its hash.
 | `vise.wardrobe.get(ped, i)` | The hash of one of them, counted from 0. `vise.wardrobe.get(i)` is the player's. |
 | `vise.wardrobe.has(item, ped)` | True if it's in there. |
 | `vise.shop.is_available()` | True once the gun shop's list is loaded. |
-| `vise.shop.add_item(item, { category = c })` | Lists an item in the gun shop. The category is needed unless it is listed already. A price or a filter is refused. True, or false and why. |
+| `vise.shop.add_item(item, { category = c })` | Puts an item in the gun shop's list. The category is needed unless it is listed already. A price or a filter is refused. True, or false and why. We haven't seen an added item on the counter yet. |
 | `vise.shop.remove_item(item)` | Takes out an item this script put in. The game's own stay. |
 | `vise.shop.clear()` | Takes out everything this script put in. That happens too when the script stops. |
 | `vise.weapon.is_available()` | True once the list of weapons is there. The first ask starts it, and it takes a few seconds. |

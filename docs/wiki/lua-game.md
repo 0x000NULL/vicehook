@@ -210,7 +210,7 @@ end)
 | `vh.wardrobe(ped) -> list, or nil and why` | Since 0.30.0. The keys of the items in the player's wardrobe, in the game's order. Items a mod granted are in it too. Read it once and use the list. nil for a ped that isn't the player's, or before the game has filled it. |
 | `vh.item_award(award) -> id or nil` | Since 0.19.0. Gives the player one of the game's awards, by name or hash: its items go to the inventory and its unlocks open. nil when the game refuses, for example because it was given before. **It stays with the save.** |
 | `vh.shop_items(shop) -> list or nil` | Since 0.19.0. What a shop offers, each `{item, category}`. `shop` is its name in the game's shop catalogue (`"catalog_shop_sp"`) or its hash. The gun counter is `0x15812A9B`. nil too while the game's item catalogue is still loading. |
-| `vh.shop_item_add(shop, item, category) -> bool` | Since 0.19.0. Puts an item in a shop's list. `false` when the shop or the item isn't there. Or while the game's item catalogue is still loading. |
+| `vh.shop_item_add(shop, item, category) -> bool` | Since 0.19.0. Puts an item in a shop's list. `false` when the shop or the item isn't there. Or while the game's item catalogue is still loading. We haven't seen an added item in a shop's menu yet. |
 | `vh.shop_item_remove(shop, item, category) -> bool` | Since 0.19.0. Takes one out. With no category, from all of them. |
 | `vh.shop_clear() -> bool` | Since 0.19.0. Undoes your mod's shop changes now. |
 
@@ -269,7 +269,7 @@ end
 vh.after(0, function() add_jacket(60) end)
 ```
 
-`vh.item_info_add` only makes the item known. It sets no model, no place in the wardrobe and no price. Give it to the player through an award, as above. `vh.give_weapon` doesn't give it. A price doesn't put the item in a shop: `vh.shop_item_add` does. Everything a mod made is taken out when it closes or reloads.
+`vh.item_info_add` only makes the item known. It sets no model, no place in the wardrobe and no price. Give it to the player through an award, as above. `vh.give_weapon` doesn't give it. A price doesn't put the item in a shop's list: `vh.shop_item_add` does. Everything a mod made is taken out when it closes or reloads.
 
 ## The story
 
