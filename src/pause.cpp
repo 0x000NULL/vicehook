@@ -38,6 +38,7 @@ constexpr size_t kFirstChild = 0x48, kNextSibling = 0x30, kFlags = 0x1A;
 constexpr uint8_t kValueArray = 0x20;
 // Widgets: a container's child count and array; a text widget's label hash and the text it resolved
 constexpr size_t kChildCount = 0x16C, kChildren = 0x170, kLabel = 0x198, kResolved = 0x190;
+constexpr size_t kName = 0x134;  // the hash of a widget's name in its layout
 
 
 struct Row {
@@ -58,6 +59,7 @@ std::atomic<int> g_active{0};  // rows in use
 bool g_probe;  // ViceHook.ini [debug] pause_probe=1: hooked from the start, and what the parser and attach see is logged
 std::atomic<int> g_parses, g_attaches;
 std::atomic<int> g_rowGains;  // focus gained by a widget of the pause list's rows: the pause menu opens on the page it was last left on (the map), where Down moves no row
+std::atomic<uint32_t> g_rowLabel;  // the text label of the row that got it last: the game's own, or ours (kTextBase + slot + 1)
 
 using ParseFn = void (*)(void*, void*, void*);
 using AttachFn = void (*)(void*, void*, uint8_t);
@@ -91,6 +93,8 @@ int g_sourceN, g_inserted;
 bool g_layoutHasRows;  // a row went into the pause layout: every list the game builds from it needs its row relabelled, not only the first
 int g_focused = -1;
 bool g_listNew;  // the last list found was not the one before it
+int g_named;  // our rows in the last list found that have a name of their own
+uint32_t g_nameLeft;  // the name of one that has not, as it wasn't one we know
 void* g_listNode;  // the pause list's panel when it was last found (a pointer to compare, never followed outside the probe)
 uint64_t g_page;  // our alert page's handle, 0 when none
 ULONGLONG g_pageClosedAt;  // when the page last closed (tick): the A that closed it can reach the list's router too, and must not open the page again
@@ -148,6 +152,10 @@ constexpr uint32_t joaat(const char* t, bool lower) {
     return h + (h << 15);
 }
 constexpr uint32_t kNameHash = joaat(kSettingsName, false), kNameHashLower = joaat(kSettingsName, true);
+// A row's own name, by its slot. A copy of the Settings row has the Settings row's name too, and the game looks a row of the list up by its
+// name and takes the first one that has it: with two copies the focus stopped at the first (N49). None of these is a name in the game's layouts.
+constexpr uint32_t kRowNames[kRows] = {joaat("ViceHook_Row_1", true), joaat("ViceHook_Row_2", true), joaat("ViceHook_Row_3", true),
+                                       joaat("ViceHook_Row_4", true)};
 bool holds(const uint8_t* p, size_t n) {
     for (size_t o = 0; o + 4 <= n; o += 4) {
         const uint32_t v = *reinterpret_cast<const uint32_t*>(p + o);
@@ -372,6 +380,14 @@ bool hasLabel(void* node, uint32_t label, int depth, uint32_t relabel) {
     }
     return found;
 }
+// Gives slot K's row widget its own name. Only a name we know is written over: the Settings row's, or one of ours.
+bool nameRow(void* widget, int k) {
+    uint32_t* name = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(widget) + kName);
+    bool known = *name == kNameHash || *name == kNameHashLower;
+    for (uint32_t ours : kRowNames) known |= *name == ours;
+    if (known) *name = kRowNames[k];
+    return known;
+}
 bool findList(void* node, int depth, int* budget) {
     if (!node || depth > 32 || --*budget < 0 || !g_isPanel(node)) return false;
     const uint32_t n = at<uint32_t>(node, kChildCount);
@@ -385,12 +401,17 @@ bool findList(void* node, int depth, int* budget) {
         g_listNew = node != g_listNode;
         g_listNode = node;
         for (auto& row : g_rows) row.widget = nullptr;
+        g_named = 0, g_nameLeft = 0;
         int k = 0;
         for (int i = 6; i < r; i++) {
             while (k < kRows && !g_rows[k].id) k++;
             if (k >= kRows) break;
             // a row of a list built just now still has the Settings label (it is relabelled), one of a list seen before has ours
-            if (hasLabel(rows[i], kSettingsLabel, 0, kTextBase + k + 1) || hasLabel(rows[i], kTextBase + k + 1, 0, 0)) g_rows[k].widget = rows[i];
+            if (hasLabel(rows[i], kSettingsLabel, 0, kTextBase + k + 1) || hasLabel(rows[i], kTextBase + k + 1, 0, 0)) {
+                g_rows[k].widget = rows[i];
+                if (nameRow(rows[i], k)) g_named++;
+                else g_nameLeft = at<uint32_t>(rows[i], kName);
+            }
             k++;
         }
         return true;
@@ -408,7 +429,7 @@ bool relabelGuarded(void* root) {
         return false;
     }
 }
-// Research (B12 try 7, pause_probe only): what a focus message's row carries. The first text label in a subtree, 0 for none.
+// What a focus message's row carries: the first text label in a subtree, 0 for none.
 uint32_t firstLabel(void* node, int* budget, int depth) {
     if (!node || depth > 8 || --*budget < 0) return 0;
     void* vt = at<void*>(node, 0);
@@ -457,7 +478,10 @@ void hkAttach(void* node, void* root, uint8_t first) {
             int found = 0;
             for (auto& r : g_rows) found += r.id && r.widget;
             static int said;
-            if (g_listNew && said++ < 12) vhLog("pause rows: the pause list has %d of our %d rows", found, g_active.load());
+            if (g_listNew && said++ < 12) {
+                vhLog("pause rows: the pause list has %d of our %d rows, %d with a name of their own", found, g_active.load(), g_named);
+                if (g_named < found) vhLog("pause rows: a row's name is %08X, not the Settings row's, so it was left as it is", g_nameLeft);
+            }
             g_sourceN = 0, g_inserted = 0;
             if (g_listNew) g_focused = -1;  // a new list: the focus starts again
             if (g_probe && g_listNew) dumpListGuarded("found");
@@ -569,6 +593,14 @@ bool rowCarries(void* widget, uint32_t label) {
         return false;
     }
 }
+uint32_t rowLabelGuarded(void* widget) {
+    __try {
+        int budget = 256;
+        return firstLabel(widget, &budget, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
 void hkSend(void* widget, void* message) {
     if (g_probe && message) {
         void* vtp = vtableGuarded(message);
@@ -577,7 +609,7 @@ void hkSend(void* widget, void* message) {
     if (g_active.load() && message) {
         void* vt = vtableGuarded(message);
         if (vt && (vt == g_vtFocusIn || vt == g_vtFocusOut)) {
-            if (vt == g_vtFocusIn && vtableGuarded(widget) == g_vtRow) g_rowGains++;
+            if (vt == g_vtFocusIn && vtableGuarded(widget) == g_vtRow) g_rowGains++, g_rowLabel = rowLabelGuarded(widget);
             // The pause list is built again from its layout as the menu is used, so the row widget recorded when the list was found isn't the one
             // that gets the focus (probe 2026-12-19: 14 different widgets in 5 s, none the recorded one). A row is ours when its own text is the label
             // we gave it, so that is looked at when the focus message comes.
@@ -1187,8 +1219,8 @@ std::string pauseRowLine(int id) {
     VhPauseRowInfo in{};
     if (!pauseRowInfo(id, &in)) return "pauserow " + std::to_string(id) + ": no such row";
     char b[192];
-    snprintf(b, sizeof(b), "pauserow %d: ready %d list %d focus %d opened %d page %d rowgains %d", id, in.ready, in.inList, in.focused,
-             in.opened, in.pageOpen, g_rowGains.load());
+    snprintf(b, sizeof(b), "pauserow %d: ready %d list %d focus %d opened %d page %d rowgains %d label %08X", id, in.ready, in.inList, in.focused,
+             in.opened, in.pageOpen, g_rowGains.load(), g_rowLabel.load());
     return b;
 }
 
@@ -1205,6 +1237,19 @@ bool alertPagesWork() { return alertNeed().empty(); }
 void pauseHooksForTest(bool justTried) {
     std::lock_guard<std::mutex> lock(g_hookLock);
     g_off = false, g_hookTried = g_alertTried = justTried ? GetTickCount64() : 0;
+}
+
+int pauseListForTest(void* root, void* rowVt, void* textVt, void* (*isPanel)(void*)) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    void* const was[] = {g_vtRow, g_vtText1, g_vtText2, g_listNode};
+    const auto panelWas = g_isPanel;
+    const bool newWas = g_listNew;
+    g_vtRow = rowVt, g_vtText1 = g_vtText2 = textVt, g_isPanel = isPanel;
+    const bool found = relabelGuarded(root);
+    int rows = 0;
+    for (auto& r : g_rows) rows += r.id && r.widget, r.widget = nullptr;
+    g_vtRow = was[0], g_vtText1 = was[1], g_vtText2 = was[2], g_listNode = was[3], g_isPanel = panelWas, g_listNew = newWas;
+    return found ? rows : -1;
 }
 
 void pauseProbeStart() {

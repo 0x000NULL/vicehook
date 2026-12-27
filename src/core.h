@@ -110,6 +110,8 @@ extern thread_local HMODULE t_rowModule;  // the plugin whose row function or Vi
 bool pauseRowsWork();   // pause.cpp: every place in the game that pause rows need was found, and nothing turned them off since
 bool alertPagesWork();  // the same for alertOpen
 void pauseHooksForTest(bool justTried = false);  // selftest: as if no hook was tried yet
+// selftest: the walk of a built pause list, over a made-up one. Our rows found in it, -1 when it isn't a pause list
+int pauseListForTest(void* root, void* rowVt, void* textVt, void* (*isPanel)(void*));
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void phoneScrollStart();          // pause.cpp: the phone's home screen scrolls, unless ViceHook.ini [phone] scroll=0
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1

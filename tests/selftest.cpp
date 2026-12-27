@@ -4407,6 +4407,89 @@ void pauseOwnerTest() {
     pauseHooksForTest();
 }
 
+// The pause list as the game builds it: row widgets that each hold a text. A copy of the Settings row has its name and label too.
+struct FakeWidget {
+    alignas(8) uint8_t b[0x200] = {};
+    FakeWidget* kid[12] = {};
+    template <class T> T& at(size_t o) { return *reinterpret_cast<T*>(b + o); }
+    void kids(int n) { at<uint32_t>(0x16C) = static_cast<uint32_t>(n), at<void*>(0x170) = kid; }
+};
+int g_fakeRowVt, g_fakeTextVt, g_fakePanelVt;
+void* fakeIsPanel(void* w) { return *static_cast<void**>(w) == &g_fakeTextVt ? nullptr : w; }
+struct FakePauseList {
+    static constexpr uint32_t kSettings = 0xFAD756AB, kSettingsText = 0x2226FB22;  // PREFAB_List_Item_Settings and its text's label
+    FakeWidget root, row[12], text[12];
+    int n;
+    explicit FakePauseList(int copies, uint32_t name = kSettings) : n(6 + copies) {
+        root.at<void*>(0) = &g_fakePanelVt;
+        for (int i = 0; i < n; i++) {
+            root.kid[i] = &row[i], row[i].kid[0] = &text[i], row[i].kids(1);
+            row[i].at<void*>(0) = &g_fakeRowVt, text[i].at<void*>(0) = &g_fakeTextVt;
+            nameOf(i) = i < 5 ? 0x1000u + static_cast<uint32_t>(i) : i == 5 ? kSettings : name;
+            text[i].at<uint32_t>(0x198) = i < 5 ? 0x2000u + static_cast<uint32_t>(i) : kSettingsText;
+        }
+        root.kids(n);
+    }
+    uint32_t& nameOf(int i) { return row[i].at<uint32_t>(0x134); }
+    int walk() { return pauseListForTest(&root, &g_fakeRowVt, &g_fakeTextVt, fakeIsPanel); }
+    // The game's lookup by name takes the first child that has it: whether every row of the list is found as itself
+    bool eachIsItself() {
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < i; j++)
+                if (nameOf(i) == nameOf(j)) return false;
+        return true;
+    }
+    bool gamesRowsKept() {
+        for (int i = 0; i < 5; i++)
+            if (nameOf(i) != 0x1000u + static_cast<uint32_t>(i)) return false;
+        return nameOf(5) == kSettings && text[5].at<uint32_t>(0x198) == kSettingsText;
+    }
+};
+
+// N49: each of our rows has a name of its own in the game's list, so that the second one can be reached
+void pauseNameTests() {
+    pauseHooksForTest(true);  // no game here: the rows stay for the next try
+    int ids[4] = {};
+    bool each = true, kept = true, twice = true;
+    for (int count = 1; count <= 4; count++) {
+        ids[count - 1] = pauseRowAdd("Row", nullptr, nullptr, nullptr);
+        FakePauseList list(count), again(count);
+        const bool before = !list.eachIsItself();  // the fault itself: the copies have the Settings row's name
+        each = each && before && list.walk() == count && list.eachIsItself();
+        kept = kept && list.gamesRowsKept();
+        std::vector<uint32_t> names;
+        for (int i = 0; i < list.n; i++) names.push_back(list.nameOf(i));
+        twice = twice && list.walk() == count && again.walk() == count;  // the same list seen again, and one built anew
+        for (int i = 0; i < list.n; i++) twice = twice && list.nameOf(i) == names[i] && again.nameOf(i) == names[i];
+    }
+    expect(each, "pause rows: with 1 to 4 rows each one in the list has a name of its own");
+    expect(kept, "pause rows: the game's own six rows keep their names, and Settings its label");
+    expect(twice, "pause rows: a list seen again, or built again, has the same names");
+    FakePauseList lower(4, 0x1503B593), other(4, 0x12345678);
+    expect(lower.walk() == 4 && lower.eachIsItself(), "pause rows: the name's lower case hash is known too");
+    bool left = other.walk() == 4;
+    for (int i = 6; i < other.n; i++) left = left && other.nameOf(i) == 0x12345678;
+    expect(left, "pause rows: a row with a name we don't know is left as it is");
+
+    // The menu is open and a mod's row goes: the name stays with the slot, and the next row in that slot has it
+    FakePauseList open(4);
+    open.walk();
+    const uint32_t first = open.nameOf(6), second = open.nameOf(7);
+    pauseRowRemove(ids[0]);
+    open.walk();
+    const bool gone = open.eachIsItself() && open.nameOf(6) == first && open.gamesRowsKept();
+    ids[0] = pauseRowAdd("Another", nullptr, nullptr, nullptr);
+    const bool back = open.walk() == 4 && open.nameOf(6) == first && open.nameOf(7) == second && open.eachIsItself();
+    pauseDrop(GetModuleHandleW(nullptr));  // the mod unloads: every row of it goes
+    const bool none = open.walk() == 0 && open.eachIsItself() && open.gamesRowsKept();
+    for (int& id : ids) id = pauseRowAdd("Row", nullptr, nullptr, nullptr);
+    const bool loaded = open.walk() == 4 && open.nameOf(6) == first && open.nameOf(7) == second && open.eachIsItself();
+    expect(gone && back, "pause rows: a row taken out and added again with the menu open keeps its slot's name");
+    expect(none && loaded, "pause rows: a mod unloaded and loaded with the menu open: the names stay with the slots");
+    for (int id : ids) pauseRowRemove(id);
+    pauseHooksForTest();
+}
+
 void inputOwnerTests() {
     printf("\n## Input owners (B30)\n\n");
     HMODULE kerosene = GetModuleHandleW(L"kernel32.dll"), menu = GetModuleHandleW(L"user32.dll"), other = GetModuleHandleW(L"ntdll.dll");
@@ -5386,6 +5469,7 @@ int wmain(int argc, wchar_t** argv) {
     pipeTests();
     keyClaimTests();
     pauseOwnerTest();
+    pauseNameTests();
     inputOwnerTests();
     radioTuneTests();
     radioIconTests();

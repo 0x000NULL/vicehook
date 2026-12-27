@@ -127,7 +127,7 @@ ViceMenu is one reader of these pages. If you write a menu of your own, it can s
 
 ## Add a row to the pause menu
 
-Since 0.28.1. Your plugin can have its own row in the game's pause menu, below Settings. There's room for 4 rows from all plugins together.
+Since 0.28.1. Your plugin can have its own row in the game's pause menu, below Settings. There's room for 4 rows from all plugins together. Since next each row has a name of its own in the game's list. Before that all of them had the name of the Settings row, and with two rows Down on a controller didn't reach the second one.
 
 | Export | |
 |---|---|

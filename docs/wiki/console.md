@@ -484,7 +484,7 @@ The other answers start with `view: in plain view`, `view: covered` or `view: no
 
 ### settingstab and pauserow
 
-These two only answer through the [control pipe](control-pipe.md), because the pause menu stops the console. `settingstab` says how the tabs plugins added to the Settings screen stand. `pauserow ID` does the same for a plugin's row in the pause menu.
+These two only answer through the [control pipe](control-pipe.md), because the pause menu stops the console. `settingstab` says how the tabs plugins added to the Settings screen stand. `pauserow ID` does the same for a plugin's row in the pause menu. Since next it ends with the label of the row that got the focus last, as 8 hex digits, also when that's one of the game's own rows.
 
 ```text
 pauserow 9
