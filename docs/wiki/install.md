@@ -170,7 +170,7 @@ If that other mod's updater puts its copy back later and that copy is too old fo
 
 **VISE next to your launcher:** the installer asks first. It doesn't change any of VISE's files.
 
-- Since next, Enter installs ViceHook on larp, and N skips it. We started the two together there, and they ran.
+- Since 0.37.0, Enter installs ViceHook on larp, and N skips it. We started the two together there, and they ran.
 - On any other launcher, Enter skips it and Y installs it. We haven't tested those.
 - Up to 0.36.0, Enter always skips it and Y installs it.
 
@@ -184,7 +184,7 @@ install.bat -Doctor
 
 This looks at every mods folder and changes nothing. Each line starts with `ok` or `PROBLEM`. It finds a missing `ViceHook.dll`, a menu from another release, a second ViceHook, files that are turned off, and plugins that need a newer ViceHook.
 
-Since next it also looks for VISE. It says whose `xinput1_4.dll` and `ViceHook.dll` are there. It also names the ViceHook mods in VISE's `plugins` folder, and says which ones ViceHook loads and which ones may not start.
+Since 0.37.0 it also looks for VISE. It says whose `xinput1_4.dll` and `ViceHook.dll` are there. It also names the ViceHook mods in VISE's `plugins` folder, and says which ones ViceHook loads and which ones may not start.
 
 ## Install by hand
 

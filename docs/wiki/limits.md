@@ -26,7 +26,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 ## One of each
 
 - Only one ViceHook runs in a game. A second `ViceHook.dll` stays off, and the log names it.
-- Since next, [VISE and ViceHook](vise-together.md) can run together on larp. A mod's own pause menu rows and alert pages are off then.
+- Since 0.37.0, [VISE and ViceHook](vise-together.md) can run together on larp. A mod's own pause menu rows and alert pages are off then.
 - Use one menu at a time if you can. Two menus can want the same keys.
 - Two mods that change the same thing work against each other. The last one wins, and ViceHook can't tell which one you wanted.
 
@@ -59,11 +59,11 @@ If the game gets an update, wait for a ViceHook release that names it.
 
 ## Known problems
 
-- Up to 0.36.0, after a teleport to your waypoint you could stand about 4 m above the ground, in the air or on something you can't see. We saw it at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0. The waypoint there is inside a big hedge. Since next, ViceMenu puts you beside the hedge. In one game run on larp that worked 4 out of 4 times. We haven't tried other places. If you still end up too high, teleport again, or turn on No-clip and go down with Ctrl on a keyboard.
+- Up to 0.36.0, after a teleport to your waypoint you could stand about 4 m above the ground, in the air or on something you can't see. We saw it at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0. The waypoint there is inside a big hedge. Since 0.37.0, ViceMenu puts you beside the hedge. In one game run on larp that worked 4 out of 4 times. We haven't tried other places. If you still end up too high, teleport again, or turn on No-clip and go down with Ctrl on a keyboard.
 - When you go to a saved position in ViceMenu while you sit in a vehicle, you can end up about 2 m above it. We saw it in 1 of 4 test runs of 0.35.0 and don't know the cause yet.
 - Up to 0.31.0, a car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
-- The Gravity choice does nothing in 0.35.0 and 0.36.0. We're working on a fix.
+- The Gravity choice does nothing in 0.35.0, 0.36.0 and 0.37.0. We're working on a fix.
 - The game can lose the graphics device and close. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. It has also happened in the game without ViceHook. We don't know the cause yet. The [release notes](https://github.com/0x000NULL/vicehook/releases) say more.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
 

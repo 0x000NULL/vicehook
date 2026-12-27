@@ -2,7 +2,7 @@
 
 You can have ViceHook and VISE in the same game on larp. This page says what runs, which folder a mod goes in, and what doesn't work.
 
-Since next, and tested with VISE 0.9.8. Older versions of ViceHook don't have these fixes.
+Since 0.37.0, and tested with VISE 0.9.8. Older versions of ViceHook don't have these fixes.
 
 ## What we tested
 
@@ -34,7 +34,7 @@ Then run `install.bat -Doctor`. It says whose files are where and changes nothin
 | Made for ViceHook (`.asi`, or a script) | ViceHook's `mods` folder. [Add mods](add-mods.md) has the details |
 | Made for VISE | Where VISE wants it. Its plugins go in VISE's `plugins` folder |
 
-Is a ViceHook `.asi` mod in VISE's `plugins` folder already? You can leave it there. [ViceHook loads it from there](add-mods.md#mods-in-vises-plugins-folder), unless VISE or your mods folder runs it already. This part is newer than the test above, and we haven't tried it in the game yet.
+Is a ViceHook `.asi` mod in VISE's `plugins` folder already? You can leave it there. [ViceHook loads it from there](add-mods.md#mods-in-vises-plugins-folder), unless VISE or your mods folder runs it already. This part is tried in the game with a stand-in for VISE, not with VISE itself.
 
 VISE 0.9.8 skips that mod, and `vise.log` counts it as failed then, for example `loaded=1, failed=1`, with a line that says `VISE bridge unavailable for` and the mod's file. That's normal, because ViceHook loads the mod instead. `ViceHook.log` says if it did.
 
