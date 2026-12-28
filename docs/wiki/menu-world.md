@@ -85,6 +85,8 @@ ViceMenu, ViceHook and the built-in Time mod don't count. It can't see a save yo
 
 To be safe, keep a copy of your save from before you added mods.
 
+To turn the warning off, use **Warn when a save starts with mods on** in **Misc**, or set `saveWarning=0` in [ViceMenu.ini](menu-settings.md) with the game closed.
+
 ## Next
 
 - [Teleport](menu-teleport.md)
