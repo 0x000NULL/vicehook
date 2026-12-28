@@ -59,6 +59,14 @@ inline bool writeWhole(const std::wstring& path, const std::string& text, int tr
     return false;
 }
 
+// Whether the file PATH is there and can be written now. It writes nothing.
+inline bool canWrite(const std::wstring& path) {
+    const HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(f);
+    return true;
+}
+
 // ViceMenu.ini at start: until it was read once, or is known not to be there, what ViceMenu holds is only its
 // defaults, and saving them would wipe the player's settings.
 struct FirstRead {

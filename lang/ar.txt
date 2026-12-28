@@ -806,3 +806,10 @@ Change model?	تغيير النموذج؟
 This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	لا يستطيع ملف ViceHook.dll هذا رفض الحفظ من قائمة الإيقاف المؤقت وأنت بنموذج آخر. قد يحمّل الحفظ في ذلك الوقت الشخصية الرئيسية الأخرى. عد إلى شخصيتك قبل الحفظ.
 No, stay as I am	لا، ابق كما أنا
 Yes, change model	نعم، غيّر النموذج
+Console key	مفتاح وحدة التحكم
+Plugin reload key	مفتاح إعادة تحميل الإضافات
+Mouse and pad buttons can't be used here	لا يمكن استخدام أزرار الفأرة ويد التحكم هنا
+%s can't be used here	لا يمكن استخدام %s هنا
+%s is taken: %s	%s محجوز: %s
+Put the console and reload keys back	إعادة مفتاحي وحدة التحكم وإعادة التحميل إلى الافتراضي
+Delete turns it off, Esc cancels	Delete للإيقاف، Esc للإلغاء

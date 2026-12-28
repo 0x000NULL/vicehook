@@ -320,6 +320,10 @@ VH_API int getHookBuild(char* out, int cap) { simCalled("getHookBuild"); return 
 VH_API BOOL supportBundle(char* outPath, int cap) { simCalled("supportBundle"); return {}; }
 VH_API int getHookKey(int which) { simCalled("getHookKey"); return {}; }
 VH_API BOOL setHookKey(int which, int vk) { simCalled("setHookKey"); return {}; }
+VH_API int getHookKeyName(int which, char* out, int cap) { simCalled("getHookKeyName"); return {}; }
+VH_API int getHookKeyDefault(int which) { simCalled("getHookKeyDefault"); return {}; }
+VH_API BOOL resetHookKeys() { simCalled("resetHookKeys"); return {}; }
+VH_API void passHookKeys(int ms) { simCalled("passHookKeys"); }
 VH_API void requestPluginReload() { simCalled("requestPluginReload"); }
 VH_API void setPerfLog(BOOL on) { simCalled("setPerfLog"); }
 VH_API BOOL gameInView() { simCalled("gameInView"); return {}; }

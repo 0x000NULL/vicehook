@@ -2006,6 +2006,31 @@ void keyIsDownTests() {
     pollKeyboard();
     expect(got(3, 3), "key handlers: a key that becomes ViceHook's own while held still gets its release");
 
+    // N55: a menu that waits for a key sees the two as well, and they do nothing else meanwhile
+    auto others = [](int n) {  // presses and releases of the two that the handler got
+        const bool ok = g_upDowns == 3 && g_upUps == 3 && g_otherKeys == n;
+        if (!ok) printf("  Up: %d press(es), %d release(s); other keys: %d\n", g_upDowns, g_upUps, g_otherKeys);
+        return ok;
+    };
+    g_hookKeys[VH_KEY_RELOAD] = VK_INSERT;
+    g_reload = false;
+    passHookKeys(1000);
+    press(VK_OEM_3), press(VK_INSERT);
+    expect(!consoleOpen() && !g_reload && others(4), "passHookKeys: both keys go to the handlers, no console and no reload");
+    passHookKeys(0);
+    press(VK_INSERT);
+    expect(g_reload && others(4), "passHookKeys: 0 ends it, and the reload key reloads again");
+    g_reload = false;
+    passHookKeys(60000);
+    expect(g_hookKeysPassed <= GetTickCount64() + 1000, "passHookKeys: a second at most, so a menu that stops asking gives them back");
+    g_hookKeysPassed = GetTickCount64();  // it ran out
+    press(VK_OEM_3);
+    expect(consoleOpen() && others(4), "passHookKeys: once it ran out the console key opens the console");
+    passHookKeys(1000);
+    press(VK_OEM_3);
+    expect(!consoleOpen() && others(4), "passHookKeys: an open console keeps its keys");
+    passHookKeys(0);
+
     keyboardHandlerUnregister(&countKeys);
     g_hookKeys[VH_KEY_CONSOLE] = oldConsole, g_hookKeys[VH_KEY_RELOAD] = oldReload;
     g_consoleKeyAuto = oldAuto, g_consoleKeyLayout = oldLayout;
@@ -2079,6 +2104,35 @@ void hookIniTests() {
         if (now != head + "F9" + tail) printf("  ViceHook.ini holds: %s\n", now.c_str());
         expect(refused && set && now == head + "F9" + tail, "setHookKey: only its own line of ViceHook.ini changes, and a refused key writes nothing");
     }
+    {   // N55: resetHookKeys takes its two lines out and leaves the rest of the player's file alone
+        auto file = [] {
+            std::string s;
+            if (FILE* f = _wfopen(hookIniPath().c_str(), L"rb")) {
+                char b[1024];
+                s.assign(b, fread(b, 1, sizeof(b), f));
+                fclose(f);
+            }
+            return s;
+        };
+        char name[16] = "";
+        const std::string rest = "mine=1\r\n\r\n[pipe]\r\nname=game2\r\n";
+        start("; my notes\r\n[keys]\r\nconsole_key=F12\r\nreload_key=\r\n" + rest);
+        const bool before = getHookKey(VH_KEY_CONSOLE) == VK_F12 && getHookKey(VH_KEY_RELOAD) == 0 &&
+                            getHookKeyName(VH_KEY_CONSOLE, name, sizeof(name)) == 3 && std::string(name) == "F12";
+        const bool reset = resetHookKeys();
+        if (file() != "; my notes\r\n[keys]\r\n" + rest) printf("  ViceHook.ini holds: %s\n", file().c_str());
+        expect(before && reset && file() == "; my notes\r\n[keys]\r\n" + rest && getHookKey(VH_KEY_RELOAD) == VK_INSERT &&
+                   getHookKey(VH_KEY_CONSOLE) == getHookKeyDefault(VH_KEY_CONSOLE) && g_consoleKeyAuto && g_reloadKeyAuto,
+               "resetHookKeys: both lines go, one with no key after it too, the rest of the file stays, and both keys are the defaults");
+        DeleteFileW(hookIniPath().c_str());
+        expect(resetHookKeys() && GetFileAttributesW(hookIniPath().c_str()) == INVALID_FILE_ATTRIBUTES,
+               "resetHookKeys: with no ViceHook.ini it writes none");
+        consoleKeyFollow(VK_OEM_7, 0xB2);
+        expect(getHookKeyName(VH_KEY_CONSOLE, name, sizeof(name)) == 2 && std::string(name) == "\xC2\xB2" &&
+                   getHookKeyName(2, name, sizeof(name)) == 0 && !name[0] && getHookKeyName(VH_KEY_RELOAD, nullptr, 0) == 6 &&
+                   getHookKeyDefault(2) == -1,
+               "getHookKeyName: as the keyboard prints it; getHookKeyDefault: -1 for a key there isn't");
+    }
     start("");
     expect(setHookKey(VH_KEY_RELOAD, '0') && !setHookKey(VH_KEY_CONSOLE, '0') && !setHookKey(VH_KEY_RELOAD, VK_LBUTTON) &&
                !setHookKey(VH_KEY_RELOAD, VK_GAMEPAD_A) && !setHookKey(2, VK_F5) && setHookKey(VH_KEY_CONSOLE, 0),
@@ -2145,6 +2199,8 @@ void hookIniTests() {
     reloadKeyForVise();
     expect(vise && fromIni && other && picked && getHookKey(VH_KEY_RELOAD) == VK_INSERT,
            "reload key: one set in ViceHook.ini or by a plugin stays with VISE there, Insert too");
+    expect(getHookKeyDefault(VH_KEY_RELOAD) == 0 && resetHookKeys() && getHookKey(VH_KEY_RELOAD) == 0,
+           "reload key: with VISE there its default is none, and resetHookKeys gives it that");
     const bool said = patternNeed({P_PIN}) == "off: engine pattern pin not found in this game (see ViceHook.log). VISE is here and may have changed it";
     if (vise) FreeLibrary(vise);
     expect(vise && said && patternNeed({P_PIN}) == "off: engine pattern pin not found in this game (see ViceHook.log)",
@@ -2155,6 +2211,7 @@ void hookIniTests() {
     g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
     g_consoleKeyAuto = true, g_consoleKeyLayout = nullptr, g_consoleKeyChar = 0;
     g_reloadKeyAuto = true;
+    memset(g_keyWas, 0, sizeof(g_keyWas));  // setHookKey and resetHookKeys mark their keys as held: no key poll ran here to see them up
 }
 
 // The virtual key Windows' own layout file (kbdfr.dll and the like) gives a scan code. Reading the file leaves the

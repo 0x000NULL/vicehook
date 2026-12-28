@@ -169,7 +169,9 @@ uint32_t joaat(const char* s) {
 Vector3 vec(float x, float y, float z) { return Vector3{x, y, z, 0}; }
 
 // Shown in the menu's language, logged in English.
+std::string g_said;  // the last one in English: the self-test reads it
 void notifyText(const std::string& shown, const std::string& logged) {
+    g_said = logged;
     if (!lacks("showNotification")) showNotification(shown.c_str());  // ViceHook 0.1.0 has no toasts (oldHostMain)
     logLine(("ViceMenu: " + logged).c_str());
 }
@@ -2658,6 +2660,7 @@ void captureKey(DWORD vk) {
         g_capture.active = false;
         return notify("Not changed");
     }
+    if (g_capture.hook >= 0) return captureHookKey(vk);
     if (!combo && (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT))) return;  // mouse, pad
     switch (vk) {  // Ctrl, Shift and Alt: held for the key that comes next
         case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LSHIFT: case VK_RSHIFT: case VK_LCONTROL: case VK_RCONTROL:
@@ -3263,8 +3266,9 @@ void draw() {
     std::vector<std::string> note, foot;
     if (g_capture.active) {
         note.push_back(trf("Press a key for: %s", g_capture.label.c_str()));
-        note.push_back(g_capture.id.empty() && g_capture.slot == 0 ? tr("Esc cancels")
-                                                                   : tr("Delete removes it, Esc cancels"));
+        note.push_back(g_capture.hook >= 0                           ? tr("Delete turns it off, Esc cancels")
+                       : g_capture.id.empty() && g_capture.slot == 0 ? tr("Esc cancels")
+                                                                     : tr("Delete removes it, Esc cancels"));
     }
     if (numLockHint(g_bind, g_numLock)) {
         note.push_back(tr("NumLock is off: the Num keys act as arrows"));
@@ -3332,6 +3336,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
 // the Lua mod badscript in the mods folder).
 // "waypoint" the waypoint teleport to a spot inside a hedge, four times (N53).
+// "movekey" ViceHook's console and reload keys moved on the Keys page (N55, needs the run script; it reloads the plugins
+// once), then in a game started again with [keys] console_key=F9 and reload_key=none, "movedkey".
 // "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
 bool selftestOnly(const char* word) {
     bool ok = false;
@@ -6258,9 +6264,9 @@ void selftestR5() {
 // shots\.on), with no answer within 10 s, or when the key never came.
 int g_pressN;
 extern LONG g_keyUps[256];
-int pressVk(const char* keys) {  // the key press() names: F1-F24, ENTER, BACK, ESC, UP, DOWN, LEFT, RIGHT
+int pressVk(const char* keys) {  // the key press() names: F1-F24, ENTER, BACK, ESC, DELETE, UP, DOWN, LEFT, RIGHT
     static const struct { const char* name; int vk; } kNames[] = {{"ENTER", VK_RETURN}, {"BACK", VK_BACK}, {"ESC", VK_ESCAPE},
-        {"UP", VK_UP}, {"DOWN", VK_DOWN}, {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}};
+        {"DELETE", VK_DELETE}, {"UP", VK_UP}, {"DOWN", VK_DOWN}, {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}};
     for (const auto& k : kNames)
         if (!strcmp(keys, k.name)) return k.vk;
     return keys[0] == 'F' ? VK_F1 + atoi(keys + 1) - 1 : 0;
@@ -6338,6 +6344,136 @@ void selftestKeys() {
     ok = press("F4");
     snprintf(d, sizeof(d), "the key went through %d; now %s", ok, shownNow().c_str());
     check("keys: F4 closes it", ok && !g_open, d);
+}
+
+// ---- N55, parts "movekey" and "movedkey": ViceHook's console and reload keys moved on the Keys page, by key presses.
+// The Keys page on the row of ViceHook's key WHICH, or on the row that puts both back (2). False when there is none.
+bool toHookKeyRow(int which) {
+    g_open = true;
+    g_stack = {MAIN, KEYS_P};
+    for (int i = 0; i < 5; i++) menuFrame(false);  // built with the keys as they are now
+    const std::string want = which < 2 ? std::string(hookKeyTitle(which)) + ": " : tr("Put the console and reload keys back");
+    const std::vector<Item>& items = g_pages[KEYS_P].items;
+    for (size_t i = 0; i < items.size(); i++)
+        if (items[i].label.rfind(want, 0) == 0) return g_cursor[KEYS_P] = static_cast<int>(i), true;
+    return false;
+}
+// The row of key WHICH selected with Enter: the menu waits for its new key.
+bool waitsForHookKey(int which) { return toHookKeyRow(which) && press("ENTER") && g_capture.active && g_capture.hook == which; }
+std::string hookKeysNow() {
+    return "console " + hookKeyName(VH_KEY_CONSOLE) + ", reload " + hookKeyName(VH_KEY_RELOAD) + (g_capture.active ? ", still waiting" : "") +
+           "; said \"" + g_said + "\"";
+}
+// KEY opens the console and closes it: the menu gets neither the key nor, while the console is open, Up. The Up after it
+// is closed again has to come, or the presses don't work at all.
+bool opensConsole(const char* key, std::string* how) {
+    const bool had = press(key), up = press("UP");
+    const bool closed = !had && !up && (press(key), press("UP"));
+    *how = std::string(key) + " came to the menu " + (had ? "1" : "0") + ", Up after it " + (up ? "1" : "0") + ", Up once it closed " + (closed ? "1" : "0");
+    return closed;
+}
+// KEY is a key like any other: the menu gets it, and Up after it.
+bool plainKey(const char* key, std::string* how) {
+    const bool had = press(key), up = press("UP");
+    *how += std::string(how->empty() ? "" : "; ") + key + " came to the menu " + (had ? "1" : "0") + ", Up after it " + (up ? "1" : "0");
+    return had && up;
+}
+// Whether ViceHook.ini has the line TEXT ("console_key=F9"), or a line for the key TEXT ("console_key").
+bool hookIniHas(const char* text) {
+    bool ok = false;
+    const std::string all = "\n" + readFileText(besideMe(L"ViceHook.ini"), &ok) + "\n", line = std::string("\n") + text;
+    const size_t at = all.find(line);
+    return at != std::string::npos && strchr(strchr(text, '=') ? "\r\n" : "=", all[at + line.size()]);
+}
+void hookKeysBack(const char* what) {
+    static auto def = hookProc<decltype(::getHookKeyDefault)>("getHookKeyDefault");
+    const bool pressed = toHookKeyRow(2) && press("ENTER");
+    check(what, pressed && def && getHookKey(VH_KEY_CONSOLE) == def(VH_KEY_CONSOLE) && getHookKey(VH_KEY_RELOAD) == def(VH_KEY_RELOAD) &&
+                    getHookKey(VH_KEY_CONSOLE) > 0 && !hookIniHas("console_key") && !hookIniHas("reload_key"),
+          hookKeysNow().c_str());
+}
+void selftestMoveKey() {
+    g_asked = true;  // the update question would come first at the first open
+    const std::wstring mark = besideMe(L"ViceMenu.movekey");  // there while the new reload key is pressed: this game's ID
+    const std::string game = std::to_string(GetCurrentProcessId());
+    bool ok = false, set = false;
+    std::string how;
+    const bool again = readFileText(mark, &ok) == game;
+    DeleteFileW(mark.c_str());
+    if (!again) {
+        stInfo("movekey: ViceHook's keys at the start", hookKeysNow().c_str());
+        ok = toHookKeyRow(VH_KEY_CONSOLE) && toHookKeyRow(VH_KEY_RELOAD) && toHookKeyRow(2);
+        check("N55: the Keys page has a row for the console key, one for the reload key and one to put them back", ok, hookKeysNow().c_str());
+        toHookKeyRow(VH_KEY_CONSOLE);
+        check("N55: a picture of the rows", shot("keys-page-hook", "overlay", [] { menuFrame(false); }), "keys-page-hook");
+        // Refused: a key the menu has. It goes on waiting, and Esc leaves the key as it was
+        const int first = getHookKey(VH_KEY_CONSOLE);
+        ok = waitsForHookKey(VH_KEY_CONSOLE) && press("F4");
+        check("N55: a key of the menu's is refused, with the reason, and the menu goes on waiting",
+              ok && g_capture.active && getHookKey(VH_KEY_CONSOLE) == first && g_said.find("F4 is taken: ") == 0, hookKeysNow().c_str());
+        check("N55: a picture while it waits", shot("keys-page-hookwait", "overlay", [] { menuFrame(false); }), "keys-page-hookwait");
+        ok = press("ESC");
+        check("N55: Esc changes nothing", ok && !g_capture.active && getHookKey(VH_KEY_CONSOLE) == first && !hookIniHas("console_key"), hookKeysNow().c_str());
+
+        set = waitsForHookKey(VH_KEY_CONSOLE) && press("F9") && !g_capture.active && getHookKey(VH_KEY_CONSOLE) == VK_F9;
+        check("N55: F9 set as the console key and saved at once", set && hookIniHas("console_key=F9"), hookKeysNow().c_str());
+        ok = opensConsole("F9", &how);
+        check("N55: F9 opens and closes the console", ok, how.c_str());
+        set = waitsForHookKey(VH_KEY_CONSOLE) && press("F10") && getHookKey(VH_KEY_CONSOLE) == VK_F10;
+        ok = opensConsole("F10", &how);
+        const bool old = plainKey("F9", &how);
+        check("N55: moved on to F10, F10 opens the console and F9 no longer does", set && ok && old, how.c_str());
+
+        // The console's key for the reload: refused, and the console doesn't open over the page (Up still comes)
+        ok = waitsForHookKey(VH_KEY_RELOAD) && press("F10");
+        check("N55: the console's key is refused for the reload, with the reason",
+              ok && g_capture.active && getHookKey(VH_KEY_RELOAD) != VK_F10 && g_said == "F10 is taken: Console key", hookKeysNow().c_str());
+        ok = press("UP");
+        check("N55: the console didn't open meanwhile", ok && g_capture.active, hookKeysNow().c_str());
+        set = press("F11") && !g_capture.active && getHookKey(VH_KEY_RELOAD) == VK_F11 && hookIniHas("reload_key=F11");
+        check("N55: F11 set as the reload key and saved at once", set, hookKeysNow().c_str());
+        set = waitsForHookKey(VH_KEY_RELOAD) && press("F12") && getHookKey(VH_KEY_RELOAD) == VK_F12;
+        how.clear();
+        ok = plainKey("F11", &how);
+        check("N55: moved on to F12, F11 no longer reloads", set && ok, how.c_str());
+        if (FILE* f = _wfopen(mark.c_str(), L"wb")) fputs(game.c_str(), f), fclose(f);
+        press("F12");  // ends this plugin: the part starts again and goes on below
+        DeleteFileW(mark.c_str());
+        return check("N55: F12 reloads the plugins", false, "still the same plugin 10 s later");
+    }
+    g_pressN = 100;  // names of their own: the last press of the first half can still get its answer
+    check("N55: F12 reloads the plugins, and both keys stay", getHookKey(VH_KEY_CONSOLE) == VK_F10 && getHookKey(VH_KEY_RELOAD) == VK_F12,
+          hookKeysNow().c_str());
+    set = waitsForHookKey(VH_KEY_RELOAD) && press("DELETE") && !g_capture.active && getHookKey(VH_KEY_RELOAD) == 0 && hookIniHas("reload_key=none");
+    std::string now = hookKeysNow();
+    how.clear();
+    ok = plainKey("F12", &how);
+    check("N55: Delete turns the reload key off, F12 does nothing", set && ok, (now + "; " + how).c_str());
+    set = waitsForHookKey(VH_KEY_CONSOLE) && press("DELETE") && !g_capture.active && getHookKey(VH_KEY_CONSOLE) == 0 && hookIniHas("console_key=none");
+    now = hookKeysNow();
+    how.clear();
+    ok = plainKey("F10", &how);
+    check("N55: Delete turns the console key off, F10 does nothing", set && ok, (now + "; " + how).c_str());
+    set = setHookKey(VH_KEY_CONSOLE, VK_DELETE) && waitsForHookKey(VH_KEY_CONSOLE) && press("DELETE");
+    check("N55: Delete turns the console key off, also when that key is Delete",
+          set && !g_capture.active && getHookKey(VH_KEY_CONSOLE) == 0 && hookIniHas("console_key=none"), hookKeysNow().c_str());
+    hookKeysBack("N55: both back to the defaults, their lines out of ViceHook.ini");
+    // As the next boot gets them: the run script writes ViceHook.ini anew at each start, with these two lines
+    ok = waitsForHookKey(VH_KEY_CONSOLE) && press("F9") && waitsForHookKey(VH_KEY_RELOAD) && press("DELETE");
+    check("N55: for the next start, the menu saved console_key=F9 and reload_key=none",
+          ok && hookIniHas("console_key=F9") && hookIniHas("reload_key=none"), hookKeysNow().c_str());
+}
+void selftestMovedKey() {
+    g_asked = true;
+    std::string how;
+    const bool lines = hookIniHas("console_key=F9") && hookIniHas("reload_key=none");
+    if (!lines) return check("SETUP N55: ViceHook.ini has the two lines that movekey saved", false, "start the game with them");
+    check("N55: after a restart the console key is F9 and the reload key is off",
+          toHookKeyRow(VH_KEY_CONSOLE) && getHookKey(VH_KEY_CONSOLE) == VK_F9 && getHookKey(VH_KEY_RELOAD) == 0, hookKeysNow().c_str());
+    check("N55: a picture of the rows after a restart", shot("keys-page-hookmoved", "overlay", [] { menuFrame(false); }), "keys-page-hookmoved");
+    const bool ok = opensConsole("F9", &how), plain = plainKey("F10", &how);
+    check("N55: after a restart F9 opens and closes the console, F10 doesn't", ok && plain, how.c_str());
+    hookKeysBack("N55: after a restart both go back to the defaults");
 }
 
 // The save guard in game: changed, the game's own autosave (it comes about a minute after a load in free roam) is held
@@ -6531,6 +6667,11 @@ void selftest() {
     }
     if (selftestOnly("edge")) {
         selftestEdge();
+        return;
+    }
+    if (selftestOnly("movekey") || selftestOnly("movedkey")) {
+        selftestOnly("movekey") ? selftestMoveKey() : selftestMovedKey();
+        selftestDone("(part)");
         return;
     }
     if (selftestOnly("keys")) {
@@ -7377,6 +7518,7 @@ void menuFrame(bool restored) {
     syncInputOwner();
     readHookKeys();
     handleInput();
+    passHookKeysWhileWaiting(g_open && g_capture.active && menuHasInput());
     closeAfterAsk();
     syncInputOwner();  // a name page that opened or closed just now
     g_lua.askShown(askPage() && menuHasInput(), askPage());

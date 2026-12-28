@@ -806,3 +806,10 @@ Change model?	モデルを変更しますか？
 This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	この ViceHook.dll では、別のモデルでいる間のポーズメニューからのセーブを止められません。その間のセーブは、もう一人の主人公で読み込まれることがあります。セーブする前に元に戻してください。
 No, stay as I am	いいえ、このままにする
 Yes, change model	はい、モデルを変更する
+Console key	コンソールキー
+Plugin reload key	プラグイン再読み込みキー
+Mouse and pad buttons can't be used here	マウスとコントローラーのボタンはここでは使えません
+%s can't be used here	%s はここでは使えません
+%s is taken: %s	%s は使用中です：%s
+Put the console and reload keys back	コンソールと再読み込みのキーを初期設定に戻す
+Delete turns it off, Esc cancels	Delete でオフ、Esc でキャンセル

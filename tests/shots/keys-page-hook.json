@@ -1,0 +1,27 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the menu's header",
+   "box": [
+    0.03,
+    0.105,
+    0.2,
+    0.05
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "the page's rows",
+   "box": [
+    0.03,
+    0.17,
+    0.2,
+    0.2
+   ],
+   "expect": "drawn",
+   "min": 0.5
+  }
+ ]
+}

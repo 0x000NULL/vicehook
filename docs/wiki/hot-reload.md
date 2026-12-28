@@ -144,4 +144,4 @@ A mod manager can ask for a reload after it switched a plugin on or off.
 - **The old code still runs.** The new file isn't in the folder. Check its date.
 - **The plugin is gone after the reload.** It didn't load. `ViceHook.log` says [why](asi-mods.md#when-it-doesnt-load).
 - **The game crashes on the reload.** A thread of your plugin still ran, or something in the game still points into your DLL. Hooks made with `hookInstall` are taken out for you. Ones from your own hooking library are not.
-- **Nothing happens on Insert.** Another program may take the key, VISE is running, or the key was moved in `ViceHook.ini`. Type `reload` in the console. The log's line `ready: console key ..., plugin reload key ...` names the key.
+- **Nothing happens on Insert.** Another program may take the key, VISE is running, or the key was moved in `ViceHook.ini`. Type `reload` in the console. ViceMenu's [Keys page](vicemenu.md#change-the-menu-keys) shows the key and changes it, since next. The log's line `ready: console key ..., plugin reload key ...` names the key.

@@ -683,6 +683,14 @@ extern "C" {
     pub fn getHookKey(which: i32) -> i32;
     /// Since ViceHook 0.9.1.
     pub fn setHookKey(which: i32, vk: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn getHookKeyName(which: i32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn getHookKeyDefault(which: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn resetHookKeys() -> BOOL;
+    /// Since ViceHook next.
+    pub fn passHookKeys(ms: i32);
     /// Since ViceHook 0.9.1.
     pub fn requestPluginReload();
     /// Since ViceHook 0.9.1.

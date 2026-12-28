@@ -4,8 +4,9 @@
 // ---------------------------------------------------------------------------
 // Keys, hotkeys, About, and the update question asked once
 // ---------------------------------------------------------------------------
-// Waiting for a key: for menu key K (its first or second key: SLOT), or for the hotkey of the item ID.
-struct Capture { bool active; int k, slot; std::string id, label; };
+// Waiting for a key: for menu key K (its first or second key: SLOT), for the hotkey of the item ID, or for ViceHook's own
+// key HOOK (VH_KEY_CONSOLE or VH_KEY_RELOAD; -1 for the other two).
+struct Capture { bool active; int k, slot; std::string id, label; int hook = -1; };
 Capture g_capture;
 
 std::string keyName(int vk) { return vk ? vkLabel(vk) : tr("none"); }
@@ -14,9 +15,20 @@ std::string keyLabel(Key k) { return vkLabel(g_bind.key[k][0]); }
 // ViceHook's console and reload keys never reach the menu, and a plugin can move them at any time (Kerosene's Hotkeys
 // page does), so they are read again every frame: no binding takes one, and an open key that became one is said once.
 int g_openTaken;  // the open key ViceHook has, as last said; 0 for none
+std::string g_hookKeyName[2];  // the two as the Keys page shows them
+// ViceHook's key by name, as the keyboard prints it. A ViceHook without getHookKeyName: as the menu names any key.
+std::string hookKeyName(int which) {
+    static auto name = hookProc<decltype(::getHookKeyName)>("getHookKeyName");
+    const int vk = getHookKey(which);
+    char b[32] = "";
+    if (vk > 0 && name) name(which, b, sizeof(b));
+    return b[0] ? b : keyName(vk);
+}
 void readHookKeys() {
-    g_bind.hookKey[0] = getHookKey(VH_KEY_CONSOLE);
-    g_bind.hookKey[1] = getHookKey(VH_KEY_RELOAD);
+    for (int i = 0; i < 2; i++) {
+        g_bind.hookKey[i] = getHookKey(i);
+        if (std::string name = hookKeyName(i); name != g_hookKeyName[i]) g_hookKeyName[i] = std::move(name), g_dirtyPages = true;
+    }
     int taken = 0;
     for (int vk : g_bind.key[K_OPEN])
         if (vk && (vk == g_bind.hookKey[0] || vk == g_bind.hookKey[1])) taken = vk;
@@ -25,6 +37,102 @@ void readHookKeys() {
         notify("Pick another key for Open / close on the Keys page");
     }
     g_openTaken = taken;
+}
+
+// The item a hotkey runs: a toggle or action with that id.
+Item* findItem(const std::string& id) {
+    for (auto& pg : g_pages)
+        for (auto& it : pg.items)
+            if (hotkeyable(it) && it.id == id) return &it;
+    return nullptr;
+}
+
+const char* hookKeyTitle(int which) { return which == VH_KEY_CONSOLE ? tr("Console key") : tr("Plugin reload key"); }
+
+// Says why VK can't be ViceHook's key WHICH; false when nothing is in the way.
+bool sayHookClash(int which, int vk, int other = -1) {
+    const vm::HookClash c = g_bind.hookClash(which, vk, other);
+    const std::string name = vkLabel(vk);
+    switch (c.why) {
+        case vm::HC_NONE: return false;
+        case vm::HC_BUTTON: notify("Mouse and pad buttons can't be used here"); break;
+        case vm::HC_KEY: notifyf("%s can't be used here", name.c_str()); break;
+        case vm::HC_OTHER: notifyf("%s is taken: %s", name.c_str(), hookKeyTitle(1 - which)); break;
+        case vm::HC_MENU: notifyf("%s is taken: %s", name.c_str(), tr(kKeyTitle[c.menuKey])); break;
+        case vm::HC_HOTKEY: {
+            Item* target = findItem(c.hotkey->id);
+            notifyf("%s is taken: %s", vm::chordName(*c.hotkey, true).c_str(), (target ? target->label : c.hotkey->id).c_str());
+            break;
+        }
+    }
+    return true;
+}
+
+// setHookKey and resetHookKeys change the keys also when ViceHook.ini can't be written, and only ViceHook.log says so. RESET:
+// after resetHookKeys, which leaves a file without the two lines alone.
+void sayIfHookKeysNotKept(bool reset) {
+    static const std::wstring ini = [] {  // beside ViceHook.dll, wherever ViceMenu is
+        HMODULE host = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+        std::wstring file(32768, L'\0');
+        file.resize(GetModuleFileNameW(host, file.data(), static_cast<DWORD>(file.size())));
+        return file.substr(0, file.find_last_of(L'\\') + 1) + L"ViceHook.ini";
+    }();
+    bool kept = true;
+    if (reset) {
+        for (const wchar_t* key : {L"console_key", L"reload_key"}) {
+            wchar_t had[4] = L"";
+            GetPrivateProfileStringW(L"keys", key, L"\x01", had, 4, ini.c_str());
+            kept = kept && had[0] == 1;
+        }
+    } else {
+        kept = vm::canWrite(ini);
+    }
+    if (!kept) notifyf("%s could not be written", "ViceHook.ini");
+}
+
+// A key down while one of ViceHook's two keys is being set. The wait goes on after a key that can't be it.
+void captureHookKey(DWORD key) {
+    const int which = g_capture.hook, vk = static_cast<int>(key);
+    switch (vk) {  // each comes as Shift and as left or right Shift: said once
+        case VK_LSHIFT: case VK_RSHIFT: case VK_LCONTROL: case VK_RCONTROL: case VK_LMENU: case VK_RMENU: return;
+    }
+    const bool off = vk == VK_DELETE;  // also when Delete is the key it has
+    const bool change = off || vk != getHookKey(which);  // the one it has stays as it is: a console key that follows the keyboard still does
+    if (change) {
+        if (!off && sayHookClash(which, vk)) return;
+        if (!setHookKey(which, off ? 0 : vk)) return notifyf("%s can't be used here", vkLabel(vk).c_str());
+    }
+    g_capture.active = false;
+    readHookKeys();
+    g_dirtyPages = true;
+    notifyf("%s: %s", hookKeyTitle(which), g_hookKeyName[which].c_str());
+    if (change) sayIfHookKeysNotKept(false);
+}
+
+// Both of ViceHook's keys back to their defaults, unless the menu has one of those keys by now: then nothing changes.
+void resetHookKeysHere() {
+    static auto reset = hookProc<decltype(::resetHookKeys)>("resetHookKeys");
+    static auto def = hookProc<decltype(::getHookKeyDefault)>("getHookKeyDefault");
+    if (!reset || !def) return;
+    const int to[2] = {def(VH_KEY_CONSOLE), def(VH_KEY_RELOAD)};
+    for (int i = 0; i < 2; i++)
+        if (to[i] > 0 && sayHookClash(i, to[i], to[1 - i])) return;
+    reset();
+    readHookKeys();
+    g_dirtyPages = true;
+    for (int i = 0; i < 2; i++) notifyf("%s: %s", hookKeyTitle(i), g_hookKeyName[i].c_str());
+    sayIfHookKeysNotKept(true);
+}
+
+// ViceHook's keys come to the menu while it waits for a key, so it can say that one is taken (without this the console
+// would open over the page). Asked for again every frame; nothing with a ViceHook that lacks passHookKeys.
+void passHookKeysWhileWaiting(bool waiting) {
+    static auto pass = hookProc<decltype(::passHookKeys)>("passHookKeys");
+    static bool was = false;
+    if (pass && (waiting || was)) pass(waiting ? 1000 : 0);
+    was = waiting;
 }
 
 // A menu key's keys for the screen: "Num 5, Enter".
@@ -45,14 +153,6 @@ std::string pairText(Key a, Key b) {
     return s;
 }
 
-// The item a hotkey runs: a toggle or action with that id.
-Item* findItem(const std::string& id) {
-    for (auto& pg : g_pages)
-        for (auto& it : pg.items)
-            if (hotkeyable(it) && it.id == id) return &it;
-    return nullptr;
-}
-
 void buildKeys() {
     Page& p = g_pages[KEYS_P];
     p.title = tr("Keys");
@@ -70,6 +170,11 @@ void buildKeys() {
         notify("Menu keys back to the defaults");
         g_dirtyPages = true;
     }));
+    for (int i = 0; i < 2; i++)
+        p.items.push_back(action(trf("%s: %s", hookKeyTitle(i), g_hookKeyName[i].c_str()),
+                                 [i] { g_capture = {true, K_NONE, 0, "", hookKeyTitle(i), i}; }));
+    static auto reset = hookProc<decltype(::resetHookKeys)>("resetHookKeys");
+    if (reset) p.items.push_back(action("Put the console and reload keys back", [] { resetHookKeysHere(); }));
     p.items.push_back(link("Hotkeys", HOTKEYS_P));
     p.items.push_back(link("Keys in use", KEYSINUSE_P));
     p.items.push_back(info(trf("On any option, %s sets its hotkey", keysText(K_HOTKEY).c_str())));

@@ -53,16 +53,21 @@ Open **Keys** from the main page. These are its rows:
 | Favourite: key, and Favourite, second key: key | Adding or removing a favourite. |
 | Set a hotkey: key, and Set a hotkey, second key: key | Putting a hotkey on the highlighted row. |
 | Put the menu keys back to the defaults | Back to the table above. A hotkey that sits on one of those keys is removed. |
+| Console key: key | The key that opens [the console](console.md). Since next. |
+| Plugin reload key: key | The key that [reloads every plugin](hot-reload.md). Since next. |
+| Put the console and reload keys back | Both back to ViceHook's defaults. If the menu uses one of those keys by now, nothing changes. Since next. |
 | Hotkeys | Your hotkeys. Select one to remove it. |
 | Keys in use | Which keys are taken, and by what. |
 
 While it waits for a key, **Esc** cancels. On a controller, B alone cancels. **Delete** clears a second key. The first key can't be cleared, only changed.
 
+For the console key and the plugin reload key, **Delete** turns the key off. The new key works at once and is saved in [ViceHook.ini](vicehook-ini.md#keys), so it stays after a restart. If that file can't be written, the menu says so, and the key is only for this run. If you press a key that can't be used, the menu says why and goes on waiting. A key that the menu or one of your hotkeys has can't be used, and neither can ViceHook's other key.
+
 These can't be used: mouse buttons, a single controller button, Ctrl, Shift, Alt or Windows alone, Caps Lock, NumLock, Scroll Lock, Pause, Print Screen, the Menu key, Esc, and the two keys ViceHook uses for its [console](console.md) and for reload.
 
 The controller buttons for the menu are fixed.
 
-You can also move ViceHook's own two keys, in [ViceHook.ini](vicehook-ini.md). If you put one on a menu key, that menu key does nothing until you move it off again. RB + d-pad right still opens the menu.
+In 0.37.0 and older, you move ViceHook's own two keys in [ViceHook.ini](vicehook-ini.md). That still works. If you put one on a menu key there, that menu key does nothing until you move it off again. RB + d-pad right still opens the menu.
 
 ### Keys in use
 

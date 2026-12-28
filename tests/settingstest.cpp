@@ -207,6 +207,23 @@ int main() {
                   !mr.setHotkey("Repair and clean", VK_F7, &why) && why == "that key can't be bound",
               "reload moved to F7: the ini's F7 hotkey is kept (it waits for F7 to be free); the Keys page still refuses F7");
 
+        // N55: which key can be ViceHook's console key (0) or reload key (1), and what is in the way of one that can't.
+        Bindings hk;
+        hk.setHotkey("God mode", VK_F5, &why, CH_CTRL);
+        auto says = [&hk](int which, int vk, HookClashWhy want) { return hk.hookClash(which, vk).why == want; };
+        check(says(0, VK_F10, HC_NONE) && says(1, VK_F10, HC_NONE) && says(0, 'O', HC_NONE) && says(0, VK_OEM_3, HC_NONE),
+              "hook keys: a free key is fine, and so is the one it has");
+        check(says(0, VK_LBUTTON, HC_BUTTON) && says(0, VK_XBUTTON2, HC_BUTTON) && says(1, VK_GAMEPAD_A, HC_BUTTON) &&
+                  says(0, VK_SHIFT, HC_KEY) && says(0, VK_ESCAPE, HC_KEY) && says(1, VK_NUMLOCK, HC_KEY) && says(0, VK_LWIN, HC_KEY),
+              "hook keys: refused: mouse, pad, Shift, Esc, NumLock, the Windows key");
+        check(says(0, VK_INSERT, HC_OTHER) && says(1, VK_OEM_3, HC_OTHER) && hk.hookClash(0, VK_INSERT, 0).why == HC_NONE,
+              "hook keys: refused: ViceHook's other key, unless that one moves too");
+        check(hk.hookClash(0, VK_F4).menuKey == K_OPEN && hk.hookClash(1, VK_RETURN).menuKey == K_SELECT &&
+                  says(0, VK_HOME, HC_MENU),
+              "hook keys: refused: a menu key, its first or its second, and it says which");
+        check(says(0, VK_F5, HC_HOTKEY) && hk.hookClash(0, VK_F5).hotkey->id == "God mode",
+              "hook keys: refused: a hotkey's key, also when the hotkey needs Ctrl");
+
         // M7: chords (Ctrl, Shift, Alt), pad combos and on-foot / in-vehicle conditions.
         {
             Hotkey ch;
@@ -900,6 +917,12 @@ int main() {
                   GetFileAttributesW(tmp.c_str()) == INVALID_FILE_ATTRIBUTES,
               "write whole: when the file can't be replaced it says so, the old text stays, and no .tmp is left");
         CloseHandle(h);
+        const bool can = canWrite(path);
+        SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY);
+        const bool readOnly = canWrite(path);
+        SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+        check(can && !readOnly && !canWrite(tmp) && held(path) == "second" && GetFileAttributesW(tmp.c_str()) == INVALID_FILE_ATTRIBUTES,
+              "can write: yes for a file, no for a read-only one and for none, and nothing is written");
         DeleteFileW(path.c_str()), DeleteFileW(link.c_str());
     }
     {   // [lua] memory_mb has no page: a save writes back what the file had

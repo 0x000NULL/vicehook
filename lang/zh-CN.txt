@@ -806,3 +806,10 @@ Change model?	更换模型？
 This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	当你是其他模型时，这个 ViceHook.dll 无法拒绝暂停菜单的保存。那时的存档可能会载入另一位主角。保存前请先变回来。
 No, stay as I am	不，保持现状
 Yes, change model	是，更换模型
+Console key	控制台按键
+Plugin reload key	插件重新加载按键
+Mouse and pad buttons can't be used here	这里不能用鼠标和手柄按键
+%s can't be used here	这里不能用 %s
+%s is taken: %s	%s 已被占用：%s
+Put the console and reload keys back	将控制台和重新加载按键恢复为默认
+Delete turns it off, Esc cancels	Delete 关闭，Esc 取消

@@ -1,0 +1,28 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the menu's header",
+   "box": [
+    0.03,
+    0.105,
+    0.2,
+    0.05
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "another look than before the wait",
+   "box": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ],
+   "expect": "differs",
+   "from": "keys-page-hook",
+   "min": 0.0005
+  }
+ ]
+}

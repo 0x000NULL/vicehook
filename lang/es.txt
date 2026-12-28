@@ -806,3 +806,10 @@ Change model?	¿Cambiar de modelo?
 This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Este ViceHook.dll no puede rechazar el guardado del menú de pausa mientras eres otro modelo. Una partida guardada entonces puede cargar al otro protagonista. Vuelve a tu personaje antes de guardar.
 No, stay as I am	No, me quedo como estoy
 Yes, change model	Sí, cambiar de modelo
+Console key	Tecla de la consola
+Plugin reload key	Tecla para recargar los plugins
+Mouse and pad buttons can't be used here	Los botones del ratón y del mando no se pueden usar aquí
+%s can't be used here	%s no se puede usar aquí
+%s is taken: %s	%s está ocupada: %s
+Put the console and reload keys back	Poner las teclas de consola y recarga por defecto
+Delete turns it off, Esc cancels	Delete la desactiva, Esc cancela

@@ -406,6 +406,14 @@ inline bool parseChord(std::string s, Hotkey& h) {
 inline bool sameKeys(const Hotkey& a, const Hotkey& b) { return a.vk == b.vk && a.mods == b.mods && a.pad == b.pad; }
 inline bool sameTime(int a, int b) { return a == 0 || b == 0 || a == b; }
 
+// Why a key can't be ViceHook's console or reload key: a code, so the menu says it in the player's language.
+enum HookClashWhy { HC_NONE, HC_BUTTON, HC_KEY, HC_OTHER, HC_MENU, HC_HOTKEY };
+struct HookClash {
+    HookClashWhy why = HC_NONE;
+    int menuKey = K_NONE;            // HC_MENU: the menu key it is
+    const Hotkey* hotkey = nullptr;  // HC_HOTKEY: the hotkey it is part of
+};
+
 struct Bindings {
     int key[K_COUNT][2];
     std::vector<Hotkey> hot;
@@ -477,6 +485,19 @@ struct Bindings {
     bool setWhen(const std::string& id, int when, std::string* why) {
         const Hotkey* h = hotkeyFor(id);
         return h && setHotkey(id, h->vk, why, h->mods, h->pad, when);
+    }
+
+    // What is in the way of VK as ViceHook's key WHICH (0 the console, 1 the reload): a mouse or pad button, a key no binding
+    // takes, ViceHook's other key, a menu key, or a hotkey. A hotkey with Ctrl, Shift or Alt counts too: ViceHook takes the
+    // key whatever is held with it. OTHER: ViceHook's other key, -1 for the one it has now.
+    HookClash hookClash(int which, int vk, int other = -1) const {
+        if (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT)) return {HC_BUTTON};
+        if (!bindable(vk, 0, 0)) return {HC_KEY};
+        if (vk == (other < 0 ? hookKey[1 - which] : other)) return {HC_OTHER};
+        if (const int k = menuKey(vk)) return {HC_MENU, k};
+        for (auto& h : hot)
+            if (!h.pad && h.vk == vk) return {HC_HOTKEY, K_NONE, &h};
+        return {};
     }
 
     bool setMenuKey(int k, int slot, int vk, std::string* why) {

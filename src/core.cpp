@@ -639,6 +639,7 @@ std::atomic<bool> g_consoleKeyAuto{true};
 std::atomic<bool> g_reloadKeyAuto{true};  // no reload_key in ViceHook.ini and none from setHookKey: reloadKeyForVise may take it
 std::atomic<wchar_t> g_consoleKeyChar;  // what the keyboard prints on it, 0 for `
 std::atomic<HKL> g_consoleKeyLayout;    // the layout of the game's window, which it was worked out for
+std::atomic<ULONGLONG> g_hookKeysPassed;  // passHookKeys: until then the two keys go to the handlers and do nothing else
 
 struct KeyName { int vk; const char* name; };
 const KeyName kKeyNames[] = {
@@ -683,12 +684,12 @@ bool hookKeyUsable(int vk) {  // 0 (none), or a keyboard key: not a mouse button
     return vk == 0 || (vk >= 0x08 && vk < 255 && !(vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) &&
                        vk != VK_LBUTTON && vk != VK_RBUTTON && vk != VK_MBUTTON);
 }
+bool signKey(int vk) { return (vk >= VK_OEM_1 && vk <= VK_OEM_3) || (vk >= VK_OEM_4 && vk <= VK_OEM_8) || vk == VK_OEM_102; }
 // VK: the key left of 1, CH: its character. A layout with a digit or an IME key there keeps `, and so does one where it is
 // the reload key.
 void consoleKeyFollow(int vk, wchar_t ch) {
     if (!g_consoleKeyAuto) return;
-    const bool sign = (vk >= VK_OEM_1 && vk <= VK_OEM_3) || (vk >= VK_OEM_4 && vk <= VK_OEM_8) || vk == VK_OEM_102;
-    const bool fallback = !sign || vk == g_hookKeys[VH_KEY_RELOAD];
+    const bool fallback = !signKey(vk) || vk == g_hookKeys[VH_KEY_RELOAD];
     if (fallback) vk = VK_OEM_3;
     g_consoleKeyChar = vk == VK_OEM_3 && (fallback || ch == L'`') ? 0 : ch;
     g_hookKeys[VH_KEY_CONSOLE] = vk;
@@ -909,8 +910,12 @@ void pollKeyboard() {
             continue;
         }
         // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
-        // setHookKey can move either, or take it away). Their presses don't reach plugins.
-        if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
+        // setHookKey can move either, or take it away). Their presses don't reach plugins, unless a menu waits for a key
+        // (passHookKeys) and has to say that this one is taken.
+        const bool passed = !consoleOpen() && GetTickCount64() < g_hookKeysPassed;
+        if (passed) {
+            send(vk, true);
+        } else if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
             consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
         } else if (vk == g_hookKeys[VH_KEY_RELOAD]) {
             requestReload();
@@ -2649,6 +2654,44 @@ VH_API BOOL setHookKey(int which, int vk) {
           saved ? " (ViceHook.ini)" : " (ViceHook.ini couldn't be written: for this game run only)");
     return TRUE;
 }
+
+VH_API int getHookKeyDefault(int which) {
+    if (which == VH_KEY_RELOAD) return viseHere() ? 0 : VK_INSERT;  // reloadKeyForVise
+    if (which != VH_KEY_CONSOLE) return -1;
+    wchar_t ch = 0;
+    const int vk = keyLeftOf1(keyboardLayout(), &ch);
+    return signKey(vk) ? vk : VK_OEM_3;
+}
+
+VH_API BOOL resetHookKeys() {
+    if (!onScriptThread()) return FALSE;
+    const std::wstring ini = hookIniPath();
+    bool saved = true;
+    for (const char* name : kHookKeyIni) {
+        const std::wstring key(name, name + strlen(name));
+        wchar_t had[4] = {};
+        GetPrivateProfileStringW(L"keys", key.c_str(), L"\x01", had, 4, ini.c_str());
+        if (had[0] != 1 && !WritePrivateProfileStringW(L"keys", key.c_str(), nullptr, ini.c_str())) saved = false;  // takes the line out
+    }
+    g_consoleKeyAuto = g_reloadKeyAuto = true;
+    g_hookKeys[VH_KEY_RELOAD] = getHookKeyDefault(VH_KEY_RELOAD);
+    wchar_t ch = 0;
+    const int vk = keyLeftOf1(keyboardLayout(), &ch);
+    consoleKeyFollow(vk, ch);
+    for (const auto& k : g_hookKeys)
+        if (k) g_keyWas[k] = 1;  // as setHookKey: a press that is still held isn't one for the new job
+    vhLog("console_key and reload_key: back to the defaults, %s and %s%s", hookKeyText(VH_KEY_CONSOLE).c_str(),
+          hookKeyText(VH_KEY_RELOAD).c_str(), saved ? "" : " (ViceHook.ini couldn't be written: for this game run only)");
+    return TRUE;
+}
+
+VH_API int getHookKeyName(int which, char* out, int cap) {
+    const std::string s = which >= 0 && which < VH_KEY_COUNT ? hookKeyText(which) : "";
+    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", s.c_str());
+    return static_cast<int>(s.size());
+}
+
+VH_API void passHookKeys(int ms) { g_hookKeysPassed = ms > 0 ? GetTickCount64() + std::min(ms, 1000) : 0; }
 
 VH_API void requestPluginReload() {
     vhLog("plugin reload asked for by a plugin");

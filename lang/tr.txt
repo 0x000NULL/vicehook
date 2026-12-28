@@ -806,3 +806,10 @@ Change model?	Model değişsin mi?
 This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Bu ViceHook.dll, sen başka bir modelken duraklatma menüsündeki kaydı reddedemez. O sırada yapılan bir kayıt diğer ana karakteri yükleyebilir. Kaydetmeden önce kendi karakterine dön.
 No, stay as I am	Hayır, böyle kalayım
 Yes, change model	Evet, modeli değiştir
+Console key	Konsol tuşu
+Plugin reload key	Eklenti yenileme tuşu
+Mouse and pad buttons can't be used here	Fare ve kol düğmeleri burada olmaz
+%s can't be used here	%s burada kullanılamaz
+%s is taken: %s	%s dolu: %s
+Put the console and reload keys back	Konsol ve yenileme tuşlarını sıfırla
+Delete turns it off, Esc cancels	Delete kapatır, Esc iptal eder

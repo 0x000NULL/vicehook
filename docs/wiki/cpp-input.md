@@ -179,8 +179,12 @@ When you open a window, become the owner of the input. Then a second menu that's
 | `gameInView()` | TRUE while the game is in front, or in plain view behind another program. Any thread. Since 0.9.1. |
 | `getHookKey(which)` | The key for `VH_KEY_CONSOLE` or `VH_KEY_RELOAD`. 0 for none, -1 for an unknown `which`. Any thread. Since 0.9.1. |
 | `setHookKey(which, vk)` | Changes it and saves it in `ViceHook.ini`. `vk` 0 takes the key away. FALSE for a mouse or pad button, or the other one's key. From a script or a key handler. Since 0.9.1. |
+| `getHookKeyName(which, out, cap)` | What the player's keyboard prints on the key, like `` ` ``, `Insert` or `none`. Returns the length it needs. Any thread. Since next. |
+| `getHookKeyDefault(which)` | The key it has when the player picked none. 0 for none, which is the reload key while VISE runs. -1 for an unknown `which`. Any thread. Since next. |
+| `resetHookKeys()` | Both keys back to their defaults, and their lines out of `ViceHook.ini`. FALSE off the script thread. Since next. |
+| `passHookKeys(ms)` | For the next `ms` milliseconds, at most 1000, presses of the two keys go to every handler and do nothing else. 0 ends it. Any thread. Since next. |
 
-Presses of those two keys never reach your handler.
+Presses of those two keys never reach your handler, except after `passHookKeys`. Call that each frame while your menu waits for a new key. Then you can tell the player that a key is taken, and the console doesn't open over your menu.
 
 ## Next
 

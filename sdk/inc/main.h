@@ -1778,7 +1778,7 @@ VH_API int getHookBuild(char* out, int cap);
 VH_API BOOL supportBundle(char* outPath, int cap);
 
 // ViceHook's own keys: VH_KEY_CONSOLE (the key left of 1 on most keyboards unless changed) opens the console,
-// VH_KEY_RELOAD (Insert unless changed; since 0.37.0, none while VISE runs unless changed) reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
+// VH_KEY_RELOAD (Insert unless changed; since 0.37.0, none while VISE runs unless changed) reloads every plugin. Their presses never reach keyboardHandler (but see passHookKeys). getHookKey: the key's virtual-key code, 0 for none,
 // -1 for an unknown `which`. setHookKey: vk 0 takes the key away; saved in ViceHook.ini beside ViceHook.dll ([keys]
 // console_key, reload_key), so it holds from the next start's first frame too. FALSE for a mouse or pad button, or the
 // other one's key. requestPluginReload: the plugins reload after this frame's scripts (the calling plugin too), as
@@ -1789,6 +1789,17 @@ VH_API BOOL supportBundle(char* outPath, int cap);
 #define VH_KEY_COUNT 2
 VH_API int getHookKey(int which);
 VH_API BOOL setHookKey(int which, int vk);
+// For a menu that lets the player pick those keys. getHookKeyName: what the player's keyboard prints on the key ("`", "\xC2\xB2" on a
+// French one, "Insert", "none"), UTF-8, returns the length needed without the 0. getHookKeyDefault: the key resetHookKeys
+// would give it, 0 for none (the reload key while VISE runs), -1 for an unknown `which`. resetHookKeys: takes both lines out of
+// ViceHook.ini and gives both keys their defaults back; script thread, off it FALSE. passHookKeys: for the next MS
+// milliseconds (at most 1000, 0 ends it) presses of the two keys go to every keyboardHandler and do nothing else, so a menu
+// that waits for a key can say that it is taken; call it each frame while you wait. Any thread but for resetHookKeys.
+// Since next (GetProcAddress for older ones).
+VH_API int getHookKeyName(int which, char* out, int cap);
+VH_API int getHookKeyDefault(int which);
+VH_API BOOL resetHookKeys();
+VH_API void passHookKeys(int ms);
 VH_API void requestPluginReload();
 // Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame) and the
 // overlay's repaints, as ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch.
