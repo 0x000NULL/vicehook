@@ -46,10 +46,8 @@ void buildPlugins() {
     static auto pageInfo = hookProc<decltype(::menuPageInfo)>("menuPageInfo");
     static auto itemInfo = hookProc<decltype(::menuItemInfo)>("menuItemInfo");
     static auto use = hookProc<decltype(::menuItemUse)>("menuItemUse");
-    Page& top = g_pages[PLUGINS_P];
-    top = {tr("Plugins"), {}};
     if (!list || !pageInfo || !itemInfo || !use) {
-        top.items.push_back(info("This ViceHook has no menu pages for plugins (0.12.0 and newer)"));
+        g_pages[PLUGINS_P] = {tr("Plugins"), {info("This ViceHook has no menu pages for plugins (0.12.0 and newer)")}};
         return;
     }
     std::vector<int> ids(static_cast<size_t>(std::max(0, list(nullptr, 0))));
@@ -64,11 +62,18 @@ void buildPlugins() {
         }
     for (int id : ids)
         if (!g_pluginSlot.count(id)) {
-            int slot;
-            if (g_pluginSlotsFree.empty()) slot = addPage(Page{});
-            else slot = g_pluginSlotsFree.back(), g_pluginSlotsFree.pop_back();
-            g_pluginSlot[id] = slot;
+            // Never the slot of a page the player is in: it would turn into another menu's under them
+            auto spare = std::find_if(g_pluginSlotsFree.begin(), g_pluginSlotsFree.end(), [](int s) {
+                return std::find(g_stack.begin(), g_stack.end(), s) == g_stack.end();
+            });
+            if (spare == g_pluginSlotsFree.end()) {
+                g_pluginSlot[id] = addPage(Page{});
+            } else {
+                g_pluginSlot[id] = *spare;
+                g_pluginSlotsFree.erase(spare);
+            }
         }
+    Page top{tr("Plugins"), {}};  // put in g_pages at the end: addPage moves the pages
     g_pluginFlags.clear();
     g_pluginValues.clear();
     for (int id : ids) {
@@ -121,6 +126,7 @@ void buildPlugins() {
         top.items.push_back(std::move(l));
     }
     if (ids.empty()) top.items.push_back(info("No plugin has added a page (menuPageAdd in docs/PLUGINS.md)"));
+    g_pages[PLUGINS_P] = std::move(top);
 }
 
 int builtinPage(const lh::Mod& m) { return m.builtin() && m.folder == "time" ? TIME_P : -1; }

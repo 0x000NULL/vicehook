@@ -355,6 +355,10 @@ foreach(kind slow fault crash)
   target_link_libraries(vh-${kind} PRIVATE ViceHook)
   set_target_properties(vh-${kind} PROPERTIES SUFFIX ".asi")
 endforeach()
+# Adds menu pages and swaps them, with ViceMenu loaded beside it, for tests/pluginpages.py. Never in the zip.
+add_library(pluginpages SHARED tests/pluginpages.cpp)
+target_link_libraries(pluginpages PRIVATE ViceHook)
+set_target_properties(pluginpages PROPERTIES SUFFIX ".asi")
 # ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
 # vhsim, the plugin simulator, in build/vhsim: built here against this commit's headers (sdk/sim/README.md)
 add_subdirectory(sdk/sim)
