@@ -1562,3 +1562,74 @@ if (moneyAdd(VH_MONEY_CHECKING, -500)) {
     for (int i = 0; i < 30 && moneyGet(VH_MONEY_CHECKING) != before - 500; i++) WAIT(100);
 }
 ```
+
+## 77. Play an animation
+
+Pick the item to play a looping animation on the player. Pick it again to stop. If the animation dictionary is still loading,
+the mod tries again on the next timer tick. It also stops the animation when the mod unloads. This recipe is not tried in the
+game yet. Since 0.16.0.
+
+```lua
+local DICT = "ambient@scenarios@lean@bar@front@dance@rock@med@female_a@average@base"
+local CLIP = "base"
+local playing = false
+local pending = false
+local attempt = 0
+local owns_playback = false
+
+local function me()
+  return vh.native("PLAYER::PLAYER_PED_ID")
+end
+
+local function stop()
+  playing = false
+  pending = false
+  attempt = attempt + 1
+
+  if owns_playback then
+    owns_playback = false
+
+    if vh.anim.playing(me(), DICT, CLIP) then
+      vh.anim.stop(me(), DICT, CLIP)
+    end
+  end
+end
+
+local function play(token)
+  if not playing or not pending or token ~= attempt then return end
+
+  local ok, why = vh.anim.play(
+    me(), DICT, CLIP, {loop = true}
+  )
+
+  if ok then
+    pending = false
+    owns_playback = true
+    return
+  end
+
+  if why == "loading" then
+    vh.after(0, function() play(token) end)
+  else
+    playing = false
+    pending = false
+    vh.notify("No animation: " .. tostring(why))
+  end
+end
+
+vh.page("Animation"):action("Play animation", function()
+  if pending then
+    stop()
+  elseif owns_playback and vh.anim.playing(me(), DICT, CLIP) then
+    stop()
+  else
+    playing = true
+    pending = true
+    owns_playback = false
+    attempt = attempt + 1
+    play(attempt)
+  end
+end)
+
+vh.on_unload(stop)
+```
