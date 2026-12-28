@@ -15,7 +15,8 @@ constexpr ULONGLONG kFlowLost = 10000;                 // ms without an answer a
 
 HMODULE g_module;
 doors::ScriptDoors g_scripts;
-std::atomic<int> g_key{VK_PRIOR};
+std::atomic<int> g_key{'U'};
+std::atomic<bool> g_alt{true};  // with Alt held
 std::atomic<bool> g_toggle{false};  // the key
 std::atomic<int> g_menu{-1};         // the menu's switch: -1 not touched
 
@@ -28,7 +29,7 @@ void onSetSlot(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
 }
 
 void onKey(DWORD key, WORD, BYTE, BOOL, BOOL alt, BOOL wasDown, BOOL isUp) {
-    if (static_cast<int>(key) == g_key && !alt && !wasDown && !isUp) g_toggle = true;
+    if (static_cast<int>(key) == g_key && (alt != FALSE) == g_alt && !wasDown && !isUp) g_toggle = true;
 }
 
 class Game : public doors::World {
@@ -123,10 +124,11 @@ void scriptMain() {
     if (!(gameState(nullptr) & (VH_STATE_LOADING | VH_STATE_NOT_READY)))
         modLog("started while the game runs: doors that its scripts asked for before this are not known");
 
-    const int key = configGetInt("", "key", VK_PRIOR);
-    g_key = key > 0 && key < 256 ? key : VK_PRIOR;
-    const int keys[1] = {g_key};
-    inputClaim(g_module, nullptr, keys, 1, "Unlock Doors on or off");
+    const int key = configGetInt("", "key", 'U');
+    g_key = key > 0 && key < 256 ? key : 'U';
+    g_alt = configGetBool("", "alt", TRUE) != FALSE;
+    const int keys[2] = {g_key, VK_MENU};
+    inputClaim(g_module, nullptr, keys, g_alt ? 2 : 1, "Unlock Doors on or off");
     keyboardHandlerRegister(onKey);
 
     g_page = menuPageAdd(g_module, "Unlock Doors");
@@ -137,7 +139,7 @@ void scriptMain() {
     item.value = configGetBool("", "on", FALSE);
     g_item = menuItemAdd(g_page, &item);
     if (item.value) g_keeper.turn(true);
-    snprintf(line, sizeof(line), "ready, key 0x%02X, %s", static_cast<unsigned>(keys[0]), item.value ? "on" : "off");
+    snprintf(line, sizeof(line), "ready, key %s0x%02X, %s", g_alt ? "Alt + " : "", static_cast<unsigned>(keys[0]), item.value ? "on" : "off");
     modLog(line);
 
     for (;;) {

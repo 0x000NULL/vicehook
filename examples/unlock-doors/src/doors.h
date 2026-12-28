@@ -88,13 +88,18 @@ public:
 
     bool on() const { return on_; }
     size_t held() const { return held_.size(); }
-    size_t asked() const { return ids_.size(); }
+    size_t asked() const { return ids_.size(); }     // doors
+    size_t looked() const { return looked_; }        // every object, doors too
 
     void turn(bool on) {
         if (on == on_) return;
         on_ = on;
-        if (on) refused_.clear();
-        else releaseAll("turned off");
+        if (on) {
+            refused_.clear();
+            return;
+        }
+        releaseAll("turned off");
+        sayLooked();
     }
 
     // Four times a second
@@ -184,12 +189,18 @@ private:
             return 0;
         }
         const DoorId id = w_.doorOf(t);
+        if (++looked_ % 500 == 0) sayLooked();
         if (seen_.size() >= 256) seen_.erase(seen_.begin(), seen_.begin() + 128);
         seen_.push_back(Seen{t, id});
         if (id) ids_.insert(id);
         return id;
     }
 
+    // Not known: if an object that is no door takes a place too. The log has the number in case the game ends
+    void sayLooked() {
+        w_.log("asked the game about " + std::to_string(looked_) + (looked_ == 1 ? " object, " : " objects, ") + std::to_string(ids_.size()) +
+               (ids_.size() == 1 ? " was a door" : " were doors"));
+    }
     void sayOnce(bool& said, const std::string& line) {
         if (!said) w_.log(line);
         said = true;
@@ -208,6 +219,7 @@ private:
     std::unordered_map<DoorId, Held> held_;
     std::unordered_set<DoorId> refused_, ids_;
     std::vector<Seen> seen_;
+    size_t looked_ = 0;
 };
 
 }  // namespace doors

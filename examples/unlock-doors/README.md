@@ -3,18 +3,20 @@
 One plugin, `UnlockDoors.asi`. Turn it on, walk up to a locked door, and it unlocks. You open it yourself. It is off
 until you turn it on, and it does nothing on doors that aren't locked.
 
-Story mode only. The plugin itself has not been in the game yet. The unlock it uses was tried on six doors, on larp and
-one PC: the player walked in.
+Story mode only. Tried in the game with larp on one PC, on one locked door: with the mod on the player walked in, with it
+off the door stopped them. In an earlier test six locked doors took the same unlock, and the player walked through one.
+Not tried yet: VODKA and VIctory, a real mission (the test wrote the mission's lock itself), car doors and gates, and more
+than one door at a time.
 
 ## Use it
 
 1. Copy `UnlockDoors.asi` to the mods folder. You need ViceHook 0.32.0 or newer.
-2. Press Page Up in the game to turn it on, or use the Unlock Doors page in ViceMenu.
+2. Press Alt+U in the game to turn it on, or use the Unlock Doors page in ViceMenu.
 3. Stand in front of a locked door, close to it.
-4. Press Page Up again to turn it off. Every door it unlocked is locked again.
+4. Press Alt+U again to turn it off. Every door it unlocked is locked again.
 
-To change the key or have it on from the start, put `UnlockDoors.ini` beside the `.asi`. A new key counts from the next
-start or reload.
+To change the key or have it on from the start, put `UnlockDoors.ini` beside the `.asi`. Set `alt = 0` for a key without
+Alt. A change counts from the next start or reload.
 
 ## What it leaves alone
 

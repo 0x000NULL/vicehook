@@ -70,6 +70,9 @@ static void openDoorsAndOtherThings() {
     t.w.face(77), t.ticks(4);
     t.w.front = Thing{}, t.ticks(4);
     CHECK(t.w.writes == 0 && t.w.asks == 2);
+    CHECK(t.k.looked() == 2 && t.k.asked() == 1);
+    t.k.turn(false);
+    CHECK(t.w.said("asked the game about 2 objects, 1 was a door"));
 }
 static void scriptDoorsStay() {
     for (uint8_t how : {ScriptDoors::kAsked, ScriptDoors::kWroteFree, ScriptDoors::kWroteMission}) {
