@@ -1393,7 +1393,7 @@ int wmain(int argc, wchar_t** argv) {
         for (int id = 1; id <= 16; id++) n += pauseRowInfo(id, &info) ? 1 : 0;
         return n;
     };
-    pauseHooksForTest(true);  // no game here: the hooks count as tried just now, so the row stays for the next try
+    pauseHooksForTest(false);  // no game here: as before ViceHook has searched one, so the row waits
     SetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", "1");
     reloadPlugins();
     SetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", nullptr);

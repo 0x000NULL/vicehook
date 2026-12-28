@@ -2565,6 +2565,19 @@ void buildTests() {
                "pauseRowAdd: 0 for the first row too when the game's places for it aren't found, and getHookFeature says 0");
         expect(alertOpen("Heading", "Body", nullptr) == 0 && getHookFeature("alertOpen") == 0,
                "alertOpen: 0 when the game's places for it aren't found, and getHookFeature says 0");
+        // A plugin that another loader started asks before the game was searched: that says nothing about the places
+        pauseHooksForTest(false);
+        const int early = pauseRowAdd("Row", nullptr, nullptr, nullptr);
+        VhPauseRowInfo in{};
+        const bool waits = early > 0 && pauseRowInfo(early, &in) && !in.ready && alertOpen("Heading", "Body", nullptr) == 0;
+        for (int p = 0; p < P_COUNT; p++) set(EnginePattern(p), true);
+        expect(waits && getHookFeature("pauseRowAdd") == 1 && getHookFeature("alertOpen") == 1,
+               "pauseRowAdd: a row added before the game was searched waits, and rows stay on for every mod");
+        for (int p = 0; p < P_COUNT; p++) set(EnginePattern(p), false);
+        pauseStart();
+        expect(getHookFeature("pauseRowAdd") == 0 && pauseRowAdd("Row", nullptr, nullptr, nullptr) == 0 && pauseRowInfo(early, &in) && !in.ready,
+               "pauseRowAdd: once the search is done and found no places, the waiting row isn't ready and the next one gets 0");
+        pauseRowRemove(early);
         pauseHooksForTest();
     }
     g_self = self;
@@ -4493,7 +4506,7 @@ void gameStateTests() {
 
 // A pause row with no function still belongs to the plugin that added it, so its unload takes the row out.
 void pauseOwnerTest() {
-    pauseHooksForTest(true);  // no game here: the hooks count as tried just now, so the row stays for the next try
+    pauseHooksForTest(false);  // no game here: a row waits, however long this takes
     const int id = pauseRowAdd("no function", nullptr, nullptr, nullptr);
     pauseDrop(GetModuleHandleW(L"kernel32.dll"));
     VhPauseRowInfo info;
@@ -4607,7 +4620,7 @@ void pauseLayoutTests(const char* realFile) {
            "pause layout: a list of 6 or 9, another name or text, two such lists and another kind of file are left alone");
 
     // From the file reader's hook to the reader: without larp, with it, and rows that come and go between two openings
-    pauseHooksForTest(true);
+    pauseHooksForTest(false);
     auto opened = [&](const std::vector<uint8_t>& withLarp) {
         g_fakeRead = {}, g_fakeRead.first = 64, g_fakeRead.larp = withLarp;
         pauseReadForTest(fakeGameRead, fakeReader, game.data(), static_cast<int>(game.size()));
@@ -4621,20 +4634,23 @@ void pauseLayoutTests(const char* realFile) {
     none = none && opened(larp) == larpRows && g_fakeRead.got == larp && g_fakeRead.sameStream && g_fakeRead.streamKept;
     expect(none, "pause layout: with no mod's row the file goes through untouched, larp's version too");
     int ids[4] = {pauseRowAdd("One", nullptr, nullptr, nullptr)};
+    bool added = ids[0] > 0;
     const bool one = opened({}) == with(gameRows, {"ViceHook_Row_1"}) && !g_fakeRead.sameStream && g_fakeRead.streamKept;
     expect(one, "pause layout: without larp the game's own stream stays as it is, and its reader gets ours");
     expect(opened(larp) == with(larpRows, {"ViceHook_Row_1"}) && g_fakeRead.sameStream && !g_fakeRead.streamKept && opened(larp) == with(larpRows, {"ViceHook_Row_1"}),
            "pause layout: with larp its row stays, and the stream is still larp's, so larp can free it");
     ids[1] = pauseRowAdd("Two", nullptr, nullptr, nullptr);
+    added = added && ids[1] > 0;
     bool turns = opened(larp) == with(larpRows, {"ViceHook_Row_1", "ViceHook_Row_2"});
     pauseRowRemove(ids[0]);
     turns = turns && opened({}) == with(gameRows, {"ViceHook_Row_2"});
-    for (int i : {0, 2, 3}) ids[i] = pauseRowAdd("More", nullptr, nullptr, nullptr);
+    for (int i : {0, 2, 3}) ids[i] = pauseRowAdd("More", nullptr, nullptr, nullptr), added = added && ids[i] > 0;
     turns = turns && opened(larp) == with(larpRows, {"ViceHook_Row_1", "ViceHook_Row_2", "ViceHook_Row_3", "ViceHook_Row_4"});
     for (int id : ids) pauseRowRemove(id);
     turns = turns && opened(larp) == larpRows && opened({}) == gameRows && g_fakeRead.got == game;
     expect(turns, "pause layout: each opening has the rows there are then, added and removed, at two openings in a row");
     ids[0] = pauseRowAdd("One", nullptr, nullptr, nullptr);
+    expect(added && ids[0] > 0, "pause layout: every row of this test was added");  // without one a file goes through untouched, which looks right below
     std::vector<uint8_t> odd = larp;
     odd[odd.size() / 2] ^= 0xFF, odd.resize(odd.size() - 3);
     opened(odd);
@@ -4708,7 +4724,7 @@ struct FakePauseList {
 // N49: our rows are known by their names, whatever stands beside them in the game's list
 void pauseNameTests() {
     constexpr uint32_t kOurs = 0x56485031;  // the label of slot 0
-    pauseHooksForTest(true);  // no game here: the rows stay for the next try
+    pauseHooksForTest(false);  // no game here: the rows wait
     int ids[4];
     for (int& id : ids) id = pauseRowAdd("Row", nullptr, nullptr, nullptr);
     for (const bool lower : {true, false}) {

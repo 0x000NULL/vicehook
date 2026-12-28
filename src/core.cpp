@@ -2376,6 +2376,7 @@ DWORD WINAPI start(void*) {
     addonPedsStart();
     texturesStart();
     textLabelsStart();
+    pauseStart();
     inputStart();
     if (!GetPrivateProfileIntW(L"input", L"pad_holds", 1, hookIniPath().c_str())) {
         padHoldsFree(true);

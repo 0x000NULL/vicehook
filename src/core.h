@@ -109,7 +109,8 @@ void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE modu
 extern thread_local HMODULE t_rowModule;  // the plugin whose row function or ViceHookOnLoad runs on this thread now; null inside a native
 bool pauseRowsWork();   // pause.cpp: every place in the game that pause rows need was found, and nothing turned them off since
 bool alertPagesWork();  // the same for alertOpen
-void pauseHooksForTest(bool justTried = false);  // selftest: as if no hook was tried yet
+void pauseStart();      // after patternsResolve and MH_Initialize: rows that were added before then get their hooks
+void pauseHooksForTest(bool started = true);  // selftest: as if no hook was tried yet; STARTED false: as before pauseStart, so no hook is tried and a row waits
 // pause.cpp: the UI file reader's hook on FILE, with the test's own functions as the game's. GAME gets the hook on the RBF reader as its loader.
 void pauseReadForTest(uint64_t (*game)(void*, void*, const uint8_t*, int, uint64_t, uint64_t), void* (*reader)(void*, void*, void*), const uint8_t* file, int size);
 int pauseRowOfForTest(void* widget, void* rowVt);  // pause.cpp: the slot a focus message to WIDGET counts for, -1 for none

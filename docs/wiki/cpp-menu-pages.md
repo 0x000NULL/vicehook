@@ -218,6 +218,7 @@ A tab shows the next time the Settings screen opens, and a row the next time its
 ## Limits
 
 - Pause rows, alert pages and Settings tabs need code ViceHook finds in the game. Ask `getHookFeature("pauseRowAdd")`, `getHookFeature("alertOpen")` or `getHookFeature("settingsSectionAdd")` before you count on them. Since 0.37.0 the first two say 0 when rows or pages are off. Before that they always said 1. See [Versions and features](cpp-compatibility.md#versions-and-features).
+- If another loader starts your plugin before ViceHook is ready, `getHookFeature` says 0 for these at first. Since next a pause row you add that early waits, and goes in when ViceHook is ready. `pauseRowInfo` says `ready` then. An alert page or a Settings tab gives 0, so ask again later. Up to 0.37.0, one early `pauseRowAdd` turned pause rows off for every mod until the game restarted.
 - While VISE runs, pause rows and alert pages are off. See [ViceHook and VISE together](vise-together.md#what-doesnt-work).
 - Labels are UTF-8. Pause rows and Settings rows can't have control characters such as a line break.
 - Everything a plugin added goes when the plugin unloads.

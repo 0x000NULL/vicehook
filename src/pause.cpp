@@ -100,6 +100,7 @@ void *g_vtRow, *g_vtFocusIn, *g_vtFocusOut, *g_vtAccept, *g_vtText1, *g_vtText2;
 std::mutex g_hookLock;
 bool g_hooked, g_off;  // g_off: a fault or a list that wasn't the pause list; off until the game restarts
 ULONGLONG g_hookTried;
+std::atomic<bool> g_started{false};  // pauseStart ran: the patterns were searched and MinHook runs
 int g_layouts;  // times the pause layout got our rows
 int g_focused = -1;
 bool g_listNew;  // the last list found was not the one before it
@@ -819,7 +820,15 @@ bool installAlertHooks() {
     vhLog("alert pages: ready");
     return true;
 }
+// Another loader can start a plugin before ViceHook has searched the game. Then a place that isn't found says nothing yet:
+// it doesn't count as a try and turns nothing off. pauseStart puts the hooks in for the rows that wait.
+bool started() {
+    static std::atomic<bool> said{false};
+    if (!g_started && !said.exchange(true)) vhLog("pause rows, alert pages, Settings tabs: asked for before ViceHook has searched the game; pause rows wait for it");
+    return g_started;
+}
 bool ensureAlertHooks() {
+    if (!started()) return false;
     // "Back" again: it was refused, or taken off, while [text] labels=0 (the same text a second time changes nothing)
     if (g_alertHooked) return textLabelSetFor(nullptr, kBackText, "Back", true), true;
     std::lock_guard<std::mutex> lock(g_hookLock);
@@ -868,6 +877,7 @@ bool installHooks() {
 }
 bool ensureHooks() {
     if (g_hooked) return true;
+    if (!started()) return false;
     std::lock_guard<std::mutex> lock(g_hookLock);
     if (g_hooked || g_off) return g_hooked;
     const ULONGLONG now = GetTickCount64();
@@ -1175,6 +1185,7 @@ bool installTabHooks() {  // g_hookLock held
 }
 bool ensureTabHooks() {
     if (g_tabHooked) return true;
+    if (!started()) return false;
     std::lock_guard<std::mutex> lock(g_hookLock);
     if (g_tabHooked) return true;
     const ULONGLONG now = GetTickCount64();
@@ -1234,11 +1245,26 @@ void phoneScrollStart() {
     installReadHook();
 }
 
+// The row's label, and its page's button: that one again, as [text] labels=0 may have taken it off since the hooks went in
+void rowTexts(const Row& r) {
+    textLabelSetFor(nullptr, kTextBase + static_cast<uint32_t>(&r - g_rows) + 1, r.label, true);  // textlabel.cpp
+    textLabelSetFor(nullptr, kBackText, "Back", true);
+}
+void pauseStart() {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);  // pauseRowAdd holds it too, so no row slips in between
+    g_started = true;
+    if (!g_active) return;
+    vhLog("pause rows: %d added before ViceHook was ready", g_active.load());
+    if (!ensureHooks() && g_off) return;
+    for (const Row& r : g_rows)
+        if (r.id) rowTexts(r);  // a text can't be set before the game was searched
+}
+
 bool pauseRowsWork() { return !g_off && rowsNeed().empty(); }
 bool alertPagesWork() { return alertNeed().empty(); }
-void pauseHooksForTest(bool justTried) {
+void pauseHooksForTest(bool started) {
     std::lock_guard<std::mutex> lock(g_hookLock);
-    g_off = false, g_hookTried = g_alertTried = justTried ? GetTickCount64() : 0;
+    g_started = started, g_off = false, g_hookTried = g_alertTried = 0;
 }
 
 void pauseReadForTest(uint64_t (*game)(void*, void*, const uint8_t*, int, uint64_t, uint64_t), void* (*reader)(void*, void*, void*), const uint8_t* file, int size) {
@@ -1372,8 +1398,7 @@ VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, voi
         r.id = g_nextId++, r.module = m, r.fn = fn, r.ctx = ctx;
         snprintf(r.label, sizeof(r.label), "%s", label);
         snprintf(r.body, sizeof(r.body), "%s", text ? text : "");
-        textLabelSetFor(nullptr, kTextBase + static_cast<uint32_t>(&r - g_rows) + 1, r.label, true);  // the row's label (textlabel.cpp)
-        textLabelSetFor(nullptr, kBackText, "Back", true);  // its page's button, again: [text] labels=0 may have taken it off since the hooks went in
+        rowTexts(r);
         g_active++;
         return r.id;
     }
