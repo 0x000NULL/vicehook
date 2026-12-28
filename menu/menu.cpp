@@ -2940,10 +2940,10 @@ void handleInput() {
         for (auto& p : g_pressed) InterlockedExchange(&p, 0);
         return;
     }
+    mouseMenu();  // first: a click can add pages, and that moves them all
     Page& page = g_pages[g_stack.back()];
     int& cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
-    mouseMenu();
     if (take(K_UP)) cur = (cur + n - 1) % n, g_firstRow.erase(g_stack.back());
     if (take(K_DOWN)) cur = (cur + 1) % n, g_firstRow.erase(g_stack.back());
     Item& it = page.items[cur];
@@ -5913,6 +5913,17 @@ void selftestPlaces() {
         return n;
     }());
     check("places: the game's interiors are listed (565 or more)", g_interiors.size() >= 565, d);
+    {   // each kind has its row, each row its page, each page its cursor
+        size_t rows = 0;
+        bool pages = true;
+        for (const Item& it : g_pages[INTERIORS_P].items) {
+            if (it.page < 0) continue;  // the count
+            if (it.page < static_cast<int>(std::min(g_pages.size(), g_cursor.size()))) rows += g_pages[it.page].items.size();
+            else pages = false;
+        }
+        snprintf(d, sizeof(d), "%zu interiors on the pages of %zu, %zu pages, %zu cursors", rows, g_interiors.size(), g_pages.size(), g_cursor.size());
+        check("places: every interior is on a page the menu can open", pages && rows == g_interiors.size(), d);
+    }
     int shownNames = 0;
     std::set<std::string> distinct;
     for (const FoundInterior& in : g_interiors)

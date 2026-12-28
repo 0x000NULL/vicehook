@@ -168,9 +168,8 @@ const char* interiorLabel(Vector3 at) {
     return best;
 }
 void buildInteriors() {
-    Page& p = g_pages[INTERIORS_P];
-    p.title = tr("Interiors");
-    if (!p.items.empty()) return;  // walked once: the game's interiors stay the same
+    g_pages[INTERIORS_P].title = tr("Interiors");
+    if (!g_pages[INTERIORS_P].items.empty()) return;  // walked once: the game's interiors stay the same
     scanInteriors();
     std::map<std::string, Page> byKind;
     for (const FoundInterior& in : g_interiors) {
@@ -183,14 +182,17 @@ void buildInteriors() {
         it.label = name;
         k.items.push_back(std::move(it));
     }
-    p.items.push_back(info(trf("%d interiors", static_cast<int>(g_interiors.size()))));
+    std::vector<Item> rows;  // put in the page last: addPage can move every page
+    rows.push_back(info(trf("%d interiors", static_cast<int>(g_interiors.size()))));
     for (auto& [kind, page] : byKind) {
         page.title = kind;
         Item l = link(kind, addPage(std::move(page)));
         l.label = kind;
         l.id.clear();
-        p.items.push_back(std::move(l));
+        rows.push_back(std::move(l));
     }
+    g_pages[INTERIORS_P].items = std::move(rows);
+    clampCursors();  // the new pages have a cursor too
 }
 
 // The 20 places nearest the player, built each time the menu's pages are (buildDynamic).
