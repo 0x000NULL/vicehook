@@ -2078,6 +2078,11 @@ void addAddonPage(AddonPage& p, int shelf, int row) {
 
 #include "pages/dynamic.cpp"
 
+std::vector<std::string> rowLines(const std::string& text);  // below, beside fitLines
+// TEXT as rows that fit the menu's width, for a line, a reason or an error too long for one.
+void addWrapped(Page& p, const std::string& text) {
+    for (auto& line : rowLines(text)) p.items.push_back(info(line));
+}
 #include "pages/keys.cpp"
 
 #include "pages/profiles.cpp"
@@ -3237,6 +3242,8 @@ std::vector<std::string> rowLines(const std::string& text) {
 
 void draw() {
     applyTheme();
+    static float laidOut;  // the width the pages' long lines were split for: another one, and they are split again
+    if (W != laidOut) laidOut = W, g_dirtyPages = true;
     Page& page = g_pages[g_stack.back()];
     int cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
@@ -3281,6 +3288,11 @@ void draw() {
     if (n && (page.items[cur].model || favouritable(page.items[cur])))
         foot.push_back(trf("%s or %s: favourite", keysText(K_FAV).c_str(), padButton('Y')));
     if (cur >= 0 && cur < n) view.help = fitLines(helpOf(page.items[cur]), W - 2 * g_layout.pad, TS * 0.74f);
+    if (cur >= first && cur < first + shown)  // a label cut to fit its row is whole under the page, before the row's help
+        if (const vm::MenuRow& on = view.rows[cur - first]; vm::rowLabel(on, g_layout) != on.label) {
+            const auto whole = fitLines(on.label, W - 2 * g_layout.pad, TS * 0.74f);
+            view.help.insert(view.help.begin(), whole.begin(), whole.end());
+        }
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
     view.notes = std::move(note), view.hints = std::move(foot);
     vm::drawMenu(g_theme, g_layout, g_banner, view);

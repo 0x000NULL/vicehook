@@ -157,7 +157,7 @@ void buildKeys() {
     Page& p = g_pages[KEYS_P];
     p.title = tr("Keys");
     p.items.clear();
-    p.items.push_back(info("Select one, then press the new key"));
+    addWrapped(p, tr("Select one, then press the new key"));
     for (int k = K_OPEN; k < K_COUNT; k++)
         for (int s = 0; s < 2; s++) {
             std::string name = keyName(g_bind.key[k][s]);
@@ -177,8 +177,8 @@ void buildKeys() {
     if (reset) p.items.push_back(action("Put the console and reload keys back", [] { resetHookKeysHere(); }));
     p.items.push_back(link("Hotkeys", HOTKEYS_P));
     p.items.push_back(link("Keys in use", KEYSINUSE_P));
-    p.items.push_back(info(trf("On any option, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
-    p.items.push_back(info("Hold Ctrl, Shift or Alt with the key, or two pad buttons"));
+    addWrapped(p, trf("On any option, %s sets its hotkey", keysText(K_HOTKEY).c_str()));
+    addWrapped(p, tr("Hold Ctrl, Shift or Alt with the key, or two pad buttons"));
     p.items.push_back(info("The pad's buttons are fixed"));
     for (auto& it : p.items) it.id.clear();
 }
@@ -207,7 +207,7 @@ void buildHotkeys() {
             g_dirtyPages = true;  // back to what it is when refused
         }));
     }
-    if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on any option, %s sets one", keysText(K_HOTKEY).c_str())));
+    if (p.items.empty()) addWrapped(p, trf("No hotkeys yet: on any option, %s sets one", keysText(K_HOTKEY).c_str()));
     else p.items.push_back(info("Select one to remove it"));
     for (auto& it : p.items) it.id.clear();
 }

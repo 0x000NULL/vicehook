@@ -1429,6 +1429,71 @@ bool menuShapesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* 
     return ok;
 }
 
+// Rows whose texts are too long for them (N60), in every layout and in windows of three shapes: nothing of a label is drawn
+// past the panel's edge, on the value beside it or on its badge, a cut one ends in "...", one that fits is left alone.
+bool menuLongRowsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir) {
+    vm::MenuView view;
+    view.title = "Keys", view.count = "1 / 8";
+    auto row = [&](const char* label, const char* right = "", const char* badge = "") {
+        vm::MenuRow r;
+        r.label = label, r.right = right, r.badge = badge;
+        view.rows.push_back(r);
+    };
+    row("God mode", "ON");
+    row("Hold Ctrl, Shift or Alt with the key, or two pad buttons");
+    row("\xD0\xA3\xD0\xB4\xD0\xB5\xD1\x80\xD0\xB6\xD0\xB8\xD0\xB2\xD0\xB0\xD0\xB9 Ctrl, Shift \xD0\xB8\xD0\xBB\xD0\xB8 Alt "
+        "\xD0\xB2\xD0\xBC\xD0\xB5\xD1\x81\xD1\x82\xD0\xB5 \xD1\x81 \xD0\xBA\xD0\xBB\xD0\xB0\xD0\xB2\xD0\xB8\xD1\x88\xD0\xB5\xD0\xB9");
+    row("A row with a very long name and a value beside it", "< Normal >");
+    row("A row with a very long name and a badge after it", "ON", "EXPERIMENTAL");
+    row("\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE"
+        "\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE"
+        "\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE\xE6\x8C\x89\xE4\xBD\x8F\xE6\x8C\x89\xE9\x94\xAE");
+    row("Back", ">");
+    bool ok = true;
+    const std::string dots = "\xE2\x80\xA6";
+    for (const int w : {960, 1280, 2560}) {
+        g_shapeWidth = static_cast<float>(w);
+        for (const vm::Layout& made : vm::kLayouts) {
+            const vm::Layout l = vm::fitLayout(made, w / 720.f);
+            overlayBeginFrame();
+            drawRect(0, 0, 1, 1, 0x000000FF);  // stands in for the game
+            vm::drawMenu(vm::Theme{}, l, -1, view);
+            const std::vector<Item> list = g_building;
+            std::vector<uint32_t> px;
+            const std::wstring name(made.name, made.name + strlen(made.name));
+            const bool drawn = renderList(d2d, dw, wic, list, dir + L"menu-long-" + name + L"-" + std::to_wstring(w) + L"x720.png", px, w, 720);
+            // the texts as drawn, by row: each ends before the next one starts, the last inside the panel
+            bool inside = drawn, cuts = true;
+            const float top = l.y + l.head + l.row;
+            for (size_t i = 0; i < view.rows.size(); i++) {
+                std::vector<std::pair<float, float>> spans;  // left and right edge
+                std::string label;
+                for (const Item& it : list) {
+                    if (it.kind != TEXT_ || it.y < top + l.row * i || it.y >= top + l.row * (i + 1)) continue;
+                    const float wide = textWidthPx(it.str, it.h, 720, false) / w, x = it.align == 2 ? it.x - wide : it.x;
+                    if (spans.empty()) label = utf8Of(it.str);
+                    spans.push_back({x, x + wide});
+                }
+                std::sort(spans.begin(), spans.end());
+                for (size_t k = 0; k < spans.size(); k++)
+                    inside = inside && spans[k].second <= (k + 1 < spans.size() ? spans[k + 1].first : l.x + l.w - l.pad) + 0.001f;
+                const std::string& whole = view.rows[i].label;
+                const bool cut = i > 0 && i + 1 < view.rows.size();
+                cuts = cuts && !spans.empty() &&
+                       (cut ? label.size() > dots.size() + 6 && label.size() < whole.size() + dots.size() &&
+                                  label.compare(label.size() - dots.size(), dots.size(), dots) == 0 &&
+                                  whole.compare(0, label.size() - dots.size(), label, 0, label.size() - dots.size()) == 0
+                            : label == whole);
+            }
+            printf("%s menu: layout %s in %dx720, long rows: every text inside the panel and beside the next %d, the long ones cut, the short ones whole %d\n",
+                   inside && cuts ? "pass" : "FAIL", made.name, w, inside, cuts);
+            ok = ok && inside && cuts;
+        }
+    }
+    g_shapeWidth = 1280;
+    return ok;
+}
+
 int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir) {
     vm::menuTextWidth = +[](const char* s, float size) { return textWidthPx(wide(s), size, 720, false) / g_shapeWidth; };
     vm::MenuView view;
@@ -1464,6 +1529,7 @@ int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* 
         check(vm::Theme{}, l, dir + L"menu-" + name + L".png");
     }
     ok = menuShapesCheck(d2d, dw, wic, dir, view) && ok;
+    ok = menuLongRowsCheck(d2d, dw, wic, dir) && ok;
     int layout = -1, bad = 0;
     vm::Theme fromFile = vm::readTheme("; a theme\naccent = 0x40C040FF\nlayout = Right\nfont = 2\nnonsense = 1\n", &layout, &bad);
     const bool read = fromFile.accent == 0x40C040FF && layout == 1 && fromFile.font == 2 && bad == 1;

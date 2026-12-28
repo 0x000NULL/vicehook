@@ -159,6 +159,8 @@ Many rows only do something in a vehicle, or only on foot. Most of them tell you
 
 Some rows are only there to tell you something. Selecting them does nothing.
 
+A row that's too long for the menu ends in "…". Move to it and the whole text is under the list.
+
 | Line | Where | What it means |
 |---|---|---|
 | Press a key for: ... | Under the list | The menu waits for a key. "Esc cancels" or "Delete removes it, Esc cancels" is next to it. |

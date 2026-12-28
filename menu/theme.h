@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "../sdk/inc/main.h"
@@ -156,6 +157,42 @@ inline void menuText(const Theme& t, const char* s, float x, float y, float size
     else drawText(s, x, y, size, rgba, align);
 }
 
+// S's width at L's text size. Kept, as the open menu asks for each of its rows' texts in every frame and a text layout
+// is made for each measure; measured again in another layout or window shape. 0 (no window yet) isn't kept.
+inline float rowTextWidth(const std::string& s, const Layout& l) {
+    static std::unordered_map<std::string, float> kept;
+    static float w, pad, ts;
+    if (w != l.w || pad != l.pad || ts != l.ts || kept.size() > 1000) kept.clear(), w = l.w, pad = l.pad, ts = l.ts;
+    if (auto f = kept.find(s); f != kept.end()) return f->second;
+    const float n = menuTextWidth(s.c_str(), l.ts);
+    if (n > 0) kept.emplace(s, n);
+    return n;
+}
+// R's label as it fits in L before the badge, the right text and the panel's edge: whole, or cut and ended with "...".
+// A long right text leaves it half the row at least.
+inline std::string rowLabel(const MenuRow& r, const Layout& l) {
+    const float whole = l.w - 2 * l.pad;
+    float room = whole;
+    if (!r.right.empty()) room -= rowTextWidth(r.right, l) + l.pad;
+    if (!r.badge.empty()) room -= rowTextWidth(r.badge, l) * 0.6f + l.pad;
+    room = (room > whole / 2 ? room : whole / 2) + 0.0002f;  // a line fitLines made is at most WHOLE: rounding
+    if (rowTextWidth(r.label, l) <= room) return r.label;
+    std::vector<size_t> ends;  // of each character
+    for (size_t i = 1; i <= r.label.size(); i++)
+        if (i == r.label.size() || (static_cast<unsigned char>(r.label[i]) & 0xC0) != 0x80) ends.push_back(i);
+    auto cut = [&](size_t n) {
+        std::string s = r.label.substr(0, n ? ends[n - 1] : 0);
+        while (!s.empty() && s.back() == ' ') s.pop_back();
+        return s + "\xE2\x80\xA6";
+    };
+    size_t fits = 0, over = ends.size();
+    while (over - fits > 1) {
+        const size_t mid = (fits + over) / 2;
+        (rowTextWidth(cut(mid), l) <= room ? fits : over) = mid;
+    }
+    return cut(fits);
+}
+
 // Draws V with theme T in layout L (fitLayout's, for the window it is drawn in); BANNER is a texture id for T.banner, or -1 for the word VICEMENU.
 inline void drawMenu(const Theme& t, const Layout& l, int banner, const MenuView& v) {
     const float pad = l.pad;
@@ -173,9 +210,10 @@ inline void drawMenu(const Theme& t, const Layout& l, int banner, const MenuView
     if (!l.sidebar) drawRect(l.x, y, l.w, l.row * v.rows.size(), t.panel);
     for (const MenuRow& r : v.rows) {
         if (r.selected) drawRect(l.x, y, l.w, l.row, t.accent);
-        menuText(t, r.label.c_str(), l.x + pad, y + ty, l.ts, r.selected ? t.onAccent : t.text, 0);
+        const std::string label = rowLabel(r, l);
+        menuText(t, label.c_str(), l.x + pad, y + ty, l.ts, r.selected ? t.onAccent : t.text, 0);
         if (!r.badge.empty())
-            menuText(t, r.badge.c_str(), l.x + pad * 2 + menuTextWidth(r.label.c_str(), l.ts), y + ty + l.ts * 0.15f, l.ts * 0.6f,
+            menuText(t, r.badge.c_str(), l.x + pad * 2 + rowTextWidth(label, l), y + ty + l.ts * 0.15f, l.ts * 0.6f,
                      r.selected ? t.onAccent : t.accent, 0);
         if (!r.right.empty())
             menuText(t, r.right.c_str(), l.x + l.w - pad, y + ty, l.ts, r.selected ? t.onAccent : r.on ? t.on : t.dim, 2);

@@ -322,13 +322,6 @@ std::string pluginWhy(int index) {
     return b;
 }
 
-std::vector<std::string> rowLines(const std::string& text);  // menu.cpp, beside fitLines
-
-// TEXT as rows that fit the menu's width, for a reason or an error too long for one.
-void addWrapped(Page& p, const std::string& text) {
-    for (auto& line : rowLines(text)) p.items.push_back(info(line));
-}
-
 // The zips the player can install: in Downloads and beside ViceMenu.asi, newest first, at most 15.
 std::vector<std::wstring> zipsToInstall() {
     std::vector<std::pair<uint64_t, std::wstring>> found;
