@@ -1190,7 +1190,7 @@ bool injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
     int ai = 0, ui = 0;
     while (ai < 8 && g_pp.allocDone[ai] > done) ai++;
     while (ui < 4 && g_pp.uploadDone[ui] > done) ui++;
-    if (ai == 8 || (upload && ui == 4)) g_pp.perfLate++, upload = false;
+    if (ai == 8 || (upload && ui == 4)) g_pp.perfLate += g_pp.perfSince != 0, upload = false;  // counted from the first timed frame on
     if (ai == 8 || (!upload && !g_pp.haveTex)) return true;
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
     unsigned serial = 0;  // the picture that goes up now
