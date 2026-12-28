@@ -1054,16 +1054,35 @@ struct PhonePipe {
     ID3D12DescriptorHeap* rtvHeap = nullptr;
     ID3D12Resource* rtvFor = nullptr;
     ID3D12Resource* tex = nullptr;
+    // Kept and mapped for good. One is written again only when the graphics card is done with it (uploadDone, the fence's value)
     ID3D12Resource* upload[4] = {};
-    unsigned uploadNext = 0;
+    uint8_t* uploadMap[4] = {};
+    UINT64 uploadDone[4] = {};
     bool haveTex = false;  // tex holds a picture to draw
     unsigned serial = 0;   // the picture (phonePictureSet) that tex holds
     ID3D12CommandAllocator* alloc[8] = {};
-    unsigned allocNext = 0;
+    UINT64 allocDone[8] = {};  // the same for the allocators
     ID3D12GraphicsCommandList* list = nullptr;
+    ID3D12Fence* fence = nullptr;
+    UINT64 fenceNext = 1;
     bool failed = false;
     int said = 0;
+    // [debug] perf_log: the game thread's time in a frame that takes a new picture up, and in one that doesn't
+    PerfStat perfNew, perfSame;
+    long perfLate = 0;  // frames that kept the old picture, or drew none: the graphics card still had every buffer
+    double perfSince = 0;
 } g_pp;
+void phonePerf(double from, bool fresh) {
+    const double now = perfMs();
+    if (!g_pp.perfSince) g_pp.perfSince = from;
+    (fresh ? g_pp.perfNew : g_pp.perfSame).add(now - from);
+    if (now - g_pp.perfSince < 10000) return;
+    vhLog("perf: phone screen, %.0f s: %ld new pictures, each avg %.2f ms, max %.2f of the game's frame; %ld frames without one, avg %.2f ms, "
+          "max %.2f; %ld put off, the graphics card was behind",
+          (now - g_pp.perfSince) / 1000, g_pp.perfNew.n, g_pp.perfNew.avg(), g_pp.perfNew.max, g_pp.perfSame.n, g_pp.perfSame.avg(), g_pp.perfSame.max,
+          g_pp.perfLate);
+    g_pp.perfNew = g_pp.perfSame = {}, g_pp.perfLate = 0, g_pp.perfSince = now;
+}
 bool phonePipeSay(const char* what, HRESULT hr) {
     if (g_pp.said++ < 8) vhLog("phone screen: %s (0x%08lx)", what, static_cast<unsigned long>(hr));
     return false;
@@ -1132,6 +1151,8 @@ bool phonePipeFor(ID3D12Device* d, DXGI_FORMAT fmt) {
 // Our list for the phone's screen: the picture, if it is new, goes up; then it is drawn over the target between two barriers
 // of the same kind as the game's (from the layout the game left the target in to the render target, and back)
 bool injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
+    const bool perf = g_perfLog.load(std::memory_order_relaxed);
+    const double from = perf ? perfMs() : 0;
     ID3D12Device* d = nullptr;
     if (FAILED(q->GetDevice(IID_PPV_ARGS(&d)))) return false;
     struct Release { ID3D12Device* d; ~Release() { d->Release(); } } rel{d};
@@ -1140,14 +1161,10 @@ bool injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
     if (fmt == DXGI_FORMAT_R8G8B8A8_TYPELESS) fmt = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     if (!phonePipeFor(d, fmt)) return false;
     bool upload = false;
-    std::vector<uint32_t> px;
     {
         std::lock_guard<std::mutex> lock(g_phonePicMx);
-        if (g_phonePicSerial != g_pp.serial) {
-            g_pp.serial = g_phonePicSerial;
-            if (g_phonePicPx.empty()) g_pp.haveTex = false;
-            else px = g_phonePicPx, upload = true;
-        }
+        if (g_phonePicPx.empty()) g_pp.haveTex = false, g_pp.serial = g_phonePicSerial;
+        else upload = g_phonePicSerial != g_pp.serial;
     }
     if (!upload && !g_pp.haveTex) return true;  // nothing to draw: the game's own screen stays
     if (!g_pp.srvHeap) {
@@ -1164,44 +1181,56 @@ bool injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
         d->CreateShaderResourceView(g_pp.tex, nullptr, g_pp.srvHeap->GetCPUDescriptorHandleForHeapStart());
     }
     if (g_pp.rtvFor != rt) d->CreateRenderTargetView(rt, nullptr, g_pp.rtvHeap->GetCPUDescriptorHandleForHeapStart()), g_pp.rtvFor = rt;
-    ID3D12CommandAllocator*& a = g_pp.alloc[g_pp.allocNext++ % 8];
-    if (!a && FAILED(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a)))) return false;
-    if (!g_pp.list) {
-        if (FAILED(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&g_pp.list)))) return false;
-        g_pp.list->Close();
+    if (!g_pp.fence) {
+        const HRESULT hr = d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&g_pp.fence));
+        if (FAILED(hr)) return g_pp.failed = true, phonePipeSay("the fence", hr);
     }
-    ID3D12GraphicsCommandList7* l7 = nullptr;
-    if (FAILED(g_pp.list->QueryInterface(IID_PPV_ARGS(&l7)))) return g_pp.failed = true, phonePipeSay("no ID3D12GraphicsCommandList7", 0);
-    a->Reset();
-    g_pp.list->Reset(a, nullptr);
-    if (upload) {  // the picture goes up when it is new
-        D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
+    // What the graphics card is done with. With none free nothing waits here: the old picture stays and the new one goes up in a later frame.
+    const UINT64 done = g_pp.fence->GetCompletedValue(), mark = g_pp.fenceNext;
+    int ai = 0, ui = 0;
+    while (ai < 8 && g_pp.allocDone[ai] > done) ai++;
+    while (ui < 4 && g_pp.uploadDone[ui] > done) ui++;
+    if (ai == 8 || (upload && ui == 4)) g_pp.perfLate++, upload = false;
+    if (ai == 8 || (!upload && !g_pp.haveTex)) return true;
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
+    unsigned serial = 0;  // the picture that goes up now
+    if (upload) {
         UINT rows = 0;
-        UINT64 rowSize = 0, total = 0;
+        UINT64 total = 0;
         const D3D12_RESOURCE_DESC td = g_pp.tex->GetDesc();
-        d->GetCopyableFootprints(&td, 0, 1, 0, &fp, &rows, &rowSize, &total);
-        ID3D12Resource*& up = g_pp.upload[g_pp.uploadNext++ % 4];
-        drop(up);
-        const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_UPLOAD};
-        const D3D12_RESOURCE_DESC bd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, total, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
-        uint8_t* map = nullptr;
-        if (FAILED(d->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&up))) ||
-            FAILED(up->Map(0, nullptr, reinterpret_cast<void**>(&map)))) {
-            g_pp.list->Close(), drop(l7);
-            return g_pp.failed = true, phonePipeSay("the upload buffer", 0);
+        d->GetCopyableFootprints(&td, 0, 1, 0, &fp, &rows, nullptr, &total);
+        ID3D12Resource*& up = g_pp.upload[ui];
+        uint8_t*& map = g_pp.uploadMap[ui];
+        if (!up) {
+            const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_UPLOAD};
+            const D3D12_RESOURCE_DESC bd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, total, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+            const D3D12_RANGE none{0, 0};  // never read here
+            HRESULT hr = d->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&up));
+            if (SUCCEEDED(hr)) hr = up->Map(0, &none, reinterpret_cast<void**>(&map));
+            if (FAILED(hr)) return drop(up), g_pp.failed = true, phonePipeSay("the upload buffer", hr);
         }
-        for (UINT y = 0; y < rows; y++) memcpy(map + fp.Offset + y * fp.Footprint.RowPitch, &px[y * 512], 512 * 4);
-        up->Unmap(0, nullptr);
+        std::lock_guard<std::mutex> lock(g_phonePicMx);
+        if (g_phonePicPx.empty()) return g_pp.haveTex = false, g_pp.serial = g_phonePicSerial, true;  // taken away since
+        for (UINT y = 0; y < rows; y++) memcpy(map + fp.Offset + static_cast<size_t>(y) * fp.Footprint.RowPitch, &g_phonePicPx[static_cast<size_t>(y) * 512], 512 * 4);
+        serial = g_phonePicSerial;
+    }
+    ID3D12CommandAllocator*& a = g_pp.alloc[ai];
+    HRESULT hr = a ? a->Reset() : d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a));
+    if (SUCCEEDED(hr)) hr = g_pp.list ? g_pp.list->Reset(a, nullptr) : d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&g_pp.list));
+    if (FAILED(hr)) return g_pp.failed = true, phonePipeSay("the command list", hr);
+    ID3D12GraphicsCommandList7* l7 = nullptr;
+    if (FAILED(g_pp.list->QueryInterface(IID_PPV_ARGS(&l7)))) return g_pp.list->Close(), g_pp.failed = true, phonePipeSay("no ID3D12GraphicsCommandList7", 0);
+    if (upload) {  // the picture goes up when it is new
         D3D12_RESOURCE_BARRIER b{};
         b.Transition = {g_pp.tex, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST};
         g_pp.list->ResourceBarrier(1, &b);
-        D3D12_TEXTURE_COPY_LOCATION dst{g_pp.tex, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX}, src{up, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
+        D3D12_TEXTURE_COPY_LOCATION dst{g_pp.tex, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX}, src{g_pp.upload[ui], D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
         dst.SubresourceIndex = 0;
         src.PlacedFootprint = fp;
         g_pp.list->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
         std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
         g_pp.list->ResourceBarrier(1, &b);
-        g_pp.haveTex = true;
+        g_pp.haveTex = true, g_pp.serial = serial, g_pp.uploadDone[ui] = mark;
     }
     D3D12_TEXTURE_BARRIER tb{};
     tb.SyncBefore = static_cast<D3D12_BARRIER_SYNC>(g_phoneSync.load()), tb.SyncAfter = D3D12_BARRIER_SYNC_RENDER_TARGET;
@@ -1231,7 +1260,11 @@ bool injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
     g_pp.list->Close();
     ID3D12CommandList* cl = g_pp.list;
     g_execute(q, 1, &cl);
+    g_pp.allocDone[ai] = mark, g_pp.fenceNext++;
+    q->Signal(g_pp.fence, mark);  // if this one fails, a later one that is higher frees them too
     g_phoneInjected++;
+    if (perf) phonePerf(from, upload);
+    else if (g_pp.perfSince) g_pp.perfNew = g_pp.perfSame = {}, g_pp.perfLate = 0, g_pp.perfSince = 0;
     return true;
 }
 

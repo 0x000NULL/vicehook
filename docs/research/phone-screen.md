@@ -22,7 +22,7 @@ The engine records lists a frame or more before it submits them. So a mark on a 
 4. When that list is submitted (`ExecuteCommandLists`), a list of ours goes in right after it. It moves the target from the layout the game left it in to render target, draws one full-screen triangle with a pixel shader, and moves it back. The game's own lists are never touched.
 5. The blend is ONE / INV_SRC_ALPHA, so the picture is premultiplied. The shader does the sRGB decode.
 
-The picture is a recorded layer. overlay.cpp paints it with Direct2D into a 512 x 1024 bitmap, and the draw list copies that in. Recording the layer again changes the screen a few ms later.
+The picture is a recorded layer. overlay.cpp paints it with Direct2D into a 512 x 1024 bitmap, and the draw list copies that in. Recording the layer again changes the screen a few ms later. A new picture is copied into one of four upload buffers. ViceHook keeps those, and a fence says when the graphics card is done with one. When none is free, that frame keeps the old picture.
 
 `phoneScreenOpen()` is true when the game's pass was seen to end in the last 700 ms.
 

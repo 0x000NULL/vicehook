@@ -37,6 +37,8 @@ void vhLog(const char* fmt, ...) {
     if (!strncmp(line, "frame: the game's picture is ", 29)) g_shapes.push_back(line);
 }
 void pluginFaultLater(HMODULE) {}
+std::atomic<bool> g_perfLog{false};  // core.cpp's
+double perfMs() { return static_cast<double>(GetTickCount64()); }
 // core.cpp's, for the hooks (src/gate.h)
 VH_API void* getGameImage(size_t* size) { return *size = 0, nullptr; }
 VH_API BOOL memRead(const void* address, void* out, size_t size) {
@@ -234,6 +236,154 @@ int g_pluginCalls;
 HRESULT STDMETHODCALLTYPE pluginPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {
     g_pluginCalls++;
     return g_pluginPresent(sc, sync, flags);
+}
+
+// The phone's screen (B14) with a made-up phone: a 512 x 1024 target that a list clears to blue and takes out of the render target
+// layout each frame, as the game's UI pass does. ViceHook's own list then draws the picture on it.
+struct Phone {
+    ID3D12Resource* rt = nullptr;
+    ID3D12DescriptorHeap* heap = nullptr;
+    std::vector<IUnknown*> kept;  // everything the graphics card may still use
+    int frames = 0;
+    ID3D12GraphicsCommandList7* list() {
+        ID3D12CommandAllocator* a = nullptr;
+        ID3D12GraphicsCommandList* l = nullptr;
+        ID3D12GraphicsCommandList7* l7 = nullptr;
+        g_dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a));
+        g_dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&l));
+        l->QueryInterface(IID_PPV_ARGS(&l7));
+        kept.push_back(a), kept.push_back(l), kept.push_back(l7);
+        return l7;
+    }
+    static void run(ID3D12GraphicsCommandList7* l) {
+        l->Close();
+        ID3D12CommandList* cl = l;
+        g_queue->ExecuteCommandLists(1, &cl);
+    }
+    void to(ID3D12GraphicsCommandList7* l, bool read) {
+        D3D12_TEXTURE_BARRIER t{};
+        t.SyncBefore = D3D12_BARRIER_SYNC_RENDER_TARGET, t.SyncAfter = D3D12_BARRIER_SYNC_COPY | D3D12_BARRIER_SYNC_ALL_SHADING;
+        t.AccessBefore = D3D12_BARRIER_ACCESS_RENDER_TARGET, t.AccessAfter = D3D12_BARRIER_ACCESS_SHADER_RESOURCE | D3D12_BARRIER_ACCESS_COPY_SOURCE;
+        t.LayoutBefore = D3D12_BARRIER_LAYOUT_RENDER_TARGET, t.LayoutAfter = D3D12_BARRIER_LAYOUT_GENERIC_READ;
+        if (!read) std::swap(t.SyncBefore, t.SyncAfter), std::swap(t.AccessBefore, t.AccessAfter), std::swap(t.LayoutBefore, t.LayoutAfter);
+        t.pResource = rt;
+        t.Subresources.IndexOrFirstMipLevel = 0xFFFFFFFF;
+        D3D12_BARRIER_GROUP g{};
+        g.Type = D3D12_BARRIER_TYPE_TEXTURE, g.NumBarriers = 1, g.pTextureBarriers = &t;
+        l->Barrier(1, &g);
+    }
+    bool make() {
+        D3D12_FEATURE_DATA_D3D12_OPTIONS12 o{};
+        if (FAILED(g_dev->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS12, &o, sizeof(o))) || !o.EnhancedBarriersSupported) return false;
+        const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
+        const D3D12_RESOURCE_DESC td{D3D12_RESOURCE_DIMENSION_TEXTURE2D, 0, 512, 1024, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D12_TEXTURE_LAYOUT_UNKNOWN,
+                                     D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
+        const D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1};
+        if (FAILED(g_dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(&rt))) ||
+            FAILED(g_dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap))))
+            return false;
+        g_dev->CreateRenderTargetView(rt, nullptr, heap->GetCPUDescriptorHandleForHeapStart());  // ViceHook sees the target here
+        return true;
+    }
+    void frame() {
+        ID3D12GraphicsCommandList7* l = list();
+        if (frames++) to(l, false);
+        const float blue[4] = {0, 0, 1, 1};
+        l->ClearRenderTargetView(heap->GetCPUDescriptorHandleForHeapStart(), blue, 0, nullptr);
+        to(l, true);
+        run(l);
+    }
+    ID3D12Resource* copy() {  // what the target holds after the frame, for look()
+        const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_READBACK};
+        const D3D12_RESOURCE_DESC bd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, 512 * 4 * 1024, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR};
+        ID3D12Resource* rb = nullptr;
+        g_dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&rb));
+        kept.push_back(rb);
+        D3D12_TEXTURE_COPY_LOCATION dst{rb, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT}, src{rt, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX};
+        dst.PlacedFootprint = {0, {DXGI_FORMAT_R8G8B8A8_UNORM, 512, 1024, 1, 512 * 4}};
+        src.SubresourceIndex = 0;
+        ID3D12GraphicsCommandList7* l = list();
+        l->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+        run(l);
+        return rb;
+    }
+    static uint32_t look(ID3D12Resource* rb) {  // its colour (RGBA in memory), or 1 when the corners and the middle are not the same
+        uint32_t* m = nullptr;
+        rb->Map(0, nullptr, reinterpret_cast<void**>(&m));
+        const uint32_t c = m[0];
+        const bool same = m[511] == c && m[512 * 1023] == c && m[512 * 1024 - 1] == c && m[512 * 500 + 256] == c;
+        rb->Unmap(0, nullptr);
+        return same ? c : 1;
+    }
+    void done() {
+        finish();
+        for (auto* k : kept) k->Release();
+        kept.clear();
+    }
+};
+void phonePicture(uint32_t bgra) {  // one colour, premultiplied
+    const std::vector<uint32_t> px(512 * 1024, bgra);
+    phonePictureSet(px.data(), 512, 1024);
+}
+uint32_t green(int n) { return 0xFF000000u | static_cast<uint32_t>(40 + n) << 8; }  // the same number as BGRA and as RGBA
+void phoneTest() {
+    const uint32_t blue = 0xFFFF0000;  // RGBA
+    Phone ph;
+    if (!ph.make()) return void(printf("skip the phone's screen: no enhanced barriers on this device\n"));
+    ph.frame();
+    auto* none = ph.copy();
+    phonePicture(green(0));
+    ph.frame();
+    auto* one = ph.copy();
+    phonePicture(0x80800000);  // half-clear red
+    ph.frame();
+    auto* half = ph.copy();
+    finish();
+    const uint32_t h = Phone::look(half);
+    expect(Phone::look(none) == blue && Phone::look(one) == green(0), "phone: the plugin's picture is on the phone's screen, the game's own is there without one");
+    expect((h & 255) >= 0x7E && (h & 255) <= 0x82 && (h >> 16 & 255) >= 0x7D && (h >> 16 & 255) <= 0x81, "phone: a half-clear picture lets the game's screen through");
+    ph.done();
+
+    for (int n = 0; n < 60; n++) phonePicture(green(n)), ph.frame();
+    finish();
+    ph.frame();
+    auto* last = ph.copy();
+    finish();
+    expect(Phone::look(last) == green(59), "phone: with a new picture each frame the last one ends up on the screen");
+    ph.done();
+
+    // The graphics card stands still for 12 frames, each with a new picture. No buffer or list it still needs may be used again.
+    ID3D12Fence* hold = nullptr;
+    g_dev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&hold));
+    g_queue->Wait(hold, 1);
+    std::vector<ID3D12Resource*> seen;
+    const ULONGLONG t = GetTickCount64();
+    for (int n = 0; n < 12; n++) phonePicture(green(100 + n)), ph.frame(), seen.push_back(ph.copy());
+    const ULONGLONG took = GetTickCount64() - t;
+    hold->Signal(1);
+    finish();
+    bool up = true, keeps = true, rest = true;
+    for (int n = 0; n < 12; n++) {
+        const uint32_t c = Phone::look(seen[n]);
+        printf("  frame %d behind a card that stands still: %08X\n", n, c);
+        if (n < 4) up &= c == green(100 + n);
+        else if (n < 8) keeps &= c == green(103);
+        else rest &= c == blue;
+    }
+    expect(up, "phone: the card behind: four new pictures each reach their own frame");
+    expect(keeps, "phone: then the frames keep the last picture that went up");
+    expect(rest && took < 2000, "phone: then the game's own screen stays, and nothing waits");
+    ph.frame();
+    auto* after = ph.copy();
+    finish();
+    expect(Phone::look(after) == green(111), "phone: the newest picture goes up once the card is done");
+    phonePictureSet(nullptr, 0, 0);
+    ph.frame();
+    auto* off = ph.copy();
+    finish();
+    expect(Phone::look(off) == blue, "phone: a picture taken away gives the game's own screen back");
+    ph.done();
+    hold->Release(), ph.heap->Release(), ph.rt->Release();
 }
 
 int main() {
@@ -522,7 +672,7 @@ int main() {
     }
 
     if (phoneScreenShow(0))
-        expect(g_phoneOwner == kTestPlugin, "phoneScreenShow says which plugin the layer belongs to");
+        expect(g_phoneOwner == kTestPlugin, "phoneScreenShow says which plugin the layer belongs to"), phoneTest();
     else
         printf("skip phoneScreenShow: the phone's hooks don't go in on this device\n");
 

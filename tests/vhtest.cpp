@@ -1442,6 +1442,7 @@ void selftestStreamList();
 void selftestStreamGone();
 void selftestPedSpeech();
 void selftestShopKeep();
+void selftestPhoneBuffers();
 void selftestWheel();
 void selftestWheelKeep();
 void selftestWheelReload();
@@ -2578,7 +2579,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
+                                  {"shopkeep", selftestShopKeep}, {"phonebuffers", selftestPhoneBuffers}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -6013,6 +6014,41 @@ void selftestPhoneScreen() {
     }
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
+    layerFree(layer);
+}
+
+// ---- part "phonebuffers": N61, a phone screen that changes each frame for 24 s, with the perf log on: the "perf: phone screen" lines
+// say what a new picture costs the game's frame. The bars are part "phonescreen"'s, and a strip under them moves.
+void selftestPhoneBuffers() {
+    char d[300];
+    pipeAsk("phonebuffers-pad", "pad CONNECT");
+    std::string how;
+    const bool open = openPhone("phonebuffers", &how) >= 0;
+    check("N61: the phone is open", open, how.c_str());
+    if (!open) return;
+    const int layer = layerBegin(0);
+    layerEnd();
+    const BOOL shown = phoneScreenShow(layer);
+    setPerfLog(TRUE);
+    int frames = 0, closed = 0;
+    bool pictured = false;
+    const ULONGLONG t = GetTickCount64();
+    for (; GetTickCount64() < t + 24000; frames++, WAIT(0)) {
+        layerBegin(layer);
+        drawRect(0.f, 0.f, 1.f, 0.16f, 0x2040C0FF);
+        snprintf(d, sizeof(d), "Frame %d", frames);
+        drawText(d, 0.06f, 0.04f, 0.035f, 0xFFFFFFFF, 0);
+        drawRect(0.2f, 0.3f, 0.6f, 0.2f, 0xFFFFFF80);
+        drawRect(0.1f, 0.6f, 0.8f, 0.1f, 0xE02020FF);
+        drawRect(0.1f + 0.007f * static_cast<float>(frames % 100), 0.8f, 0.1f, 0.06f, 0x30D060FF);
+        layerEnd();
+        closed += !phoneScreenOpen();
+        if (!pictured && GetTickCount64() > t + 12000) pictured = true, shot("phone-buffers", "window");
+    }
+    snprintf(d, sizeof(d), "layer %d, phoneScreenShow %d, %d frames in 24 s, the phone not open in %d of them", layer, shown, frames, closed);
+    check("N61: the phone's screen was drawn new each frame with the phone open", layer > 0 && shown && frames > 240 && !closed, d);
+    setPerfLog(FALSE);
+    phoneScreenShow(0);
     layerFree(layer);
 }
 
