@@ -79,7 +79,7 @@ Open ViceMenu and go to **Plugins**. Your page is in the list. See [Plugins in V
 
 ## Pages in ViceMenu
 
-All of these are since 0.12.0 and work from any thread, so you can add pages in `DllMain`.
+These are since 0.12.0 unless the table says so. They work from any thread, so you can add pages in `DllMain`.
 
 | Export | |
 |---|---|
@@ -87,6 +87,8 @@ All of these are since 0.12.0 and work from any thread, so you can add pages in 
 | `menuItemAdd(page, &item)` | Adds an item to the end of a page and returns its index, from 0. -1 means the page or the item was bad. It copies the item and its texts. |
 | `menuItemSet(page, item, value)` | Changes the value of a toggle, choice or slider. It does not run your callback. |
 | `menuPageOpen(page)` | Asks the menu to open this page. |
+| `menuPageClear(page)` | Takes every item out, so you can fill the page again. The page keeps its id and its place in the list. FALSE for no such page. Since next. |
+| `menuPageRemove(page)` | Takes the page out. FALSE for no such page. Since next. |
 
 Fill a `VhMenuItem` for each item. Set `size` to `sizeof(VhMenuItem)`, and set `kind`:
 

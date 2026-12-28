@@ -124,7 +124,6 @@ void settingsSelectForTest(void* screen, void (*select)(void*), void (*rowAt)(vo
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 std::string pauseRowsLine();       // and PAUSEROW ROWS: the list the focus went to last, label/name/ID/ID of each row
 std::string pauseFocusForTest(void* left, void* widget, void* list, void* rowVt, void* textVt, void* (*isPanel)(void*));  // selftest: that line for a made-up list, the focus going from LEFT (or no row) to WIDGET
-void menuPageDrop(int id);          // one page
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 bool hooksHad(HMODULE module);  // it had a hook since it was loaded; asked once, as it goes

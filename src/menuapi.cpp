@@ -64,12 +64,6 @@ void runCall(void* p) {
 
 }  // namespace
 
-void menuPageDrop(int id) {
-    std::lock_guard<std::mutex> lock(g_lock);
-    const size_t before = g_pages.size();
-    g_pages.erase(std::remove_if(g_pages.begin(), g_pages.end(), [&](const MPage& p) { return p.id == id; }), g_pages.end());
-    if (g_pages.size() != before) g_version++;
-}
 void menuDrop(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_lock);
     const size_t before = g_pages.size();
@@ -112,6 +106,23 @@ VH_API BOOL menuItemSet(int page, int item, int value) {
     VhMenuItem& it = p->items[item].item;
     const int v = clampValue(it, value);
     if (it.value != v) it.value = v, g_version++;
+    return TRUE;
+}
+
+VH_API BOOL menuPageClear(int page) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    MPage* p = pageOf(page);
+    if (!p) return FALSE;
+    if (!p->items.empty()) p->items.clear(), g_version++;
+    return TRUE;
+}
+
+VH_API BOOL menuPageRemove(int page) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    MPage* p = pageOf(page);
+    if (!p) return FALSE;
+    g_pages.erase(g_pages.begin() + (p - g_pages.data()));
+    g_version++;
     return TRUE;
 }
 
@@ -175,10 +186,7 @@ VH_API BOOL menuItemUse(int page, int item, int value) {
     asScriptOf(module, runCall, &c);
     if (!c.ok) {
         vhLog("menu item %d of page %d (module %p) faulted in its callback: the page is removed", item, page, module);
-        std::lock_guard<std::mutex> lock(g_lock);
-        g_pages.erase(std::remove_if(g_pages.begin(), g_pages.end(), [&](const MPage& p) { return p.id == page; }),
-                      g_pages.end());
-        g_version++;
+        menuPageRemove(page);
     }
     if (!c.ok) pluginFault(module, "a menu callback");
     return c.ok ? TRUE : FALSE;
