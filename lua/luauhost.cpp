@@ -1078,11 +1078,20 @@ std::string menuText(lua_State* L, int t, const char* key, bool id) {
     while (!out.empty() && out.back() == ' ') out.pop_back();
     return out;
 }
+// How long the decoded JSON list at T is, or -1 when it has names or a null between two values: the length stops at a null
+int listLength(lua_State* L, int t) {
+    const int n = lua_objlen(L, t);
+    int values = 0;
+    for (lua_pushnil(L); lua_next(L, t); lua_pop(L, 1)) values++;
+    return values == n ? n : -1;
+}
+constexpr const char* kNotList = "menus and items are lists, with no null in them";
 // The menus of the decoded JSON at T into OUT; why not, or null
 const char* menusOf(lua_State* L, int t, std::vector<Script::Menu>* out) {
     constexpr int kMenus = 64, kItems = 500;
     if (!lua_istable(L, t) || lua_getfield(L, t, "menus") != LUA_TTABLE) return "it needs a list named menus";
-    const int list = lua_gettop(L), menus = lua_objlen(L, list);
+    const int list = lua_gettop(L), menus = listLength(L, list);
+    if (menus < 0) return kNotList;
     if (menus > kMenus) return "a script has at most 64 menus";
     for (int i = 1; i <= menus; i++) {
         lua_rawgeti(L, list, i);
@@ -1094,7 +1103,8 @@ const char* menusOf(lua_State* L, int t, std::vector<Script::Menu>* out) {
             if (o.id == m.id) return "two menus have the same id";
         const int type = lua_getfield(L, at, "items");
         if (type != LUA_TTABLE && type != LUA_TNIL) return "a menu's items are a list";
-        const int items = type == LUA_TTABLE ? lua_objlen(L, -1) : 0, from = lua_gettop(L);
+        const int from = lua_gettop(L), items = type == LUA_TTABLE ? listLength(L, from) : 0;
+        if (items < 0) return kNotList;
         if (items > kItems) return "a menu has at most 500 items";
         std::set<std::string> ids;
         for (int k = 1; k <= items; k++) {
