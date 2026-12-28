@@ -126,20 +126,32 @@ struct TenPipe {
 } g_ten;
 std::atomic<int> g_hdrNits{200};
 
-void dropTen() {
-    TenPipe& t = g_ten;
-    for (auto*& a : t.alloc) drop(a);
-    for (auto*& u : t.upload) drop(u);
-    drop(t.list), drop(t.tex), drop(t.rtvHeap), drop(t.srvHeap), drop(t.pso), drop(t.root);
-    t = TenPipe{};
-}
-
-void waitIdle(Chain& c) {
-    if (!c.fence || !c.queue) return;
-    const UINT64 v = c.fenceNext++;
-    if (FAILED(c.queue->Signal(c.fence, v))) return;
+// Waits, 2 s at most, until the card has passed V on the chain's fence. FALSE: it has not, so what it may still use must
+// be left alone
+bool waitFence(Chain& c, UINT64 v) {
     if (c.fence->GetCompletedValue() < v && SUCCEEDED(c.fence->SetEventOnCompletion(v, c.fenceEvent)))
         WaitForSingleObject(c.fenceEvent, 2000);
+    return c.fence->GetCompletedValue() >= v;
+}
+bool waitIdle(Chain& c) {
+    if (!c.fence || !c.queue) return false;
+    const UINT64 v = c.fenceNext++;
+    return SUCCEEDED(c.queue->Signal(c.fence, v)) && waitFence(c, v);
+}
+
+void dropTen(Chain& c) {
+    TenPipe& t = g_ten;
+    bool done = true;
+    if (c.fence)
+        for (const UINT64 v : t.done) done = done && waitFence(c, v);
+    if (done) {
+        for (auto*& a : t.alloc) drop(a);
+        for (auto*& u : t.upload) drop(u);
+        drop(t.list), drop(t.tex), drop(t.rtvHeap), drop(t.srvHeap), drop(t.pso), drop(t.root);
+    } else {
+        vhLog("frame: the overlay on a 10-bit back buffer: the card is not done with it, so its memory is not given back");
+    }
+    t = TenPipe{};
 }
 
 // What holds the back buffers (Direct2D's targets, the wrapped resources): let go before the swap chain resizes.
@@ -159,7 +171,7 @@ void dropBuffers(Chain& c) {
 
 void dropChain(Chain& c) {
     dropBuffers(c);
-    dropTen();
+    dropTen(c);
     drop(c.pic);
     drop(c.blurFx);
     drop(c.dc);
@@ -472,7 +484,7 @@ bool tenSay(const char* what, HRESULT hr) {
 bool tenPipe(Chain& c) {
     TenPipe& t = g_ten;
     if (t.pso && t.list) return true;
-    static HMODULE comp = LoadLibraryW(L"d3dcompiler_47.dll");
+    static HMODULE comp = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     const auto compile = comp ? reinterpret_cast<D3DCompileFn>(GetProcAddress(comp, "D3DCompile")) : nullptr;
     if (!compile) return tenSay("no d3dcompiler_47.dll", 0);
     ID3DBlob *vs = nullptr, *ps = nullptr, *err = nullptr;
@@ -570,11 +582,11 @@ void drawOverlayTen(Chain& c) {
         if (g_pic.empty() || g_picCW <= 0 || g_picCH <= 0) return;  // nothing to draw (blurs alone are not drawn here)
     }
     if (!tenPipe(c)) return broke(nullptr, 0);
-    const unsigned k = t.next++ % kTenSlots;
-    if (c.fence->GetCompletedValue() < t.done[k] && SUCCEEDED(c.fence->SetEventOnCompletion(t.done[k], c.fenceEvent)))
-        WaitForSingleObject(c.fenceEvent, 2000);
+    const unsigned k = t.next % kTenSlots;
+    if (!waitFence(c, t.done[k])) return broke("the card is not done with an earlier frame", 0);
+    t.next++;
     ID3D12Resource* bb = nullptr;
-    if (FAILED(c.sc->GetBuffer(c.sc->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&bb)))) return;
+    if (const HRESULT hr = c.sc->GetBuffer(c.sc->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&bb)); FAILED(hr)) return broke("the back buffer", hr);
     struct Release { ID3D12Resource* r; ~Release() { r->Release(); } } rel{bb};
     RECT box{};
     int cw = 0, ch = 0;
@@ -587,7 +599,7 @@ void drawOverlayTen(Chain& c) {
         const int w = box.right - box.left, h = box.bottom - box.top;
         if (w <= 0 || h <= 0 || g_pic.size() < static_cast<size_t>(w) * h) return;
         if (!t.tex || t.texW != w || t.texH != h) {
-            waitIdle(c);  // the card may still read the old one
+            if (t.tex && !waitIdle(c)) return broke("the card is not done with the old picture", 0);
             drop(t.tex);
             t.haveTex = false;
             const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
@@ -673,7 +685,7 @@ void drawOverlayTen(Chain& c) {
     ID3D12CommandList* l = t.list;
     c.queue->ExecuteCommandLists(1, &l);
     t.done[k] = c.fenceNext++;
-    c.queue->Signal(c.fence, t.done[k]);
+    if (const HRESULT hr = c.queue->Signal(c.fence, t.done[k]); FAILED(hr)) broke("the fence", hr);
 }
 
 void drawOverlay(Chain& c) {
