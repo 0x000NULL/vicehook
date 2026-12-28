@@ -2,8 +2,9 @@
 
 What a plugin (sixM, a multiplayer plugin built on the SDK) saw from these natives in one session: VODKA (larp),
 game build 1.0.2.1, Proton Experimental, with the console and the tracer. Reported by its author
-(NicolaiVdS); nothing here was read from the game's code. The confidence column is the NativeDB's, as in
-`sdk/inc/natives.h`: this note does not change it (the database is included unchanged, see NOTICE.md).
+(NicolaiVdS). Nothing here was read from the game's code, except the part that says so. The confidence column is the
+NativeDB's, as in `sdk/inc/natives.h`: this note does not change it (the database is included unchanged, see
+NOTICE.md).
 
 | Native | natives.h | Confidence there | In game |
 |---|---|---|---|
@@ -51,9 +52,22 @@ when placing one ped where another stands. (The exact offset was not measured.)
   map showed "Contacts" on it. `_0xB8122E322D15FD34(id, true, colour)` returned false
   and changed nothing for `COLOR_YELLOW`, `COLOR_RED` and `COLOR_PURPLE` on the waypoint, friendly, objective and
   safehouse styles.
-- `BLIP_ADD_FOR_ENTITY(style, entity, 0, 0, a zero vector, false)` returned 0 for a ped from `spawnPed`. Whether
-  other arguments or another kind of entity work is not known; `mapMarkerAddForEntity` moves a position marker to
-  the entity every frame instead.
+- `BLIP_ADD_FOR_ENTITY(style, entity, 0, 0, a zero vector, false)` returned 0 for a ped from `spawnPed`.
+  `mapMarkerAddForEntity` moves a position marker to the entity every frame instead.
+
+### Why BLIP_ADD_FOR_ENTITY gave 0 (read in the game's code, 2026-12-27, build 1.0.2.1)
+
+The third argument is a key. It says which of the entity's marker slots to use, and the call returns 0 for a key the
+game doesn't know. We passed 0. The game's scripts pass `0xEA2BE367` in nearly every call:
+
+`BLIP_ADD_FOR_ENTITY(style, entity, 0xEA2BE367, 0, a zero vector, true)`
+
+This should give a marker that the game moves with the entity. It was not tried in the game yet.
+
+### A marker's colour
+
+`mapMarkerColour` (`vh.marker_colour` in Lua) sets it, and works since ViceHook 0.17.0. It puts one of the game's own
+blip modifiers that set a colour on the marker. The colours are the `VH_MARKER_COLOUR_*` values in `sdk/inc/main.h`.
 
 ## The mission flag
 
@@ -63,5 +77,4 @@ state. Its name is inferred; this neither confirms nor refutes it.
 ## Not known
 
 - Which create cell, if any, makes a ped hidden when it is spawned (`spawnPed` shows it itself: docs/SPAWNING.md).
-- What makes `BLIP_ADD_FOR_ENTITY` give a marker, when the styles that drew nothing are drawn, and what gives a marker
-  its own colour.
+- If `BLIP_ADD_FOR_ENTITY` gives a marker with the key above, and when the styles that drew nothing are drawn.
