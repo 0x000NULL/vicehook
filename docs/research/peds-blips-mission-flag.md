@@ -58,7 +58,7 @@ when placing one ped where another stands. (The exact offset was not measured.)
 ### Why BLIP_ADD_FOR_ENTITY gave 0 (read in the game's code, 2026-12-27, build 1.0.2.1)
 
 The third argument is a key. It says which of the entity's marker slots to use, and the call returns 0 for a key the
-game doesn't know. We passed 0. The game's scripts pass `0xEA2BE367` in nearly every call:
+game doesn't know. We passed 0. The game's scripts pass `0xEA2BE367` in most calls:
 
 `BLIP_ADD_FOR_ENTITY(style, entity, 0xEA2BE367, 0, a zero vector, true)`
 
