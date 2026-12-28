@@ -1293,7 +1293,8 @@ VH_API BOOL menuItemUse(int page, int item, int value);
 VH_API int menuTakeOpen();
 // For a page whose items change while the game runs. menuPageClear takes every item out and keeps the page, with its place in
 // the menu: add its items again right after, from index 0. menuPageRemove takes the page out for good. FALSE: no such page.
-// Any thread. Since next (GetProcAddress for older ones).
+// Any thread, but change a page that is on screen from your script: a press goes by the item's index, so a page filled again from
+// another thread can give it to the item that has that index now. Since next (GetProcAddress for older ones).
 VH_API BOOL menuPageClear(int page);
 VH_API BOOL menuPageRemove(int page);
 

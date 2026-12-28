@@ -1131,6 +1131,7 @@ int menuSync(lua_State* L) {
     if (const char* why = menusOf(L, 2, &want)) return menuRefuse(L, why);
     Script& s = scriptOf(L);
     lh::Game& g = gameOf(L);
+    s.host->takeMenuClicks();
     for (size_t i = s.menus.size(); i-- > 0;)  // gone, or with another title
         if (std::none_of(want.begin(), want.end(), [&](const Script::Menu& m) { return m.id == s.menus[i].id && m.title == s.menus[i].title; }))
             g.menuPageRemove(s.menus[i].page), s.menus.erase(s.menus.begin() + static_cast<ptrdiff_t>(i));
@@ -3171,11 +3172,30 @@ void Host::resumeTick(Script& s, Script::Tick& t, double dt) {
     t.co = nullptr;
 }
 
+// What the player used on the scripts' pages in ViceMenu, for vise.menu.poll_cmd. A click names an item by its place, so this runs
+// before a script can change its page: at the start of a frame and in menuSync.
+void Host::takeMenuClicks() {
+    std::vector<lh::MenuClick> clicks;
+    game_.menuClicks(&clicks);
+    for (auto& c : clicks)
+        for (auto& sp : scripts_)
+            for (auto& m : sp->menus) {
+                if (m.page != c.page || c.item < 0 || c.item >= static_cast<int>(m.items.size())) continue;
+                auto& it = m.items[static_cast<size_t>(c.item)];
+                if (it.toggle) it.value = c.value != 0;
+                if (!menuSession_) menuSession_ = std::max<uint64_t>(game_.ticks(), 1);
+                sp->clickMenu = m.id, sp->clickItem = it.id;
+                sp->menuClick = "{\"session\":\"" + std::to_string(menuSession_) + "\",\"seq\":" + std::to_string(++menuSeq_) + ",\"menu_id\":\"" + m.id +
+                                "\",\"item_id\":\"" + it.id + "\",\"type\":\"" + (it.toggle ? "toggle" : "action") + "\",\"value\":" +
+                                (it.toggle && it.value ? "true}" : "false}");
+            }
+}
 void Host::frame() {
     lh::Running::name = nullptr;  // as in menu/luahost.cpp: a fault that ViceHook caught can leave one behind
     const uint64_t now = game_.ticks();
     const double dt = lastFrame_ ? (now - lastFrame_) / 1000.0 : 0;
     lastFrame_ = now;
+    takeMenuClicks();
     uiFrame();
     if (now - watchedAt_ >= 500) {  // edited files reload, one script at a time
         watchedAt_ = now;
@@ -3208,20 +3228,6 @@ void Host::frame() {
                     break;  // the call may have changed the list
                 }
         }
-    std::vector<lh::MenuClick> clicks;  // on the scripts' pages in ViceMenu
-    game_.menuClicks(&clicks);
-    for (auto& c : clicks)
-        for (auto& sp : scripts_)
-            for (auto& m : sp->menus) {
-                if (m.page != c.page || c.item < 0 || c.item >= static_cast<int>(m.items.size())) continue;
-                auto& it = m.items[static_cast<size_t>(c.item)];
-                if (it.toggle) it.value = c.value != 0;
-                if (!menuSession_) menuSession_ = std::max<uint64_t>(now, 1);
-                sp->clickMenu = m.id, sp->clickItem = it.id;
-                sp->menuClick = "{\"session\":\"" + std::to_string(menuSession_) + "\",\"seq\":" + std::to_string(++menuSeq_) + ",\"menu_id\":\"" + m.id +
-                                "\",\"item_id\":\"" + it.id + "\",\"type\":\"" + (it.toggle ? "toggle" : "action") + "\",\"value\":" +
-                                (it.toggle && it.value ? "true}" : "false}");
-            }
     for (auto& sp : scripts_)
         if (sp->on && !sp->bones.empty()) poseGiveBack(game_, *sp, [&](const Script::Bone& o) { return o.until && now >= o.until; });
     for (auto& sp : scripts_) {

@@ -1695,6 +1695,7 @@ vise.exports.provide('step', function(what)
     if what == 'same' then return sync(menu('duty', 'Duty', item('duty', label), item('hud', 'HUD', true)), menu('gone', 'Gone', item('x', 'X'))) end
     if what == 'off' then return sync(menu('duty', 'Duty', item('duty', label), item('hud', 'HUD', false)), menu('gone', 'Gone', item('x', 'X'))) end
     if what == 'label' then return sync(menu('duty', 'Duty', item('duty', 'Go off duty'), item('hud', 'HUD', false)), menu('gone', 'Gone', item('x', 'X'))) end
+    if what == 'swap' then return sync(menu('duty', 'Duty', item('hud', 'HUD', false), item('duty', 'Go off duty')), menu('gone', 'Gone', item('x', 'X'))) end
     if what == 'less' then return sync(menu('duty', 'On duty', item('duty', 'Go off duty'))) end
 end)
 )");
@@ -1720,6 +1721,9 @@ end)
         check("vise.menu: a value the script changes is set in place", g.menuSets == 1 && !g.menuCleared && g.menuAll() == first, g.menuAll());
         g.menuUse(0, 1), go("label");  // the events come before the clicks in a frame, so the script answers without having read it
         check("vise.menu: a new label fills the same page again", g.menuCleared == 1 && g.menuPages[0].id == 1 && g.menuPages[0].items[0].first == "Go off duty", g.menuAll());
+        g.menuUse(0, 0), go("swap");
+        check("vise.menu: a click is for the item that was there, also when the script moves it in the same frame",
+              g.menuPages[0].items[0].first == "HUD" && last(g).find("\"item_id\":\"duty\"") != std::string::npos, g.menuAll() + " " + tail(g));
         go("less");
         check("vise.menu: a menu that is gone or has a new title goes, the other script's stays", g.menuAll() == "Other[]On duty[Go off duty]", g.menuAll());
         g.menuUsed.push_back({1, 0, 0}), g.menuUsed.push_back({g.menuPages[1].id, 7, 0});
