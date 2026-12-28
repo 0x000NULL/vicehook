@@ -122,6 +122,38 @@ Weight is 40, 60, 80 or 100 and muscle is 40 to 100. Attribute 30 is the most he
 
 The rank native also takes a character's id. `0x0CDE8ACB5D22736D` turns a character's record hash into that id: `0x072B3FF4` is Jason and `0xD058819F` is Lucia.
 
+## Stamina, looking around and the phone
+
+This whole mod has three switches. The first keeps your stamina full, the second stops the player from looking around, and the third puts the phone away:
+
+```lua
+local WHY = vh.joaat("my_mod_look")
+local full, locked = false, false
+
+local function lock(on)
+  if on == locked then return end
+  locked = on
+  vh.native(on and "PED::VI_DISABLE_PLAYER_LOOK_CONTROLS_WITH_REASON"
+    or "PED::VI_ENABLE_PLAYER_LOOK_CONTROLS_WITH_REASON", WHY)
+end
+
+local page = vh.page("Small things")
+page:action("Full stamina on or off", function() full = not full end)
+page:action("Lock looking around on or off", function() lock(not locked) end)
+page:action("Put the phone away", function()
+  vh.native("OBJECT::VI_STOP_PED_PHONE_USE", vh.native("PLAYER::PLAYER_PED_ID"), false, false)
+end)
+
+vh.on_frame(function()
+  if full then vh.native("PED::_RESTORE_PED_STAMINA", vh.native("PLAYER::PLAYER_PED_ID"), 100.0) end
+end)
+vh.on_unload(function() lock(false) end)
+```
+
+- **Stamina** has to be filled again every frame. ViceMenu does it the same way, and that works in the game.
+- **Looking around** stays locked until you unlock it with the same reason, so do that in `vh.on_unload` too. The reason is the hash of any name you pick.
+- We read the look and phone natives in the game's code. They should work, but we haven't tried them in the game.
+
 ## Buffers
 
 Some natives write their answer into memory you give them. In `natives.h` that argument is an `Any`. Make a buffer, give it to the native, then read it.

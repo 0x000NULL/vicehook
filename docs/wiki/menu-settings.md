@@ -68,7 +68,7 @@ These go under `[menu]`. `1` is on and `0` is off.
 | `fleePeds` | Pedestrians flee | 0 |
 | `showCoords` | Show position | 0 |
 | `showSpeed` | Speedometer | 0 |
-| `saveWarning` | Warn when a save starts with mods on. Since 0.24.0. | 1 |
+| `saveWarning` | [Warn when a save starts with mods on](menu-world.md#the-save-warning), in **Misc**. Since 0.24.0. | 1 |
 
 ## Options with a list
 
