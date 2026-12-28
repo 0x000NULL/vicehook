@@ -70,7 +70,8 @@ public:
     virtual Pos player() = 0;
     virtual bool inside() = 0;                // the player is in an interior
     virtual Thing ahead(Pos* where) = 0;      // what the player stands in front of
-    virtual DoorId doorOf(const Thing& t) = 0;  // 0: not a door. The game keeps a place for each door asked for
+    virtual bool isDoor(const Thing& t) = 0;    // a door of the map. Takes no place
+    virtual DoorId doorOf(const Thing& t) = 0;  // doors only: the game keeps a place for whatever is asked for, a lamp too
     virtual bool valid(DoorId id) = 0;
     virtual bool locked(DoorId id) = 0;
     virtual void unlock(DoorId id) = 0;
@@ -180,7 +181,7 @@ private:
         w_.log("unlocked " + name(id));
     }
 
-    // Asks the game once for each object. Each new door takes one of the game's places for good
+    // Looks at each object once and asks for the id of doors only. Each new door takes one of the game's places for good
     DoorId idOf(const Thing& t) {
         for (const Seen& s : seen_)
             if (s.t.a == t.a && s.t.b == t.b) return s.id;
@@ -188,17 +189,16 @@ private:
             sayOnce(saidAsked_, std::to_string(kMostAsked) + " doors looked at: no new ones until the game starts again");
             return 0;
         }
-        const DoorId id = w_.doorOf(t);
-        if (++looked_ % 500 == 0) sayLooked();
+        looked_++;
+        const DoorId id = w_.isDoor(t) ? w_.doorOf(t) : 0;
         if (seen_.size() >= 256) seen_.erase(seen_.begin(), seen_.begin() + 128);
         seen_.push_back(Seen{t, id});
         if (id) ids_.insert(id);
         return id;
     }
 
-    // Not known: if an object that is no door takes a place too. The log has the number in case the game ends
     void sayLooked() {
-        w_.log("asked the game about " + std::to_string(looked_) + (looked_ == 1 ? " object, " : " objects, ") + std::to_string(ids_.size()) +
+        w_.log("looked at " + std::to_string(looked_) + (looked_ == 1 ? " object, " : " objects, ") + std::to_string(ids_.size()) +
                (ids_.size() == 1 ? " was a door" : " were doors"));
     }
     void sayOnce(bool& said, const std::string& line) {

@@ -22,6 +22,7 @@ Alt. A change counts from the next start or reload.
 
 - **Missions and cutscenes.** It gives every door back when one starts, and does nothing until it is over.
 - **Doors the game's scripts use.** It sees which doors they ask for and doesn't touch those.
+- **Doors that a script or another mod put there.** Only doors of the map.
 - **Your save.** It writes nothing there. Loading a save locks the doors again.
 
 ## Limits

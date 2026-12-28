@@ -50,6 +50,13 @@ public:
         *where = {hit.pos.x, hit.pos.y, hit.pos.z};
         return {hit.entity.a, hit.entity.b};
     }
+    // True only for an object with a door in it. It clears a flag no script uses, 31. Never 32 or more: that writes past the
+    // game's own numbers. A door that a script or a mod made can have no id, and asking for it ends the game
+    bool isDoor(const doors::Thing& t) override {
+        Entity e{};
+        e.a = t.a, e.b = t.b;
+        return !ENTITY::IS_ENTITY_A_MISSION_ENTITY(e) && _UNNAMED::VI_CLEAR_DOOR_ENTITY_FLAG(e, 31);
+    }
     doors::DoorId doorOf(const doors::Thing& t) override {
         Entity e{};
         e.a = t.a, e.b = t.b;

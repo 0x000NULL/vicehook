@@ -29,6 +29,7 @@ struct Fake : World {
     Pos player() override { return me; }
     bool inside() override { return in; }
     Thing ahead(Pos* where) override { return *where = me, front; }
+    bool isDoor(const Thing& t) override { return things.count(t.a) != 0; }
     DoorId doorOf(const Thing& t) override { return asks++, things.count(t.a) ? things[t.a] : 0; }
     bool valid(DoorId id) override { return doors.count(id) && doors[id].loaded; }
     bool locked(DoorId id) override { return doors[id].locked(); }
@@ -69,10 +70,10 @@ static void openDoorsAndOtherThings() {
     t.k.turn(true), t.ticks(4);
     t.w.face(77), t.ticks(4);
     t.w.front = Thing{}, t.ticks(4);
-    CHECK(t.w.writes == 0 && t.w.asks == 2);
+    CHECK(t.w.writes == 0 && t.w.asks == 1);  // the thing that is no door isn't asked for an id
     CHECK(t.k.looked() == 2 && t.k.asked() == 1);
     t.k.turn(false);
-    CHECK(t.w.said("asked the game about 2 objects, 1 was a door"));
+    CHECK(t.w.said("looked at 2 objects, 1 was a door"));
 }
 static void scriptDoorsStay() {
     for (uint8_t how : {ScriptDoors::kAsked, ScriptDoors::kWroteFree, ScriptDoors::kWroteMission}) {
@@ -162,6 +163,14 @@ static void limits() {
     t.ticks(1), t.k.turn(false);
     for (auto& d : t.w.doors) CHECK(d.second.slot0 == -1);
 }
+static void thousandsOfOtherThings() {
+    Set t;
+    t.k.turn(true);
+    for (uint64_t i = 0; i < 3000; i++) t.w.face(5000 + i), t.ticks(1);
+    CHECK(t.w.asks == 0 && t.k.asked() == 0 && t.k.looked() == 3000);
+    t.w.face(1), t.ticks(1);
+    CHECK(t.w.asks == 1 && !t.w.doors[100].locked());
+}
 static void fullTable() {
     Set t;
     for (uint64_t i = 1; i <= ScriptDoors::kSize; i++) t.s->add(i * 7919, ScriptDoors::kAsked);
@@ -184,7 +193,7 @@ static void manyThreads() {
 
 int main() {
     offDoesNothing(), unlocksOnlyTheOneInFront(), openDoorsAndOtherThings(), scriptDoorsStay(), scriptAsksLater();
-    scriptWroteOurSlot(), missionLockWins(), stuckDoor(), farAway(), storyAndWaiting(), aLoad(), limits(), fullTable(), manyThreads();
+    scriptWroteOurSlot(), missionLockWins(), stuckDoor(), farAway(), storyAndWaiting(), aLoad(), limits(), thousandsOfOtherThings(), fullTable(), manyThreads();
     printf("%s: %d of %d checks\n", g_bad ? "FAIL" : "PASS", g_all - g_bad, g_all);
     return g_bad != 0;
 }
