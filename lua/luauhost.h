@@ -129,6 +129,7 @@ public:
     // folder beside DIR (packages\<id>\vise.mod.json, by load_order then id). Returns how many run.
     int loadAll(const std::wstring& dir);
     void addBuiltin(const std::string& name, Builtin fn) { builtins_[name] = std::move(fn); }
+    void takeMenuClicks();                              // gives the scripts the clicks on their vise.menu pages
     void frame();                                       // reloads edited files, events, timers, ticks, ui
     void key(int vk, bool down);                        // a key going down or up, from the keyboard handler
     void event(const std::string& name, const std::string& json);  // from the bus

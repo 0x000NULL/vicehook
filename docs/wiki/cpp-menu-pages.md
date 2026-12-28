@@ -90,6 +90,8 @@ These are since 0.12.0 unless the table says so. They work from any thread, so y
 | `menuPageClear(page)` | Takes every item out, so you can fill the page again. The page keeps its id and its place in the list. FALSE for no such page. Since next. |
 | `menuPageRemove(page)` | Takes the page out. FALSE for no such page. Since next. |
 
+Clear and fill a page from your script, not from another thread. A press goes by the item's index, so it could reach the item that has just taken that index.
+
 Fill a `VhMenuItem` for each item. Set `size` to `sizeof(VhMenuItem)`, and set `kind`:
 
 | Kind | What the player gets | Your callback's `value` |
