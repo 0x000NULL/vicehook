@@ -271,13 +271,6 @@ void bonePosesDrop() {
 void bonePosesDropFor(HMODULE module) { g_bones.dropOwner(module); }
 
 namespace {
-// The plugin a call came from, by the call's return address.
-HMODULE ownerOf(void* from) {
-    HMODULE owner = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(from), &owner);
-    return owner;
-}
-
 bool turnGood(float x, float y, float z) { return std::isfinite(x) && std::isfinite(y) && std::isfinite(z); }
 bool transformGood(const float* pos, const float* scale) {  // false for NaN too
     for (int i = 0; i < 3; i++)
@@ -339,7 +332,7 @@ VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) 
     BoneChange c;
     c.tag = boneTag, c.set = kBoneRot;
     quatFromDegrees(x, y, z, c.q);
-    return setBone("pedBoneRotationSet", ped, c, ownerOf(_ReturnAddress()));
+    return setBone("pedBoneRotationSet", ped, c, callerModule(_ReturnAddress()));
 }
 
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { g_bones.clear(ped, boneTag, kBoneRot); }
@@ -352,7 +345,7 @@ VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float 
     if (!transformGood(c.pos, c.scale))
         return vhLog("pedBoneTransformSet: an offset is at most 1 m each way and a scale 0.1 to 4 (got %g %g %g, %g %g %g)", static_cast<double>(tx),
                      static_cast<double>(ty), static_cast<double>(tz), static_cast<double>(sx), static_cast<double>(sy), static_cast<double>(sz)), FALSE;
-    return setBone("pedBoneTransformSet", ped, c, ownerOf(_ReturnAddress()));
+    return setBone("pedBoneTransformSet", ped, c, callerModule(_ReturnAddress()));
 }
 
 VH_API void pedBoneTransformClear(Ped ped, int boneTag) { g_bones.clear(ped, boneTag, kBoneXform); }
@@ -360,7 +353,7 @@ VH_API void pedBoneTransformClear(Ped ped, int boneTag) { g_bones.clear(ped, bon
 constexpr int kMaxEntries = 1024;  // of one list; more is a wrong count, and each entry is written to
 
 VH_API int pedBonesSet(Ped ped, VhBonePose* bones, int n, int stride) {
-    const HMODULE owner = ownerOf(_ReturnAddress());
+    const HMODULE owner = callerModule(_ReturnAddress());
     if (!bones || n <= 0 || n > kMaxEntries || stride < static_cast<int>(sizeof(VhBonePose)) || stride % 4) return 0;
     auto entry = [&](int i) -> VhBonePose& {
         return *reinterpret_cast<VhBonePose*>(reinterpret_cast<uint8_t*>(bones) + static_cast<size_t>(i) * static_cast<size_t>(stride));

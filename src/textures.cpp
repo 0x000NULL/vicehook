@@ -285,10 +285,7 @@ VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSiz
         vhLog("textures: no swap: %s", g_hookSays.c_str());
         return 0;
     }
-    HMODULE owner = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
-    return add(owner, store, offset, storedSize, size, bytes);
+    return add(callerModule(_ReturnAddress()), store, offset, storedSize, size, bytes);
 }
 
 VH_API BOOL textureSwapRemove(int id) {
@@ -337,9 +334,7 @@ std::vector<TextureChunk> textureChunksParse(const std::string& json) {
 
 // A texture of a store replaced by a PNG: vicerpf's texture encode makes each piece's bytes, and each becomes a swap.
 VH_API int textureReplace(const char* store, uint64_t key, const char* png) {
-    HMODULE owner = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
+    const HMODULE owner = callerModule(_ReturnAddress());
     if (!store || !*store || !png || !*png) return 0;
     if (!hookQueue()) return vhLog("textures: no swap: %s", g_hookSays.c_str()), 0;
     auto wide = [](const char* u) {

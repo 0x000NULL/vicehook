@@ -130,9 +130,7 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder) {
     if (!id || !*id || !name || !*name) return vhLog("radioStationAdd: an id and a name"), 0;
     if (!ready("radioStationAdd")) return 0;
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &module);
+    const HMODULE module = callerModule(_ReturnAddress());
     const uint32_t hash = joaatLower(id);
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);

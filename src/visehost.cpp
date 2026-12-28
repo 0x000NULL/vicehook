@@ -599,11 +599,6 @@ bool shutDown(HMODULE module) {
     return true;
 }
 
-HMODULE callerOf(void* ret) {
-    HMODULE m = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(ret), &m);
-    return m;
-}
 int menuPageFor(HMODULE m, const char* pageId, const char* title) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     auto it = g_menuPages.find({m, pageId});
@@ -630,17 +625,17 @@ vise_status_t menuItem(HMODULE m, const char* pageId, const char* label, int kin
 }
 vise_status_t VISE_CALL mxRegisterSubmenu(const char* pageId, const char* title, const char*, MenuHandle* out) {
     if (!pageId || !*pageId) return VISE_ERR_INVALID_ARG;
-    const int page = menuPageFor(callerOf(_ReturnAddress()), pageId, title);
+    const int page = menuPageFor(callerModule(_ReturnAddress()), pageId, title);
     if (page <= 0) return VISE_ERR_INVALID_ARG;
     if (out) *out = static_cast<uint64_t>(page) << 32;
     return VISE_OK;
 }
 vise_status_t VISE_CALL mxUnregister(MenuHandle) { return VISE_ERR_NOT_SUPPORTED; }
 vise_status_t VISE_CALL mxRegisterAction(const char* pageId, const char* label, const char*, void(VISE_CALL* fn)(void*), void* user, MenuHandle* out) {
-    return menuItem(callerOf(_ReturnAddress()), pageId, label, VH_ITEM_ACTION, 0, reinterpret_cast<void*>(fn), user, out);
+    return menuItem(callerModule(_ReturnAddress()), pageId, label, VH_ITEM_ACTION, 0, reinterpret_cast<void*>(fn), user, out);
 }
 vise_status_t VISE_CALL mxRegisterToggle(const char* pageId, const char* label, const char*, int32_t initial, void(VISE_CALL* fn)(void*, int32_t), void* user, MenuHandle* out) {
-    return menuItem(callerOf(_ReturnAddress()), pageId, label, VH_ITEM_TOGGLE, initial ? 1 : 0, reinterpret_cast<void*>(fn), user, out);
+    return menuItem(callerModule(_ReturnAddress()), pageId, label, VH_ITEM_TOGGLE, initial ? 1 : 0, reinterpret_cast<void*>(fn), user, out);
 }
 vise_status_t VISE_CALL mxSetToggle(MenuHandle h, int32_t on) {
     if (!(h & 0xFFFFFFFF)) return VISE_ERR_INVALID_ARG;
@@ -651,11 +646,11 @@ const MenuExtV1 g_menuExt = {sizeof(MenuExtV1), 1, 1, mxRegisterSubmenu, mxUnreg
 
 // The module that exports vise_menu_get_ext_v1: ViceHook.dll, or a test exe built with this file
 HMODULE WINAPI myGetModuleHandleW(LPCWSTR name) {
-    if (name && (!_wcsicmp(name, L"vise-menu.asi") || !_wcsicmp(name, L"vise-menu"))) return callerOf(const_cast<MenuExtV1*>(&g_menuExt));
+    if (name && (!_wcsicmp(name, L"vise-menu.asi") || !_wcsicmp(name, L"vise-menu"))) return moduleOf(&g_menuExt);
     return GetModuleHandleW(name);
 }
 HMODULE WINAPI myGetModuleHandleA(LPCSTR name) {
-    if (name && (!_stricmp(name, "vise-menu.asi") || !_stricmp(name, "vise-menu"))) return callerOf(const_cast<MenuExtV1*>(&g_menuExt));
+    if (name && (!_stricmp(name, "vise-menu.asi") || !_stricmp(name, "vise-menu"))) return moduleOf(&g_menuExt);
     return GetModuleHandleA(name);
 }
 void patchModuleLookups(HMODULE module);
@@ -674,11 +669,11 @@ DWORD fileNameAsMenu(HMODULE m, wchar_t* out, DWORD size) {
     return copied;
 }
 DWORD WINAPI myGetModuleFileNameW(HMODULE m, LPWSTR out, DWORD size) {
-    if (m && m == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) return fileNameAsMenu(m, out, size);
+    if (m && m == moduleOf(&g_menuExt)) return fileNameAsMenu(m, out, size);
     return GetModuleFileNameW(m, out, size);
 }
 DWORD WINAPI myGetModuleFileNameA(HMODULE m, LPSTR out, DWORD size) {
-    if (m && m == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) {
+    if (m && m == moduleOf(&g_menuExt)) {
         wchar_t w[MAX_PATH];
         const DWORD n = fileNameAsMenu(m, w, MAX_PATH);
         if (!n || !size) return n;
@@ -714,7 +709,7 @@ HMODULE WINAPI myLoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags) {
 // LoadLibrary imports at the four above, and GetModuleFileName at the two that call ViceHook vise-menu.asi. A system
 // DLL is left alone.
 void patchModuleLookups(HMODULE module) {
-    if (module == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) return;  // ViceHook itself: these call its own imports
+    if (module == moduleOf(&g_menuExt)) return;  // ViceHook itself: these call its own imports
     wchar_t path[MAX_PATH];
     if (GetModuleFileNameW(module, path, MAX_PATH)) {
         wchar_t sys[MAX_PATH];

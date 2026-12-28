@@ -232,8 +232,7 @@ VH_API int animSceneMake(uint32_t scene, const float* origin) {
     if (!pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
         return vhLog("animSceneMake: anim scenes are not known on this game build"), 0;
     if (!vhGameBlock()) return vhLog("animSceneMake: the game's script context was not found"), 0;
-    HMODULE m = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    const HMODULE m = callerModule(_ReturnAddress());
     std::lock_guard<std::mutex> lock(g_lock);
     Scene* s = nullptr;
     for (auto& x : g_scenes)

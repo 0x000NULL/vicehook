@@ -94,10 +94,7 @@ void textLabelsReload() {
 uint32_t textLabelAsked(uint32_t hash) { return g_labels.asked(hash); }
 
 VH_API BOOL textLabelSet(uint32_t label, const char* text) {
-    HMODULE owner = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
-    return textLabelSetFor(owner, label, text, false) ? TRUE : FALSE;
+    return textLabelSetFor(callerModule(_ReturnAddress()), label, text, false) ? TRUE : FALSE;
 }
 
 VH_API void textLabelClear(uint32_t label) { textLabelClearFor(label); }

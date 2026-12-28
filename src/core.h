@@ -501,6 +501,14 @@ inline HMODULE moduleOf(const void* code) {
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(code), &m);
     return m;
 }     // keyclaims.cpp: a plugin's key claims, on reload
+// The module that called an export, by the call's return address RET. A plugin function that ends in the call may jump to it, and
+// then RET is in ViceHook, which called that function: the plugin it is running counts. ViceHook's own calls stay its own.
+inline HMODULE callerModule(const void* ret) {
+    const HMODULE m = moduleOf(ret);
+    if (m != moduleOf(reinterpret_cast<const void*>(&callbackModule))) return m;
+    const HMODULE plugin = callbackModule();
+    return plugin ? plugin : m;
+}
 // gamefields.cpp: for selftest, one field decoded against the running image (no cache)
 bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8_t** lookup, const char** why);
 

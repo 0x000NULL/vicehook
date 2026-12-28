@@ -4328,13 +4328,13 @@ void radioTuneTests() {
 void radioIconTests() {
     constexpr uint32_t kSymphonyFm = 0x52D5C2C4, kGameStation = 0x1234;
     constexpr uint64_t kSymphonyIcon = 0xAABBCCDD11223344ull, kIcon = 0x8877665544332211ull;
-    static uint8_t mgr[0x980], symphony[0x660], other[0x660], symphonyRec[0x200], otherRec[0x200], made[2][0x660], code[0x20];
+    static uint8_t mgr[0x980], symphony[0x660], other[0x660], symphonyRec[0x200], otherRec[0x200], made[3][0x660], code[0x20];
     static uint8_t gameList[2 * 0x18];
     static uint8_t* mgrPtr = mgr;
     static int makes;
     struct Engine {
         static uint8_t* emitter(uint8_t*) { return nullptr; }
-        static void* alloc(size_t n) { return makes < 2 && n == sizeof(made[0]) ? made[makes++] : nullptr; }
+        static void* alloc(size_t n) { return makes < 3 && n == sizeof(made[0]) ? made[makes++] : nullptr; }
         static void build(void* object, const void* record) { memcpy(static_cast<uint8_t*>(object) + 0x360, &record, 8); }
     };
     auto store = [](uint8_t* to, auto v) { memcpy(to, &v, sizeof(v)); };
@@ -4384,6 +4384,16 @@ void radioIconTests() {
         memcpy(&count, mgr + 0x840, 4);
         expect(stays && count == 2 && list() == std::vector<uint8_t>(gameList, gameList + sizeof(gameList)),
                "radioDrop: a plugin's unload takes its own stations out, and the game's list reads as at first");
+        // a plugin function that ends in the call: the return address is in ViceHook (here this program), which runs that plugin
+        standIn.module = GetModuleHandleW(L"ucrtbase.dll");
+        g_current = &standIn;
+        const uint32_t c = radioStationAdd("vh_test_c", "C", nullptr);
+        g_current = nullptr;
+        const bool added = c && list().size() == 3 * 0x18;
+        radioDrop(standIn.module);
+        expect(added && list().size() == 2 * 0x18, "radioStationAdd: a tail call counts as the running script's plugin, so its unload takes the station out");
+        radioDrop(GetModuleHandleW(nullptr));
+        standIn.module = nullptr;
     }
     for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
 }
@@ -5520,6 +5530,19 @@ static void labelHookTests() {
     textLabelsStart();
     expect(set && bytes() == hooked && ready() == ready0 + 1, "text labels: after the start the first label puts no hook in");
     textLabelClearFor(0x2226FB22);
+    {  // a plugin function that ends in the call: the return address is in ViceHook (here this program), which runs that plugin
+        OnScriptThread on;
+        Script plugin{GetModuleHandleW(L"ucrtbase.dll"), nullptr};
+        Script* const before = std::exchange(g_current, &plugin);
+        const bool mine = textLabelSet(0x2226FB22, "x");
+        g_current = before;
+        // the game's look-up of it, which the hook answers and counts: a label that is gone has no count
+        if (mine) reinterpret_cast<void*(__fastcall*)(uint64_t*, uint32_t, uint8_t, uint64_t*)>(code)(nullptr, 0x2226FB22, 0, nullptr);
+        const bool there = textLabelAsked(0x2226FB22) == 1;
+        textLabelsDrop(plugin.module);
+        expect(mine && there && !textLabelAsked(0x2226FB22), "textLabelSet: a tail call counts as the running script's plugin, so its unload takes the label back");
+        textLabelClearFor(0x2226FB22);
+    }
     DeleteFileW(hookIniPath().c_str());
     iniSwitchesReload();
     found.at = was, g_self = self, g_build = build;
@@ -5744,6 +5767,16 @@ void animSceneTests() {
         const int last = animSceneMake(0x1234, nullptr);
         g_current = nullptr;
         expect(last > 0 && g_scenePins == 1 && animSceneRelease(last) && !g_scenePins, "animSceneRelease: works on the script thread with no script running, as in an unload handler");
+        // a plugin function that ends in the call: the return address is in ViceHook (here this program), which runs that plugin
+        standIn.module = GetModuleHandleW(L"ucrtbase.dll");
+        g_current = &standIn;
+        const int tail = animSceneMake(0x1234, nullptr);
+        g_current = nullptr;
+        const bool held2 = tail > 0 && g_scenePins == 1;
+        animScenesDrop(standIn.module);
+        expect(held2 && !g_scenePins, "animSceneMake: a tail call counts as the running script's plugin, so its unload lets the scene go");
+        animSceneRelease(tail);
+        standIn.module = nullptr;
         g_current = before;
         memset(block + 0x1470, 0, 16);
     }
