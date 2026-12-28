@@ -59,14 +59,15 @@ If the game gets an update, wait for a ViceHook release that names it.
 
 ## Known problems
 
-- Don't open **Teleport > Places > Interiors** in ViceMenu until 0.38.0, because the game can crash. Every version since 0.14.0 has this. We have no report of a crash from it. The fix is planned for 0.38.0.
+- From 0.14.0 to 0.37.0, opening **Teleport > Places > Interiors** in ViceMenu can crash the game. We have no report of a crash from it. Fixed in 0.38.0, so update before you open that page.
+- Going into an interior can now and then find no floor. ViceMenu then puts you back where you were. In our last test that was 1 of 20 interiors.
 - Up to 0.36.0, after a teleport to your waypoint you could stand about 4 m above the ground, in the air or on something you can't see. We saw it at one place on the map, in 1 of our 4 test runs of 0.34.0 with ViceMenu and in 1 of 4 of 0.36.0. The waypoint there is inside a big hedge. Since 0.37.0, ViceMenu puts you beside the hedge. In one game run on larp that worked 4 out of 4 times. We haven't tried other places. If you still end up too high, teleport again, or turn on No-clip and go down with Ctrl on a keyboard.
 - When you go to a saved position in ViceMenu while you sit in a vehicle, you can end up about 2 m above it. We saw it in 1 of 4 test runs of 0.35.0 and don't know the cause yet.
 - Up to 0.31.0, a car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
 - The Gravity choice in ViceMenu does nothing in 0.36.0 and older.
 - The game can lose the graphics device and close. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. It has also happened in the game without ViceHook. We don't know the cause yet. The [release notes](https://github.com/0x000NULL/vicehook/releases) say more.
-- When a mod has added a tab to the game's Settings screen, pressing A on the game's own rows that open a controller page does nothing. Older versions do it too. ViceHook and ViceMenu add no such tab themselves. If it happens to you, take that mod out and start the game again. We found it in the code and haven't seen it in the game yet. We're working on a fix.
+- Up to 0.37.0, when a mod has added a tab to the game's Settings screen, pressing A on the game's own rows that open a controller page does nothing. We found it in the code and haven't seen it in the game. Fixed in 0.38.0. The fix is tested without the game, not in it yet.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
 
 If a teleport leaves you too high, [tell us](report-a-bug.md) where you were and what you did.

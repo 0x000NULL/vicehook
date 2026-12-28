@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.38.0 (2026-12-29)
+
+- **Take money out of the bank.** `moneyAdd(VH_MONEY_CHECKING, -500)` takes $500 out of BuckMe checking the way the game does.
+  It always leaves $1. It is refused during a mission, and when the money is in more than one cash stack, so expect that with
+  more than $15,000 in checking. ViceHook.log says how each bank transaction ended. Lua mods get `vh.money(kind)` and `vh.money_add(kind, amount)`.
+  Tested with larp, on a copied save with one cash stack, from a C++ plugin. Not tested with VODKA.
+  The two Lua calls are not tried in the game yet.
+
+- **1,024 text labels at once for plugins and Lua mods.** It was 896. ViceHook's own pause rows, pages and radio names have
+  their 128 besides that.
+
+- The installer also sees a running `vodka-continued.exe` and asks you to close it before it installs or removes a mod
+  package. ViceHook itself hasn't been tried on Vodka Continued yet.
+
+- **The pages under Teleport > Places > Interiors open safely.** ViceMenu makes them the first time you open Interiors. It
+  didn't make room for their cursors, and it could write to a page that had just moved in memory. That could crash the
+  game or leave rows out. In ViceMenu since 0.14.0. We opened it and two of its pages in the game on larp.
+
+- **The log says which mod made a native crash.** ViceHook catches the crash, but the game can still hang after it. The
+  line in ViceHook.log now has the native's name and the mod that called it, and it says the game may hang. For a Lua
+  or Luau mod it's the mod's own name, not only ViceLua.asi. Each mod gets its own line, once for each native.
+- **`VI_GET_DOOR_ID_FROM_NAME_HASH` has a text on the natives page.** It says to ask for few names and keep the answer.
+
+- **You can change the console key and the plugin reload key in ViceMenu.** They are on the Keys page: select one, press the new key,
+  and it's saved at once. Delete turns the key off, and one row puts both back to the defaults. A key that can't be used
+  changes nothing, and the menu says why. `console_key` and `reload_key` in `ViceHook.ini` work like before.
+- For plugins: `getHookKeyName`, `getHookKeyDefault`, `resetHookKeys` and `passHookKeys`, for a menu of your own that changes
+  those two keys.
+
+- **A mod's labels, texture swaps, radio stations, anim scenes and bone changes go when it reloads.** When a plugin's
+  function ended in the call that made one, ViceHook could take it for its own, and it stayed until the game closed. The same
+  is fixed for rows a VISE plugin adds to the menu.
+  This is tested without the game, not in it yet.
+
+- **Long texts in ViceMenu stay inside the menu.** A name or value too long for its row ends in "…", so the two no longer overlap or run off the panel.
+  Move to the row and the whole text is under the list. The hints on the Keys page go on a second line instead.
+  We looked at both in the game on larp.
+
+- **Changing the language outside the game is safe with an Interiors page open.** ViceMenu reads ViceMenu.ini again when it
+  changes, and a new language builds every page again. The Interiors pages are only made when you open them, so the menu
+  was left on a page that was gone. It now goes back to Places. We tried it in the game on larp.
+
+- **The log names both mods when two hook the same function.** The first plugin still gets the function and the second is
+  refused. `ViceHook.log` now says which one was refused and which one has it, also when a mod changed the function by
+  itself and its jump leads to a file. VISE plugins' `register_hook` gets the same lines. The
+  [C++ page](docs/wiki/cpp-engine.md#when-two-mods-hook-the-same-function) lists them.
+  This is tested without the game, not in it yet.
+
+- **A plugin that starts before ViceHook no longer turns pause rows off for every mod.** When another loader started a
+  plugin first and it called `pauseRowAdd`, ViceHook hadn't searched the game yet and took that for a game it doesn't
+  know. Rows then stayed off until a restart. Now that row waits and goes in when ViceHook is ready. This is tested
+  without the game, not in it yet.
+
+- **A opens the game's own controller pages in Settings again while a mod has a tab there.** Up to 0.37.0, once a mod or
+  plugin had added a tab to the game's Settings screen, A did nothing on the game's own rows that open a controller page.
+  This is tested without the game, not in it yet.
+
 ## 0.37.0 (2026-12-28)
 
 - **New example: Bad Hurricane.** A Lua mod that builds up a storm from a weather alert to the hurricane. A file edit you

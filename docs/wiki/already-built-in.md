@@ -146,12 +146,12 @@ if (!moneyAdd(VH_MONEY_WALLET, 500)) logLine("the game didn't take the money");
 
 - Call both from your script.
 - One call moves up to $999,999,999, or up to $16,777,216 into checking.
-- The wallet can go down with a negative amount. So can checking, since next.
+- The wallet can go down with a negative amount. So can checking, since 0.38.0.
 - The wallet holds $20,000 at most. A pay-in over that stops there and still returns TRUE.
 - Nothing pays into savings, and nothing takes money out of the stash.
 - Checking needs the account, which the story opens in chapter 1.
 - It works on game build 1.0.2.1.
-- In Lua, use [`vh.money` and `vh.money_add`](lua-game.md#money) (since next).
+- In Lua, use [`vh.money` and `vh.money_add`](lua-game.md#money) (since 0.38.0).
 
 More: [money](cpp-world.md#money).
 

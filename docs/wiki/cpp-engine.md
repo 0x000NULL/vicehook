@@ -246,7 +246,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 ### When two mods hook the same function
 
-The first plugin gets the function. The second gets 0 from `hookInstall`, so that part of it doesn't work. Since next, `ViceHook.log` names both, once for each function:
+The first plugin gets the function. The second gets 0 from `hookInstall`, so that part of it doesn't work. Since 0.38.0, `ViceHook.log` names both, once for each function:
 
 | The log says | What it means |
 |---|---|

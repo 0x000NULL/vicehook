@@ -220,7 +220,7 @@ WAIT(5000);
 
 | Export | |
 |---|---|
-| `textLabelSet(label, text)` | Gives a text label your words wherever the game shows it, its own labels too. `label` is the joaat of the label's key. Up to 511 bytes. Up to 1,024 labels for all plugins together. Since next. It was 896 since 0.32.0, and 256 before. It can change while it shows. Any thread. Since 0.16.0. |
+| `textLabelSet(label, text)` | Gives a text label your words wherever the game shows it, its own labels too. `label` is the joaat of the label's key. Up to 511 bytes. Up to 1,024 labels for all plugins together. Since 0.38.0. It was 896 since 0.32.0, and 256 before. It can change while it shows. Any thread. Since 0.16.0. |
 | `textLabelClear(label)` | Gives the game's own text back. Any thread. Since 0.16.0. |
 | `textLabelGet(label, out, cap)` | Copies the text the game would show for a label now. Returns its length, or 0 for a label the game doesn't have. Any thread. Since 0.16.0. |
 

@@ -171,7 +171,7 @@ end)
 
 ## Money
 
-Since next. A mod can read the player's money in story mode and pay some in or take some out:
+Since 0.38.0. A mod can read the player's money in story mode and pay some in or take some out:
 
 ```lua
 vh.page("Bank"):action("Get $500", function()
@@ -184,8 +184,8 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.money(kind) -> dollars, or nil and why` | Since next. A balance: `"wallet"` (the cash of the character you play), `"stash"` (Jason's), `"checking"` (BuckMe checking) or `"savings"` (Family Savings). Checking reads 0 until the save has the account. Another kind is an error. |
-| `vh.money_add(kind, amount) -> bool, why` | Since next. Pays `amount` dollars in, or takes them out when it's below 0. The game does it as a transaction of its own. 0, or more than 999,999,999, is an error. |
+| `vh.money(kind) -> dollars, or nil and why` | Since 0.38.0. A balance: `"wallet"` (the cash of the character you play), `"stash"` (Jason's), `"checking"` (BuckMe checking) or `"savings"` (Family Savings). Checking reads 0 until the save has the account. Another kind is an error. |
+| `vh.money_add(kind, amount) -> bool, why` | Since 0.38.0. Pays `amount` dollars in, or takes them out when it's below 0. The game does it as a transaction of its own. 0, or more than 999,999,999, is an error. |
 
 | Kind | Pay in | Take out |
 |---|---|---|

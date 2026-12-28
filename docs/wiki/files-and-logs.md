@@ -39,7 +39,7 @@ If you see `ready`, ViceHook works. A problem after that is with the menu or a m
 | `plugin X did not load (Windows error 127): it needs ...` | The plugin was made for another ViceHook. Update both |
 | `plugin X is already loaded (by the layer or an ASI loader)` | Two programs load your mods. It isn't loaded twice, so this one is fine |
 | `plugin X switched off: it faulted 3 times` | That mod crashed three times, so ViceHook stopped it. The rest keeps running. Press Insert to try it again |
-| `hooks: X can't hook ...: Y has hooked it already` | Since next. Two mods want the same game function and Y has it, so a part of X doesn't work. Take one of them out, or tell both makers |
+| `hooks: X can't hook ...: Y has hooked it already` | Since 0.38.0. Two mods want the same game function and Y has it, so a part of X doesn't work. Take one of them out, or tell both makers |
 | `plugin X takes ... ms a frame (over 5 ms)` | That mod is slow and the game may stutter |
 | `save backup: complete` | Since 0.31.0. Your saves were copied. The line has the number of saves and the save folder. With `nothing new since`, your last copy is still the same as your saves. See [Copies of your saves](#copies-of-your-saves) |
 | `ViceLuau: Luau scripts: 3 of 3 running` | All your VISE scripts started. If the first number is lower, a line above says which one didn't and why |

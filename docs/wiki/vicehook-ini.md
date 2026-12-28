@@ -57,7 +57,7 @@ Look for this line in `ViceHook.log` to see what it took:
 ready: console key `, plugin reload key Insert (ViceHook.ini [keys] console_key, reload_key)
 ```
 
-A menu can change `console_key` and `reload_key` for you and writes them to this file. ViceMenu does that on its [Keys page](vicemenu.md#change-the-menu-keys) since next. Kerosene does that under **Settings > Hotkeys > Reload Plugins**. Move `reload_key` if you use OptiScaler, because its own menu opens with Insert too.
+A menu can change `console_key` and `reload_key` for you and writes them to this file. ViceMenu does that on its [Keys page](vicemenu.md#change-the-menu-keys) since 0.38.0. Kerosene does that under **Settings > Hotkeys > Reload Plugins**. Move `reload_key` if you use OptiScaler, because its own menu opens with Insert too.
 
 VISE's menu opens with Insert as well. Since 0.37.0, plugin reload has no key while VISE runs, unless you set `reload_key` or picked the key in a menu. Your own key always wins, also when it's `Insert`. You can still type `reload` in [the console](console.md).
 

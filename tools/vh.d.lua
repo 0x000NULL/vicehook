@@ -826,7 +826,7 @@ function vh.ped_ammo(ped) end
 ---@return string? why
 function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---A balance in story mode, in dollars. Checking reads 0 until the save has the account. nil and a reason when it can't be
----read (since next).
+---read (since 0.38.0).
 ---@param kind "wallet"|"stash"|"checking"|"savings"
 ---@return integer? dollars
 ---@return string? why
@@ -834,7 +834,7 @@ function vh.money(kind) end
 ---Pays dollars in, or takes them out when `amount` is below 0, as a transaction of the game's own. Out of checking always
 ---leaves $1 and is refused during a mission. true means that the game took it: a bank's balance changes a moment later, so
 ---read `vh.money` until it does, and don't send a take-out again. The wallet holds $20,000 at most: a pay-in over that stops there
----and is still true. false and a reason when it was refused (since next).
+---and is still true. false and a reason when it was refused (since 0.38.0).
 ---@param kind "wallet"|"stash"|"checking"|"savings"
 ---@param amount integer
 ---@return boolean? ok

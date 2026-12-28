@@ -10,7 +10,7 @@ ViceHook has a console you can open in the game. This page lists every command i
 2. Press the key left of 1. That's `` ` `` on a US keyboard.
 3. Type `help` and press Enter.
 
-Press the same key or Esc to close it. On some keyboards [it's another key](vicehook-ini.md#the-console-key-on-other-keyboards). In 0.30.0 and older that was more of them, like `ù` on a French one. You can pick your own. Since next, that's **Console key** on ViceMenu's [Keys page](vicemenu.md#change-the-menu-keys). In any version it's `console_key` in [ViceHook.ini](vicehook-ini.md#keys).
+Press the same key or Esc to close it. On some keyboards [it's another key](vicehook-ini.md#the-console-key-on-other-keyboards). In 0.30.0 and older that was more of them, like `ù` on a French one. You can pick your own. Since 0.38.0, that's **Console key** on ViceMenu's [Keys page](vicemenu.md#change-the-menu-keys). In any version it's `console_key` in [ViceHook.ini](vicehook-ini.md#keys).
 
 While the console is open, the keyboard doesn't reach the game or any plugin. Since 0.32.0, a key you hold as it opens counts as let go for plugins and Lua mods.
 

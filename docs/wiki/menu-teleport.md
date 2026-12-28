@@ -86,7 +86,7 @@ These come from the game's own map data. Only 94 regions have a name in the game
 
 ### Interiors
 
-**Don't open this page until 0.38.0.** The game can crash. Every version since 0.14.0 has this. We have no report of a crash from it.
+**Don't open this page in 0.37.0 or older.** From 0.14.0 on, the game can crash there. We have no report of a crash from it. Fixed in 0.38.0.
 
 This lists about 2,590 rooms and buildings, by kind: Apartments, Bars, Banks, Clubs, Clothes shops, Convenience stores, Fast food, Gas stations, Gun shops, Gyms, Hangars, Hotels, Houses, Hospitals, Jewellers, Liquor stores, Mod shops, Motels, Offices, Police, Pawn shops, Stores, Tattoo parlours and Warehouses. The others are listed by the letters in their name, or under "?".
 

@@ -53,9 +53,9 @@ Open **Keys** from the main page. These are its rows:
 | Favourite: key, and Favourite, second key: key | Adding or removing a favourite. |
 | Set a hotkey: key, and Set a hotkey, second key: key | Putting a hotkey on the highlighted row. |
 | Put the menu keys back to the defaults | Back to the table above. A hotkey that sits on one of those keys is removed. |
-| Console key: key | The key that opens [the console](console.md). Since next. |
-| Plugin reload key: key | The key that [reloads every plugin](hot-reload.md). Since next. |
-| Put the console and reload keys back | Both back to ViceHook's defaults. If the menu uses one of those keys by now, nothing changes. Since next. |
+| Console key: key | The key that opens [the console](console.md). Since 0.38.0. |
+| Plugin reload key: key | The key that [reloads every plugin](hot-reload.md). Since 0.38.0. |
+| Put the console and reload keys back | Both back to ViceHook's defaults. If the menu uses one of those keys by now, nothing changes. Since 0.38.0. |
 | Hotkeys | Your hotkeys. Select one to remove it. |
 | Keys in use | Which keys are taken, and by what. |
 

@@ -198,8 +198,8 @@ A plugin is an `.asi` file. It goes beside `ViceHook.dll`, and gets one of these
 | `plugin ... did not load (Windows error ...)` | Error 126 usually means a DLL it needs is missing. Copy every file from the mod's zip again. |
 | `plugin ... is already loaded (by the layer or an ASI loader): not loaded again` | Nothing. It's running. |
 | `plugin ... switched off: it faulted 3 times (the last in ...); reload plugins to try it again` | The mod crashed three times. Update it, or send its author the log. |
-| `native ...: faulted (0x...) at ... called it (...). ViceHook caught it, but the game may hang now` | Since next. One of the game's own commands crashed when a mod called it. The line names the mod and the command. If the game hangs after it, take that mod out and send its author the log. |
-| `hooks: ... can't hook ...: ... has hooked it already (one hook a function)` | Since next. Two mods want the same game function, and the second one named has it. A part of the first one doesn't work. Take one of them out, or tell both authors. |
+| `native ...: faulted (0x...) at ... called it (...). ViceHook caught it, but the game may hang now` | Since 0.38.0. One of the game's own commands crashed when a mod called it. The line names the mod and the command. If the game hangs after it, take that mod out and send its author the log. |
+| `hooks: ... can't hook ...: ... has hooked it already (one hook a function)` | Since 0.38.0. Two mods want the same game function, and the second one named has it. A part of the first one doesn't work. Take one of them out, or tell both authors. |
 
 A Lua mod is a folder of its own, `scripts\<name>\main.lua`, beside `ViceHook.dll`. First check that
 `main.lua` is directly in `scripts\<name>`. A folder without it is skipped, and the log doesn't say so. A common mistake

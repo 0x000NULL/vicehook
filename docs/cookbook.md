@@ -1511,7 +1511,7 @@ $500 from BuckMe checking to the wallet. The bank's balance changes a moment aft
 pays the wallet. Checking always keeps $1. The wallet holds $20,000 at most. A pay-in over that stops there and still returns
 true, so the mod looks for room before the take-out and again before it pays. If the bank never answers, the button stays off
 until the mod is reloaded, so the money isn't taken twice. The $500 is lost if the bank answers after more than 3 seconds, or
-if you reload the mod between the two payments. This recipe is not tried in the game yet. Since next.
+if you reload the mod between the two payments. This recipe is not tried in the game yet. Since 0.38.0.
 
 ```lua
 local busy = false

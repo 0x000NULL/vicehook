@@ -948,7 +948,7 @@ VH_API void hudPromptDelete(int handle);
 // 511 bytes) wherever the game shows that label, its own labels included, and can change it while it shows; FALSE when
 // the text is too long, the labels are full, the player turned them off (ViceHook.ini [text] labels=0) or this game build's text
 // lookup wasn't found (getHookFeature is 0 for the last two). Plugins can set 1,024 labels in all
-// since next, 896 since 0.32.0 and 256 before. ViceHook's own (the pause rows, its pages and the radio names) have 128 more.
+// since 0.38.0, 896 since 0.32.0 and 256 before. ViceHook's own (the pause rows, its pages and the radio names) have 128 more.
 // textLabelClear gives the game's own text back. A plugin's labels are cleared when it is reloaded. textLabelGet copies
 // the text the game would show for LABEL now (a plugin's or the game's own) into OUT, and returns its length, 0 for a
 // label the game doesn't have. Any thread; since 0.16.0 (look them up with GetProcAddress).
@@ -1155,7 +1155,7 @@ VH_API int64_t moneyGet(int which);
 // deposit as the game makes one (positive amounts only). Into BuckMe checking it is the game's own deposit, up to
 // $16,777,216 at once, from a script fiber, and only once the save has the account (the game opens it at Buck Me, in
 // chapter 1; FALSE before that); since 0.19.0. A negative AMOUNT takes money out of BuckMe checking, from a script fiber
-// (since next). It always leaves $1, because the game drops an empty account and then takes no deposit. It is refused
+// (since 0.38.0). It always leaves $1, because the game drops an empty account and then takes no deposit. It is refused
 // during a mission, while another of ViceHook's bank transactions is on its way, and when the game keeps the money in more than one cash
 // stack. Checking has up to four ($15,000, $85,000, $400,000 and $1,500,000), so expect that with more than $15,000 in
 // it. In some frames the game's story can't be read: that is FALSE too, so try again the next frame. The answer takes
@@ -1608,7 +1608,7 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // pointer that calls the function as it was. With EXPECTED (up to 64 bytes) the hook is made only when the bytes at
 // TARGET are those: a check that the game build is the one the plugin knows. Returns an id over 0, or 0: refused
 // while ViceHook stands down, a bad argument, the bytes differ, TARGET is already hooked through this function, or it
-// is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). Since next
+// is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). Since 0.38.0
 // ViceHook.log names the plugin that was refused, and the module that has the function when it's known. hookRemove
 // takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. ORIGINAL still
 // works for a thread that is in the detour at that moment, and the DLL then stays in memory with no DLL_PROCESS_DETACH
@@ -1804,7 +1804,7 @@ VH_API BOOL setHookKey(int which, int vk);
 // ViceHook.ini and gives both keys their defaults back; script thread, off it FALSE. passHookKeys: for the next MS
 // milliseconds (at most 1000, 0 ends it) presses of the two keys go to every keyboardHandler and do nothing else, so a menu
 // that waits for a key can say that it is taken; call it each frame while you wait. Any thread but for resetHookKeys.
-// Since next (GetProcAddress for older ones).
+// Since 0.38.0 (GetProcAddress for older ones).
 VH_API int getHookKeyName(int which, char* out, int cap);
 VH_API int getHookKeyDefault(int which);
 VH_API BOOL resetHookKeys();
