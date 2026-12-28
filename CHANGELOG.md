@@ -57,6 +57,10 @@
   plugin had added a tab to the game's Settings screen, A did nothing on the game's own rows that open a controller page.
   This is tested without the game, not in it yet.
 
+- **The installer brings vicerpf 0.17.0 and its mod loader 0.2.8.** They were 0.16.0 and 0.2.7. Add-on cars from an older
+  vicerpf move over to a new way at your next install or uninstall. Don't use an older `vicerpf.exe` on that mods folder
+  after that. Its `mod live` can leave a game that doesn't start. We tried the loader in the game on larp, not on VODKA yet.
+
 ## 0.37.0 (2026-12-28)
 
 - **New example: Bad Hurricane.** A Lua mod that builds up a storm from a weather alert to the hurricane. A file edit you
