@@ -139,6 +139,23 @@ end)
 
 A pedal press lasts `ms` milliseconds, 1 to 200, or 55 when you leave it out. Call it every frame to hold the pedal down.
 
+## Fuel
+
+There is no `vh` function for fuel, but the game has a native for it. This whole mod fills the tank of the car you're in:
+
+```lua
+vh.page("Fuel"):action("Fill the tank", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local car = vh.native("PED::GET_VEHICLE_PED_IS_USING", me, false)
+  if not car then return vh.notify("Get in a car first") end
+  vh.native("_UNNAMED::VI_SET_VEHICLE_FUEL_FRACTION", car, 1.0)
+end)
+```
+
+The number is how full the tank is, from 0.0 to 1.0. We set 0.5 and 0.9 in the game and read the same back. 1.0 should work too, but we haven't tried it.
+
+## Radio, handling and sirens
+
 Since 0.31.0, a mod can add [its own radio station](lua-animation-and-sound.md#your-own-radio-station). Handling and sirens have no Lua functions. See [Change vehicles in C++](cpp-vehicles.md).
 
 ## Next

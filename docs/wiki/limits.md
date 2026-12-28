@@ -19,6 +19,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 - The game saves by itself, also with mods on. Money, weapons you gave yourself and missions you skipped can end up in your save. [Copy your save first](first-ten-minutes.md#1-copy-your-save).
 - Since 0.31.0, ViceHook keeps [copies of your saves](files-and-logs.md#copies-of-your-saves), one from each of the last 10 starts that had something new.
 - A mission you pass from the **Story** page can't be undone.
+- When you change **Language** in the game's own settings, the game goes back to your last save. So save first.
 - Cars and people you spawned are gone when you close the game. A switch you left on in ViceMenu, like god mode, is on again the next time you start.
 - ViceMenu can warn you when a save starts with mods on. It doesn't see a save you make from the pause menu.
 - Since 0.32.0, the pause menu's **Save** is refused while you're another model. We tested that offline only, so change back before you save.
