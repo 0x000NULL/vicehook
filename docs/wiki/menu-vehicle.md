@@ -81,7 +81,14 @@ This page is EXPERIMENTAL. It puts the game's own tuning parts on your vehicle.
 | Suspension | 60 |
 | Not tried in game yet: what each part does is not known (README) | A note, not a button. |
 
-The parts only have numbers. We haven't tested what each one does. They aren't saved.
+The parts only have numbers. This is what the game's own data (1.0.2.1) says they change. We haven't tried it in the game:
+
+- **Engine**: four steps, repeated eleven times. 1 is the weakest and 4 is the strongest. 5 is the same as 1, 6 the same as 2, and so on.
+- **Transmission**: 1 to 3, and 3 shifts the fastest.
+- **Brakes**: all 8 change nothing.
+- **Suspension**: 1 to 30 change the ride height one way, a bit more each time. 31 to 60 change it the other way.
+
+How much a step adds depends on the vehicle. The parts aren't saved.
 
 If you just want a faster car, use **Engine power**.
 
