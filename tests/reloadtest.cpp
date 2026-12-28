@@ -1274,6 +1274,24 @@ int wmain(int argc, wchar_t** argv) {
                    !out.callback && !out.ctx && menuItemInfo(a, 0, &tooSmall, nullptr, 0, nullptr, 0) == -1 && menuItemInfo(a, 0, nullptr, nullptr, 0, nullptr, 0) == -1 &&
                    menuItemInfo(a, 5, &out, nullptr, 0, nullptr, 0) == -1,
                "menu: menuItemInfo cuts the texts to their buffers and gives no pointer of the plugin's");
+        {   // A page that is filled again keeps its id and its place, and one that is taken out leaves the others
+            const int c = menuPageAdd(mod, "C"), d = menuPageAdd(mod, "D");
+            VhMenuItem row = item(VH_ITEM_ACTION, "Row", use);
+            menuItemAdd(c, &row), menuItemAdd(c, &row);
+            const uint32_t w0 = menuRegistryVersion();
+            const bool cleared = menuPageClear(c) && menuPageInfo(c, nullptr, 0) == 0 && menuRegistryVersion() != w0 && !menuItemUse(c, 0, 0);
+            const uint32_t w1 = menuRegistryVersion();
+            const bool twice = menuPageClear(c) && menuRegistryVersion() == w1 && menuItemAdd(c, &row) == 0;
+            int all[8];
+            const bool place = menuPageList(all, 8) == 5 && all[3] == c && all[4] == d;
+            expect(cleared && twice && place && used == 1, "menu: menuPageClear takes the items out, and the page keeps its id and its place");
+            const uint32_t w2 = menuRegistryVersion();
+            const bool gone = menuPageOpen(c) && menuPageRemove(c) && menuRegistryVersion() != w2 && menuTakeOpen() == 0 && menuPageInfo(c, nullptr, 0) == -1;
+            const uint32_t w3 = menuRegistryVersion();
+            expect(gone && !menuPageRemove(c) && !menuPageClear(c) && menuRegistryVersion() == w3 && menuPageInfo(d, nullptr, 0) == 0 && menuPageRemove(d) &&
+                       menuPageList(nullptr, 0) == 3,
+                   "menu: menuPageRemove takes one page out; a page that is gone is refused and changes nothing");
+        }
         const bool last = menuPageOpen(a) && menuPageOpen(b) && !menuPageOpen(999) && menuTakeOpen() == b && menuTakeOpen() == 0;
         VhMenuItem boom = item(VH_ITEM_ACTION, "Boom", [](int, int, int, void*) { *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x10)) = 1; });
         const int at = menuItemAdd(b, &boom);

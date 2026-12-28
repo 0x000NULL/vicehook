@@ -66,6 +66,7 @@ in each other's way.
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
+- Since next: [pages in ViceMenu](#menu-pages) (`vise.menu`).
 - Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
   [pause menu and Settings](#pause-menu-and-settings-rows), [bone poses](#bone-poses), and
   [the wardrobe, the gun shop, weapons and add-on cars](#wardrobe-gun-shop-weapons-and-add-on-cars).
@@ -431,6 +432,64 @@ Since 0.37.0.
 `"bool"` is the only kind of row. The row doesn't show if it's on or off, so tell the player in a notice.
 ViceHook doesn't keep the value either: save it with `vise.storage`. Rows and tabs go when the script stops.
 
+## Menu pages
+
+Since next. A script can have its own pages in ViceMenu, under **Plugins**.
+
+| Function | What it does |
+|---|---|
+| `vise.menu.sync(json)` | Makes the script's pages what the JSON text says. True, or false and why. |
+| `vise.menu.poll_cmd()` | The last thing the player used on those pages, as JSON text, or `nil` if there was none yet. |
+
+```luau
+local god = false
+local last
+
+local function sync()
+    local ok, why = vise.menu.sync(string.format([[
+        {"menus": [{"id": "my_mod", "title": "My mod", "items": [
+            {"id": "god", "label": "God mode", "type": "toggle", "value": %s},
+            {"id": "heal", "label": "Heal me", "type": "action"}
+        ]}]}]], tostring(god)))
+    if not ok then
+        vise.log(why)
+    end
+end
+
+sync()
+vise.on_tick(function()
+    local cmd = vise.menu.poll_cmd()
+    if not cmd or cmd == last then
+        return
+    end
+    last = cmd
+    local item = string.match(cmd, '"item_id":"([^"]*)"')
+    if item == "god" then
+        god = string.find(cmd, '"value":true', 1, true) ~= nil
+    end
+    vise.log(item .. " was used")
+end)
+```
+
+What `poll_cmd` gives looks like this:
+
+```json
+{"session":"81234","seq":3,"menu_id":"my_mod","item_id":"god","type":"toggle","value":true}
+```
+
+- Luau has no JSON functions of its own here, so the example puts the text together itself.
+- `seq` goes up with each use. `poll_cmd` gives the same text until the next one, so compare it with the last text you
+  handled.
+- Only the last use is kept. Ask every frame, or a quick second press hides the first.
+- A script gets only the uses of its own pages.
+- `sync` replaces the whole list. A menu you leave out goes away, and `{ menus = {} }` takes out all of them. If nothing
+  changed, the page stays as it is.
+- `type` is `"toggle"` or `"action"`. There are no sliders or lists, and descriptions aren't shown.
+- An `id` keeps its letters, digits, `_`, `-` and `.`, at most 64. A title or a label is cut at 80 bytes.
+- A script can have 64 menus with 500 items each, in at most 256 KiB of JSON. If the list breaks a rule, `sync` answers
+  false and why, and ViceHook.log says it too.
+- The pages go when the script stops.
+
 ## Bone poses
 
 `vise.anim.pose` turns, moves and resizes a ped's bones on top of the animation that plays. Since 0.37.0.
@@ -489,13 +548,12 @@ Since 0.37.0. An item or a weapon is a name or its hash.
 
 ## What isn't here yet
 
-These are there, so a script loads, but they do nothing: VISE's own menu bridge (`vise.menu`), game UI pictures, phone
+These are there, so a script loads, but they do nothing: game UI pictures, phone
 screens past the tiles, radio stations, map styles, phone contacts, sending messages and making calls, adding clothes to
 the wardrobe, new weapons (`vise.weapon.register`), spawn rules and AnimGraphs.
 
 Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reason: they answer only false, nil, 0 or an
-empty list, as `vise.menu` and AnimGraphs do. `vise.menu.sync` always answers false and `vise.menu.poll_cmd` always
-answers nil. A script that checks the answer keeps working.
+empty list, as AnimGraphs do. A script that checks the answer keeps working.
 
 The first time a script calls one that answers `"not in ViceHook yet"`, ViceHook.log says so with its name, such as
 `vise.gameui.map.style_add`. A script that calls it again gets the same answer without another line.

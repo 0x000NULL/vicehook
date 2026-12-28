@@ -1319,6 +1319,11 @@ VH_API int menuPageInfo(int page, char* title, int cap);
 VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int labelCap, char* options, int optionsCap);
 VH_API BOOL menuItemUse(int page, int item, int value);
 VH_API int menuTakeOpen();
+// For a page whose items change while the game runs. menuPageClear takes every item out and keeps the page, with its place in
+// the menu: add its items again right after, from index 0. menuPageRemove takes the page out for good. FALSE: no such page.
+// Any thread. Since next (GetProcAddress for older ones).
+VH_API BOOL menuPageClear(int page);
+VH_API BOOL menuPageRemove(int page);
 
 // ---- Saves ----------------------------------------------------------------
 // Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION

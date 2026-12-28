@@ -20,6 +20,9 @@ struct lua_State;
 
 namespace lh {
 
+// A click on a page of a script's own in ViceMenu (Game::menuPageAdd): the page, the item's index and a switch's new value
+struct MenuClick { int page, item, value; };
+
 // B12: which rows of a mod's own in the pause menu were picked. The game runs a row's function on its UI thread, so that function
 // only puts {mod number, row id} here, never touching Lua or a Mod; the host takes them on its own tick. Bounded: a full queue drops
 // the newest and says so once, and never waits.
@@ -386,6 +389,15 @@ struct Game {
     virtual int settingsRowAdd(int /*mod*/, int /*tab*/, const char* /*label*/) { return -1; }
     virtual bool settingsRowRemove(int) { return false; }
     virtual int settingsRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
+    // L2: a page of a script's own in ViceMenu > Plugins, as the menuPage* exports. menuPageAdd: the page's id, 0 refused, -1 not in this
+    // ViceHook. menuItemAdd: the item's index, -1 refused; TOGGLE makes it a switch, else it's a line to press. menuPageClear takes the
+    // items out and keeps the page. menuClicks: what the player used since the last call, oldest first.
+    virtual int menuPageAdd(const char* /*title*/) { return -1; }
+    virtual bool menuPageRemove(int) { return false; }
+    virtual bool menuPageClear(int) { return false; }
+    virtual int menuItemAdd(int /*page*/, const char* /*label*/, bool /*toggle*/, bool /*value*/) { return -1; }
+    virtual bool menuItemSet(int /*page*/, int /*item*/, bool) { return false; }
+    virtual void menuClicks(std::vector<MenuClick>*) {}
     // W8: anim scenes, as the animScene* exports. -1 (state: -2) when this ViceHook doesn't have them.
     virtual int animSceneMake(uint32_t /*scene*/, const float* /*origin*/) { return -1; }
     virtual bool animSceneRelease(int) { return false; }

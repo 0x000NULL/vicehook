@@ -583,7 +583,7 @@ void undo(HMODULE module) {
             ++it;
             continue;
         }
-        menuPageDrop(it->second);
+        menuPageRemove(it->second);
         it = g_menuPages.erase(it);
     }
 }

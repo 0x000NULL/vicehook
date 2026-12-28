@@ -232,6 +232,8 @@ VH_API int menuPageInfo(int page, char* title, int cap) { simCalled("menuPageInf
 VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int labelCap, char* options, int optionsCap) { simCalled("menuItemInfo"); return {}; }
 VH_API BOOL menuItemUse(int page, int item, int value) { simCalled("menuItemUse"); return {}; }
 VH_API int menuTakeOpen() { simCalled("menuTakeOpen"); return {}; }
+VH_API BOOL menuPageClear(int page) { simCalled("menuPageClear"); return {}; }
+VH_API BOOL menuPageRemove(int page) { simCalled("menuPageRemove"); return {}; }
 VH_API uint32_t holdGameSaves(DWORD ms) { simCalled("holdGameSaves"); return {}; }
 VH_API void dropHeldSaves(uint32_t bits) { simCalled("dropHeldSaves"); }
 VH_API int autosaveRunning() { simCalled("autosaveRunning"); return {}; }

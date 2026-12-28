@@ -247,6 +247,35 @@ struct FakeGame : lh::Game {
     int settingsRowAdd(int mod, int tab, const char* l) override { return settingList.push_back({nextRow, mod, tab, l}), nextRow++; }
     bool settingsRowRemove(int id) override { return dropIf(settingList, [&](const Row& r) { return r.id == id; }) > 0; }
     int settingsRowFires(std::vector<std::pair<int, int>>* v) override { return v->swap(fires), fires.clear(), 0; }
+    struct MenuPage { int id; std::string title; std::vector<std::pair<std::string, int>> items; };  // -1: a line to press
+    std::vector<MenuPage> menuPages;
+    std::vector<lh::MenuClick> menuUsed;
+    int menuCleared = 0, menuSets = 0;
+    bool menuOld = false;  // a ViceHook without the pages
+    MenuPage* menuOf(int id) {
+        for (auto& p : menuPages)
+            if (p.id == id) return &p;
+        return nullptr;
+    }
+    int menuPageAdd(const char* t) override { return menuOld ? -1 : (menuPages.push_back({nextRow, t, {}}), nextRow++); }
+    bool menuPageRemove(int id) override { return dropIf(menuPages, [&](const MenuPage& p) { return p.id == id; }) > 0; }
+    bool menuPageClear(int id) override { return menuOf(id) && (menuCleared++, menuOf(id)->items.clear(), true); }
+    int menuItemAdd(int id, const char* l, bool toggle, bool v) override { return menuOf(id)->items.push_back({l, toggle ? v : -1}), static_cast<int>(menuOf(id)->items.size()) - 1; }
+    bool menuItemSet(int id, int i, bool v) override { return menuSets++, menuOf(id)->items.at(static_cast<size_t>(i)).second = v, true; }
+    void menuClicks(std::vector<lh::MenuClick>* v) override { v->swap(menuUsed), menuUsed.clear(); }
+    void menuUse(size_t page, int item) {  // the player selects it: the menu keeps a switch's new value and tells
+        int& v = menuPages.at(page).items.at(static_cast<size_t>(item)).second;
+        menuUsed.push_back({menuPages[page].id, item, v < 0 ? 0 : v = !v});
+    }
+    std::string menuAll() const {  // "Title[Label=1 Label2]" of each page
+        std::string s;
+        for (auto& p : menuPages) {
+            s += p.title + "[";
+            for (auto& i : p.items) s += (s.back() == '[' ? "" : " ") + i.first + (i.second < 0 ? "" : i.second ? "=1" : "=0");
+            s += "]";
+        }
+        return s;
+    }
     std::map<uint32_t, float> held;  // time-cycle variables; the game has only 0x1234
     std::vector<uint32_t> cleared;
     bool timecycleVarGet(uint32_t v, float* out) override { return v == 0x1234 && (*out = held.count(v) ? held[v] : 0.5f, true); }
@@ -1646,6 +1675,93 @@ vise.log('why ' .. tostring(select(2, vise.anim.pose.set(me, 'skel_head', {scale
         lu::Host bh(nb);
         bh.loadAll(g_root + L"\\nobones");
         check("pose: a game build without it says so", nb.logged("bones false") && nb.logged("set false") && nb.logged("why anim pose service unavailable"), tail(nb));
+    }
+    // vise.menu: pages in ViceMenu from JSON, and the player's clicks back
+    {
+        put(L"vmenu\\a.luau", R"(
+local step, seen = 0, nil
+local function item(id, label, value) return `\{"id":"{id}","label":"{label}","description":"d","type":"{if value == nil then "action" else "toggle"}"{if value == nil then "" else `,"value":{value}`}}` end
+local function menu(id, title, ...) return `\{"id":"{id}","title":"{title}","description":"","items":[{table.concat({...}, ",")}]}` end
+local function sync(...) return vise.menu.sync('{"menus":[' .. table.concat({...}, ",") .. ']}') end
+vise.log('first poll ' .. tostring(vise.menu.poll_cmd()))
+local on, label = false, 'Go on duty'
+vise.log('sync ' .. tostring(sync(menu('duty', 'Duty', item('duty', label), item('hud', 'HUD', on)), menu('gone', 'Gone', item('x', 'X')))))
+vise.on_tick(function()
+    local raw = vise.menu.poll_cmd()
+    if raw and raw ~= seen then vise.log('click ' .. raw) end
+    seen = raw
+end)
+vise.exports.provide('step', function(what)
+    if what == 'same' then return sync(menu('duty', 'Duty', item('duty', label), item('hud', 'HUD', true)), menu('gone', 'Gone', item('x', 'X'))) end
+    if what == 'off' then return sync(menu('duty', 'Duty', item('duty', label), item('hud', 'HUD', false)), menu('gone', 'Gone', item('x', 'X'))) end
+    if what == 'label' then return sync(menu('duty', 'Duty', item('duty', 'Go off duty'), item('hud', 'HUD', false)), menu('gone', 'Gone', item('x', 'X'))) end
+    if what == 'less' then return sync(menu('duty', 'On duty', item('duty', 'Go off duty'))) end
+end)
+)");
+        put(L"vmenu\\b.luau", "local seen\nvise.on_tick(function() local r = vise.menu.poll_cmd() if r and r ~= seen then seen = r vise.log('b has ' .. r) end end)\n"
+            "vise.log('b ' .. tostring(vise.menu.sync('{\"menus\":[{\"id\":\"duty\",\"title\":\"Other\",\"items\":[]}]}')))\n"
+            "vise.events.on('go', function(w) vise.log('go ' .. w .. ' ' .. tostring(vise.exports.call('step', w))) end)\n");
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(g_root + L"\\vmenu");
+        const std::string first = "Duty[Go on duty HUD=0]Gone[X]Other[]";
+        check("vise.menu: each menu is a page with its lines and switches", g.logged("sync true") && g.logged("b true") && g.menuAll() == first, g.menuAll() + " " + tail(g));
+        check("vise.menu: no click yet is nil", g.logged("first poll nil"), tail(g));
+        const auto go = [&](const char* what) { h.event("go", "\"" + std::string(what) + "\""), g.now += 16, h.frame(); };
+        g.menuUse(0, 1), g.now += 16, h.frame();
+        check("vise.menu: a switch gives its new value", g.logged("\"seq\":1,\"menu_id\":\"duty\",\"item_id\":\"hud\",\"type\":\"toggle\",\"value\":true}"), tail(g));
+        g.menuUse(0, 0), g.now += 16, h.frame(), g.now += 16, h.frame();
+        check("vise.menu: a line to press gives false, and the text stays until the next click",
+              g.logged("\"seq\":2,\"menu_id\":\"duty\",\"item_id\":\"duty\",\"type\":\"action\",\"value\":false}") && last(g).find("\"seq\":2") != std::string::npos, tail(g));
+        check("vise.menu: a script hears its own clicks only, also with the same menu id", !g.logged("b has"), tail(g));
+        go("same");
+        check("vise.menu: a sync that changes nothing touches nothing", g.logged("go same true") && !g.menuCleared && !g.menuSets, tail(g));
+        go("off");
+        check("vise.menu: a value the script changes is set in place", g.menuSets == 1 && !g.menuCleared && g.menuAll() == first, g.menuAll());
+        g.menuUse(0, 1), go("label");  // the events come before the clicks in a frame, so the script answers without having read it
+        check("vise.menu: a new label fills the same page again", g.menuCleared == 1 && g.menuPages[0].id == 1 && g.menuPages[0].items[0].first == "Go off duty", g.menuAll());
+        go("less");
+        check("vise.menu: a menu that is gone or has a new title goes, the other script's stays", g.menuAll() == "Other[]On duty[Go off duty]", g.menuAll());
+        g.menuUsed.push_back({1, 0, 0}), g.menuUsed.push_back({g.menuPages[1].id, 7, 0});
+        const size_t logs = g.logs.size();
+        g.now += 16, h.frame();
+        check("vise.menu: a click on a page or line that is gone is nobody's", g.logs.size() == logs, tail(g));
+        put(L"vmenu\\a.luau", "vise.log('edited')\n");
+        g.now += 1100, h.frame();
+        check("vise.menu: an edited script's pages go", g.logged("edited") && g.menuAll() == "Other[]", g.menuAll());
+        h.close();
+        check("vise.menu: a closed host leaves no page", g.menuPages.empty(), g.menuAll());
+
+        put(L"vmenubad\\a.luau", R"(
+local function try(what, menus) local ok, why = vise.menu.sync(menus) vise.log(what .. ' ' .. tostring(ok) .. ' ' .. tostring(why)) end
+local function one(items) return '{"menus":[{"id":"m","title":"M","items":[' .. items .. ']}]}' end
+try('good', one('{"id":"a b!","label":"  Long ' .. string.rep('x', 74) .. '\u{e9} ","type":"action"}'))
+try('text', 'not json')
+try('list', '{"menu":[]}')
+try('title', '{"menus":[{"id":"m","title":" "}]}')
+try('twice', '{"menus":[{"id":"m","title":"M"},{"id":"m!","title":"N"}]}')
+try('label', one('{"id":"a","type":"action"}'))
+try('kind', one('{"id":"a","label":"A","type":"slider"}'))
+try('items', one('{"id":"a","label":"A","type":"action"},{"id":"a","label":"B","type":"action"}'))
+try('again', one('{"id":"a","label":"A","type":"slider"}'))
+try('again', one('{"id":"a","label":"A","type":"slider"}'))
+)");
+        FakeGame bg;
+        lu::Host bh(bg);
+        bh.loadAll(g_root + L"\\vmenubad");
+        check("vise.menu: an id and a label are cleaned as VISE does it, not inside a character", bg.logged("good true") && bg.menuAll() == "M[Long " + std::string(74, 'x') + "]", bg.menuAll());
+        check("vise.menu: what it can't take is refused with why, and the pages stay",
+              bg.logged("text false that isn't JSON") && bg.logged("list false it needs a list named menus") && bg.logged("title false each menu needs an id and a title") &&
+                  bg.logged("twice false two menus have the same id") && bg.logged("label false each item needs an id and a label") &&
+                  bg.logged("kind false an item's type is toggle or action") && bg.logged("items false two items of a menu have the same id") && bg.menuPages.size() == 1, tail(bg));
+        int told = 0;
+        for (auto& l : bg.logs) told += l.find("vise.menu.sync: an item's type") != std::string::npos;
+        check("vise.menu: the log has a reason once, not each time", told == 2, std::to_string(told));
+        FakeGame old;
+        old.menuOld = true;
+        lu::Host oh(old);
+        oh.loadAll(g_root + L"\\vmenubad");
+        check("vise.menu: says so under an older ViceHook", old.logged("good false needs a newer ViceHook"), tail(old));
     }
     // A script that puts things in and then errors at its top level: nothing of it stays, at the first load and after an edit
     {

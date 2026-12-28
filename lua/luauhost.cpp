@@ -130,6 +130,7 @@ int ref(lua_State* L, int i) {
 int failWith(lua_State* L, const char* why) { return lua_pushboolean(L, 0), lua_pushstring(L, why), 2; }
 int nilWith(lua_State* L, const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; }
 constexpr const char* kNotYet = "not in ViceHook yet";
+constexpr const char* kOlder = "needs a newer ViceHook";
 
 // ---- JSON (events, storage, vise.hot, vise.exports) -------------------------------------------------------------
 
@@ -1052,10 +1053,121 @@ int audioPlaying(lua_State* L) {
 }
 int audioListener(lua_State*) { return 0; }  // ViceHook hears from the game camera by itself
 
-// ---- vise.menu: VISE's own menu bridge, which ViceHook doesn't have -----------------------------------------------
+// ---- vise.menu: a script's own pages in ViceMenu > Plugins -----------------------------------------------------------
 
-int menuSync(lua_State* L) { return lua_pushboolean(L, 0), 1; }
-int menuPoll(lua_State* L) { return lua_pushnil(L), 1; }
+// The text in field KEY of the table at T, as VISE takes it: an id keeps its letters, digits, _ - and . (64 at most), another
+// text loses its control characters and the spaces around it and is cut at 80 bytes. Empty when there is none.
+std::string menuText(lua_State* L, int t, const char* key, bool id) {
+    size_t n = 0;
+    std::string out;
+    if (lua_getfield(L, t, key) == LUA_TSTRING) {
+        const char* s = lua_tolstring(L, -1, &n);
+        for (size_t i = 0; i < n; i++) {
+            const unsigned char c = static_cast<unsigned char>(s[i]);
+            if (id ? c < 0x80 && (isalnum(c) || c == '_' || c == '-' || c == '.') : c >= 0x20 && c != 0x7F) out += s[i];
+        }
+    }
+    lua_pop(L, 1);
+    const size_t from = out.find_first_not_of(' '), cap = id ? 64 : 80;
+    out = from == std::string::npos ? "" : out.substr(from);
+    if (out.size() > cap) {
+        size_t end = cap;
+        while (end && (out[end] & 0xC0) == 0x80) end--;  // not inside a UTF-8 character
+        out.resize(end);
+    }
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
+}
+// The menus of the decoded JSON at T into OUT; why not, or null
+const char* menusOf(lua_State* L, int t, std::vector<Script::Menu>* out) {
+    constexpr int kMenus = 64, kItems = 500;
+    if (!lua_istable(L, t) || lua_getfield(L, t, "menus") != LUA_TTABLE) return "it needs a list named menus";
+    const int list = lua_gettop(L), menus = lua_objlen(L, list);
+    if (menus > kMenus) return "a script has at most 64 menus";
+    for (int i = 1; i <= menus; i++) {
+        lua_rawgeti(L, list, i);
+        const int at = lua_gettop(L);
+        if (!lua_istable(L, at)) return "each menu is an object";
+        Script::Menu m{menuText(L, at, "id", true), menuText(L, at, "title", false), 0, {}};
+        if (m.id.empty() || m.title.empty()) return "each menu needs an id and a title";
+        for (auto& o : *out)
+            if (o.id == m.id) return "two menus have the same id";
+        const int type = lua_getfield(L, at, "items");
+        if (type != LUA_TTABLE && type != LUA_TNIL) return "a menu's items are a list";
+        const int items = type == LUA_TTABLE ? lua_objlen(L, -1) : 0, from = lua_gettop(L);
+        if (items > kItems) return "a menu has at most 500 items";
+        std::set<std::string> ids;
+        for (int k = 1; k <= items; k++) {
+            lua_rawgeti(L, from, k);
+            const int row = lua_gettop(L);
+            if (!lua_istable(L, row)) return "each item is an object";
+            const std::string kind = menuText(L, row, "type", true);
+            Script::MenuItem it{menuText(L, row, "id", true), menuText(L, row, "label", false), kind == "toggle", false};
+            if (it.id.empty() || it.label.empty()) return "each item needs an id and a label";
+            if (!it.toggle && kind != "action") return "an item's type is toggle or action";
+            if (!ids.insert(it.id).second) return "two items of a menu have the same id";
+            lua_getfield(L, row, "value"), it.value = it.toggle && lua_toboolean(L, -1);
+            m.items.push_back(std::move(it));
+            lua_settop(L, from);
+        }
+        out->push_back(std::move(m));
+        lua_settop(L, list);
+    }
+    return nullptr;
+}
+int menuRefuse(lua_State* L, const char* why) {  // false and why; the log has it too, since few scripts look
+    Script& s = scriptOf(L);
+    if (s.menuWhy != why) s.menuWhy = why, gameOf(L).log("Luau " + s.name + ": vise.menu.sync: " + why);
+    return failWith(L, why);
+}
+// Makes the script's pages what the JSON says. A page that is the same stays as it is, so the player keeps their place.
+int menuSync(lua_State* L) {
+    size_t n;
+    const char* json = luaL_checklstring(L, 1, &n);
+    if (n > 256 * 1024) return menuRefuse(L, "over 256 KiB");
+    lua_settop(L, 1);
+    std::vector<Script::Menu> want;
+    if (!decode(L, std::string(json, n))) return menuRefuse(L, "that isn't JSON");
+    if (const char* why = menusOf(L, 2, &want)) return menuRefuse(L, why);
+    Script& s = scriptOf(L);
+    lh::Game& g = gameOf(L);
+    for (size_t i = s.menus.size(); i-- > 0;)  // gone, or with another title
+        if (std::none_of(want.begin(), want.end(), [&](const Script::Menu& m) { return m.id == s.menus[i].id && m.title == s.menus[i].title; }))
+            g.menuPageRemove(s.menus[i].page), s.menus.erase(s.menus.begin() + static_cast<ptrdiff_t>(i));
+    for (auto& m : want) {
+        auto has = std::find_if(s.menus.begin(), s.menus.end(), [&](const Script::Menu& o) { return o.id == m.id; });
+        if (has == s.menus.end()) {
+            const int page = g.menuPageAdd(m.title.c_str());
+            if (page <= 0) return menuRefuse(L, page < 0 ? kOlder : "ViceHook has no room for another page");
+            has = s.menus.insert(s.menus.end(), {m.id, m.title, page, {}});
+        }
+        auto& now = has->items;
+        if (s.clickMenu == m.id)  // a switch the player just used, and the script hasn't read it: what the player did counts
+            for (auto& it : m.items)
+                for (auto& o : now)
+                    if (it.toggle && o.toggle && it.id == s.clickItem && o.id == it.id) it.value = o.value;
+        const auto same = [](const Script::MenuItem& a, const Script::MenuItem& b) { return a.id == b.id && a.label == b.label && a.toggle == b.toggle; };
+        if (std::equal(now.begin(), now.end(), m.items.begin(), m.items.end(), same)) {
+            for (size_t i = 0; i < now.size(); i++)
+                if (now[i].value != m.items[i].value) g.menuItemSet(has->page, static_cast<int>(i), now[i].value = m.items[i].value);
+            continue;
+        }
+        if (!now.empty()) g.menuPageClear(has->page), now.clear();
+        for (auto& it : m.items) {
+            if (g.menuItemAdd(has->page, it.label.c_str(), it.toggle, it.value) < 0) return menuRefuse(L, "ViceHook took no more items");
+            now.push_back(it);
+        }
+    }
+    s.menuWhy.clear();
+    return lua_pushboolean(L, 1), 1;
+}
+// The last click as JSON, the same text until the next one, or nil
+int menuPoll(lua_State* L) {
+    Script& s = scriptOf(L);
+    if (s.menuClick.empty()) return lua_pushnil(L), 1;
+    s.clickMenu.clear(), s.clickItem.clear();
+    return lua_pushlstring(L, s.menuClick.data(), s.menuClick.size()), 1;
+}
 
 // ---- vise.ui: pixels, colours 0..1 ----------------------------------------------------------------------------------
 
@@ -1767,7 +1879,6 @@ int animPlaying(lua_State* L) {
 
 // ---- the phone, the wardrobe, shops, weapons, add-on cars, pause and settings rows, bone poses ------------------------
 
-const char* kOlder = "needs a newer ViceHook";
 // Any native through GAME, without a Lua state (what a script leaves is cleared after its state may be gone)
 bool nativeOn(lh::Game& g, const char* name, std::vector<uint64_t> cells, uint64_t (&r)[4]) {
     const LuaNative* n = findNative(name);
@@ -2708,9 +2819,10 @@ void Host::dropGameThings(Script& s) {
     for (auto& c : s.canvases) dropCanvas(c.first);
     for (int id : s.pauseRows) game_.pauseRowRemove(id);
     for (int id : s.settingsTabs) game_.settingsSectionRemove(id);  // with its rows
+    for (auto& m : s.menus) game_.menuPageRemove(m.page);
     shopGiveBack(game_, s);
     poseGiveBack(game_, s, [](const Script::Bone&) { return true; });
-    s.pauseRows.clear(), s.settingsTabs.clear(), s.settingsRows.clear();
+    s.pauseRows.clear(), s.settingsTabs.clear(), s.settingsRows.clear(), s.menus.clear();
     s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear(), s.alerts.clear(), s.canvases.clear();
 }
 
@@ -3096,6 +3208,20 @@ void Host::frame() {
                     break;  // the call may have changed the list
                 }
         }
+    std::vector<lh::MenuClick> clicks;  // on the scripts' pages in ViceMenu
+    game_.menuClicks(&clicks);
+    for (auto& c : clicks)
+        for (auto& sp : scripts_)
+            for (auto& m : sp->menus) {
+                if (m.page != c.page || c.item < 0 || c.item >= static_cast<int>(m.items.size())) continue;
+                auto& it = m.items[static_cast<size_t>(c.item)];
+                if (it.toggle) it.value = c.value != 0;
+                if (!menuSession_) menuSession_ = std::max<uint64_t>(now, 1);
+                sp->clickMenu = m.id, sp->clickItem = it.id;
+                sp->menuClick = "{\"session\":\"" + std::to_string(menuSession_) + "\",\"seq\":" + std::to_string(++menuSeq_) + ",\"menu_id\":\"" + m.id +
+                                "\",\"item_id\":\"" + it.id + "\",\"type\":\"" + (it.toggle ? "toggle" : "action") + "\",\"value\":" +
+                                (it.toggle && it.value ? "true}" : "false}");
+            }
     for (auto& sp : scripts_)
         if (sp->on && !sp->bones.empty()) poseGiveBack(game_, *sp, [&](const Script::Bone& o) { return o.until && now >= o.until; });
     for (auto& sp : scripts_) {

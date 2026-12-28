@@ -10,8 +10,8 @@ A package (a folder with `vise.mod.json`) goes in `packages\<id>\`, since 0.28.1
 Port when you want what the VISE table doesn't give you here. That's ViceMenu pages, the HUD's objective and hint
 lines, spawning, map markers, outfits, phone apps and the offline tests for Lua mods. Also `register_ui`, the
 pause menu entries and `invoke_interface` answer `VISE_ERR_NOT_SUPPORTED` here. A plugin's pages made with VISE's menu
-extension do show, in ViceMenu under Plugins. Luau scripts don't have `vise.menu` or most of VISE's own `VISE::_...`
-natives yet.
+extension do show, in ViceMenu under Plugins. Pages from `vise.menu` in a Luau script show there too, since next.
+Luau scripts don't have most of VISE's own `VISE::_...` natives yet.
 
 ## The worked ports
 

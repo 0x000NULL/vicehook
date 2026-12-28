@@ -248,6 +248,8 @@ inline const ExportLine kExports[] = {
     {"menuItemInfo", "0.12.0"},
     {"menuItemUse", "0.12.0"},
     {"menuTakeOpen", "0.12.0"},
+    {"menuPageClear", "next"},
+    {"menuPageRemove", "next"},
     {"holdGameSaves", "0.9.1"},
     {"dropHeldSaves", "0.9.1"},
     {"autosaveRunning", "0.9.1"},

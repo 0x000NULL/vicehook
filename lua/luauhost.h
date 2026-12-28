@@ -52,6 +52,12 @@ struct Script {
     std::vector<int> pauseRows, settingsTabs;  // vise.gameui.pause and settings: taken out when the script closes
     struct SettingsRow { int id, tab, fn; bool value; };  // FN 0: none
     std::vector<SettingsRow> settingsRows;
+    struct MenuItem { std::string id, label; bool toggle, value; };
+    struct Menu { std::string id, title; int page; std::vector<MenuItem> items; };  // PAGE: its id in ViceHook's menu registry
+    std::vector<Menu> menus;         // vise.menu.sync's, as the menu has them now: taken out when the script closes
+    std::string menuClick;           // the last click on them, for vise.menu.poll_cmd
+    std::string clickMenu, clickItem;  // which item it was, until the script has read it
+    std::string menuWhy;             // the last reason a sync was refused, logged once
     std::vector<std::pair<uint32_t, uint32_t>> shop;  // vise.shop: the item and category of each it put in
     struct Bone { Entity ped; int tag; uint64_t until; };  // vise.anim.pose; UNTIL 0: it stays
     std::vector<Bone> bones;
@@ -179,6 +185,7 @@ private:
     Ui ui_;
     std::vector<int> freeCanvases_;  // ViceHook can't free a texture, so they are used again
     uint64_t lastFrame_ = 0, watchedAt_ = 0;
+    uint64_t menuSession_ = 0, menuSeq_ = 0;  // vise.menu.poll_cmd's: when this host first had a click, and how many it had
     std::string labelOut_;  // VISE::_GET_TEXT_LABEL's text, until the next call
     std::set<uint32_t> held_;  // VISE::_SET_TIMECYCLE_VAR_OVERRIDE's variables: kept across one script's reload, as in VISE
 };

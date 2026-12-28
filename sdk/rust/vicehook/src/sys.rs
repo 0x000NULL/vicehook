@@ -501,6 +501,10 @@ extern "C" {
     pub fn menuItemUse(page: i32, item: i32, value: i32) -> BOOL;
     /// Since ViceHook 0.12.0.
     pub fn menuTakeOpen() -> i32;
+    /// Since ViceHook next.
+    pub fn menuPageClear(page: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn menuPageRemove(page: i32) -> BOOL;
     /// Since ViceHook 0.9.1.
     pub fn holdGameSaves(ms: u32) -> u32;
     /// Since ViceHook 0.9.1.

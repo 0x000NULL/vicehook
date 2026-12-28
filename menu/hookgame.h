@@ -93,6 +93,12 @@ inline lh::PauseFires& settingsFires() {  // the same for rows on Settings tabs
 }
 inline void settingsRowPicked(int id, void* ctx) { settingsFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
 
+inline std::vector<lh::MenuClick>& menuClicked() {  // clicks on the scripts' pages in ViceMenu. Script thread, as the menu calls it there
+    static std::vector<lh::MenuClick> q;
+    return q;
+}
+inline void menuItemClicked(int page, int item, int value, void*) { menuClicked().push_back({page, item, value}); }
+
 // B73: the add-on models of KIND the game has now, as ViceHook's catalogGet("addon-vehicle") gives the cars; none under a
 // ViceHook.dll that doesn't know the kind. Asked again after a second at the earliest. A model stays good for the whole run,
 // also when its mod's car or ped is gone. A ped whose name ViceHook doesn't know has its key as its name ("0x" and 16 digits),
@@ -805,6 +811,36 @@ struct HookGame : lh::Game {
         return fn && fn(id) != FALSE;
     }
     int settingsRowFires(std::vector<std::pair<int, int>>* out) override { return settingsFires().take(out); }
+    int menuPageAdd(const char* title) override {
+        static auto fn = hookProc<decltype(::menuPageAdd)>("menuPageAdd");
+        static const bool whole = hookProc<decltype(::menuPageClear)>("menuPageClear") != nullptr;  // else a page could never change
+        static const HMODULE self = [] {  // the host's own plugin: its pages go when ViceHook unloads it
+            HMODULE m = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&menuItemClicked), &m);
+            return m;
+        }();
+        return fn && whole ? fn(self, title) : -1;
+    }
+    bool menuPageRemove(int page) override {
+        static auto fn = hookProc<decltype(::menuPageRemove)>("menuPageRemove");
+        return fn && fn(page) != FALSE;
+    }
+    bool menuPageClear(int page) override {
+        static auto fn = hookProc<decltype(::menuPageClear)>("menuPageClear");
+        return fn && fn(page) != FALSE;
+    }
+    int menuItemAdd(int page, const char* label, bool toggle, bool value) override {
+        static auto fn = hookProc<decltype(::menuItemAdd)>("menuItemAdd");
+        VhMenuItem it{sizeof(VhMenuItem), toggle ? VH_ITEM_TOGGLE : VH_ITEM_ACTION, label};
+        it.value = value, it.callback = &menuItemClicked;
+        return fn ? fn(page, &it) : -1;
+    }
+    bool menuItemSet(int page, int item, bool value) override {
+        static auto fn = hookProc<decltype(::menuItemSet)>("menuItemSet");
+        return fn && fn(page, item, value) != FALSE;
+    }
+    void menuClicks(std::vector<lh::MenuClick>* out) override { out->swap(menuClicked()), menuClicked().clear(); }
     int animSceneMake(uint32_t scene, const float* origin) override {
         static auto fn = hookProc<decltype(::animSceneMake)>("animSceneMake");
         return fn ? fn(scene, origin) : -1;
