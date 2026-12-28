@@ -314,6 +314,8 @@ Load the mod before you open the pause menu for the first time in that run of th
 
 The game's Settings screen can have a tab with your rows, since 0.29.2. This is not [`vh.settings`](lua-settings-and-files.md), which makes a page in ViceMenu and keeps the values for you.
 
+Up to 0.37.0, a tab from a mod also stops some of the game's own rows. Pressing A on a row that opens a controller page does nothing until the game starts again without the tab. We found that in the code and haven't seen it in the game yet.
+
 ```lua
 local tab, why = vh.settings_tab_add("My mod")
 if not tab then return vh.log("no Settings tab:", why) end

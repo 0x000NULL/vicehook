@@ -204,6 +204,8 @@ if (pressed == 1) showNotification("Reset");
 
 Since 0.29.2. Your tab comes after the game's own tabs.
 
+Up to 0.37.0, a tab from a mod also stops some of the game's own rows. Pressing A on a row that opens a controller page does nothing until the game starts again without the tab. We found that in the code and haven't seen it in the game yet.
+
 | Export | |
 |---|---|
 | `settingsSectionAdd(label)` | Adds a tab and returns its id, or 0 with the reason in the log. The label is 1 to 63 bytes. Up to 4 tabs from all plugins. |
