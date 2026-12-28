@@ -51,7 +51,7 @@ bool finiteFor(const char* what, std::initializer_list<double> v);  // no NaN an
 HMODULE scriptCaller(void* ret);    // script thread: the module RET is in; the running script's when that is ViceHook or none (a tail call)
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
-HMODULE callbackModule();           // the plugin whose row function or ViceHookOnLoad, or on the tick thread whose script or handler, runs now; null for none, or inside a native
+HMODULE callbackModule();           // the plugin whose row function, ViceHookOnLoad or VISE or ScriptHook VI init, or on the tick thread whose script or handler, runs now; null for none, or inside a native
 bool nativeHooked(uint64_t id);    // PLAYER_PED_ID, where ViceHook's own tick comes in
 bool tickTarget(const void* p);    // P is in PLAYER_PED_ID in the game's code, where the tick comes in
 uint8_t* gameBase();
@@ -106,7 +106,7 @@ void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
 // Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught
 void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
-extern thread_local HMODULE t_rowModule;  // the plugin whose row function or ViceHookOnLoad runs on this thread now; null inside a native
+extern thread_local HMODULE t_rowModule;  // the plugin whose row function, ViceHookOnLoad or VISE or ScriptHook VI init runs on this thread now; null inside a native
 bool pauseRowsWork();   // pause.cpp: every place in the game that pause rows need was found, and nothing turned them off since
 bool alertPagesWork();  // the same for alertOpen
 void pauseStart();      // after patternsResolve and MH_Initialize: rows that were added before then get their hooks

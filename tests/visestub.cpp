@@ -200,9 +200,12 @@ void VISE_CALL script(void*) {
     noteStatus("script_wait_too_long", H->script_wait(H->ctx, 70000));
     g_script = 3;
 }
-}  // namespace
+// VISE_STUB_LAST asks for a submenu made in vise_plugin_init's last statement: nothing comes after it, so the compiler
+// makes the call a jump, and the host sees its own address as the caller's.
+const MenuExt* g_last;
+uint64_t g_lastPage;
 
-VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
+vise_status_t start(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (!vise_host_compatible(host)) return VISE_ERR_ABI_MISMATCH;
     H = host;
     info->abi_major = VISE_ABI_MAJOR, info->abi_minor = VISE_ABI_MINOR;
@@ -245,7 +248,17 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     noteStatus("emit_event_exclude_self", host->emit_event(host->ctx, sv("stub.ping"), sv("{\"n\":2}"), VISE_EVENT_EMIT_EXCLUDE_SELF));
     noteStatus("emit_event_star", host->emit_event(host->ctx, sv("*"), sv(""), 0));
     noteStatus("script_wait_at_init", host->script_wait(host->ctx, 0));
+    HMODULE m = GetModuleHandleA("vise-menu.asi");
+    auto get = m ? reinterpret_cast<const MenuExt*(VISE_CALL*)()>(GetProcAddress(m, "vise_menu_get_ext_v1")) : nullptr;
+    if (get && GetEnvironmentVariableA("VISE_STUB_LAST", nullptr, 0)) g_last = get();
     return VISE_OK;
+}
+}  // namespace
+
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
+    const vise_status_t st = start(host, info);
+    if (st != VISE_OK || !g_last) return st;
+    return g_last->registerSubmenu("last", "Last page", nullptr, &g_lastPage);
 }
 
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {

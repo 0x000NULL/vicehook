@@ -17,6 +17,14 @@ __declspec(noinline) int addTen(int x) {
     return x + ten;
 }
 bool has(const std::string& report, const char* line) { return report.find(std::string(line) + "\n") != std::string::npos; }
+// The ViceHook pages titled "Last page"
+int lastPages() {
+    int ids[64], count = 0;
+    const int n = std::min(menuPageList(ids, 64), 64);
+    char t[160];
+    for (int i = 0; i < n; i++) count += menuPageInfo(ids[i], t, sizeof(t)) >= 0 && !strcmp(t, "Last page");
+    return count;
+}
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -34,10 +42,13 @@ int wmain(int argc, wchar_t** argv) {
     g_natives[0x1234] = reinterpret_cast<void*>(&fakeAdd);
     g_natives[kPlayerPedId] = reinterpret_cast<void*>(&fakePed);
     SetEnvironmentVariableA("SHVI_STUB_UNLOAD", nullptr);
+    SetEnvironmentVariableA("SHVI_STUB_LAST", "1");
 
     expect(loadPlugins() == 1, "the stub loads");
     const HMODULE m = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!m) return 1;
+    SetEnvironmentVariableA("SHVI_STUB_LAST", nullptr);  // not after the reload
+    const bool lastThere = lastPages() == 1;
     auto report = reinterpret_cast<const char* (*)(int*, int*)>(GetProcAddress(m, "shvi_stub_report"));
     auto target = reinterpret_cast<void (*)(uint64_t)>(GetProcAddress(m, "shvi_stub_target"));
     int (*volatile call)(int) = addTen;
@@ -74,6 +85,7 @@ int wmain(int argc, wchar_t** argv) {
            "the functions ViceHook has no part for yet answer SHVI_E_UNSUPPORTED or null");
     expect(r.find("key=83/1\n") != std::string::npos, "a key reaches the plugin");
     reloadPlugins();
+    expect(lastThere && !lastPages(), "a submenu made in shvi_plugin_load's last statement is the plugin's: it goes with the reload");
     char down[8] = "";
     GetEnvironmentVariableA("SHVI_STUB_UNLOAD", down, sizeof(down));
     expect(down[0] && call(1) == 11, "a reload calls shvi_plugin_unload and the plugin's hook goes");

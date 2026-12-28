@@ -61,9 +61,18 @@ void key(uint32_t vk, int down, void*) {
     snprintf(b, sizeof(b), "key=%u/%d\n", vk, down);
     R += b;
 }
-}  // namespace
+// The start of vise-menu.asi's table (tests/visestub.cpp has it whole). SHVI_STUB_LAST asks for a submenu made in
+// shvi_plugin_load's last statement: nothing comes after it, so the compiler makes the call a jump, and the host sees its
+// own address as the caller's.
+struct MenuExt {
+    uint32_t size;
+    uint16_t major, minor;
+    int (*registerSubmenu)(const char*, const char*, const char*, uint64_t*);  // 0 is OK, as here
+};
+const MenuExt* g_last;
+uint64_t g_lastPage;
 
-extern "C" SHVI_PLUGIN_EXPORT int shvi_plugin_load(const shvi_api* api) {
+int start(const shvi_api* api) {
     if (!shvi_api_compatible(api)) return SHVI_E_ABI_MISMATCH;
     A = api;
     note("abi", api->abi_major * 100 + api->abi_minor);
@@ -98,7 +107,16 @@ extern "C" SHVI_PLUGIN_EXPORT int shvi_plugin_load(const shvi_api* api) {
     note("texture_load_missing", api->texture_load(SHVI_THIS_MODULE, "no-such-picture.png", &id));
     note("draw_image", api->draw_image(0, 0.1f, 0.1f, 0.2f, 0.2f, 0xFFFFFFFF));
     note("game_unhook_unknown", api->game_unhook(reinterpret_cast<void*>(&detour)));
+    auto get = reinterpret_cast<const MenuExt* (*)()>(GetProcAddress(GetModuleHandleW(nullptr), "vise_menu_get_ext_v1"));
+    if (get && GetEnvironmentVariableA("SHVI_STUB_LAST", nullptr, 0)) g_last = get();
     return SHVI_OK;
+}
+}  // namespace
+
+extern "C" SHVI_PLUGIN_EXPORT int shvi_plugin_load(const shvi_api* api) {
+    const int r = start(api);
+    if (r != SHVI_OK || !g_last) return r;
+    return g_last->registerSubmenu("last", "Last page", nullptr, &g_lastPage);
 }
 extern "C" SHVI_PLUGIN_EXPORT void shvi_plugin_unload(void) {
     A->native_init(0x1234);

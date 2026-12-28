@@ -93,13 +93,18 @@ bool guardKey(shvi_keyboard_fn fn, uint32_t vk, int down, void* user) {
         return false;
     }
 }
-int guardLoad(shvi_plugin_load_fn load, const shvi_api* api, DWORD* fault) {
+// What the load adds in its last statement belongs to MODULE, as with ViceHookOnLoad (core.cpp's callOnLoad)
+int guardLoad(shvi_plugin_load_fn load, const shvi_api* api, HMODULE module, DWORD* fault) {
+    const HMODULE was = t_rowModule;
+    int r = SHVI_E_FAILED;
+    t_rowModule = module;
     __try {
-        return load(api);
+        r = load(api);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *fault = GetExceptionCode();
-        return SHVI_E_FAILED;
     }
+    t_rowModule = was;
+    return r;
 }
 bool guardUnload(shvi_plugin_unload_fn unload) {
     __try {
@@ -382,7 +387,7 @@ bool shviLoad(HMODULE module, const char* name) {
         g_started.push_back(module);
     }
     DWORD fault = 0;
-    const int r = guardLoad(load, &g_api, &fault);
+    const int r = guardLoad(load, &g_api, module, &fault);
     if (fault) vhLog("ScriptHook VI plugin %s: shvi_plugin_load faulted (0x%08lX)", name, fault);
     if (r != SHVI_OK) {
         vhLog("ScriptHook VI plugin %s: shvi_plugin_load returned %d", name, r);

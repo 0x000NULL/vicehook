@@ -53,10 +53,14 @@ int wmain(int argc, wchar_t** argv) {
     overlaySizeForTest(1280, 720);
     SetEnvironmentVariableA("VISE_STUB_SHUTDOWN", nullptr);
     SetEnvironmentVariableA("VISE_STUB_SHUTDOWN_THREAD", nullptr);
+    SetEnvironmentVariableA("VISE_STUB_LAST", "1");
 
     expect(loadPlugins() == 1 && viseHostOf(g_plugins[0].module), "the stub loads, with a VISE host table of its own");
     const HMODULE m = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!m) return 1;
+    SetEnvironmentVariableA("VISE_STUB_LAST", nullptr);  // not after the reload
+    int last = 0;
+    const bool lastThere = pagesTitled("Last page", &last) == 1;
     auto shviCalls = reinterpret_cast<int (*)()>(GetProcAddress(m, "vise_stub_shvi_calls"));
     expect(shviCalls && shviCalls() == 0, "a plugin with both entries (VISE and ScriptHook VI) is started once, on the VISE host");
     auto report = reinterpret_cast<const char* (*)(int*, int*, int*, int*)>(GetProcAddress(m, "vise_stub_report"));
@@ -159,6 +163,8 @@ int wmain(int argc, wchar_t** argv) {
     reloadPlugins();
     expect(drawn && visedraw::canvasUpdate(before, canvas, pixel, 1, 1, 0) == visedraw::Result::NotFound,
            "a reload lets go of the plugin's canvases");
+    expect(lastThere && pagesTitled("Last page", &last) == 0,
+           "a submenu made in vise_plugin_init's last statement is the plugin's: it goes with the reload");
     char shviDown[4] = "";
     GetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", shviDown, sizeof(shviDown));
     expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");

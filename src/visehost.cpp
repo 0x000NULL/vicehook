@@ -179,13 +179,18 @@ bool guardKey(vise_key_fn fn, void* user, uint32_t vk, int32_t down, uint32_t mo
         return false;
     }
 }
-vise_status_t guardInit(vise_plugin_entry_fn init, const vise_host_api_v1* host, vise_plugin_info_v1* info, DWORD* fault) {
+// What the init adds in its last statement belongs to MODULE, as with ViceHookOnLoad (core.cpp's callOnLoad)
+vise_status_t guardInit(vise_plugin_entry_fn init, const vise_host_api_v1* host, vise_plugin_info_v1* info, HMODULE module, DWORD* fault) {
+    const HMODULE was = t_rowModule;
+    vise_status_t st = VISE_ERR_INTERNAL;
+    t_rowModule = module;
     __try {
-        return init(host, info);
+        st = init(host, info);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *fault = GetExceptionCode();
-        return VISE_ERR_INTERNAL;
     }
+    t_rowModule = was;
+    return st;
 }
 bool guardShutdown(vise_plugin_shutdown_fn down, const vise_host_api_v1* host) {
     __try {
@@ -773,7 +778,7 @@ bool viseLoad(HMODULE module, const char* name) {
     Plugin& p = g_plugins[slot];
     vise_plugin_info_v1 info{sizeof(info), 0, 0, {}, {}, {}};  // the plugin fills in what it was built for
     DWORD fault = 0;
-    const vise_status_t st = guardInit(init, &p.host, &info, &fault);
+    const vise_status_t st = guardInit(init, &p.host, &info, module, &fault);
     if (fault) vhLog("VISE plugin %s: vise_plugin_init faulted (0x%08lX)", name, fault);
     if (st != VISE_OK) {
         vhLog("VISE plugin %s: vise_plugin_init returned %s: its callbacks are not run", name, vise_status_name(st));
