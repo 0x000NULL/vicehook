@@ -862,7 +862,7 @@ VH_API int getPadKind() {
 
 VH_API BOOL getMouseState(VhMouse* out) {
     if (!out || out->size < sizeof(VhMouse)) return FALSE;
-    const bool withheld = inputOwnerWithheld(moduleOf(_ReturnAddress()));  // B30: no clicks for an owner under another
+    const bool withheld = inputOwnerWithheld(callerModule(_ReturnAddress()));  // B30: no clicks for an owner under another
     out->buttons = withheld ? 0 : g_mouseButtons.load(), out->wheel = withheld ? 0 : g_mouseWheel.load();
     out->x = out->y = 0, out->inside = FALSE;
     HWND fg = GetForegroundWindow();
@@ -917,7 +917,7 @@ void inputPadHeldUpdate(uint32_t held) {
     g_padHeldAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
 VH_API BOOL keyIsDown(int vk) {
-    if (vk <= 0 || vk >= 255 || stoodDown() || consoleOpen() || inputOwnerWithheld(moduleOf(_ReturnAddress()))) return FALSE;
+    if (vk <= 0 || vk >= 255 || stoodDown() || consoleOpen() || inputOwnerWithheld(callerModule(_ReturnAddress()))) return FALSE;
     if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT)
         return (g_padHeld.load(std::memory_order_relaxed) >> (vk - VK_GAMEPAD_A) & 1) &&
                GetTickCount64() - g_padHeldAt.load(std::memory_order_relaxed) < 500;
@@ -1075,6 +1075,6 @@ VH_API BOOL getPadState(VhPad* out) {
     pollPads();
     memcpy(out, &g_merged, sizeof(*out));
     // B30: an owner under another sees a pad with nothing pressed or moved
-    if (inputOwnerWithheld(moduleOf(_ReturnAddress()))) memset(out, 0, sizeof(*out));
+    if (inputOwnerWithheld(callerModule(_ReturnAddress()))) memset(out, 0, sizeof(*out));
     return g_anyPad ? TRUE : FALSE;
 }

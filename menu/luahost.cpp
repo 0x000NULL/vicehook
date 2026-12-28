@@ -2406,7 +2406,7 @@ int vhPedAmmoSet(lua_State* L) {  // vh.ped_ammo_set(ped, weapon, rounds, total)
 constexpr const char* kMoneyKinds[] = {"wallet", "stash", "checking", "savings", nullptr};  // VH_MONEY_*, in order
 int vhMoney(lua_State* L) {  // vh.money(kind): the balance in dollars
     const int64_t n = gameOf(L).moneyGet(luaL_checkoption(L, 1, nullptr, kMoneyKinds));
-    if (n == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (n == -2) return lua_pushnil(L), lua_pushstring(L, lacking(L)), 2;
     if (n < 0) return lua_pushnil(L), lua_pushliteral(L, "the balance can't be read now"), 2;
     return lua_pushinteger(L, n), 1;
 }
@@ -2415,7 +2415,7 @@ int vhMoneyAdd(lua_State* L) {  // vh.money_add(kind, amount): below 0 takes out
     const lua_Integer amount = luaL_checkinteger(L, 2);
     luaL_argcheck(L, amount && amount >= -999999999 && amount <= 999999999, 2, "-999999999 to 999999999, and not 0");
     const int r = gameOf(L).moneyAdd(which, amount);
-    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == -2) return lua_pushnil(L), lua_pushstring(L, lacking(L)), 2;
     if (r != 1) return lua_pushboolean(L, 0), lua_pushliteral(L, "refused, ViceHook.log says why"), 2;
     return lua_pushboolean(L, 1), 1;
 }

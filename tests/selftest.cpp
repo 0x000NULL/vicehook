@@ -1856,6 +1856,18 @@ void inputTests() {
             getMouseState(&ms);
             expect(top && under && ms.buttons == 1 && ms.wheel == wheel0 + WHEEL_DELTA, "getMouseState: no buttons and no wheel for an input owner under another one");
             inputOwnerPop(mine);
+            {   // a plugin function that ends in the call: the return address is in ViceHook (here this program), which runs that plugin
+                OnScriptThread on;
+                Script plugin{GetModuleHandleW(L"ucrtbase.dll"), nullptr};
+                const int its = inputOwnerPush(plugin.module, "a plugin", 0), menu = inputOwnerPush(GetModuleHandleW(L"user32.dll"), "a menu", 0);
+                Script* const before = std::exchange(g_current, &plugin);
+                getMouseState(&ms);
+                g_current = before;
+                const bool none = ms.buttons == 0 && ms.wheel == 0;
+                getMouseState(&ms);
+                expect(its > 0 && menu > 0 && none && ms.buttons == 1, "getMouseState: a tail call counts as the running script's plugin, so it gets no buttons under another owner");
+                inputOwnerPop(menu), inputOwnerPop(its);
+            }
             VhMouse small{sizeof(VhMouse) - 1};
             small.x = 0.5f, small.y = 0.25f, small.buttons = 77, small.wheel = 88, small.inside = 99;
             expect(!getMouseState(&small) && small.x == 0.5f && small.y == 0.25f && small.buttons == 77 && small.wheel == 88 && small.inside == 99,
@@ -2001,6 +2013,25 @@ void keyIsDownTests() {
     inputOwnerPop(over);
     expect(mine > 0 && over > 0 && top && !under && keyIsDown(VK_UP), "keyIsDown: FALSE for a plugin whose input owner is under another one");
     inputOwnerPop(mine);
+    {   // a plugin function that ends in the call: the return address is in ViceHook (here this program), which runs that plugin
+        OnScriptThread on;
+        Script plugin{GetModuleHandleW(L"ucrtbase.dll"), nullptr};
+        const int its = inputOwnerPush(plugin.module, "a plugin", 0), above = inputOwnerPush(menu, "a menu", 0);
+        padPress(XINPUT_GAMEPAD_A, 5000);
+        Sleep(20);  // the pads are read once per step of the clock (up to 16 ms)
+        VhPad pad{}, free{};
+        Script* const before = std::exchange(g_current, &plugin);
+        const bool key = keyIsDown(VK_UP);
+        getPadState(&pad);
+        g_current = before;
+        const bool keyFree = keyIsDown(VK_UP);
+        getPadState(&free);
+        padPress(0, 0);
+        expect(its > 0 && above > 0 && !key && keyFree, "keyIsDown: a tail call counts as the running script's plugin, so it is FALSE under another owner");
+        expect(!pad.buttons && free.buttons & XINPUT_GAMEPAD_A, "getPadState: a tail call counts as the running script's plugin, so it sees nothing pressed under another owner");
+        inputOwnerPop(above), inputOwnerPop(its);
+        Sleep(20), pollKeyboard();
+    }
 
     g_stoodDown = true;
     const bool off = !keyIsDown(VK_UP);

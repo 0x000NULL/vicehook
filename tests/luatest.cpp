@@ -6657,6 +6657,8 @@ say("pad", vh.block_pad("a"))
 say("again", vh.block_pad("a"))
 say("alert", vh.alert.open("Title", "Text"))
 say("dictionary", vh.picture_dictionary("nothere"))
+say("money", vh.money("wallet"))
+say("add", vh.money_add("wallet", 5))
 )");
         put(L"other\\newer\\manifest.ini", "name = Newer\nmin_vicehook = 9.0.0\n");
         put(L"other\\newer\\main.lua", "vh.notify('newer ran')\n");
@@ -6665,7 +6667,7 @@ say("dictionary", vh.picture_dictionary("nothere"))
         lh::Host oh(og);
         oh.loadAll(g_root + L"\\other");
         const std::string lacks = " nil another ViceHook is running (C:\\Games\\other\\ViceHook.dll), and it doesn't have this";
-        for (const char* name : {"pad", "again", "alert", "dictionary"})
+        for (const char* name : {"pad", "again", "alert", "dictionary", "money", "add"})
             check((std::string("other ViceHook: a missing function names the file (") + name + ")").c_str(), og.noted(name + lacks),
                   og.notes.empty() ? "" : og.notes[0]);
         const lh::Mod* newer = find(oh, "newer");
