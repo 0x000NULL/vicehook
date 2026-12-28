@@ -808,4 +808,16 @@ struct LuaMemory {
     }
 };
 
+// The open pages (STACK, page numbers) that are still there after the menu was built again: up to the first one that is
+// gone or has no rows. ROWS is each page's number of rows. The main page, 0, always stays.
+inline std::vector<int> pagesKept(const std::vector<int>& stack, const std::vector<size_t>& rows) {
+    std::vector<int> kept;
+    for (int p : stack) {
+        if (p < 0 || static_cast<size_t>(p) >= rows.size() || !rows[p]) break;
+        kept.push_back(p);
+    }
+    if (kept.empty()) kept.push_back(0);
+    return kept;
+}
+
 }  // namespace vm

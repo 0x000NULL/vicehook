@@ -2185,13 +2185,16 @@ void build() {
     g_cursor.assign(g_pages.size(), 0);
 }
 
-// The language changed: build every page again, keeping where the menu is.
+// The language changed: build every page again, keeping where the menu is. Interiors and its pages are only made when it
+// is opened, so from there the menu goes back to the page before it.
 void rebuildAll() {
     std::vector<int> stack = g_stack, cursor = g_cursor;
     pickLanguage();
     build();
     if (cursor.size() == g_cursor.size()) g_cursor = cursor;
-    g_stack = stack;
+    std::vector<size_t> rows;
+    for (const Page& p : g_pages) rows.push_back(p.items.size());
+    g_stack = vm::pagesKept(stack, rows);
     clampCursors();
 }
 
@@ -5944,6 +5947,19 @@ void selftestPlaces() {
         }
         snprintf(d, sizeof(d), "%zu interiors on the pages of %zu, %zu pages, %zu cursors", rows, g_interiors.size(), g_pages.size(), g_cursor.size());
         check("places: every interior is on a page the menu can open", pages && rows == g_interiors.size(), d);
+        // the language changes while one of those pages is open: they are gone then, until Interiors is opened again
+        const std::vector<int> stack = g_stack;
+        const int last = g_pages[INTERIORS_P].items.back().page;
+        g_stack = {MAIN, TELEPORT_P, INTERIORS_P, last};
+        rebuildAll();
+        const bool there = std::all_of(g_stack.begin(), g_stack.end(), [](int p) {
+            return p >= 0 && p < static_cast<int>(std::min(g_pages.size(), g_cursor.size())) && !g_pages[p].items.empty();
+        });
+        snprintf(d, sizeof(d), "page %d was open, %zu pages now, %zu of 4 still open", last, g_pages.size(), g_stack.size());
+        check("places: a language change with an interiors page open leaves only pages that are there",
+              there && g_stack == std::vector<int>({MAIN, TELEPORT_P}), d);
+        g_stack = stack;
+        buildInteriors();
     }
     int shownNames = 0;
     std::set<std::string> distinct;

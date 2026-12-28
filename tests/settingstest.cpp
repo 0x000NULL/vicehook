@@ -1132,6 +1132,15 @@ int main() {
         check(wrapText("\xE4\xBD\xA0\xE5\xA5\xBD\xE4\xBD\xA0", 4) == std::vector<std::string>({"\xE4\xBD\xA0\xE5\xA5\xBD", "\xE4\xBD\xA0"}),
               "saves: Chinese is cut between characters");
     }
+    {   // the open pages after the menu was built again (N63)
+        using V = std::vector<int>;
+        const std::vector<size_t> rows = {5, 3, 0, 2};  // page 2 is only filled when it is opened
+        check(pagesKept({0, 1, 3}, rows) == V({0, 1, 3}), "pages: all still there");
+        check(pagesKept({0, 1, 2, 9}, rows) == V({0, 1}), "pages: back to the one before an empty page");
+        check(pagesKept({0, 1, 4, 3}, rows) == V({0, 1}), "pages: back to the one before a page that is gone");
+        check(pagesKept({0, -1}, rows) == V({0}) && pagesKept({}, rows) == V({0}) && pagesKept({7}, rows) == V({0}),
+              "pages: the main page always stays");
+    }
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }
