@@ -49,9 +49,17 @@ std::vector<uint64_t> g_args;
 std::map<uint64_t, std::vector<uint64_t>> g_results;
 alignas(16) uint64_t g_ret[8];
 
-struct Item { std::string label; VhMenuItem item; };
-struct Page { HMODULE module; std::string title; std::vector<Item> items; };
-std::vector<Page> g_pages;
+struct Item { std::string label, options; VhMenuItem item; };
+struct Page { HMODULE module; std::string title; std::vector<Item> items; bool gone = false; };
+std::vector<Page> g_pages;  // a page's number is its place here plus 1, so one that is removed stays, marked gone
+uint32_t g_menuVersion = 1;
+Page* pageOf(int page) {
+    return page < 1 || page > static_cast<int>(g_pages.size()) || g_pages[page - 1].gone ? nullptr : &g_pages[page - 1];
+}
+Item* itemOf(int page, int item) {
+    Page* p = pageOf(page);
+    return !p || item < 0 || item >= static_cast<int>(p->items.size()) ? nullptr : &p->items[item];
+}
 std::vector<KeyboardHandler> g_keys;
 std::vector<void (*)()> g_unloads;
 
@@ -103,23 +111,78 @@ VH_API void drawText(const char* utf8, float, float, float, uint32_t, int) { not
 VH_API void drawRect(float, float, float, float, uint32_t) {}
 VH_API uint32_t getHookVersion() { return 0x7F0000; }  // newer than any release: a plugin's version checks pass
 
+// The menu pages, numbered as ViceHook does: pages from 1, items from 0. A menu loaded beside the plugin can show them.
 VH_API int menuPageAdd(HMODULE module, const char* title) {
     if (!title || !*title) return 0;
     g_pages.push_back(Page{module, title, {}});
+    g_menuVersion++;
     note("menu: page " + std::to_string(g_pages.size()) + " \"" + title + "\"");
     return static_cast<int>(g_pages.size());
 }
 VH_API int menuItemAdd(int page, const VhMenuItem* item) {
-    if (page < 1 || page > static_cast<int>(g_pages.size()) || !item || !item->label) return 0;
-    Item it{item->label, *item};
-    it.item.label = nullptr;
-    g_pages[page - 1].items.push_back(it);
-    note("menu: item \"" + g_pages[page - 1].title + "/" + it.label + "\"");
-    return static_cast<int>(g_pages[page - 1].items.size());
+    Page* p = pageOf(page);
+    if (!p || !item || !item->label) return -1;
+    p->items.push_back(Item{item->label, item->options ? item->options : "", *item});
+    p->items.back().item.label = p->items.back().item.options = nullptr;
+    g_menuVersion++;
+    note("menu: item \"" + p->title + "/" + item->label + "\"");
+    return static_cast<int>(p->items.size()) - 1;
 }
 VH_API BOOL menuItemSet(int page, int item, int value) {
-    if (page < 1 || page > static_cast<int>(g_pages.size()) || item < 1 || item > static_cast<int>(g_pages[page - 1].items.size())) return FALSE;
-    g_pages[page - 1].items[item - 1].item.value = value;
+    Item* it = itemOf(page, item);
+    if (!it) return FALSE;
+    if (it->item.value != value) it->item.value = value, g_menuVersion++;
+    return TRUE;
+}
+VH_API BOOL menuPageClear(int page) {
+    Page* p = pageOf(page);
+    if (!p) return FALSE;
+    p->items.clear();
+    g_menuVersion++;
+    note("menu: page " + std::to_string(page) + " cleared");
+    return TRUE;
+}
+VH_API BOOL menuPageRemove(int page) {
+    Page* p = pageOf(page);
+    if (!p) return FALSE;
+    p->gone = true;
+    g_menuVersion++;
+    note("menu: page " + std::to_string(page) + " removed");
+    return TRUE;
+}
+VH_API uint32_t menuRegistryVersion() { return g_menuVersion; }
+VH_API int menuPageList(int* ids, int cap) {
+    int n = 0;
+    for (size_t i = 0; i < g_pages.size(); i++) {
+        if (g_pages[i].gone) continue;
+        if (ids && n < cap) ids[n] = static_cast<int>(i) + 1;
+        n++;
+    }
+    return n;
+}
+VH_API int menuPageInfo(int page, char* title, int cap) {
+    const Page* p = pageOf(page);
+    if (!p) return -1;
+    if (title && cap > 0) snprintf(title, cap, "%s", p->title.c_str());
+    return static_cast<int>(p->items.size());
+}
+VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int labelCap, char* options, int optionsCap) {
+    const Item* it = itemOf(page, item);
+    if (!it || !out) return -1;
+    *out = it->item;
+    out->callback = nullptr, out->ctx = nullptr;
+    if (label && labelCap > 0) snprintf(label, labelCap, "%s", it->label.c_str());
+    if (options && optionsCap > 0) snprintf(options, optionsCap, "%s", it->options.c_str());
+    return it->item.kind;
+}
+VH_API BOOL menuItemUse(int page, int item, int value) {
+    Item* it = itemOf(page, item);
+    if (!it || it->item.kind == VH_ITEM_INFO || it->item.kind == VH_ITEM_LINK) return FALSE;
+    note("menu: used \"" + pageOf(page)->title + "/" + it->label + "\"");
+    if (it->item.kind == VH_ITEM_ACTION) value = 0;
+    else if (it->item.value != value) it->item.value = value, g_menuVersion++;
+    const VhMenuItem used = it->item;  // the callback can change the page
+    if (used.callback) used.callback(page, item, value, used.ctx);
     return TRUE;
 }
 
@@ -158,10 +221,10 @@ extern "C" __declspec(dllexport) BOOL sim_select(const char* path) {
     for (size_t p = 0; p < g_pages.size(); p++)
         for (size_t i = 0; i < g_pages[p].items.size(); i++) {
             Item& it = g_pages[p].items[i];
-            if (g_pages[p].title != page || it.label != label) continue;
+            if (g_pages[p].gone || g_pages[p].title != page || it.label != label) continue;
             note("select \"" + page + "/" + label + "\"");
-            if (it.item.kind == VH_ITEM_TOGGLE) it.item.value = !it.item.value;
-            if (it.item.callback) it.item.callback(static_cast<int>(p + 1), static_cast<int>(i + 1), it.item.value, it.item.ctx);
+            if (it.item.kind == VH_ITEM_TOGGLE) it.item.value = !it.item.value, g_menuVersion++;
+            if (it.item.callback) it.item.callback(static_cast<int>(p + 1), static_cast<int>(i), it.item.value, it.item.ctx);
             return TRUE;
         }
     return FALSE;

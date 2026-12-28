@@ -46,7 +46,8 @@ The steps run in the order you give them. The plugin's scripts run 3 ticks (33 m
 ## What the lines mean
 
 - `native NS::NAME(a, b, ...)`: a native call. Each argument cell is a 64-bit integer, so a float shows as its bits. An entity handle is 2 cells, so `PLAYER_PED_ID=7` comes back as `(7, 0, ...)`.
-- `menu: page N "T"` and `menu: item "T/L"`: menu pages and items the plugin added.
+- `menu: page N "T"` and `menu: item "T/L"`: menu pages and items the plugin added. `menu: page N cleared` and `menu: page N removed`: what it did with them later.
+- `menu: used "T/L"`: an item used through `menuItemUse`, by a menu that runs beside the plugin.
 - `toast: `, `log: ` and `text: `: showNotification, logLine and drawText.
 - `select ...` and `key N`: your own steps.
 - `called NAME`: any other ViceHook export. It does nothing and gives back 0.

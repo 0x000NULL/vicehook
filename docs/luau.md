@@ -482,8 +482,9 @@ What `poll_cmd` gives looks like this:
   handled.
 - Only the last use is kept. Ask every frame, or a quick second press hides the first.
 - A script gets only the uses of its own pages.
-- `sync` replaces the whole list. A menu you leave out goes away, and `{ menus = {} }` takes out all of them. If nothing
+- `sync` replaces the whole list. A menu you leave out goes away, and `'{"menus":[]}'` takes out all of them. If nothing
   changed, the page stays as it is.
+- A new title makes a new page. A player who has the old one open sees that it's gone.
 - `type` is `"toggle"` or `"action"`. There are no sliders or lists, and descriptions aren't shown.
 - An `id` keeps its letters, digits, `_`, `-` and `.`, at most 64. A title or a label is cut at 80 bytes.
 - A script can have 64 menus with 500 items each, in at most 256 KiB of JSON. If the list breaks a rule, `sync` answers

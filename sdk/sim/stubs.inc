@@ -226,14 +226,7 @@ VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handl
 VH_API BOOL eventUnsubscribe(int id) { simCalled("eventUnsubscribe"); return {}; }
 VH_API BOOL eventEmit(const char* name, const char* json) { simCalled("eventEmit"); return {}; }
 VH_API BOOL menuPageOpen(int page) { simCalled("menuPageOpen"); return {}; }
-VH_API uint32_t menuRegistryVersion() { simCalled("menuRegistryVersion"); return {}; }
-VH_API int menuPageList(int* ids, int cap) { simCalled("menuPageList"); return {}; }
-VH_API int menuPageInfo(int page, char* title, int cap) { simCalled("menuPageInfo"); return {}; }
-VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int labelCap, char* options, int optionsCap) { simCalled("menuItemInfo"); return {}; }
-VH_API BOOL menuItemUse(int page, int item, int value) { simCalled("menuItemUse"); return {}; }
 VH_API int menuTakeOpen() { simCalled("menuTakeOpen"); return {}; }
-VH_API BOOL menuPageClear(int page) { simCalled("menuPageClear"); return {}; }
-VH_API BOOL menuPageRemove(int page) { simCalled("menuPageRemove"); return {}; }
 VH_API uint32_t holdGameSaves(DWORD ms) { simCalled("holdGameSaves"); return {}; }
 VH_API void dropHeldSaves(uint32_t bits) { simCalled("dropHeldSaves"); }
 VH_API int autosaveRunning() { simCalled("autosaveRunning"); return {}; }
