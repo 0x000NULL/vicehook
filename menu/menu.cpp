@@ -3288,11 +3288,14 @@ void draw() {
     if (n && (page.items[cur].model || favouritable(page.items[cur])))
         foot.push_back(trf("%s or %s: favourite", keysText(K_FAV).c_str(), padButton('Y')));
     if (cur >= 0 && cur < n) view.help = fitLines(helpOf(page.items[cur]), W - 2 * g_layout.pad, TS * 0.74f);
-    if (cur >= first && cur < first + shown)  // a label cut to fit its row is whole under the page, before the row's help
-        if (const vm::MenuRow& on = view.rows[cur - first]; vm::rowLabel(on, g_layout) != on.label) {
-            const auto whole = fitLines(on.label, W - 2 * g_layout.pad, TS * 0.74f);
+    if (cur >= first && cur < first + shown) {  // a text cut to fit its row is whole under the page, before the row's help
+        const vm::MenuRow& on = view.rows[cur - first];
+        const vm::RowTexts fit = vm::rowTexts(on, g_layout);
+        if (fit.label != on.label || fit.right != on.right) {
+            const auto whole = fitLines(fit.right == on.right ? on.label : on.label + "  " + on.right, W - 2 * g_layout.pad, TS * 0.74f);
             view.help.insert(view.help.begin(), whole.begin(), whole.end());
         }
+    }
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
     view.notes = std::move(note), view.hints = std::move(foot);
     vm::drawMenu(g_theme, g_layout, g_banner, view);

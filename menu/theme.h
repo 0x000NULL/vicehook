@@ -168,22 +168,17 @@ inline float rowTextWidth(const std::string& s, const Layout& l) {
     if (n > 0) kept.emplace(s, n);
     return n;
 }
-// R's label as it fits in L before the badge, the right text and the panel's edge: whole, or cut and ended with "...".
-// A long right text leaves it half the row at least.
-inline std::string rowLabel(const MenuRow& r, const Layout& l) {
-    const float whole = l.w - 2 * l.pad;
-    float room = whole;
-    if (!r.right.empty()) room -= rowTextWidth(r.right, l) + l.pad;
-    if (!r.badge.empty()) room -= rowTextWidth(r.badge, l) * 0.6f + l.pad;
-    room = (room > whole / 2 ? room : whole / 2) + 0.0002f;  // a line fitLines made is at most WHOLE: rounding
-    if (rowTextWidth(r.label, l) <= room) return r.label;
+// S whole when it is at most ROOM wide, or cut on a character and ended with "...".
+inline std::string rowCut(const std::string& s, float room, const Layout& l) {
+    room += 0.0002f;  // a line fitLines made is at most the row: rounding
+    if (rowTextWidth(s, l) <= room) return s;
     std::vector<size_t> ends;  // of each character
-    for (size_t i = 1; i <= r.label.size(); i++)
-        if (i == r.label.size() || (static_cast<unsigned char>(r.label[i]) & 0xC0) != 0x80) ends.push_back(i);
+    for (size_t i = 1; i <= s.size(); i++)
+        if (i == s.size() || (static_cast<unsigned char>(s[i]) & 0xC0) != 0x80) ends.push_back(i);
     auto cut = [&](size_t n) {
-        std::string s = r.label.substr(0, n ? ends[n - 1] : 0);
-        while (!s.empty() && s.back() == ' ') s.pop_back();
-        return s + "\xE2\x80\xA6";
+        std::string c = s.substr(0, n ? ends[n - 1] : 0);
+        while (!c.empty() && c.back() == ' ') c.pop_back();
+        return c + "\xE2\x80\xA6";
     };
     size_t fits = 0, over = ends.size();
     while (over - fits > 1) {
@@ -191,6 +186,17 @@ inline std::string rowLabel(const MenuRow& r, const Layout& l) {
         (rowTextWidth(cut(mid), l) <= room ? fits : over) = mid;
     }
     return cut(fits);
+}
+struct RowTexts { std::string label, right; };
+// R's label and right text as they fit in L beside the badge and each other. The label gives way first, down to a third
+// of the row, then the right text is cut too.
+inline RowTexts rowTexts(const MenuRow& r, const Layout& l) {
+    const float whole = l.w - 2 * l.pad;
+    const float room = whole - (r.badge.empty() ? 0 : rowTextWidth(r.badge, l) * 0.6f + l.pad);
+    if (r.right.empty()) return {rowCut(r.label, room, l), ""};
+    const float label = rowTextWidth(r.label, l);
+    const std::string right = rowCut(r.right, room - l.pad - (label < whole / 3 ? label : whole / 3), l);
+    return {rowCut(r.label, room - l.pad - rowTextWidth(right, l), l), right};
 }
 
 // Draws V with theme T in layout L (fitLayout's, for the window it is drawn in); BANNER is a texture id for T.banner, or -1 for the word VICEMENU.
@@ -210,13 +216,13 @@ inline void drawMenu(const Theme& t, const Layout& l, int banner, const MenuView
     if (!l.sidebar) drawRect(l.x, y, l.w, l.row * v.rows.size(), t.panel);
     for (const MenuRow& r : v.rows) {
         if (r.selected) drawRect(l.x, y, l.w, l.row, t.accent);
-        const std::string label = rowLabel(r, l);
-        menuText(t, label.c_str(), l.x + pad, y + ty, l.ts, r.selected ? t.onAccent : t.text, 0);
+        const RowTexts fit = rowTexts(r, l);
+        menuText(t, fit.label.c_str(), l.x + pad, y + ty, l.ts, r.selected ? t.onAccent : t.text, 0);
         if (!r.badge.empty())
-            menuText(t, r.badge.c_str(), l.x + pad * 2 + rowTextWidth(label, l), y + ty + l.ts * 0.15f, l.ts * 0.6f,
+            menuText(t, r.badge.c_str(), l.x + pad * 2 + rowTextWidth(fit.label, l), y + ty + l.ts * 0.15f, l.ts * 0.6f,
                      r.selected ? t.onAccent : t.accent, 0);
-        if (!r.right.empty())
-            menuText(t, r.right.c_str(), l.x + l.w - pad, y + ty, l.ts, r.selected ? t.onAccent : r.on ? t.on : t.dim, 2);
+        if (!fit.right.empty())
+            menuText(t, fit.right.c_str(), l.x + l.w - pad, y + ty, l.ts, r.selected ? t.onAccent : r.on ? t.on : t.dim, 2);
         y += l.row;
     }
     const float line = l.ts * 1.05f;
