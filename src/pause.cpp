@@ -1127,7 +1127,7 @@ int64_t pickedGuarded(void* screen) {
     __try {
         uint32_t kind = 0, value = ~0u;
         g_rowAt(static_cast<uint8_t*>(screen) + 0x1008, *reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(screen) + 0x1B70), &kind, &value);
-        return kind == kRowKind ? value : -1;
+        return kind == kRowKind ? static_cast<int64_t>(value) : -1;  // the cast: without it -1 is 4294967295 here
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return -1;
     }
@@ -1325,6 +1325,12 @@ void pauseDrop(HMODULE module) {
     for (int i = 0; i < kPages; i++)
         if (g_pages[i].id && g_pages[i].module == module) freePage(i);
     sectionsDrop(module);
+}
+
+void settingsSelectForTest(void* screen, void (*select)(void*), void (*rowAt)(void*, uint32_t, uint32_t*, uint32_t*)) {
+    g_select = select, g_rowAt = rowAt;
+    hkSelect(screen);
+    g_select = nullptr, g_rowAt = nullptr;
 }
 
 std::string settingsTabLine() {

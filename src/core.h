@@ -120,6 +120,7 @@ void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe
 void phoneScrollStart();          // pause.cpp: the phone's home screen scrolls, unless ViceHook.ini [phone] scroll=0
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
+void settingsSelectForTest(void* screen, void (*select)(void*), void (*rowAt)(void*, uint32_t, uint32_t*, uint32_t*));  // selftest: A on the Settings screen, with SELECT and ROWAT as the game's
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 std::string pauseRowsLine();       // and PAUSEROW ROWS: the list the focus went to last, label/name/ID/ID of each row
 std::string pauseFocusForTest(void* left, void* widget, void* list, void* rowVt, void* textVt, void* (*isPanel)(void*));  // selftest: that line for a made-up list, the focus going from LEFT (or no row) to WIDGET

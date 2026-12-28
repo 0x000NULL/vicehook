@@ -2580,6 +2580,22 @@ void buildTests() {
         pauseRowRemove(early);
         pauseHooksForTest();
     }
+    {  // A on the Settings screen, over a made-up one: kind 1 is a row of the game's own, "VHR0" one of ours
+        static alignas(8) uint8_t screen[0x1C00];
+        static uint32_t kind, at;
+        static int game;
+        kind = 1, at = 0, game = 0;
+        *reinterpret_cast<uint32_t*>(screen + 0x1B70) = 5;
+        auto press = [] {
+            settingsSelectForTest(screen, [](void* s) { game += s == screen; },
+                                  [](void* source, uint32_t row, uint32_t* k, uint32_t* v) { *k = kind, *v = 3, at = source == screen + 0x1008 ? row : 0; });
+        };
+        press();
+        const bool passed = game == 1 && at == 5;
+        kind = 0x56485230;
+        press();
+        expect(passed && game == 1, "Settings screen: A on one of the game's own rows goes on to the game, A on a plugin's row does not");
+    }
     g_self = self;
     g_build = 0;
     {  // a made-up remap: an id that moved binds under its old id; one this build still has, or one gone, does not
