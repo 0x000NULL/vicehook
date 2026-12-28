@@ -1721,6 +1721,7 @@ end)
         check("vise.menu: a value the script changes is set in place", g.menuSets == 1 && !g.menuCleared && g.menuAll() == first, g.menuAll());
         g.menuUse(0, 1), go("label");  // the events come before the clicks in a frame, so the script answers without having read it
         check("vise.menu: a new label fills the same page again", g.menuCleared == 1 && g.menuPages[0].id == 1 && g.menuPages[0].items[0].first == "Go off duty", g.menuAll());
+        check("vise.menu: and a switch in it keeps what the player just did", g.menuPages[0].items[1] == std::make_pair(std::string("HUD"), 1), g.menuAll());
         g.menuUse(0, 0), go("swap");
         check("vise.menu: a click is for the item that was there, also when the script moves it in the same frame",
               g.menuPages[0].items[0].first == "HUD" && last(g).find("\"item_id\":\"duty\"") != std::string::npos, g.menuAll() + " " + tail(g));
@@ -1761,6 +1762,28 @@ try('again', one('{"id":"a","label":"A","type":"slider"}'))
         int told = 0;
         for (auto& l : bg.logs) told += l.find("vise.menu.sync: an item's type") != std::string::npos;
         check("vise.menu: the log has a reason once, not each time", told == 2, std::to_string(told));
+        put(L"vmenulimit\\a.luau", R"(
+local function try(what, menus) local ok, why = vise.menu.sync(menus) vise.log(what .. ' ' .. tostring(ok) .. ' ' .. tostring(why)) end
+local function many(n, text) local t = {} for i = 1, n do t[i] = (string.gsub(text, '#', tostring(i))) end return '[' .. table.concat(t, ',') .. ']' end
+local menu, item = '{"id":"m#","title":"M#"}', '{"id":"i#","label":"I#","type":"action"}'
+local function items(list) return '{"menus":[{"id":"m","title":"M","items":' .. list .. '}]}' end
+try('501 items', items(many(501, item)))
+try('500 items', items(many(500, item)))
+try('65 menus', '{"menus":' .. many(65, menu) .. '}')
+try('64 menus', '{"menus":' .. many(64, menu) .. '}')
+try('a menu null', '{"menus":[{"id":"p","title":"P"},null,{"id":"q","title":"Q"}]}')
+try('menus by name', '{"menus":{"p":{"id":"p","title":"P"}}}')
+try('an item null', items('[{"id":"a","label":"A","type":"action"},null,{"id":"b","label":"B","type":"action"}]'))
+try('too long', '{"menus":[' .. string.rep(' ', 256 * 1024 - 11) .. ']}')
+)");
+        FakeGame lg;
+        lu::Host lh(lg);
+        lh.loadAll(g_root + L"\\vmenulimit");
+        check("vise.menu: 64 menus and 500 items are the most", lg.logged("501 items false a menu has at most 500 items") && lg.logged("500 items true") &&
+              lg.logged("65 menus false a script has at most 64 menus") && lg.logged("64 menus true"), tail(lg));
+        check("vise.menu: a list with a null in it or with names is refused, not cut off there", lg.logged("a menu null false") && lg.logged("menus by name false") &&
+              lg.logged("an item null false") && lg.menuPages.size() == 64, std::to_string(lg.menuPages.size()) + " pages, " + tail(lg));
+        check("vise.menu: more than 256 KiB is refused", lg.logged("too long false over 256 KiB"), tail(lg));
         FakeGame old;
         old.menuOld = true;
         lu::Host oh(old);
