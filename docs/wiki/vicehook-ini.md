@@ -124,6 +124,8 @@ If ViceHook sees no game pictures for 2 seconds, it goes back to its window. Wit
 
 When the game's picture is the 10-bit one of HDR10, Direct2D can't draw on it, so ViceHook draws the menu with a pass of its own. `hdr_nits` sets how bright the menu's white is there: raise it if the menu looks dark. Blur isn't drawn there, so you get only the tint. Since next. Before that, the menu went back to its window on such a game.
 
+If the game makes a 10-bit picture without HDR and your screen is in HDR, the menu gets the wrong brightness. ViceHook can't tell the two apart. Set `in_frame=0` then.
+
 Since 0.14.0.
 
 ## [ui]

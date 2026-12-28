@@ -3,3 +3,4 @@
   back to its window. ViceHook now draws its picture there with a Direct3D 12 pass of its own, in BT.2020 PQ when the screen
   is in HDR. `[overlay] hdr_nits` sets how bright the picture's white is (200 nits when it isn't set, 40 to 1000). Blurs
   behind widgets are not drawn on such a back buffer: a widget shows its tint alone. `presenttest` has the check.
+  The author played with HDR10 on. We have no HDR screen, so we did not try that part ourselves.

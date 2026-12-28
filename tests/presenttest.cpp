@@ -5,7 +5,7 @@
 #define VICEHOOK_BUILDING
 #include <windows.h>
 #include <d3d12.h>
-#include <dxgi1_4.h>
+#include <dxgi1_6.h>
 #include <wincodec.h>
 
 #include <cstdarg>
@@ -395,10 +395,31 @@ int main() {
         const uint32_t in = px[16 * 64 + 16], edge = px[23 * 64 + 23], out = px[40 * 64 + 40], out2 = px[24 * 64 + 24];
         const unsigned r = in & 1023, g = (in >> 10) & 1023, b = (in >> 20) & 1023;
         printf("  10-bit: inside r %u g %u b %u a %u, edge 0x%08X, outside 0x%08X 0x%08X\n", r, g, b, in >> 30, edge, out, out2);
-        const bool sdr = in == 0xC00FFC00;                                      // the screen not in HDR: the colour as it is
-        const bool hdr = in >> 30 == 3 && g > 520 && g < 640 && r < g && b < r;  // in HDR: green at 200 nits, BT.2020 PQ
-        expect((sdr || hdr) && edge == in && out == out2 && out != in && frameInFrameNow(),
+        const auto isPq = [](uint32_t v) {  // green at 200 nits, BT.2020 PQ
+            const unsigned vr = v & 1023, vg = (v >> 10) & 1023, vb = (v >> 20) & 1023;
+            return v >> 30 == 3 && vg > 520 && vg < 640 && vr < vg && vb < vr;
+        };
+        IDXGIOutput* o = nullptr;  // the screen decides which of the two is right; one that can't be asked counts as in HDR
+        IDXGIOutput6* o6 = nullptr;
+        DXGI_OUTPUT_DESC1 od{};
+        const bool asked = SUCCEEDED(sc->GetContainingOutput(&o)) && o && SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o6))) && SUCCEEDED(o6->GetDesc1(&od));
+        const bool pq = !asked || od.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+        if (o6) o6->Release();
+        if (o) o->Release();
+        printf("  10-bit: the screen %s\n", !asked ? "can't be asked" : pq ? "is in HDR" : "is not in HDR");
+        const bool right = pq ? isPq(in) : in == 0xC00FFC00;
+        expect(right && edge == in && out == out2 && out != in && frameInFrameNow(),
                "on a 10-bit back buffer the overlay's picture is drawn where it belongs, and the overlay stays in the frame");
+        for (const int hdr : {0, 1}) {  // both kinds of screen, whatever this PC has
+            frameHdrScreen(hdr);
+            i = sc->GetCurrentBackBufferIndex();
+            sc->Present(0, 0);
+            finish();
+            const uint32_t v = readBack(sc, i, 64, 64)[16 * 64 + 16];
+            printf("  10-bit: screen %s HDR: inside 0x%08X\n", hdr ? "in" : "not in", v);
+            expect(hdr ? isPq(v) : v == 0xC00FFC00, hdr ? "on a screen in HDR the picture is BT.2020 PQ" : "on a screen not in HDR the picture keeps its colours");
+        }
+        frameHdrScreen(-1);
         std::vector<uint32_t> half(16 * 16, 0x80008000);  // half-transparent green, premultiplied
         framePicture(half.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
         const int clears = presentRegister(red, nullptr);  // the frame under it: red, whatever the buffer held

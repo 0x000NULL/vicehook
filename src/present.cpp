@@ -121,29 +121,49 @@ struct TenPipe {
     unsigned next = 0;
     ID3D12GraphicsCommandList* list = nullptr;
     bool pq = true;  // the screen is in HDR: the back buffer holds BT.2020 PQ
+    bool pqKnown = false;  // the screen said so itself
     ULONGLONG pqLook = 0;
-    bool said = false;
+    bool said = false, lateSaid = false;
 } g_ten;
 std::atomic<int> g_hdrNits{200};
+std::atomic<int> g_hdrScreen{-1};  // frameHdrScreen
 
-void dropTen() {
+// IDLE: the card is done with all of it. If not, letting go could take memory away that it still reads, so it is kept.
+void dropTen(bool idle) {
     TenPipe& t = g_ten;
+    if (!idle && t.root) {
+        t = TenPipe{};
+        vhLog("frame: the graphics card did not finish in 2 s: what drew the overlay on the 10-bit back buffer stays in memory");
+        return;
+    }
     for (auto*& a : t.alloc) drop(a);
     for (auto*& u : t.upload) drop(u);
     drop(t.list), drop(t.tex), drop(t.rtvHeap), drop(t.srvHeap), drop(t.pso), drop(t.root);
     t = TenPipe{};
 }
 
-void waitIdle(Chain& c) {
-    if (!c.fence || !c.queue) return;
+// Waits up to 2 s for the card to reach VALUE. Only the fence says whether it did: the event of a wait that gave up
+// earlier can still be set later, and would end this one too soon.
+bool waitFor(Chain& c, UINT64 value) {
+    const ULONGLONG start = GetTickCount64();
+    while (c.fence->GetCompletedValue() < value) {
+        const ULONGLONG gone = GetTickCount64() - start;
+        if (gone >= 2000 || FAILED(c.fence->SetEventOnCompletion(value, c.fenceEvent))) return false;
+        WaitForSingleObject(c.fenceEvent, static_cast<DWORD>(2000 - gone));
+    }
+    return true;
+}
+
+// Waits for everything sent to the queue so far. False: the card may still be at it.
+bool waitIdle(Chain& c) {
+    if (!c.fence || !c.queue) return true;  // nothing of ours was sent
     const UINT64 v = c.fenceNext++;
-    if (FAILED(c.queue->Signal(c.fence, v))) return;
-    if (c.fence->GetCompletedValue() < v && SUCCEEDED(c.fence->SetEventOnCompletion(v, c.fenceEvent)))
-        WaitForSingleObject(c.fenceEvent, 2000);
+    return SUCCEEDED(c.queue->Signal(c.fence, v)) && waitFor(c, v);
 }
 
 // What holds the back buffers (Direct2D's targets, the wrapped resources): let go before the swap chain resizes.
-void dropBuffers(Chain& c) {
+// Gives waitIdle's answer.
+bool dropBuffers(Chain& c) {
     if (c.dc) c.dc->SetTarget(nullptr);
     if (c.blurFx) c.blurFx->SetInput(0, nullptr);
     drop(c.blurCopy);
@@ -153,13 +173,14 @@ void dropBuffers(Chain& c) {
     c.targets.clear();
     c.wrapped.clear();
     if (c.c11) c.c11->ClearState(), c.c11->Flush();
-    waitIdle(c);
+    const bool idle = waitIdle(c);
     c.buffers = 0;
+    return idle;
 }
 
 void dropChain(Chain& c) {
-    dropBuffers(c);
-    dropTen();
+    const bool idle = dropBuffers(c);
+    dropTen(idle);
     drop(c.pic);
     drop(c.blurFx);
     drop(c.dc);
@@ -168,13 +189,15 @@ void dropChain(Chain& c) {
     drop(c.on12);
     drop(c.c11);
     drop(c.d11);
-    drop(c.list);
-    drop(c.shotList);
-    drop(c.shotAlloc);
-    for (auto*& a : c.alloc) drop(a);
+    if (idle) {  // else the card may still run these lists, and signal the event: they stay in memory
+        drop(c.list);
+        drop(c.shotList);
+        drop(c.shotAlloc);
+        for (auto*& a : c.alloc) drop(a);
+        drop(c.fence);
+        if (c.fenceEvent) CloseHandle(c.fenceEvent);
+    }
     drop(c.rtvHeap);
-    drop(c.fence);
-    if (c.fenceEvent) CloseHandle(c.fenceEvent);
     drop(c.queue);
     drop(c.dev);
     c = Chain{};
@@ -257,7 +280,7 @@ void runCallbacks(Chain& c) {
     if (g_callbacks.empty() || c.listBroken) return;
     const UINT i = c.sc->GetCurrentBackBufferIndex();
     if (c.alloc.size() != c.buffers) {
-        waitIdle(c);
+        if (!waitIdle(c)) return;  // the card may still run the old ones: next frame
         for (auto*& a : c.alloc) drop(a);
         c.alloc.assign(c.buffers, nullptr);
         c.allocDone.assign(c.buffers, 0);
@@ -277,8 +300,7 @@ void runCallbacks(Chain& c) {
         }
         c.rtvStep = c.dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
     }
-    if (c.fence->GetCompletedValue() < c.allocDone[i] && SUCCEEDED(c.fence->SetEventOnCompletion(c.allocDone[i], c.fenceEvent)))
-        WaitForSingleObject(c.fenceEvent, 2000);
+    if (!waitFor(c, c.allocDone[i])) return;  // the card still runs this one's last list: not in this frame
     ID3D12Resource* bb = nullptr;
     if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return;
     D3D12_CPU_DESCRIPTOR_HANDLE rtv = c.rtvHeap->GetCPUDescriptorHandleForHeapStart();
@@ -544,16 +566,15 @@ bool tenPipe(Chain& c) {
 // game picks this format for HDR10
 bool tenScreenHdr(Chain& c) {
     TenPipe& t = g_ten;
+    if (const int set = g_hdrScreen; set >= 0) return set != 0;
     const ULONGLONG now = GetTickCount64();
     if (now < t.pqLook) return t.pq;
     t.pqLook = now + 2000;
     IDXGIOutput* o = nullptr;
     IDXGIOutput6* o6 = nullptr;
     DXGI_OUTPUT_DESC1 d{};
-    if (SUCCEEDED(c.sc->GetContainingOutput(&o)) && o && SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o6))) && SUCCEEDED(o6->GetDesc1(&d)))
-        t.pq = d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
-    else
-        t.pq = true;
+    t.pqKnown = SUCCEEDED(c.sc->GetContainingOutput(&o)) && o && SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o6))) && SUCCEEDED(o6->GetDesc1(&d));
+    t.pq = !t.pqKnown || d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
     drop(o6), drop(o);
     return t.pq;
 }
@@ -569,12 +590,15 @@ void drawOverlayTen(Chain& c) {
         std::lock_guard<std::mutex> lock(g_picLock);
         if (g_pic.empty() || g_picCW <= 0 || g_picCH <= 0) return;  // nothing to draw (blurs alone are not drawn here)
     }
+    const auto late = [&] {
+        if (!t.lateSaid) vhLog("frame: the graphics card did not finish in 2 s: the overlay is left out of the frames until it does");
+        t.lateSaid = true;
+    };
     if (!tenPipe(c)) return broke(nullptr, 0);
-    const unsigned k = t.next++ % kTenSlots;
-    if (c.fence->GetCompletedValue() < t.done[k] && SUCCEEDED(c.fence->SetEventOnCompletion(t.done[k], c.fenceEvent)))
-        WaitForSingleObject(c.fenceEvent, 2000);
+    const unsigned k = t.next % kTenSlots;
+    if (!waitFor(c, t.done[k])) return late();
     ID3D12Resource* bb = nullptr;
-    if (FAILED(c.sc->GetBuffer(c.sc->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&bb)))) return;
+    if (const HRESULT hr = c.sc->GetBuffer(c.sc->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&bb)); FAILED(hr)) return broke("no back buffer", hr);
     struct Release { ID3D12Resource* r; ~Release() { r->Release(); } } rel{bb};
     RECT box{};
     int cw = 0, ch = 0;
@@ -587,7 +611,7 @@ void drawOverlayTen(Chain& c) {
         const int w = box.right - box.left, h = box.bottom - box.top;
         if (w <= 0 || h <= 0 || g_pic.size() < static_cast<size_t>(w) * h) return;
         if (!t.tex || t.texW != w || t.texH != h) {
-            waitIdle(c);  // the card may still read the old one
+            if (t.tex && !waitIdle(c)) return late();  // the card may still read the old one
             drop(t.tex);
             t.haveTex = false;
             const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
@@ -625,8 +649,8 @@ void drawOverlayTen(Chain& c) {
     if (!t.said) {
         t.said = true;
         if (pq)
-            vhLog("frame: the back buffer is 10-bit (format %d) and the screen is in HDR: the overlay is drawn in the game's frame by a pass of ViceHook's own, its white at %d nits ([overlay] hdr_nits)",
-                  static_cast<int>(c.format), static_cast<int>(nits));
+            vhLog("frame: the back buffer is 10-bit (format %d) and the screen %s: the overlay is drawn in the game's frame by a pass of ViceHook's own, its white at %d nits ([overlay] hdr_nits)",
+                  static_cast<int>(c.format), t.pqKnown ? "is in HDR" : "doesn't say whether it is in HDR, so it counts as in HDR", static_cast<int>(nits));
         else
             vhLog("frame: the back buffer is 10-bit (format %d) and the screen is not in HDR: the overlay is drawn in the game's frame by a pass of ViceHook's own",
                   static_cast<int>(c.format));
@@ -672,8 +696,9 @@ void drawOverlayTen(Chain& c) {
     if (FAILED(t.list->Close())) return broke("the command list did not close", 0);
     ID3D12CommandList* l = t.list;
     c.queue->ExecuteCommandLists(1, &l);
+    t.next++;
     t.done[k] = c.fenceNext++;
-    c.queue->Signal(c.fence, t.done[k]);
+    if (const HRESULT hr = c.queue->Signal(c.fence, t.done[k]); FAILED(hr)) broke("the queue took no signal", hr);
 }
 
 void drawOverlay(Chain& c) {
@@ -809,7 +834,10 @@ void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
         drop(bb);
         return fail("no memory to read the frame back");
     }
-    waitIdle(c);  // the allocator's last list is done
+    if (!waitIdle(c)) {  // the allocator's last list may still run
+        drop(rb), drop(bb);
+        return fail("the graphics card did not finish in 2 s");
+    }
     c.shotAlloc->Reset();
     c.shotList->Reset(c.shotAlloc, nullptr);
     D3D12_RESOURCE_BARRIER b{};
@@ -825,7 +853,10 @@ void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
     c.shotList->Close();
     ID3D12CommandList* l = c.shotList;
     c.queue->ExecuteCommandLists(1, &l);
-    waitIdle(c);
+    if (!waitIdle(c)) {
+        drop(bb);  // rb is kept: the card may still write to it
+        return fail("the graphics card did not finish in 2 s");
+    }
     const UINT w = static_cast<UINT>(d.Width), h = d.Height;
     std::vector<uint32_t> px(static_cast<size_t>(w) * h);
     uint8_t* m = nullptr;
@@ -1584,6 +1615,7 @@ void fdsStart() {
 
 // ---- for overlay.cpp
 void frameHdrNits(int nits) { g_hdrNits = nits; }
+void frameHdrScreen(int hdr) { g_hdrScreen = hdr; }
 void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
 void phonePictureSet(const uint32_t* px, int w, int h) {  // overlay.cpp: the picture of the phone's layer, or none (px null)
     {
