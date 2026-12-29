@@ -214,6 +214,12 @@ The files go in `mods`, not in `release` and not in `release\deps`. Make the `mo
 
 AmericasLauncher 3.5.4 and newer also has VODKA look in `%LOCALAPPDATA%\vodka\mods` first. If ViceHook is in there too, that's the one that runs. Since 0.31.0, the installer updates both.
 
+### Vodka Continued
+
+We haven't tested ViceHook there. The installer doesn't look for this launcher. Its mods folder is `mods` next to `vodka-continued.exe`, so copy `ViceHook.dll` and the `.asi` files from the ViceHook zip's `bin` folder into it.
+
+If ViceHook doesn't load, open the **Mods** page in the launcher and check that **Native mods** is on. A new mod profile starts with everything off, so turn on `ViceHook.dll` in the list too.
+
 ### Launchers we know less about
 
 We haven't seen the code that loads mods in these. The folder is the one AmericasLauncher uses, or for Bogdy's the one its files come in. Since 0.31.0, the installer uses it if it's already there.

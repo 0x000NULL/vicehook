@@ -37,7 +37,8 @@ struct Script {
     int nextId = 1;
     struct Sub { int id; std::string name; int fn; };
     std::vector<Sub> subs;           // vise.events.on
-    std::vector<int> uiFns;          // vise.ui.on_hud and on_menu: called each frame
+    struct UiFn { int fn; bool menu; };  // MENU: only while a menu is open
+    std::vector<UiFn> uiFns;         // vise.ui.on_hud and on_menu: called each frame
     std::vector<std::string> exports;  // names it provides through vise.exports
     std::vector<int> sounds;
     std::set<std::string> missing;   // functions it called that ViceHook doesn't have yet: each is logged once
@@ -77,6 +78,7 @@ struct Script {
 struct Ui {
     int w = 0, h = 0;     // the game's window, the last size it gave
     bool sized = false;   // asked for in this frame
+    bool beside = false;  // in an on_menu function: a window with no place of its own goes to the right, beside ViceMenu
     struct Layout {       // the window being built; a window inside another gives the outer one's back
         double x = 0, y = 0, width = 0;
         int row = 0;             // rows begun
@@ -175,7 +177,7 @@ private:
     void unload(Script& s, const char* reason);
     bool reload(size_t i);
     void resumeTick(Script& s, Script::Tick& t, double dt);
-    void uiFrame();  // reads the mouse for the frame and picks the window a press is for
+    void uiFrame(int menu);  // reads the mouse for the frame and picks the window a press is for. MENU: inputOwnerTop's
     void uiDone();   // after a script's call: what it left pushed doesn't reach the next one
 
     lh::Game& game_;

@@ -1191,7 +1191,8 @@ float fx(lua_State* L, double px) { return static_cast<float>(px / ui(L).w); }
 float fy(lua_State* L, double px) { return static_cast<float>(px / ui(L).h); }
 constexpr double kText = 16;  // text height in pixels
 int uiAvailable(lua_State* L) { return lua_pushboolean(L, 1), 1; }
-int uiOn(lua_State* L) { scriptOf(L).uiFns.push_back(ref(L, 1)); return 0; }
+int uiOnHud(lua_State* L) { return scriptOf(L).uiFns.push_back({ref(L, 1), false}), 0; }
+int uiOnMenu(lua_State* L) { return scriptOf(L).uiFns.push_back({ref(L, 1), true}), 0; }
 int uiDrawRect(lua_State* L) {
     gameOf(L).drawRect(fx(L, luaL_checknumber(L, 1)), fy(L, luaL_checknumber(L, 2)), fx(L, luaL_checknumber(L, 3)),
                        fy(L, luaL_checknumber(L, 4)), rgba(L, 5));
@@ -1284,12 +1285,14 @@ int uiWindow(lua_State* L) {
     luaL_checktype(L, 2, LUA_TFUNCTION);
     Ui& u = ui(L);
     double x = 40, y = 40, w = 320;
+    bool placed = false;
     if (lua_istable(L, 3)) {
-        if (lua_getfield(L, 3, "x") == LUA_TNUMBER) x = lua_tonumber(L, -1);
+        if (lua_getfield(L, 3, "x") == LUA_TNUMBER) x = lua_tonumber(L, -1), placed = true;
         if (lua_getfield(L, 3, "y") == LUA_TNUMBER) y = lua_tonumber(L, -1);
         if (lua_getfield(L, 3, "w") == LUA_TNUMBER) w = lua_tonumber(L, -1);
         lua_pop(L, 3);
     }
+    if (u.beside && !placed) x = std::max(0.0, u.w - w - 40);
     gameOf(L).drawRect(fx(L, x), fy(L, y), fx(L, w), fy(L, kRow), uiColor(L, 5, 0x1E2530FF));
     gameOf(L).drawText(title, fx(L, x + kGap), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
     const Ui::Layout outer = u.at;
@@ -2650,7 +2653,7 @@ void openVise(lua_State* L) {
     lib(L, "audio", au);
     static const luaL_Reg mn[] = {{"sync", menuSync}, {"poll_cmd", menuPoll}, {nullptr, nullptr}};
     lib(L, "menu", mn);
-    static const luaL_Reg u[] = {{"available", uiAvailable}, {"on_menu", uiOn}, {"on_hud", uiOn}, {"window", uiWindow},
+    static const luaL_Reg u[] = {{"available", uiAvailable}, {"on_menu", uiOnMenu}, {"on_hud", uiOnHud}, {"window", uiWindow},
         {"text", uiText}, {"button", uiButton}, {"checkbox", uiCheckbox}, {"slider_float", uiSliderFloat},
         {"slider_int", uiSliderInt}, {"separator", uiSeparator}, {"same_line", uiSameLine}, {"push_color", uiPushColor},
         {"pop_color", uiPopColor}, {"draw_rect", uiDrawRect}, {"draw_text", uiDrawText}, {"draw_line", uiDrawLine},
@@ -2927,7 +2930,7 @@ Ui& Host::ui() {
     return ui_;
 }
 
-void Host::uiFrame() {
+void Host::uiFrame(int menu) {
     ui_.sized = false;
     ui_.last.swap(ui_.boxes), ui_.boxes.clear();
     Ui& u = ui_.last.empty() ? ui_ : ui();  // finding the window's size isn't free
@@ -2941,6 +2944,9 @@ void Host::uiFrame() {
     u.mx = static_cast<double>(x) * u.w, u.my = static_cast<double>(y) * u.h;
     if (!there || !down) u.held = false, u.slide = 0;
     if (!there) return;
+    // larp's keyboard and mouse hide the cursor and pin it to the middle of the window for the camera. Nobody aims it
+    // then, so a window there gets no clicks and takes none from the game. An open menu has a pointer again.
+    if (!menu && game_.cursorPinned()) inside = false;
     bool block = u.held;
     if (inside)
         for (auto& b : u.last)
@@ -3264,7 +3270,8 @@ void Host::frame() {
     const double dt = lastFrame_ ? (now - lastFrame_) / 1000.0 : 0;
     lastFrame_ = now;
     takeMenuClicks();
-    uiFrame();
+    const int menu = game_.inputOwnerTop();
+    uiFrame(menu);
     if (now - watchedAt_ >= 500) {  // edited files reload, one script at a time
         watchedAt_ = now;
         for (size_t i = 0; i < scripts_.size(); i++)
@@ -3314,8 +3321,12 @@ void Host::frame() {
         for (size_t k = 0; s.on && k < s.ticks.size(); k++)
             if (!s.ticks[k].co || now >= s.ticks[k].due) resumeTick(s, s.ticks[k], dt);
         for (size_t k = 0; s.on && k < s.uiFns.size(); k++) {
-            lua_getref(s.L, s.uiFns[k]);
+            const Script::UiFn f = s.uiFns[k];
+            if (f.menu && !menu) continue;
+            ui_.beside = f.menu;
+            lua_getref(s.L, f.fn);
             run(s, s.L, 0);
+            ui_.beside = false;
         }
         memset(s.pressed, 0, sizeof(s.pressed));
     }

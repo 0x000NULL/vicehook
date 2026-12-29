@@ -182,7 +182,8 @@ Places and sizes are in pixels, colours are four numbers from 0 to 1.
 | Function | What it does |
 |---|---|
 | `vise.ui.available()` | Always true. |
-| `vise.ui.on_hud(fn)` | Runs `fn` every frame, to draw in. `vise.ui.on_menu(fn)` is the same here. |
+| `vise.ui.on_hud(fn)` | Runs `fn` every frame, to draw in. |
+| `vise.ui.on_menu(fn)` | The same, but only while ViceMenu or another menu that takes the input is open. Put your mod's settings here. |
 | `vise.ui.viewport_size()` | The width and height of the picture. |
 | `vise.ui.draw_rect(x, y, w, h, r, g, b, a)` | A filled box. |
 | `vise.ui.draw_rect_outline(x, y, w, h, r, g, b, a, _, thickness)` | The outline of a box. The ninth value isn't used. |
@@ -278,6 +279,9 @@ Since 0.31.0, for this whole section.
   when the window opened is not a click. Widgets are the size they are drawn, so a click beside a button does nothing.
   Buttons are as wide as their text. A window is known by its title or its place, so keep one of them the same from
   frame to frame. One that changes both every frame gets no clicks.
+- **Buttons need a mouse you can aim.** larp's keyboard and mouse hide the cursor and pin it to the middle of the screen
+  while you play. An `on_hud` window gets no clicks then, and takes no shots from the game. With a menu open there is a
+  pointer, so put buttons in `on_menu`. A window there with no `x` starts on the right, beside ViceMenu.
 - **A slider follows the mouse** from the press on it until you let go, also past its ends.
 - **The game doesn't get the mouse buttons or the wheel** while the mouse is on a window that has a button, checkbox or slider. A window
   with only text lets clicks through.
