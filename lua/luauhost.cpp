@@ -1750,6 +1750,56 @@ int textKey(lua_State* L) {  // a label hash of our own for TEXT: the script's n
     if (std::find(s.labels.begin(), s.labels.end(), id) == s.labels.end()) s.labels.push_back(id);
     return lua_pushnumber(L, id), 1;
 }
+// ---- vise.gameui.picture_*: a picture for the game's UI from a file or from pixels. Its key is the name's hash, as text.
+
+int pictureMade(lua_State* L, int r, uint64_t key) {
+    if (r <= 0) return failWith(L, r < 0 ? kOlder : "the picture was not loaded, see ViceHook.log");
+    scriptOf(L).host->own(scriptOf(L), &Script::pictures, key);
+    return pushHex(L, key), 1;
+}
+int pictureLoad(lua_State* L) {
+    const std::wstring path = scriptsFile(L, 1);
+    const Script& s = scriptOf(L);
+    const std::string name = lua_isnoneornil(L, 2) ? s.name + "/" + lua_tostring(L, 1) : luaL_checkstring(L, 2);
+    if (name.empty()) return failWith(L, "a picture needs a name");
+    const DWORD at = GetFileAttributesW(path.c_str());
+    if (at == INVALID_FILE_ATTRIBUTES || (at & FILE_ATTRIBUTE_DIRECTORY)) return failWith(L, "no such file");
+    uint64_t key = 0;
+    const int r = gameOf(L).pictureLoad(path, name, &key);
+    return pictureMade(L, r, key);
+}
+int pictureRgba(lua_State* L) {  // name, w, h, RGBA8 pixels in a buffer or a string
+    const std::string name = luaL_checkstring(L, 1);
+    const int w = luaL_checkinteger(L, 2), h = luaL_checkinteger(L, 3);
+    size_t n = 0;
+    const void* px = lua_isbuffer(L, 4) ? lua_tobuffer(L, 4, &n) : luaL_checklstring(L, 4, &n);
+    if (name.empty()) return failWith(L, "a picture needs a name");
+    if (w < 1 || h < 1 || w > 4096 || h > 4096) return failWith(L, "a side is 1 to 4096 pixels");
+    if (n != static_cast<size_t>(w) * h * 4) return failWith(L, "the pixels are 4 bytes each, width x height of them");
+    uint64_t key = 0;
+    const int r = gameOf(L).picturePixels(name, w, h, px, &key);
+    return pictureMade(L, r, key);
+}
+int pictureRelease(lua_State* L) {
+    const uint64_t key = check64(L, 1);
+    if (!scriptOf(L).pictures.erase(key)) return failWith(L, "no such picture");
+    gameOf(L).pictureRelease(key);
+    return lua_pushboolean(L, 1), 1;
+}
+int pictureBind(lua_State* L) {  // a picture of the game's, and one of this script's to show there (nil: the game's again)
+    Script& s = scriptOf(L);
+    const uint64_t key = check64(L, 1), picture = lua_isnoneornil(L, 2) ? 0 : check64(L, 2);
+    if (!picture) {
+        if (!s.binds.erase(key)) return failWith(L, "no picture of yours is there");
+        gameOf(L).pictureBind(key, 0);
+        return lua_pushboolean(L, 1), 1;
+    }
+    if (!s.pictures.count(picture)) return failWith(L, "no such picture");
+    const int r = gameOf(L).pictureBind(key, picture);
+    if (r <= 0) return failWith(L, r < 0 ? kOlder : "the game's picture was not changed");
+    s.host->own(s, &Script::binds, key);
+    return lua_pushboolean(L, 1), 1;
+}
 int phoneAppAdd(lua_State* L) {
     const uint32_t id = joaat(luaL_checkstring(L, 1), false);
     const uint64_t icon = lua_isnoneornil(L, 3) ? 0 : check64(L, 3);
@@ -2618,7 +2668,7 @@ void openVise(lua_State* L) {
         {"prompt_pressed", gameuiPromptPressed}, {"prompt_hide", gameuiPromptHide}, {"group", gameuiGroup}, {"group_poll", gameuiGroupPoll},
         {"group_close", gameuiGroupClose}, {"page", gameuiPage}, {"page_update", gameuiPageUpdate}, {"page_poll", gameuiPagePoll},
         {"page_close", gameuiPageClose},
-        {"picture_load", notYet}, {"picture_rgba", notYet}, {"picture_release", notYet}, {"picture_bind", notYet},
+        {"picture_load", pictureLoad}, {"picture_rgba", pictureRgba}, {"picture_release", pictureRelease}, {"picture_bind", pictureBind},
         {"mission_flag", gameuiMissionFlag}, {"save_get", notYet}, {"save_set", notYet}, {"game_atlas", gameuiAtlas},
         {"need_text", notYet}, {"glyph_atlas", notYetNil}, {"save_reset", notYet}, {"text_override", textSet},
         {"texture_set", notYetNil}, {"texture_set_release", notYet}, {"phone_contact_add", notYet},
@@ -2831,10 +2881,18 @@ void Host::dropGameThings(Script& s) {
     for (int id : s.pauseRows) game_.pauseRowRemove(id);
     for (int id : s.settingsTabs) game_.settingsSectionRemove(id);  // with its rows
     for (auto& m : s.menus) game_.menuPageRemove(m.page);
+    for (uint64_t key : s.binds) game_.pictureBind(key, 0);
+    for (uint64_t key : s.pictures) game_.pictureRelease(key);
+    s.binds.clear(), s.pictures.clear();
     shopGiveBack(game_, s);
     poseGiveBack(game_, s, [](const Script::Bone&) { return true; });
     s.pauseRows.clear(), s.settingsTabs.clear(), s.settingsRows.clear(), s.menus.clear();
     s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear(), s.alerts.clear(), s.canvases.clear();
+}
+
+void Host::own(Script& s, std::set<uint64_t> Script::*set, uint64_t key) {
+    for (auto& other : scripts_) ((*other).*set).erase(key);
+    (s.*set).insert(key);
 }
 
 int Host::canvas(int w, int h) {

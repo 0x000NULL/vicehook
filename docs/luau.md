@@ -66,7 +66,7 @@ in each other's way.
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
-- Since next: [pages in ViceMenu](#menu-pages) (`vise.menu`).
+- Since next: [pages in ViceMenu](#menu-pages) (`vise.menu`) and [your own pictures](#your-own-pictures) in the game's UI.
 - Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
   [pause menu and Settings](#pause-menu-and-settings-rows), [bone poses](#bone-poses), and
   [the wardrobe, the gun shop, weapons and add-on cars](#wardrobe-gun-shop-weapons-and-add-on-cars).
@@ -344,13 +344,48 @@ Press F7 in the game. Both messages come up, and `ViceHook.log` has the `sent` l
 - Listeners run in a later frame, not inside `emit`. The script that sent the event hears it too if it listens.
 - `on` takes a full name. The `"*"` that Lua mods have for every event doesn't work here.
 
+## Your own pictures
+
+Since next. A picture from a file, or from pixels your script makes, for the places where the game's UI shows a picture. You
+don't need an archive or a texture dictionary for it.
+
+| Function | What it does |
+|---|---|
+| `vise.gameui.picture_load(path, name)` | Loads a PNG, a JPEG or another picture Windows can read. `path` is under the scripts folder, or starts with `@/` for the package's own folder. Returns the picture's key as text, or false and why. Without a `name` it's the script's name, a slash and the path. |
+| `vise.gameui.picture_rgba(name, w, h, pixels)` | The same from pixels, 4 bytes each: red, green, blue and alpha. `pixels` is a buffer or a string. |
+| `vise.gameui.picture_release(key)` | Lets one of your pictures go. True, or false and why. |
+| `vise.gameui.picture_bind(asset, key)` | Shows your picture where the game shows its own picture `asset`, a name64. With `nil` for `key` the game's picture is back. True, or false and why. |
+
+```luau
+-- a phone tile with a picture of your own
+local icon, why = vise.gameui.picture_load("mymod/icon.png", "mymod_icon")
+if not icon then
+    vise.log("no picture: " .. why)
+    return
+end
+local tile = vise.gameui.phone.app_add("mymod_app", nil, icon)
+
+vise.on_unload(function()
+    if tile then
+        vise.gameui.phone.app_remove(tile)
+    end
+end)
+```
+
+- The key is the name64 of the name, the same as `vise.mm3_64(name)`. Put your mod's name in front, because all mods share
+  the names. The last script that loads a name has it.
+- A side is 1 to 4096 pixels. The game's phone icons are 128 x 128.
+- The same name again replaces the picture. What is on screen already changes when the game makes that screen again.
+- Your pictures and binds go when the script stops or reloads.
+- This is tested without the game, not in it yet.
+
 ## Phone tiles
 
 `vise.gameui.phone` puts a tile of your own on the home screen of the in-game phone, after the game's tiles.
 
 | Function | What it does |
 |---|---|
-| `vise.gameui.phone.app_add(name, label, icon)` | Adds the tile. Returns its id, or false and `"the phone took no tile"`. `name` is any name no game app has. `icon` is the name64 of a texture, as `vise.mm3_64` gives it. ViceHook doesn't use `label`. |
+| `vise.gameui.phone.app_add(name, label, icon)` | Adds the tile. Returns its id, or false and `"the phone took no tile"`. `name` is any name no game app has. `icon` is the name64 of a texture, as `vise.mm3_64` gives it, or the key of [your own picture](#your-own-pictures). ViceHook doesn't use `label`. |
 | `vise.gameui.phone.app_remove(id)` | Takes it off. Returns false when there is none. |
 | `vise.gameui.phone.app_poll(id)` | How many times the phone has shown the tile, or false and `"no such tile"`. |
 
@@ -550,9 +585,9 @@ Since 0.37.0. An item or a weapon is a name or its hash.
 
 ## What isn't here yet
 
-These are there, so a script loads, but they do nothing: game UI pictures, phone
-screens past the tiles, radio stations, map styles, phone contacts, sending messages and making calls, adding clothes to
-the wardrobe, new weapons (`vise.weapon.register`), spawn rules and AnimGraphs.
+These are there, so a script loads, but they do nothing: phone screens past the
+tiles, radio stations, map styles, phone contacts, sending messages and making calls, adding clothes to the wardrobe, new
+weapons (`vise.weapon.register`), spawn rules and AnimGraphs.
 
 Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reason: they answer only false, nil, 0 or an
 empty list, as AnimGraphs do. A script that checks the answer keeps working.

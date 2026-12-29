@@ -49,6 +49,8 @@ struct Script {
     std::vector<Choice> choices;
     std::vector<int> alerts;         // vise.gameui.page: closed when the script closes
     std::map<int, std::pair<int, int>> canvases;  // vise.ui.canvas_create: each texture and the size it was made with
+    std::set<uint64_t> pictures;     // vise.gameui.picture_load and picture_rgba: released when the script closes
+    std::set<uint64_t> binds;        // vise.gameui.picture_bind: the game's pictures it answers, given back then too
     std::vector<int> pauseRows, settingsTabs;  // vise.gameui.pause and settings: taken out when the script closes
     struct SettingsRow { int id, tab, fn; bool value; };  // FN 0: none
     std::vector<SettingsRow> settingsRows;
@@ -157,6 +159,8 @@ public:
     struct Weapon { uint32_t hash, group, ammo; };
     std::vector<Weapon>& weapons() { return weapons_; }  // vise.weapon's list, once the game has given it
     int weight(int w);               // vise.ui.draw_text_px's font: 0 regular, 1 semibold, 2 bold
+    // KEY is S's from here on: the last script that loads a name, or binds a picture, has it, and no other gives it back
+    void own(Script& s, std::set<uint64_t> Script::*set, uint64_t key);
     void dropCanvas(int id);         // one pixel from here on, and free for the next canvas
     static constexpr size_t kMemCap = 16u << 20;    // per script VM
     static constexpr int64_t kBudget = 50000000;    // VM interrupts per call, about instructions

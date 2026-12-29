@@ -112,6 +112,27 @@ struct FakeGame : lh::Game {
     void drawText(const std::string& s, float x, float y, float, uint32_t c, int, int f) override { texts.push_back({s, x * w, y * h, c}), fonts.push_back(f); }
     void drawImage(int id, float x, float, float iw, float, float o) override { images.push_back({id, x * w, iw * w, o}); }
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size * 0.25f; }  // 7 px a letter
+    // pictures for the game's UI: what each key was made from, what is bound, and the calls that gave something back
+    bool pictureOld = false, pictureRefused = false;
+    std::map<uint64_t, std::string> pictures;
+    std::map<uint64_t, uint64_t> pictureBinds;
+    std::vector<std::string> pictureCalls;
+    static uint64_t pictureKey(const std::string& name) { return 0x5000000000000000ull + std::hash<std::string>()(name) % 0xFFFFFF; }
+    int pictureMake(const std::string& name, const std::string& from, uint64_t* key) {
+        if (pictureOld || pictureRefused) return pictureOld ? -1 : 0;
+        return pictures[*key = pictureKey(name)] = from, 1;
+    }
+    int pictureLoad(const std::wstring& path, const std::string& name, uint64_t* key) override {
+        return pictureMake(name, "file " + std::to_string(GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES), key);
+    }
+    int picturePixels(const std::string& name, int pw, int ph, const void* px, uint64_t* key) override {
+        return pictureMake(name, std::to_string(pw) + "x" + std::to_string(ph) + " " + std::string(static_cast<const char*>(px), static_cast<size_t>(pw) * ph * 4), key);
+    }
+    bool pictureRelease(uint64_t key) override { return pictureCalls.push_back("release"), pictures.erase(key) != 0; }
+    int pictureBind(uint64_t key, uint64_t picture) override {
+        if (!picture) return pictureCalls.push_back("unbind"), pictureBinds.erase(key), 1;
+        return pictureBinds[key] = picture, 1;
+    }
     std::wstring lastTexture;
     int texture(const std::wstring& path) override { lastTexture = path; return -1; }
     bool pad(VhPad*) override { return false; }
@@ -1057,6 +1078,76 @@ end) end))x"));
         check("ui: a press on the right one is not the left one's too", g.count("hit B") == 1 && !g.count("hit A"));
         clickText(g, h, "Aa");
         check("ui: a press on the left one is not the right one's too", g.count("hit A") == 1 && g.count("hit B") == 1);
+    }
+    {   // picture_load and its kin: keys, refusals, and what goes when the scripts close
+        FakeGame g;
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\pics\\icon.png", "a picture");
+        put(d + L"\\a.luau", R"x(local G = vise.gameui
+local function say(n, a, b) vise.log(string.format("%s %s %s", n, tostring(a), tostring(b))) end
+KEY = G.picture_load("pics/icon.png", "my_icon")
+say("named", KEY)
+say("unnamed", G.picture_load("pics/icon.png"))
+say("missing", G.picture_load("pics/none.png", "my_icon"))
+say("folder", G.picture_load("pics", "my_icon"))
+say("outside", pcall(G.picture_load, "../icon.png", "my_icon"))
+say("empty", G.picture_load("pics/icon.png", ""))
+local px = buffer.create(8)
+buffer.writestring(px, 0, "ABCDEFGH")
+say("buffer", G.picture_rgba("two", 2, 1, px))
+say("text", G.picture_rgba("two", 1, 2, "abcdefgh"))
+say("short", G.picture_rgba("two", 2, 2, px))
+say("side", G.picture_rgba("two", 0, 1, ""))
+say("big", G.picture_rgba("two", 4097, 1, px))
+say("bind", G.picture_bind("0x1111222233334444", KEY))
+say("nobody's", G.picture_bind("0x1111222233334444", "0x99"))
+say("handback", G.picture_bind("0x1111222233334444", nil))
+say("again", G.picture_bind("0x1111222233334444", nil))
+say("release", G.picture_release(G.picture_rgba("gone", 1, 1, "abcd")))
+say("twice", G.picture_release("0x99"))
+G.picture_bind("0x1111222233334444", KEY))x");
+        put(d + L"\\b.luau", R"x(vise.log("theirs " .. tostring(vise.gameui.picture_load("pics/icon.png", "my_icon"))))x");
+        auto hex = [](const char* name) {
+            char b[24];
+            snprintf(b, sizeof(b), "0x%016llX", static_cast<unsigned long long>(FakeGame::pictureKey(name)));
+            return std::string(b);
+        };
+        {
+            lu::Host h(g);
+            h.loadAll(g_root + L"\\" + d);
+            check("pictures: a file gives the name's key as text", g.count("named " + hex("my_icon") + " nil") == 1, g.logs.empty() ? "" : g.logs.back());
+            check("pictures: with no name it is the script's name and the path", g.count("unnamed " + hex("a/pics/icon.png") + " nil") == 1);
+            check("pictures: no file, a folder and an empty name give false and why",
+                  g.count("missing false no such file") == 1 && g.count("folder false no such file") == 1 && g.count("empty false a picture needs a name") == 1);
+            check("pictures: a path outside the scripts folder is an error", g.logged("outside false") && g.logged("is not a path under the scripts folder"));
+            check("pictures: pixels from a buffer and from text, the last one kept",
+                  g.count("buffer " + hex("two") + " nil") == 1 && g.count("text " + hex("two") + " nil") == 1 && g.pictures[FakeGame::pictureKey("two")] == "1x2 abcdefgh");
+            check("pictures: too few pixels and a side out of range are refused",
+                  g.logged("short false the pixels are 4 bytes each") && g.count("side false a side is 1 to 4096 pixels") == 1 &&
+                      g.count("big false a side is 1 to 4096 pixels") == 1);
+            check("pictures: bind takes the script's own pictures, and nil gives the game's back once",
+                  g.count("bind true nil") == 1 && g.count("nobody's false no such picture") == 1 && g.count("handback true nil") == 1 &&
+                      g.count("again false no picture of yours is there") == 1);
+            check("pictures: release once, and only your own", g.count("release true nil") == 1 && g.count("twice false no such picture") == 1 &&
+                                                                  !g.pictures.count(FakeGame::pictureKey("gone")));
+            check("pictures: another script may take the same name", g.count("theirs " + hex("my_icon")) == 1);
+            g.pictureCalls.clear();
+        }
+        // my_icon went to b with its load: a must not give it back too
+        check("pictures: they go when the scripts close, each once, and the bind with them",
+              g.pictures.empty() && g.pictureBinds.empty() && std::count(g.pictureCalls.begin(), g.pictureCalls.end(), "release") == 3 &&
+                  std::count(g.pictureCalls.begin(), g.pictureCalls.end(), "unbind") == 1);
+        const std::string one = R"x(vise.log(select(2, vise.gameui.picture_load("pics/icon.png", "x"))))x";
+        put(L"ui" + std::to_wstring(uiN + 1) + L"\\pics\\icon.png", "a picture");
+        g.pictureRefused = true;
+        lu::Host refused(g);
+        refused.loadAll(uiDir(one));
+        check("pictures: one ViceHook refuses says where to look", g.logged("the picture was not loaded, see ViceHook.log") && g.pictures.empty());
+        put(L"ui" + std::to_wstring(uiN + 1) + L"\\pics\\icon.png", "a picture");
+        g.pictureRefused = false, g.pictureOld = true, g.logs.clear();
+        lu::Host old(g);
+        old.loadAll(uiDir(one));
+        check("pictures: an older ViceHook gives a reason too", !g.logs.empty() && !g.logged("error") && g.pictures.empty(), g.logs.empty() ? "no log" : g.logs.back());
     }
     // The rest of what a script can see: a press is one click on the top window, and what is hidden doesn't get it.
     const std::string two = R"x(vise.ui.on_hud(function() vise.ui.window("T", function()

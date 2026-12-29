@@ -181,6 +181,12 @@ struct Game {
     virtual int padKind() { return 0; }
     virtual int font(const std::string&, int, bool) { return -1; }
     virtual int pixels(int, const uint32_t*, int, int) { return -1; }
+    // L2c: a picture for the game's UI, as uiPictureLoad, uiPicturePixels, uiPictureRelease and uiPictureBind. The first two:
+    // 1 with its key, 0 refused, -1 not in this ViceHook. pictureBind: PICTURE 0 gives the game's own back.
+    virtual int pictureLoad(const std::wstring& /*path*/, const std::string& /*name*/, uint64_t* /*key*/) { return -1; }
+    virtual int picturePixels(const std::string& /*name*/, int /*w*/, int /*h*/, const void* /*rgba*/, uint64_t* /*key*/) { return -1; }
+    virtual bool pictureRelease(uint64_t) { return false; }
+    virtual int pictureBind(uint64_t /*key*/, uint64_t /*picture*/) { return -1; }
     virtual bool screen(int*, int*) { return false; }
     virtual void mask(const uint8_t*, int, int) {}
     // W2: textLabelSet, textLabelClear and textLabelGet (the text the game would show now).

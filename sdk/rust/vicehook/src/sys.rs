@@ -249,6 +249,14 @@ extern "C" {
     pub fn uiPictureSwap(key: u64, dictionary: *const c_char, texture: *const c_char) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn uiPictureRestore(key: u64);
+    /// Since ViceHook next.
+    pub fn uiPictureLoad(utf8Path: *const c_char, name: *const c_char) -> u64;
+    /// Since ViceHook next.
+    pub fn uiPicturePixels(name: *const c_char, w: i32, h: i32, rgba: *const c_void) -> u64;
+    /// Since ViceHook next.
+    pub fn uiPictureRelease(key: u64) -> BOOL;
+    /// Since ViceHook next.
+    pub fn uiPictureBind(key: u64, picture: u64) -> BOOL;
     /// Since ViceHook 0.6.0.
     pub fn giveWeapon(ped: Entity, weaponKey: u32) -> BOOL;
     /// Since ViceHook 0.14.0.

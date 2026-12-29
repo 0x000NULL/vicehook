@@ -109,6 +109,10 @@ VH_API BOOL mapSpriteSwap(uint32_t sprite, const char* dictionary, const char* t
 VH_API void mapSpriteRestore(uint32_t sprite) { simCalled("mapSpriteRestore"); }
 VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* texture) { simCalled("uiPictureSwap"); return {}; }
 VH_API void uiPictureRestore(uint64_t key) { simCalled("uiPictureRestore"); }
+VH_API uint64_t uiPictureLoad(const char* utf8Path, const char* name) { simCalled("uiPictureLoad"); return {}; }
+VH_API uint64_t uiPicturePixels(const char* name, int w, int h, const void* rgba) { simCalled("uiPicturePixels"); return {}; }
+VH_API BOOL uiPictureRelease(uint64_t key) { simCalled("uiPictureRelease"); return {}; }
+VH_API BOOL uiPictureBind(uint64_t key, uint64_t picture) { simCalled("uiPictureBind"); return {}; }
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { simCalled("giveWeapon"); return {}; }
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) { simCalled("giveItem"); return {}; }
 VH_API int itemCount(Ped ped, uint32_t itemKey) { simCalled("itemCount"); return {}; }
