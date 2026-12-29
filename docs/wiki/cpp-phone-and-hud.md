@@ -62,7 +62,7 @@ The style decides how a marker looks and which filter row of the pause map it is
 | `VH_MARKER_OBJECTIVE` | a pink dot |
 | `VH_MARKER_SAFEHOUSE` | the safehouse icon, under Safehouses in the map's list |
 
-Any joaat of a `BLIP_STYLE_*` name works as a style, but some make a marker that isn't drawn. `BLIP_STYLE_ENEMY` and `BLIP_STYLE_PLAYER_VISIBLE` did that. By the game's code, `BLIP_STYLE_ENEMY` only shows on a ped, while the ped sees the player or sits in a vehicle near them. That isn't seen in the game yet, so take `VH_MARKER_FRIENDLY` and `VH_MARKER_COLOUR_RED` for a red dot that is always there.
+Any joaat of a `BLIP_STYLE_*` name works as a style, but some make a marker that isn't drawn. `BLIP_STYLE_ENEMY` and `BLIP_STYLE_PLAYER_VISIBLE` did that. By the game's code, `BLIP_STYLE_ENEMY` only shows on a ped, while the ped sees the player or sits in a vehicle near them. That isn't seen in the game yet, so take `VH_MARKER_FRIENDLY` and `VH_MARKER_COLOUR_RED` for a red dot that is always there. The game may also take an enemy marker away when its ped dies. That isn't tried in the game yet.
 
 ## Change a marker's icon, colour and size
 
