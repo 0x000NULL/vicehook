@@ -2,7 +2,7 @@
 
 This page is about making a character move and making something heard: play one of the game's animation clips, turn or grow a bone, and play a sound file of your own, also at a place in the world or on the car radio.
 
-This whole mod makes your character dance at a bar and plays a sound file beside them. Put a short `music.mp3` in the mod's folder first:
+This whole mod starts a dance clip on your character and plays a sound file beside them. We tried this clip with another mod on larp with 0.38.0. The game said it was playing, but we didn't see the character dance. Put a short `music.mp3` in the mod's folder first:
 
 ```lua
 local DICT = "ambient@scenarios@lean@bar@front@dance@rock@med@female_a@average@base"
@@ -34,7 +34,7 @@ page:action("Stop", function()
 end)
 ```
 
-Pick **Start**, then walk away. The dance stops and the music gets quieter, until it is silent 25 m off.
+Pick **Start**, then walk away. The music gets quieter, until it is silent 25 m off.
 
 ## Play an animation
 
