@@ -259,6 +259,8 @@ struct Game {
     virtual int inputOwnerPush(const std::string&, uint32_t) { return -2; }
     virtual bool inputOwnerPop(int) { return false; }
     virtual bool inputOwnerIsTop(int) { return true; }
+    virtual int inputOwnerTop() { return -1; }     // the owner on top, 0 for none, -1 not in this ViceHook
+    virtual bool cursorPinned() { return false; }  // a layer keeps the cursor in one place for its camera
     // B83: gameState, the VH_STATE_* bits that are on into ON and those that can be told into KNOWN (1), not in this
     // ViceHook (-1). Script thread.
     virtual int gameState(uint32_t*, uint32_t*) { return -1; }

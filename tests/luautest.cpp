@@ -120,6 +120,10 @@ struct FakeGame : lh::Game {
         return *x = mx / w, *y = my / h, *in = inside, *b = buttons, true;
     }
     void block(uint32_t what, int) override { blocks.push_back(what); }
+    int owner = 0;      // the menu that is open
+    bool pinned = false;  // larp's camera has the cursor
+    int inputOwnerTop() override { return owner; }
+    bool cursorPinned() override { return pinned; }
     std::vector<std::string> emitted;  // name, a space, the payload as JSON
     int emit(const std::string& n, const std::string& j) override { return emitted.push_back(n + " " + j), -1; }  // no bus: the host delivers itself
     std::map<uint32_t, std::string> labels;
@@ -1028,6 +1032,54 @@ end) end))x"));
         check("ui: a press on the right one is not the left one's too", g.count("hit B") == 1 && !g.count("hit A"));
         clickText(g, h, "Aa");
         check("ui: a press on the left one is not the right one's too", g.count("hit A") == 1 && g.count("hit B") == 1);
+    }
+    {   // larp's keyboard and mouse pin the hidden cursor to the middle, where nobody aims it
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(vise.ui.on_hud(function() vise.ui.window("T", function()
+  if vise.ui.button("Aa") then vise.log("hit A") end
+end, {x = 600, y = 330}) end))x"));
+        step(g, h), step(g, h);
+        const auto* a = g.text("Aa");
+        const float x = a ? a->x + 2 : 0, y = a ? a->y + 4 : 0;
+        g.pinned = true;
+        press(g, h, x, y);
+        check("ui: a window under larp's pinned cursor leaves the shots to the game", a && g.blocks.empty() && !g.count("hit A"));
+        g.buttons = 0, step(g, h);
+        g.owner = 7;
+        press(g, h, x, y);
+        check("ui: with a menu open its pointer clicks it", g.count("hit A") == 1 && g.blocks.size() == 1);
+        g.owner = 0, step(g, h);
+        check("ui: a press goes on being kept from the game when the menu closes", g.blocks.size() == 1 && g.count("hit A") == 1);
+        g.buttons = 0, step(g, h);
+        press(g, h, x, y);
+        check("ui: the next one is the game's again", g.blocks.empty() && g.count("hit A") == 1);
+        g.pinned = false, g.buttons = 0, step(g, h);
+        click(g, h, x, y);
+        check("ui: a free cursor clicks without a menu", g.count("hit A") == 2);
+    }
+    {   // on_menu: a mod's own settings, there while a menu is open and beside it
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(vise.ui.on_hud(function() vise.ui.window("Hud", function() vise.ui.text("h") end) end)
+vise.ui.on_menu(function()
+  vise.ui.window("Mine", function() if vise.ui.button("Aa") then vise.log("hit A") end end)
+  vise.ui.window("Put", function() vise.ui.text("p") end, {x = 500, y = 300})
+end))x"));
+        step(g, h);
+        check("ui: on_menu draws nothing while no menu is open", g.text("Hud") && !g.text("Mine") && !g.text("Put"));
+        g.owner = 7, g.pinned = true, step(g, h), step(g, h);
+        const auto *hud = g.text("Hud"), *mine = g.text("Mine"), *put = g.text("Put");
+        check("ui: it draws while one is", hud && mine && put);
+        if (hud && mine && put)
+            check("ui: a window with no place is on the right there, one with a place stays, on_hud's is where it was",
+                  mine->x > 900 && mine->x < 1240 && put->x > 500 && put->x < 520 && hud->x > 40 && hud->x < 60);
+        clickText(g, h, "Aa");
+        check("ui: and its button works", g.count("hit A") == 1);
+        g.owner = 0, step(g, h);
+        check("ui: it goes with the menu", g.text("Hud") && !g.text("Mine"));
+        g.owner = -1, step(g, h);
+        check("ui: a ViceHook that can't say draws it always, as before", g.text("Mine") != nullptr);
     }
     // The rest of what a script can see: a press is one click on the top window, and what is hidden doesn't get it.
     const std::string two = R"x(vise.ui.on_hud(function() vise.ui.window("T", function()
