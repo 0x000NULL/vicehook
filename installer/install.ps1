@@ -141,16 +141,16 @@ param(
     [switch]$GetVicerpf,
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
-    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.17.0/vicerpf-v0.17.0-windows-x64.zip',
-    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.8/vicerpf_mods.dll',
+    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.17.1/vicerpf-v0.17.1-windows-x64.zip',
+    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.10/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
 # its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (signed since 0.2.5). When the loader's pin
 # moves on, add the old one to $oldLoaders.
-$vicerpfPin = @{ Version = '0.17.0'; Sha256 = 'b9a63fd4f5ed9dcfe80c008224ef0870a4a0a3f824d1c53812b3c2a0ebb37995' }
-$loaderPin = @{ Version = '0.2.8'; Sha256 = '2058b03cee703940027b28994cbcc8c28d365dc3576b9fdfe6df20137be81024' }
+$vicerpfPin = @{ Version = '0.17.1'; Sha256 = '67faf3a5ea3ee137e1b13ca855462f093c280342ddad2ef41960ef14091af6aa' }
+$loaderPin = @{ Version = '0.2.10'; Sha256 = 'dabc568192277fb67c71fe68d9835ce3d312624f3eeff28b7544f095da2c2b97' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
 # bin\ViceHook.dll and bin\ViceMenu.asi of every official release zip, by SHA-256
@@ -249,6 +249,8 @@ $official = @{
     '628f2d6a8e73d474cd24245517f493727632ee76d4dd1825f398669feea1daff' = 'ViceMenu.asi 0.36.0'
     '0f8e94565573e6675d1315b8487fab5bedc7c9ff3195f48776d9f9f5d62a5daf' = 'ViceHook.dll 0.37.0'
     '9822b92e7d44a4df3596f708e62beb0f471d3f78852feaaa4a4b5ebfd7b5697c' = 'ViceMenu.asi 0.37.0'
+    '89b513c2fdaa6e4a1632a5340db2f8309a53c61a458447e35f874f2c0eb50ffa' = 'ViceHook.dll 0.38.0'
+    '5cc68ba094616e06e11a01416d38e55367321706bfaef93d7ff67d41b1f3b4fd' = 'ViceMenu.asi 0.38.0'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it
@@ -355,6 +357,7 @@ $oldLoaders = @{
     '345c13d16087f68435574a35525fad9b110b6db51bbcfe0513bc300c277df789' = '0.2.5'
     '39d4168ec53962440be1646e64f3c86f225d43780ff1a9c368ae4d6e8a11580a' = '0.2.6'
     '16e38cc67bef19b324ff9493ecbf9af4e2be0d38d78164de951ebe27ca143424' = '0.2.7'
+    '2058b03cee703940027b28994cbcc8c28d365dc3576b9fdfe6df20137be81024' = '0.2.8'
 }
 # Puts the zip's vicerpf_mods.dll ($zipped) over an older one of ours in each mods folder. A build it doesn't know
 # stays, and a folder without one gets none. The layers load every .dll in the folder, so the backup goes beside it,
