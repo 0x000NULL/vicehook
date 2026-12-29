@@ -2036,6 +2036,21 @@ vh.route_add(8)
         put(L"routehot\\m\\main.lua", "vh.notify('v4 has no route')\n-- v4\n");
         og.now += 600, oh.frame();
         check("routes: an edit without a route takes the old one off", og.on == 0 && og.noted("v4 has no route"));
+        // While an edit loads it can call what the version before it exports, and that can change the route too
+        const std::string offers = "local id = vh.route_add({x = 11, y = 8, z = 9})\nvh.exports.drop = function() vh.route_remove(id) end\n"
+                                   "vh.exports.other = function() id = vh.route_add({x = 12, y = 8, z = 9}) return id end\nvh.on('drop', function() vh.notify('dropped ' .. tostring(vh.route_remove(id))) end)\n";
+        put(L"routehot\\m\\main.lua", offers);
+        og.now += 600, oh.frame();
+        put(L"routehot\\m\\main.lua", "vh.route_add({x = 13, y = 8, z = 9})\nvh.import('m').drop()\nerror('stops after the good version took its own off')\n");
+        og.now += 600, oh.frame();
+        check("routes: one that the good version takes off while an edit loads is not put back", og.on == 0 && og.to == "place 13 76603059", std::to_string(og.on) + " " + og.to);
+        put(L"routehot\\m\\main.lua", offers + "-- once more\n");
+        og.now += 600, oh.frame();
+        put(L"routehot\\m\\main.lua", "vh.route_remove(vh.route_add({x = 13, y = 8, z = 9}))\nvh.notify('other ' .. tostring(vh.import('m').other() ~= nil))\nerror('stops after the good version added another')\n");
+        og.now += 600, oh.frame();
+        check("routes: one that the good version adds while an edit loads stays", og.on != 0 && og.on == og.last && og.noted("other true") && og.to == "place 12 76603059", std::to_string(og.on) + " " + og.to);
+        oh.event("drop", "{}"), oh.frame();
+        check("routes: and the good version can still take it off", og.on == 0 && og.noted("dropped true"), std::to_string(og.on));
     }
 
     // ---- time-cycle variables (W6): by name or hash, nil/false for one the game doesn't have, a mod's own given back

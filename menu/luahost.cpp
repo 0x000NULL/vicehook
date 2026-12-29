@@ -1901,6 +1901,7 @@ int vhRouteAdd(lua_State* L) {  // to a place, an entity, or a marker's id
     Mod& m = modOf(L);
     if (m.route) gameOf(L).routeRemove(m.route);  // a mod's new route takes the place of its old one
     if (m.before && m.before->route) m.before->routeTaken = gameOf(L).routeRemove(m.before->route), m.before->route = 0;
+    m.routeTaken = false;  // called by the edit that took its route: this one goes in its place
     m.routeTo = {place, pos, e, marker ? static_cast<int>(lua_tointeger(L, 1)) : 0, colour};
     m.route = m.routeId = routeStart(gameOf(L), m.routeTo);
     return pushId(L, m.route);
@@ -1917,6 +1918,7 @@ int vhRouteInfo(lua_State* L) {
 int vhRouteRemove(lua_State* L) {
     const lua_Integer id = luaL_checkinteger(L, 1);
     const int mine = modOf(L).route;
+    if (id && id == modOf(L).routeId) modOf(L).routeTaken = false;  // called by the edit that took it: it stays off
     if (!id || !mine || id != modOf(L).routeId) return lua_pushboolean(L, false), 1;  // ids are small numbers: a wrong one could be another mod's
     modOf(L).route = 0;
     return lua_pushboolean(L, gameOf(L).routeRemove(mine)), 1;
