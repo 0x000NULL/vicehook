@@ -34,6 +34,8 @@ in each other's way.
   Since 0.39.0, a script can also use another name for a native: one in another namespace (`MAP::REMOVE_BLIP` for
   `HUD::REMOVE_BLIP`), one without the `_` in front, and some names that `natives.h` doesn't have, like
   `MISC::_REQUEST_OUTFIT_COLLECTION`. This isn't tried in the game yet.
+  `PLAYER::IS_PLAYER_CONTROL_ON` is one of those. It takes a prompt's id and says if that prompt still exists. It
+  doesn't say if the player can move.
   To delete an entity, make sure it's there, make it a mission entity, then pass its handle as a `buf`. Don't do it to
   the player's own ped or the car they're using.
 
@@ -68,7 +70,8 @@ in each other's way.
   `text_clear`, `text_key`).
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
-  Since 0.39.0, `VISE::_LOAD_OUTFIT_COLLECTION` too. It isn't tried in the game yet.
+  Since 0.39.0, `VISE::_LOAD_OUTFIT_COLLECTION` too. It also gives false for an outfit that's already loaded. It isn't
+  tried in the game yet.
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
 - Since 0.39.0: [pages in ViceMenu](#menu-pages) (`vise.menu`).
 - Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
