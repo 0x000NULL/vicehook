@@ -68,6 +68,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
 - The Gravity choice in ViceMenu does nothing in 0.36.0 and older.
 - The game can lose the graphics device and close. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. It has also happened in the game without ViceHook. We don't know the cause yet. The [release notes](https://github.com/0x000NULL/vicehook/releases) say more.
+- ViceMenu's Plugins page can stay empty, or the game can crash, when plugins add pages to the menu and its page list has to grow at that moment. 0.38.0 and older versions have it. We found it in the code and have no report of it. We're working on a fix.
 - Up to 0.37.0, when a mod has added a tab to the game's Settings screen, pressing A on the game's own rows that open a controller page does nothing. We found it in the code and haven't seen it in the game. Fixed in 0.38.0. The fix is tested without the game, not in it yet.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
 

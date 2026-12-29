@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.38.0 | Dec 29 | 15 | On our second PC. All 15 reached the end without a crash. The only thing marked as failed was the pause map's picture check, because its rule was wrong. The panel it looks for is in both pictures. On VODKA the checks ran while the loading picture was still up |
 | 0.37.0 | Dec 28 | 15 | No failed check |
 | 0.36.0 | Dec 27 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The other three starts with ViceMenu passed |
 | 0.35.0 | Dec 26 | 15 | 14 with no failed check. In one, going to a saved position left the player about 2 m above it. The other three starts with ViceMenu passed |
@@ -64,7 +65,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1 and 0.29.2, see [the first table](#every-release) | Dec 19 to 28 |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2 and 0.38.0, see [the first table](#every-release) | Dec 19 to 29 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
