@@ -5700,6 +5700,62 @@ void gameBlockTests(uint8_t* block) {
     gameSlotForTest(before);
 }
 
+// spawn.cpp's wait for a create native's task, with animSceneTests' made-up game block: a made-up task, held by fakePin and fakeUnpin
+void spawnTaskTests() {
+    alignas(16) static uint64_t task[8], other[8];
+    static uint64_t record[2];
+    const auto set = [](uint64_t* t, uint64_t status) {
+        memset(t, 0, sizeof(task));
+        t[0] = reinterpret_cast<uint64_t>(&record[0]), t[1] = 7, t[2] = status << 16, t[5] = 0x1122, t[6] = 0x3344;
+    };
+    const auto lines = [](const char* text) {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::count_if(g_logHistory.begin(), g_logHistory.end(), [text](const auto& l) { return l.second.find(text) != std::string::npos; });
+    };
+    const uint64_t at = reinterpret_cast<uint64_t>(&task[0]);
+    const int pins = g_scenePins;
+    const uint64_t slot = g_sceneStrong[2][0];
+    Entity out{};
+    set(task, 5);
+    expect(spawnFinishForTest(at, &out) && out.a == 0x1122 && out.b == 0x3344 && g_scenePins == pins && !spawnHeldForTest(), "spawn: a done task (5) gives its entity and is let go");
+    for (uint64_t status : {6, 7}) {
+        set(task, status);
+        const char* const said = status == 7 ? "spawntest: the game turned it down (status 7)" : "spawntest: the game cancelled it (status 6)";
+        const auto was = lines(said);
+        expect(!spawnFinishForTest(at, &out) && !out.valid() && g_scenePins == pins && !spawnHeldForTest() && lines(said) == was + 1,
+               status == 7 ? "spawn: a failed task (7) is let go at once and the log says so" : "spawn: a cancelled task (6) is let go at once and the log says so");
+    }
+    for (uint64_t status : {5, 6, 7}) {
+        set(task, 3);
+        const bool gaveUp = !spawnFinishForTest(at, &out) && g_scenePins == pins + 1 && spawnHeldForTest() == 1;
+        spawnSweepTick();
+        const bool kept = g_scenePins == pins + 1 && spawnHeldForTest() == 1;  // never while it runs
+        task[2] = status << 16;
+        spawnSweepTick();
+        expect(gaveUp && kept && g_scenePins == pins && !spawnHeldForTest(), ("spawn: a task that took too long is held while it runs and let go once it ends with " + std::to_string(status)).c_str());
+    }
+    set(task, 3), set(other, 5);
+    spawnFinishForTest(at, &out);
+    other[1] = 8, g_sceneStrong[2][0] = reinterpret_cast<uint64_t>(&other[0]) | 1ull << 56;  // the same handle, another script's task
+    spawnSweepTick();
+    expect(g_scenePins == pins + 1 && !spawnHeldForTest(), "spawn: a handle that is somebody else's now is forgotten, not let go");
+    g_scenePins = pins, g_sceneStrong[2][0] = slot;
+
+    constexpr uint64_t kValid = 0xF848F103C6D37271ull;
+    void* const was = nativeHandler(kValid);
+    g_natives[kValid] = reinterpret_cast<void*>(static_cast<Handler>([](NativeContext* c) { c->ret[0] = c->args[0] == 0x4892BE1F9E76DE37ull; }));
+    const auto refused = lines("spawntest: refused: the game has no model 0x");
+    const bool known = spawnKnowsModelForTest(0x4892BE1F9E76DE37ull), unknown = spawnKnowsModelForTest(0x9E76DE37ull);
+    expect(known && !unknown && lines("spawntest: refused: the game has no model 0x") == refused + 1 && lines("the game has no model 0x000000009E76DE37") == 1,
+           "spawn: a model the game doesn't know is refused with its key, and a known one goes on");
+    g_natives[kValid] = reinterpret_cast<void*>(static_cast<Handler>([](NativeContext*) { RaiseException(0xE0000001, 0, 0, nullptr); }));
+    const bool faulted = spawnKnowsModelForTest(1);
+    g_natives.erase(kValid);
+    const bool missing = spawnKnowsModelForTest(1);
+    expect(faulted && missing && lines("spawntest: refused: the game has no model 0x") == refused + 1, "spawn: when the model check can't answer, the spawn goes on");
+    if (was) g_natives[kValid] = was;
+}
+
 void animSceneTests() {
     constexpr uint32_t kToken = 101, kFirst = 5, kMethods = 17;
     static uint8_t program[0x280], module[0x38], types[3 * 136], context[8], heap[0x1620], objectType[0x88], methods[kMethods * 32], own[16][0x28];
@@ -5796,6 +5852,7 @@ void animSceneTests() {
         const bool works = animSceneStart(id) && animSceneState(id, nullptr) == 0 && animSceneSet(id, 1, VH_SCENE_INT, 2) && animSceneGet(id, 1, VH_SCENE_INT, &got);
         expect(works && !got && std::exchange(g_sceneCalls, {}).size() == 6, "anim scenes: on the script thread the same calls reach the scene");
         gameBlockTests(block);
+        spawnTaskTests();
         expect(animSceneRelease(id) && !g_scenePins && !animSceneBind(id, 0xCAFE0001, ped) && !animSceneRelease(id) && g_sceneCalls.empty(),
                "animSceneRelease: lets the object go, and the scene can't be bound after it");
         const int left = animSceneMake(0x1234, nullptr);

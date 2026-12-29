@@ -69,6 +69,9 @@ So a plugin that wants to keep a task alive has two options: take a strong handl
 the object through the same slot machinery with a table other than 0.
 
 A finished task has status 5 and holds the entity reference at `+0x28`. Status 3 means it is still running. Creation takes about 200 ms *(SHVI)*.
+Status 6 means the game cancelled it: the cancel token was set, or its script thread is gone. Status 7 means it failed: the game turned
+the create down, for a model it doesn't have, a bad position or the script's limit. It sets 7 at once, in the create call.
+5, 6 and 7 all mean the game is done with the task. *(read from the game's code for 6 and 7)*
 
 ## 3. What has worked (ScriptHook VI)
 
@@ -144,7 +147,11 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 - **Vehicles (test 6):** the same recipe works with task type **`0xB160382E3F59FF92`** and the 96-byte block from §1. The block's
   `+0x08`, which the game fills per model, can be 0 (test 8).
 - **Releasing the pin** (`0x205D410`) once the status is 5 is safe: the game ran on for 2 minutes after it (test 7).
-  Only a release while the task is still running corrupts the heap.
+  Only a release while the task is still running corrupts the heap. A task that ended with 6 or 7 has to be released too.
+  The game's tasks sit in a small pool. When a save loads, the game empties that pool and closes itself if a task is still held.
+  `spawn.cpp` lets go at 5, 6 and 7. A task still running after 300 frames goes on a list, and is let go once it has ended.
+- **An unknown model:** `spawnObject`, `spawnVehicle` and `spawnPed` ask `IS_MODEL_VALID` first, with the whole 64-bit key. It makes the
+  same lookup as the create natives. On a no they refuse, with a line in the log.
 - **In ViceHook:** `src/spawn.cpp` (`spawnObject`, `spawnVehicle`, `spawnPed`, and the console's `spawn`) does all of this.
   It looks for a task type in the calling program first, then in the program the engine's own type lookup uses. Giving a
   weapon or an item works the same way, with task type `0x8DD851918FCDCCA4`.

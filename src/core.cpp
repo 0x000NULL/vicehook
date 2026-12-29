@@ -1298,6 +1298,7 @@ void onTick() {
     const double t2 = perf ? perfMs() : 0;
     traceTick();
     flowTick();
+    asScript(spawnSweepTick);
     asScript(textCardTick);
     asScript(mapMarkersTick);
     asScript(audioTick);

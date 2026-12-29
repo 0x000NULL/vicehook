@@ -518,6 +518,10 @@ uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null (a
 uint8_t* vhThreadBlock();    // the same block, also while it has no script context (a native that faulted can leave none)
 int gameSlotForTest(int slot);  // selftest: sets the slot found before (-1: none), forgets the last search and gives the old slot
 uint64_t vhStrongTarget(uint32_t handle);  // where a strong handle (pin) points now, or 0
+void spawnSweepTick();  // once a frame: lets go of spawns that gave up while their task ran, once the game has ended it
+BOOL spawnFinishForTest(uint64_t task, Entity* out);  // selftest: the wait for a create native's task
+size_t spawnHeldForTest();                            // and how many tasks the sweep has
+bool spawnKnowsModelForTest(uint64_t modelKey);       // and the check before the create native
 uint64_t vhTypeRecord(uint32_t token);     // the calling program's 136-byte script type record for a type token, or 0
 uint64_t vhTypeRecordByHash(uint64_t typeHash, uint32_t* token);  // the same by the type's 64-bit hash (also where the engine's own lookup looks)
 void animScenesDrop(HMODULE module);       // animscene.cpp: a plugin's scenes, when it is unloaded (script thread)
