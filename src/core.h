@@ -75,6 +75,7 @@ bool eventsWantMission();          // someone subscribes to mission_started or m
 // present.cpp: the game's frame. The overlay's setting ([overlay] in_frame), whether its picture goes into the frame
 // now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
 void frameInFrameSetting(bool on);
+void frameHdrNits(int nits);  // [overlay] hdr_nits: the overlay's white on a 10-bit back buffer of a screen in HDR
 bool frameInFrameNow();
 void winmacStart();  // present.cpp: WinMac's Metal-mode overlay calls, when the game's executable has them
 void fdsStart();     // present.cpp: Florida Driving Sim's calls for a mod's overlay, when it is what runs the game
