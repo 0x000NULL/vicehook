@@ -1185,6 +1185,15 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::inputOwnerIsTop)>("inputOwnerIsTop");
         return !fn || fn(id) != FALSE;
     }
+    int inputOwnerTop() override {
+        static auto fn = hookProc<decltype(::inputOwnerTop)>("inputOwnerTop");
+        char name[8];
+        return fn ? fn(name, sizeof(name)) : -1;
+    }
+    bool cursorPinned() override {  // larp's box is 1 by 1. Hidden alone isn't it: ViceHook's hide_cursor hides a still one
+        RECT c{};
+        return GetClipCursor(&c) && c.right - c.left <= 4 && c.bottom - c.top <= 4;
+    }
     int layerBegin(int layer) override {
         static auto fn = hookProc<decltype(::layerBegin)>("layerBegin");
         return fn ? fn(layer) : -2;
