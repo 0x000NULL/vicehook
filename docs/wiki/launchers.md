@@ -203,7 +203,7 @@ Since 0.31.0, the installer finds these by itself. In older versions, name the f
 | Launcher | Mods folder |
 |---|---|
 | VODKA built by AmericasLauncher | `%LOCALAPPDATA%\AmericasLauncher\sources\vodka\target\release\mods` |
-| larp-more-better | The same folders as [larp](#larp). AmericasLauncher installs it in `%LOCALAPPDATA%\larp-more-better` |
+| larp-more-better | The same folders as [larp](#larp). AmericasLauncher installs it in `%LOCALAPPDATA%\larp-more-better`. Its launcher starts `larp-znver5.exe` or `larp-alderlake.exe` on some processors. With those two, ViceHook makes [copies of your saves](files-and-logs.md#copies-of-your-saves) since 0.39.0, and you put a copy back by hand |
 | larp (LarpCity) from AmericasLauncher | `%LOCALAPPDATA%\CNF-Larp-Community\mods` |
 | ReVIctory | `mods` in the game's folder, then `%LOCALAPPDATA%\revictory\mods`. Set `VICTORY_MODS=1` under **Launch Overrides** in its launcher, or it loads no mods |
 | A build from VILauncher | `mods` in the launcher it built, in VILauncher's `target` folder. A VIctory it built uses `%LOCALAPPDATA%\victory\mods` |
