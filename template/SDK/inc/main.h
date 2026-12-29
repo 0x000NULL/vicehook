@@ -1116,6 +1116,9 @@ VH_API uint32_t outfitSave(Ped ped);
 // game build lacks the loader ViceHook calls). The outfit stays saved.
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
 VH_API void outfitRelease(uint32_t outfit);
+// Starts loading a saved outfit and doesn't wait: for a script that puts it on with the game's own natives. TRUE when the
+// game took it. It's also FALSE for one that is loaded already. outfitApply does this itself. Since 0.39.0.
+VH_API BOOL outfitLoad(uint32_t outfit);
 // A ped's whole look: outfitSave keeps every piece the ped wears, those no catalogue names too, and outfitApply of it
 // gives the same pieces back (seen in game, 26 of 26). pedsDressed: the peds the game dressed itself during the last
 // frame, as it makes them or streams them in, or as its scripts change them (a ped outfitApply dresses isn't counted

@@ -30,6 +30,8 @@ struct FakeGame : lh::Game {
     std::vector<std::string> logs, notes;
     std::string ran;
     uint64_t now = 1000;
+    bool lookLoaded = false;
+    bool outfitLoad(uint32_t outfit) override { return outfit == 0x10002 && (lookLoaded = true); }
     uint64_t deleted[2] = {};  // the handle DELETE_ENTITY's pointer led to
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
         if (id == 0x6471F11FF69D8A77ull) return ret[0] = 7, ret[1] = 9, true;  // PLAYER::PLAYER_PED_ID
@@ -39,6 +41,8 @@ struct FakeGame : lh::Game {
         }
         if (id == 0xF3C87E2F9F2FF6B1ull && n == 0) return ret[0] = 0x10002, true;     // makes an outfit collection
         if (id == 0xB50C7619AE6B8700ull && n == 3) return ret[0] = cells[0] == 7 && cells[2] == 0x10002, true;  // a ped's outfit into it
+        if (id == 0xAFA09F8BEEEE7FB7ull && n == 1) return ret[0] = 5, ret[1] = 6, true;  // its look's handle
+        if (id == 0xFCB8DFE9665755DBull && n == 2) return ret[0] = cells[0] == 5 && cells[1] == 6 && lookLoaded, true;  // is the look loaded?
         if (id == 0xB0Full) {  // counts its buffers' first bytes up and says how far past a 16-byte boundary the last is
             for (int i = 0; i < n; i++) ++*reinterpret_cast<uint8_t*>(cells[i]);
             return ret[0] = cells[n - 1] % 16, true;
@@ -363,6 +367,9 @@ vise.log("other names " .. tostring(nat.resolve("MISC::_REQUEST_OUTFIT_COLLECTIO
     tostring(nat.resolve("MAP::REMOVE_BLIP") == nat.resolve("HUD::REMOVE_BLIP")) .. " " ..
     tostring(nat.resolve("WEAPON::GIVE_WEAPON_COLLECTION_TO_PED") == nat.resolve("WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED")) .. " " ..
     tostring(nat.resolve("VISE::PLAYER_PED_ID")) .. " " .. tostring(nat.resolve("PLAYER_PED_ID")) .. " " .. tostring(nat.resolve("NO::SUCH")))
+local LOAD = "VISE::_LOAD_OUTFIT_COLLECTION"
+vise.log("outfit load " .. tostring(nat.call(LOAD, "i32->b", 0x10002)) .. " " .. tostring(nat.call(LOAD, "i32->b", 5)) .. " " ..
+    tostring(pcall(nat.call, LOAD, "->b")))
 local hx, hy, hz = nat.call("PED::_GET_ENTITY_COORDS", "h,b->v3", me, true)
 vise.log(string.format("other name's call %.1f %.1f %.1f", hx, hy, hz))
 )";
@@ -418,6 +425,7 @@ int wmain(int argc, wchar_t** argv) {
     check("natives: an unknown name is an error a script can pcall", g.logged("unknown native false"));
     check("natives: another name, another namespace or a missing _ finds the native; VISE::, no namespace and an unknown one don't",
           g.logged("other names 0xF3C87E2F9F2FF6B1 true true nil nil nil"));
+    check("natives: VISE::_LOAD_OUTFIT_COLLECTION is ViceHook's outfitLoad", g.logged("outfit load true false false"));
     check("natives: call takes the other names too", g.logged("other name's call 1.0 2.0 3.0"));
     check("hashes: joaat, and mm3_64 gives the game's model key", g.logged("hash 3253274834 0x4892BE1F9E76DE37"));
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
@@ -981,7 +989,7 @@ vise.log("deep " .. tostring(s.get("keep")) .. " " .. tostring(s.set("keep", 1))
         ph.loadAll(g_root + L"\\part");
         for (int i = 0; i < 3; i++) pg.now += 200, ph.frame();
         ph.event("vhluau.start", "{}");
-        for (int i = 0; i < 3; i++) pg.now += 100, ph.frame();
+        for (int i = 0; i < 14; i++) pg.now += 110, ph.frame();
         int ok = 0;
         bool ready = false;
         std::string bad;
@@ -989,8 +997,8 @@ vise.log("deep " .. tostring(s.get("keep")) .. " " .. tostring(s.set("keep", 1))
             ready |= e.rfind("vhluau.ready ", 0) == 0;
             if (e.rfind("vhluau.check \"", 0) == 0) e[14] == '1' ? ok++ : (bad += e + "; ", 0);
         }
-        check("luau part: tests/luaumods/vh-luautest.luau reports 10 checks, all pass, then ready (run from the repo's root)",
-              ready && ok == 10 && bad.empty(), std::to_string(ok) + " pass; " + bad);
+        check("luau part: tests/luaumods/vh-luautest.luau reports 11 checks, all pass, then ready (run from the repo's root)",
+              ready && ok == 11 && bad.empty(), std::to_string(ok) + " pass; " + bad);
     }
 
     // tests/luaumods/vh-luaumore.luau, the script of the parts "luaumore", "luauphone" and "luaupress"

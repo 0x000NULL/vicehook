@@ -33,11 +33,12 @@ vise.events.on("vhluau.start", function()
     local id = vise.native.resolve("PLAYER::PLAYER_PED_ID")
     report("luau: a native by its 0x hash, from native.resolve", id ~= nil and vise.native.call(id, "->h") == me, id)
 
-    -- names other scripts use: an outfit collection made, filled from the player and given back
+    -- names other scripts use: an outfit collection made, filled from the player, loaded and given back
     local coll = vise.native.call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
     local copied = vise.native.call("MISC::_COPY_PED_OUTFIT_TO_COLLECTION", "h,i32->b", me, coll)
-    vise.native.call("MISC::_RELEASE_OUTFIT_COLLECTION", "i32->", coll)
     report("luau: natives by the other names scripts use", coll ~= 0 and copied, coll)
+    local look = vise.native.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", coll)
+    local function lookLoaded() return vise.native.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", look) end
 
     local stock = vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", LABEL)
     local set = vise.gameui.text_set(LABEL, "vh-luautest label")
@@ -59,6 +60,22 @@ vise.events.on("vhluau.start", function()
 
     vise.timer.after(50, function()
         report("luau: timer.after runs", true, "")
+    end)
+    -- ten looks before the call: a look that is loaded by itself would prove nothing
+    local tries, early, taken, poll = 0, false, nil, nil
+    poll = vise.timer.every(100, function()
+        tries += 1
+        local loaded = lookLoaded()
+        if tries <= 10 then
+            early = early or loaded
+            if tries == 10 then taken = vise.native.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", coll) end
+            return
+        end
+        if not loaded and tries < 110 then return end
+        vise.timer.cancel(poll)
+        vise.native.call("MISC::_RELEASE_OUTFIT_COLLECTION", "i32->", coll)
+        report("luau: VISE::_LOAD_OUTFIT_COLLECTION loads an outfit", taken and loaded,
+            "loaded without the call " .. tostring(early) .. ", taken " .. tostring(taken) .. ", loaded " .. tostring(loaded) .. " after " .. tries .. " looks")
         vise.events.emit("vhluau.ready", "")
     end)
 end)

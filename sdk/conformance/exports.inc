@@ -211,6 +211,7 @@ inline const ExportLine kExports[] = {
     {"outfitSave", "0.14.0"},
     {"outfitApply", "0.14.0"},
     {"outfitRelease", "0.14.0"},
+    {"outfitLoad", "next"},
     {"pedsDressed", "0.23.0"},
     {"pedWorn", "0.28.1"},
     {"pedWornRemove", "0.28.1"},

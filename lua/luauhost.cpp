@@ -2807,6 +2807,11 @@ void Host::builtinDefaults() {
         r[0] = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_) ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0;
         return true;
     };
+    // "i32->b": starts loading an outfit collection, which the script then puts on with the game's natives
+    builtins_["VISE::_LOAD_OUTFIT_COLLECTION"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 1) return *why = "takes an outfit collection", false;
+        return r[0] = game_.outfitLoad(static_cast<uint32_t>(c[0])), true;
+    };
     // Time-cycle variables (ViceHook's timecycleVarSet/Clear/Get, W6). _GET gives this frame's value, so while a
     // variable is held it reads the held value, where VISE gives the game's own from under it.
     builtins_["VISE::_SET_TIMECYCLE_VAR_OVERRIDE"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {

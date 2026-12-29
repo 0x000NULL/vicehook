@@ -198,6 +198,7 @@ VH_API BOOL gameImageSet(void* base, uint64_t size) { simCalled("gameImageSet");
 VH_API uint32_t outfitSave(Ped ped) { simCalled("outfitSave"); return {}; }
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit) { simCalled("outfitApply"); return {}; }
 VH_API void outfitRelease(uint32_t outfit) { simCalled("outfitRelease"); }
+VH_API BOOL outfitLoad(uint32_t outfit) { simCalled("outfitLoad"); return {}; }
 VH_API int pedsDressed(Ped* out, int cap) { simCalled("pedsDressed"); return {}; }
 VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap) { simCalled("pedWorn"); return {}; }
 VH_API BOOL pedWornRemove(Ped ped, uint32_t item) { simCalled("pedWornRemove"); return {}; }

@@ -574,18 +574,29 @@ VH_API void outfitRelease(uint32_t outfit) {
     nativeInit(kReleaseCollection), nativePush64(outfit), nativeCall();
 }
 
+// Asks the game to load an outfit: bool request(u32 collection, u8 owner, const void* onLoaded, const void* onFailed).
+// Owner 6 as the game's script-side loads pass it; each callback a 32-byte delegate the game copies, all zero for none.
+// Needs P_OUTFIT_REQUEST. False also for one loaded before (its second use, seen in game 2026-12-17): its look is there
+// all the same.
+static bool outfitRequest(uint32_t outfit) {
+    alignas(32) static const uint8_t none[32] = {};
+    auto request = reinterpret_cast<bool (*)(uint32_t, uint8_t, const void*, const void*)>(pattern(P_OUTFIT_REQUEST).at);
+    return request(outfit, 6, none, none);
+}
+
+VH_API BOOL outfitLoad(uint32_t outfit) {
+    if (!validCollection(outfit)) return vhLog("outfitLoad: 0x%08X is not an outfit", outfit), FALSE;
+    if (std::string off = patternNeed({P_OUTFIT_REQUEST}); !off.empty()) return vhLog("outfitLoad: outfits are %s", off.c_str()), FALSE;
+    return outfitRequest(outfit);
+}
+
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
     const char* what = "outfitApply";
     if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
     if (!validCollection(outfit)) return vhLog("%s: 0x%08X is not an outfit", what, outfit), FALSE;
     std::string off = patternNeed({P_OUTFIT_REQUEST});
     if (!off.empty()) return vhLog("%s: outfits are %s", what, off.c_str()), FALSE;
-    // bool request(u32 collection, u8 owner, const void* onLoaded, const void* onFailed): owner 6 as the game's
-    // script-side loads pass it; each callback a 32-byte delegate the game copies, all zero for none
-    alignas(32) static const uint8_t none[32] = {};
-    auto request = reinterpret_cast<bool (*)(uint32_t, uint8_t, const void*, const void*)>(pattern(P_OUTFIT_REQUEST).at);
-    // false also for one loaded before (its second use, seen in game 2026-12-17): its look is there all the same
-    const bool asked = request(outfit, 6, none, none);
+    const bool asked = outfitRequest(outfit);
     nativeInit(kCollectionAppearance), nativePush64(outfit);
     const uint64_t* r = nativeCall();
     const uint64_t req[2] = {r[0], r[1] & 0xFFFFFFFFull};  // 12 bytes; the game leaves the rest as it was

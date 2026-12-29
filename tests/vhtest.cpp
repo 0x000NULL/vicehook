@@ -1665,7 +1665,7 @@ void selftestLuau() {
     }
     char d[96];
     snprintf(d, sizeof(d), "%d checks reported", checks);
-    check("luau: the test script answered under ViceLuau (scripts\\vh-luautest.luau)", ready && checks == 9, d);
+    check("luau: the test script answered under ViceLuau (scripts\\vh-luautest.luau)", ready && checks == 11, d);
     eventEmit("vhluau.draw", "{}");
     pump(1500);
     shot("luau-draw", "overlay", [] { WAIT(0); });

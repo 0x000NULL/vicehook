@@ -192,6 +192,8 @@ struct Game {
     virtual bool labelSet(uint32_t, const std::string&) { return false; }
     virtual void labelClear(uint32_t) {}
     virtual bool labelGet(uint32_t, std::string*) { return false; }
+    // N69: outfitLoad
+    virtual bool outfitLoad(uint32_t) { return false; }
     // W6: timecycleVarGet (this frame's value), timecycleVarSet (held every frame) and timecycleVarClear.
     virtual bool timecycleVarGet(uint32_t, float*) { return false; }
     virtual bool timecycleVarSet(uint32_t, float) { return false; }

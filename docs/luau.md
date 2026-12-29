@@ -68,6 +68,7 @@ in each other's way.
   `text_clear`, `text_key`).
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
+  Since 0.39.0, `VISE::_LOAD_OUTFIT_COLLECTION` too. It isn't tried in the game yet.
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
 - Since 0.39.0: [pages in ViceMenu](#menu-pages) (`vise.menu`).
 - Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the

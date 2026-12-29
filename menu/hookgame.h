@@ -483,6 +483,10 @@ struct HookGame : lh::Game {
         if (!fn || fn(label, b, sizeof(b)) <= 0) return false;
         return *out = b, true;
     }
+    bool outfitLoad(uint32_t outfit) override {
+        static auto fn = hookProc<decltype(::outfitLoad)>("outfitLoad");
+        return fn && fn(outfit) != FALSE;
+    }
     bool timecycleVarGet(uint32_t var, float* v) override {
         static auto fn = hookProc<decltype(::timecycleVarGet)>("timecycleVarGet");
         return fn && fn(var, v) != FALSE;
