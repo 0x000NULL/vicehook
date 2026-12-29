@@ -18704,8 +18704,9 @@ void selftestMarkerOwn() {
     const ULONGLONG t = GetTickCount64();
     const bool gone = waitUntil([&] { return !HUD::DOES_BLIP_EXIST(onA); }, 3000);
     WAIT(100);  // ViceHook's own look at the ped, on its next frame
-    snprintf(d, sizeof(d), "there before %d, gone %d after %llu ms, mapMarkerRemove said %d", had, gone, GetTickCount64() - t, mapMarkerRemove(onA));
-    check("markerown: a deleted ped takes its marker with it, and the id isn't known any more", had && gone && !mapMarkerRemove(onA), d);
+    const BOOL known = mapMarkerRemove(onA);  // asked once: a first call that finds the id would take it away, and a second one says 0
+    snprintf(d, sizeof(d), "there before %d, gone %d after %llu ms, mapMarkerRemove said %d", had, gone, GetTickCount64() - t, known);
+    check("markerown: a deleted ped takes its marker with it, and the id isn't known any more", had && gone && !known, d);
     const BOOL redOff = mapMarkerRemove(onRed);
     drop();
     WAIT(500);
