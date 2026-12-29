@@ -179,7 +179,7 @@ Mod yazmak için [Lua hızlı başlangıç](docs/wiki/quick-lua-mod.md) ve [ilk 
 sayfalarını izleyin, sonra [template-lua/](template-lua/)
 ile başlayın. Bu şablon GitHub'da [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) olarak da
 bulunur. Sahte bir oyuna karşı çalışan çevrimdışı testleri vardır. API [docs/lua-api.md](docs/lua-api.md) belgesindedir.
-[docs/cookbook.md](docs/cookbook.md) içinde kopyalayabileceğiniz 75 kısa mod vardır. Sürüm zip'indeki `.\vh.bat`,
+[docs/cookbook.md](docs/cookbook.md) içinde kopyalayabileceğiniz 76 kısa mod vardır. Sürüm zip'indeki `.\vh.bat`,
 komut satırından mod oluşturur, test eder, paketler ve dağıtır ([docs/vh.md](docs/vh.md)). Lua modu için başka bir
 indirme gerekmez. 0.31.0 sürümünden beri. VS Code'da ViceHook uzantısı (her sürümdeki `vicehook-<version>.vsix`,
 [vscode/README.md](vscode/README.md)) native adlarını tamamlar, oyunun günlüğünü kodunuzun yanında gösterir ve oyunda
@@ -319,7 +319,7 @@ cmake --install build --config Release --prefix dist
 ```
 
 [docs/BUILDING.md](docs/BUILDING.md) çevrimdışı testleri, sürüm script'ini ve üreticileri anlatır. Testler için oyun
-gerekmez. Bir pull request'in neler gerektirdiği [CONTRIBUTING.md](CONTRIBUTING.md) dosyasındadır.
+gerekmez. Pull request açma adımları [CONTRIBUTING.md](CONTRIBUTING.md) dosyasındadır.
 
 ## Nasıl çalışır
 
@@ -334,7 +334,7 @@ gerekmez. Bir pull request'in neler gerektirdiği [CONTRIBUTING.md](CONTRIBUTING
 4. Yanındaki tüm `.asi` dosyalarını yükler. Hot reload çalışsın diye bunları `%TEMP%\ViceHook` içindeki kopyalardan
    yükler. Her biri script'lerini `DllMain` içinden kaydeder.
 
-Her native çağrısı koruma altındadır. Biri hata verirse yakalanır ve o native için bir kez günlüğe yazılır; çağrı sıfır
+Her native çağrısı koruma altındadır. Biri hata verirse yakalanır ve o native ile mod için bir kez günlüğe yazılır; çağrı sıfır
 döndürür. Art arda 3 eklenti çağrısında hata veren bir native, oyun yeniden başlatılana kadar bir daha çağrılmaz.
 
 Kodda oyun sürümüne ait hiçbir adres yoktur. Native'ler her işleyicinin taşıdığı kimlikle bağlanır. 1.0.2.1 sürümünde
