@@ -803,13 +803,13 @@ The teleport waits for the game to finish loading	Işınlanma, oyunun yüklenmes
 Add-on cars	Eklenen arabalar
 Add-on peds	Eklenen yayalar
 Change model?	Model değişsin mi?
-This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Bu ViceHook.dll, sen başka bir modelken duraklatma menüsündeki kaydı reddedemez. O sırada yapılan bir kayıt diğer ana karakteri yükleyebilir. Kaydetmeden önce kendi karakterine dön.
-No, stay as I am	Hayır, böyle kalayım
+This ViceHook.dll can't refuse the pause menu's Save while you are another model. A save made then may load another lead. Change back before you save.	Bu ViceHook.dll, model farklıyken duraklatma menüsünden kaydı engelleyemiyor. O sırada yapılan kayıt diğer ana karakteri yükleyebilir. Kaydetmeden önce asıl modele dön.
+No, stay as I am	Hayır, böyle kalsın
 Yes, change model	Evet, modeli değiştir
 Console key	Konsol tuşu
 Plugin reload key	Eklenti yenileme tuşu
-Mouse and pad buttons can't be used here	Fare ve kol düğmeleri burada olmaz
+Mouse and pad buttons can't be used here	Fare ve kol düğmeleri burada kullanılamaz
 %s can't be used here	%s burada kullanılamaz
-%s is taken: %s	%s dolu: %s
+%s is taken: %s	%s kullanımda: %s
 Put the console and reload keys back	Konsol ve yenileme tuşlarını sıfırla
 Delete turns it off, Esc cancels	Delete kapatır, Esc iptal eder
