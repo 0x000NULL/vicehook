@@ -149,6 +149,7 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 - **Releasing the pin** (`0x205D410`) once the status is 5 is safe: the game ran on for 2 minutes after it (test 7).
   Only a release while the task is still running corrupts the heap. A task that ended with 6 or 7 has to be released too.
   The game's tasks sit in a small pool. When a save loads, the game empties that pool and closes itself if a task is still held.
+  *(read from the game's code)*
   `spawn.cpp` lets go at 5, 6 and 7. A task still running after 300 frames goes on a list, and is let go once it has ended.
 - **An unknown model:** `spawnObject`, `spawnVehicle` and `spawnPed` ask `IS_MODEL_VALID` first, with the whole 64-bit key. It makes the
   same lookup as the create natives. On a no they refuse, with a line in the log.
