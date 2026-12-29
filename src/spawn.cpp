@@ -2194,20 +2194,27 @@ size_t wheelTakesForTest() { return g_wheelTakes.size(); }
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
 // (github.com/letilav0/VISE, MIT; scripts/lib/game_ui.luau): BLIP_ADD_FOR_COORDS with a style that draws, where
 // _BLIP_ADD_FOR_STYLE and SET_BLIP_COORDS alone draw nothing (docs/research/peds-blips-mission-flag.md), and
-// REMOVE_BLIP takes a pointer to the id, which it zeroes. BLIP_ADD_FOR_ENTITY gave no marker for a spawned ped (in
-// game 2026-12-15), so a marker on an entity is one at a position that mapMarkersTick moves every frame.
+// REMOVE_BLIP takes a pointer to the id, which it zeroes. BLIP_ADD_FOR_ENTITY makes a marker the game moves with the
+// entity and takes away with it, once it gets the key its own scripts pass (in game 2026-12-28). Where it can't be used,
+// a marker on an entity is one at a position that mapMarkersTick moves every frame.
 namespace {
-constexpr uint64_t kBlipAddForCoords = 0x09692FFDAAB262ACull, kSetBlipCoords = 0x1DC2B631B0098B0Aull,
+constexpr uint64_t kBlipAddForCoords = 0x09692FFDAAB262ACull, kBlipAddForEntity = 0x2591839EDC08B3D0ull,
+                   kGetBlipFromEntity = 0x4292902F92D3BE57ull, kSetBlipCoords = 0x1DC2B631B0098B0Aull,
                    kRemoveBlip = 0xB8555AB50D3C3625ull, kDoesEntityExist = 0xD1F0E9882BD42914ull,
                    kGetEntityCoords = 0x6C660BB25792A0F9ull,
                    kBlipLabel = 0xDDBB343E2839E45Eull;  // unnamed in NativeDB: see mapMarkerName
 constexpr uint32_t kStyleWaypoint = VH_MARKER_WAYPOINT;
+constexpr uint32_t kEntityBlipKey = 0xEA2BE367;  // which of an entity's marker slots: the one the game's scripts use most
 struct Marker {
-    int id;
+    int id;             // the caller's: the number the game gave the marker when it was made
     Entity on;          // valid: the marker follows this entity
-    uint32_t modifier;  // the colour's blip modifier mapMarkerColour put on, 0 for none
+    uint32_t style;
+    int blip = id;      // the game's number now: another one once mapMarkerMove took the marker off its entity
+    uint32_t modifier = 0;  // the colour's blip modifier mapMarkerColour put on, 0 for none
+    uint32_t sprite = 0, label = 0;  // mapMarkerSprite's and mapMarkerName's, 0 for none
     float size = 0;     // mapMarkerScale's, 0 for none
     float own[2] = {}, put[2] = {};  // the sprite's own two sizes, and what markerSize wrote over them
+    bool byGame = false;  // it belongs to the entity: the game moves it, and takes it away with the entity
 };
 std::vector<Marker> g_markers;  // script thread: the markers mapMarkerAdd* made and the game still has
 
@@ -2223,11 +2230,15 @@ bool markerTo(int id, Vector3 pos) {
     return (nativeCall()[0] & 0xFF) != 0;
 }
 
-}  // namespace
-bool entityAt(Entity e, Vector3* out) {
+bool entityThere(Entity e) {
     nativeInit(kDoesEntityExist);
     nativePush64(e.a), nativePush64(e.b);
-    if (!(nativeCall()[0] & 0xFF)) return false;
+    return (nativeCall()[0] & 0xFF) != 0;
+}
+}  // namespace
+
+bool entityAt(Entity e, Vector3* out) {
+    if (!entityThere(e)) return false;
     nativeInit(kGetEntityCoords);
     nativePush64(e.a), nativePush64(e.b), nativePush64(0);
     memcpy(out, nativeCall(), 16);
@@ -2265,7 +2276,7 @@ uint8_t* blipRecord(int id, uint8_t (&b)[0x150]) {
 // there with every sprite, so a value that isn't ours is a new sprite's own.
 bool markerSize(Marker& m) {
     uint8_t b[0x150];
-    uint8_t* const at = knownBuild() ? blipRecord(m.id, b) : nullptr;
+    uint8_t* const at = knownBuild() ? blipRecord(m.blip, b) : nullptr;
     if (!at) return false;
     float now[2], own[2], want[2];
     memcpy(now, b + 0xE8, 8);
@@ -2279,16 +2290,71 @@ bool markerSize(Marker& m) {
     return true;
 }
 
-int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
-    if (!style) style = kStyleWaypoint;
+int blipAdd(Vector3 pos, uint32_t style) {
     uint64_t cells[3] = {style, 0, 0};
     memcpy(&cells[1], &pos, 16);
     nativeInit(kBlipAddForCoords);
     for (uint64_t c : cells) nativePush64(c);
-    const int id = static_cast<int>(nativeCall()[0]);
-    if (id) g_markers.push_back({id, on});
+    return static_cast<int>(nativeCall()[0]);
+}
+
+int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
+    if (!style) style = kStyleWaypoint;
+    const int id = blipAdd(pos, style);
+    if (id) g_markers.push_back({id, on, style});
     else vhLog("%s: the game made no marker for style 0x%08X", what, style);
     return id;
+}
+
+// A marker that belongs to the entity, 0 when it can't: a dead entity gets none from the game. The player keeps the
+// other kind, because the game marks them itself and hides the later of two markers on one entity. An entity with a
+// marker in this slot (a mission's, or another mod's) keeps that one.
+int markerOwned(uint32_t style, Entity on) {
+    nativeInit(kPlayerPedId);
+    const uint64_t* const r = nativeCall();
+    if (r[0] == on.a && r[1] == on.b) return 0;
+    nativeInit(kGetBlipFromEntity);
+    nativePush64(on.a), nativePush64(on.b), nativePush64(kEntityBlipKey);
+    if (static_cast<int>(nativeCall()[0])) return 0;
+    if (!style) style = kStyleWaypoint;
+    // style, the entity, the slot, no bone, no offset (two cells), and not the rule that marks only one of the people in a car
+    const uint64_t cells[] = {style, on.a, on.b, kEntityBlipKey, 0, 0, 0, 0};
+    nativeInit(kBlipAddForEntity);
+    for (uint64_t c : cells) nativePush64(c);
+    const int id = static_cast<int>(nativeCall()[0]);
+    if (id) g_markers.push_back({id, on, style}), g_markers.back().byGame = true;
+    return id;
+}
+
+void blipName(int blip, uint32_t label) {
+    nativeInit(kBlipLabel);
+    nativePush64(static_cast<uint32_t>(blip)), nativePush64(label);
+    nativeCall();
+}
+void blipSprite(int blip, uint32_t sprite) {
+    nativeInit(0xF812ADA38B08B2CDull);  // SET_BLIP_SPRITE: id, sprite, the name from the sprite
+    nativePush64(static_cast<uint32_t>(blip)), nativePush64(sprite), nativePush64(1);
+    nativeCall();  // the game sets the sprite and its own size a little later, and mapMarkersTick sees that
+}
+bool blipModifier(uint64_t native, int blip, uint32_t hash) {  // BLIP_ADD_MODIFIER / BLIP_REMOVE_MODIFIER: id, modifier
+    nativeInit(native);
+    nativePush64(static_cast<uint32_t>(blip)), nativePush64(hash);
+    return (nativeCall()[0] & 0xFF) != 0;
+}
+constexpr uint64_t kAddModifier = 0x40E921D099D2C9B5ull, kRemoveModifier = 0xC2873E904FA62842ull;
+
+// The game's SET_BLIP_COORDS does nothing to a marker that belongs to an entity. So this one goes, and one at POS takes
+// its place with what the caller had set on it. The caller's id stays good for ViceHook's calls.
+bool markerOffEntity(Marker& m, Vector3 pos) {
+    const int blip = blipAdd(pos, m.style);
+    if (!blip) return false;
+    if (!markerGone(m.blip)) return markerGone(blip), false;
+    m.blip = blip, m.on = Entity{}, m.byGame = false;
+    if (m.sprite) blipSprite(blip, m.sprite);
+    if (m.label) blipName(blip, m.label);  // after the sprite, which names the marker too
+    if (m.modifier && !blipModifier(kAddModifier, blip, m.modifier)) m.modifier = 0;
+    for (int i = 0; i < 2; i++) m.own[i] = m.put[i] = 0;  // mapMarkersTick writes the size
+    return true;
 }
 }  // namespace
 
@@ -2301,6 +2367,7 @@ VH_API int mapMarkerAdd(Vector3 pos, uint32_t style) {
 VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style) {
     Vector3 pos;
     if (!scriptCanCall() || !entity.valid() || !entityAt(entity, &pos)) return 0;
+    if (const int id = markerOwned(style, entity)) return id;
     return markerAdd("mapMarkerAddForEntity", pos, style, entity);
 }
 
@@ -2308,18 +2375,19 @@ VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
     if (!finiteFor("mapMarkerMove", {pos.x, pos.y, pos.z}) || !scriptCanCall()) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end()) return FALSE;
+    if (it->byGame) return markerOffEntity(*it, pos) ? TRUE : FALSE;
     it->on = Entity{};  // it stays where the caller puts it
-    return markerTo(id, pos) ? TRUE : FALSE;
+    return markerTo(it->blip, pos) ? TRUE : FALSE;
 }
 
 // The native is unnamed in NativeDB; what it does is VISE's finding (MAP::_BLIP_SET_TEXT_BY_HASH(id, label),
 // docs/game-ui-framework.md there), seen working here on 2026-12-15. Its neighbour for a marker's colour
 // (0xB8122E322D15FD34: id, on, colour) returned false for four styles and changed nothing, so there is no colour.
 VH_API BOOL mapMarkerName(int id, uint32_t label) {
-    if (!scriptCanCall() || !label || markerFind(id) == g_markers.end()) return FALSE;
-    nativeInit(kBlipLabel);
-    nativePush64(static_cast<uint32_t>(id)), nativePush64(label);
-    nativeCall();
+    if (!scriptCanCall() || !label) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
+    blipName(it->blip, it->label = label);
     return TRUE;
 }
 
@@ -2331,9 +2399,8 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
     if (!scriptCanCall() || !sprite) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end()) return FALSE;
-    nativeInit(0xF812ADA38B08B2CDull);  // SET_BLIP_SPRITE: id, sprite, the name from the sprite
-    nativePush64(static_cast<uint32_t>(id)), nativePush64(sprite), nativePush64(1);
-    nativeCall();  // the game sets the sprite and its own size a little later, and mapMarkersTick sees that
+    blipSprite(it->blip, it->sprite = sprite);
+    it->label = 0;  // the sprite's name is the marker's now
     return TRUE;
 }
 // The colour goes on as one of the game's blip modifiers (blip_data.zmt: each VH_MARKER_COLOUR_* only sets a colour
@@ -2344,14 +2411,9 @@ VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
     if (!scriptCanCall()) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end()) return FALSE;
-    auto modifier = [id](uint64_t native, uint32_t hash) {  // BLIP_ADD_MODIFIER / BLIP_REMOVE_MODIFIER: id, modifier
-        nativeInit(native);
-        nativePush64(static_cast<uint32_t>(id)), nativePush64(hash);
-        return (nativeCall()[0] & 0xFF) != 0;
-    };
-    if (it->modifier) modifier(0xC2873E904FA62842ull, it->modifier), it->modifier = 0;
+    if (it->modifier) blipModifier(kRemoveModifier, it->blip, it->modifier), it->modifier = 0;
     if (!colour) return TRUE;
-    if (!modifier(0x40E921D099D2C9B5ull, colour)) return vhLog("mapMarkerColour: the game took no modifier 0x%08X", colour), FALSE;
+    if (!blipModifier(kAddModifier, it->blip, colour)) return vhLog("mapMarkerColour: the game took no modifier 0x%08X", colour), FALSE;
     it->modifier = colour;
     return TRUE;
 }
@@ -2366,7 +2428,8 @@ VH_API BOOL mapMarkerScale(int id, float scale) {
 }
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
     uint8_t b[0x150];
-    if (!out || !blipRecord(id, b)) return FALSE;
+    auto it = markerFind(id);
+    if (!out || !blipRecord(it == g_markers.end() ? id : it->blip, b)) return FALSE;
     uint64_t spriteRec;
     memcpy(&out->style, b + 0x88, 4), memcpy(&out->category, b + 0x110, 4), memcpy(&out->scale, b + 0xE8, 4), memcpy(&spriteRec, b + 0x128, 8);
     out->sprite = 0;
@@ -2377,24 +2440,30 @@ VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
 VH_API BOOL mapMarkerRemove(int id) {
     if (!scriptCanCall()) return FALSE;
     auto it = markerFind(id);
-    if (it == g_markers.end() || !markerGone(id)) return FALSE;  // one the game kept stays ours, for the reload
+    if (it == g_markers.end() || !markerGone(it->blip)) return FALSE;  // one the game kept stays ours, for the reload
     g_markers.erase(it);
     return TRUE;
 }
 
-void mapMarkersTick() {  // a marker whose entity is gone stays at its last place, for its owner to remove
+void mapMarkersTick() {  // a marker whose entity is gone goes too, whoever moved it
     Vector3 pos;
-    for (Marker& m : g_markers) {
+    for (size_t i = 0; i < g_markers.size();) {
+        Marker& m = g_markers[i];
         if (m.size) markerSize(m);  // a style or a modifier can have set another sprite
-        if (!m.on.valid()) continue;
-        if (entityAt(m.on, &pos)) markerTo(m.id, pos);
-        else m.on = Entity{};  // gone: not asked again, and a handle the game reuses is not followed
+        bool gone = false;
+        if (m.on.valid()) {
+            if (m.byGame) gone = !entityThere(m.on);  // the game took the marker with the entity
+            else if (entityAt(m.on, &pos)) markerTo(m.blip, pos);
+            else m.on = Entity{}, gone = markerGone(m.blip);  // one the game kept isn't asked about again, and stays ours for the reload
+        }
+        if (gone) g_markers.erase(g_markers.begin() + static_cast<ptrdiff_t>(i));
+        else i++;
     }
 }
 
 void mapMarkersDrop() {
     int kept = 0;
-    for (const Marker& m : g_markers) kept += !markerGone(m.id);
+    for (const Marker& m : g_markers) kept += !markerGone(m.blip);
     if (kept) vhLog("map markers: the game kept %d of %zu on the reload", kept, g_markers.size());
     g_markers.clear();
 }

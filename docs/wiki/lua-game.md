@@ -34,8 +34,8 @@ Natives do the rest: health, the clock, the weather. See [Natives](lua-natives.m
 | Function | What it does |
 |---|---|
 | `vh.marker_add(pos, style) -> id or nil` | Since 0.12.0. A marker on the map and minimap. `style` is `"waypoint"` (the default), `"friendly"`, `"objective"`, `"safehouse"` or a style hash. nil for a place that is nan or infinite. |
-| `vh.marker_add_for(entity, style) -> id or nil` | Since 0.12.0. One that follows an entity. |
-| `vh.marker_move(id, pos) -> bool` | Since 0.12.0. Moves it. false for a place that is nan or infinite, and nothing changes. |
+| `vh.marker_add_for(entity, style) -> id or nil` | Since 0.12.0. One that follows a ped, a vehicle or an object. When the entity is gone, the marker is gone too. Before 0.39.0 it stayed at the last place. |
+| `vh.marker_move(id, pos) -> bool` | Since 0.12.0. Moves it. One that followed a ped or a car stops following and stays at the place. false for a place that is nan or infinite, and nothing changes. |
 | `vh.marker_remove(id) -> bool` | Since 0.12.0. Takes it off the map. |
 | `vh.marker_name(id, label) -> bool` | Since 0.12.0. Names it with one of the game's text labels, by its key (`"CT_CONTACTS"` shows "Contacts") or its hash. |
 | `vh.marker_info(id) -> table or nil` | Since 0.18.0. What the game holds for it now: `style`, `sprite`, `category` (the pause map filter row it shows under) and `scale`. nil when it can't be read. |

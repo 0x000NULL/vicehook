@@ -1566,6 +1566,7 @@ void selftestPicture();
 void selftestLuauMore();
 void selftestLuauPhone();
 void selftestLuauPress();
+void selftestMarkerOwn();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 // mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
@@ -2565,7 +2566,7 @@ void selftest() {
     struct Part { const char* word; void (*run)(); };
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
-                                  {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
+                                  {"phone", selftestPhone}, {"marker", selftestMarker}, {"markerown", selftestMarkerOwn},   {"draw", selftestDraw},
                                   {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausetwo", selftestPauseTwo}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau}, {"luaumore", selftestLuauMore}, {"luauphone", selftestLuauPhone}, {"luaupress", selftestLuauPress}, {"picture", selftestPicture}, {"stream", selftestStream},
@@ -18570,5 +18571,145 @@ void selftestLuauPress() {
     std::string want;
     for (int i = 0; i < t.picks - (std::max)(t.picksBefore, 0); i++) want += i % 2 ? "false " : "true ";
     check("luaupress: A on the script's row in Settings runs its on_change once a pick, true first", picked >= 1 && values.rfind(want, 0) == 0, d);
+}
+
+// ---- part "markerown" (N59): mapMarkerAddForEntity gives a marker that belongs to the ped or car. The ped gives its id back under the key the game's scripts use, which one that ViceHook moves
+// doesn't: that is how the two kinds are told apart here. The pictures have a red dot whose colour is known beside the enemy style's, so a missing one is not a minimap that shows nothing.
+void selftestMarkerOwn() {
+    constexpr uint32_t kKey = 0xEA2BE367, kBank = 0x8A7166BC;  // the marker slot on the entity; blip_location_bank
+    const uint32_t enemy = joaat("BLIP_STYLE_ENEMY");
+    char d[700];
+    const SpawnModel *sm = findModel("a_f_m_aa_corporate_formal_mixed_high_00"), *cm = findModel("banshee");
+    auto front = [](float x, float y) { return ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(x, y, 0)); };
+    Entity a{}, red{}, foe{}, dead{}, car{}, rider{}, ride{};
+    const float h = ENTITY::GET_ENTITY_HEADING(me());
+    if (sm) spawnPed(sm->key, front(-6, 10), h, &a), spawnPed(sm->key, front(-2, 10), h, &red), spawnPed(sm->key, front(2, 10), h, &foe), spawnPed(sm->key, front(6, 10), h, &dead);
+    if (cm) spawnVehicle(cm->key, front(0, 18), h, &car), spawnVehicle(cm->key, front(10, 18), h, &ride);
+    if (sm) spawnPed(sm->key, front(10, 10), h, &rider);
+    WAIT(1000);
+    auto there = [](Entity e) { return e.valid() && ENTITY::DOES_ENTITY_EXIST(e); };
+    auto drop = [&] {
+        for (Entity* e : {&a, &red, &foe, &dead, &car, &rider, &ride})
+            if (there(*e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+    };
+    snprintf(d, sizeof(d), "peds %d %d %d %d %d, cars %d %d", there(a), there(red), there(foe), there(dead), there(rider), there(car), there(ride));
+    if (!there(a) || !there(red) || !there(foe) || !there(dead) || !there(rider) || !there(car) || !there(ride)) return stSetup("markerown: five peds and two cars to mark", d), drop();
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(foe, TRUE);  // on foot with their back to the player, and they stay like that
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(rider, TRUE);
+    PED::SET_PED_INTO_VEHICLE(rider, ride, 0);
+    auto of = [&](Entity e) { return HUD::GET_BLIP_FROM_ENTITY(e, kKey); };
+    auto flat = [](Vector3 p, Vector3 q) { return sqrtf((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y)); };
+    auto away = [&](int id, Entity e) {  // metres between the marker and the entity, -1: no marker
+        return id && HUD::DOES_BLIP_EXIST(id) ? flat(HUD::GET_BLIP_COORDS(id), ENTITY::GET_ENTITY_COORDS(e, FALSE)) : -1.f;
+    };
+    auto on = [](float m) { return m >= 0 && m < 5; };
+
+    const int before = of(a), onA = mapMarkerAddForEntity(a, VH_MARKER_FRIENDLY);
+    WAIT(500);
+    snprintf(d, sizeof(d), "id %d, the ped had %d before and gives %d now, %.1f m from the ped", onA, before, of(a), away(onA, a));
+    check("markerown: a ped gets a marker of its own", onA && !before && of(a) == onA && on(away(onA, a)), d);
+
+    const int onCar = mapMarkerAddForEntity(car, VH_MARKER_SAFEHOUSE);
+    const BOOL sprite = mapMarkerSprite(onCar, kBank), gold = mapMarkerColour(onCar, VH_MARKER_COLOUR_GOLD);
+    WAIT(1000);
+    VhMarkerInfo own{}, big{};
+    const BOOL read = mapMarkerInfo(onCar, &own), sized = mapMarkerScale(onCar, 1.5f);
+    WAIT(500);
+    const BOOL readBig = mapMarkerInfo(onCar, &big);
+    snprintf(d, sizeof(d), "id %d, the car gives %d, %.1f m from it; sprite set %d, 0x%08X; colour set %d; size set %d, %.2f to %.2f; read %d %d", onCar, of(car), away(onCar, car), sprite, big.sprite, gold, sized,
+             own.scale, big.scale, read, readBig);
+    check("markerown: a car's own marker takes an icon, a colour and a size", onCar && of(car) == onCar && on(away(onCar, car)) && sprite && gold && sized && read && readBig && big.sprite == kBank && own.scale > 0 && fabsf(big.scale - own.scale * 1.5f) < 0.01f, d);
+
+    const int second = mapMarkerAddForEntity(a, VH_MARKER_OBJECTIVE);
+    WAIT(500);
+    snprintf(d, sizeof(d), "id %d, the first %d, the ped gives %d, %.1f m from the ped", second, onA, of(a), away(second, a));
+    check("markerown: a second marker on the same ped leaves the first alone", second && second != onA && of(a) == onA && on(away(second, a)), d);
+    const BOOL off = mapMarkerRemove(second);
+
+    const int mine = mapMarkerAddForEntity(me(), VH_MARKER_FRIENDLY);
+    WAIT(500);
+    snprintf(d, sizeof(d), "id %d, the player gives %d, %.1f m from the player; the second marker taken off %d", mine, of(me()), away(mine, me()), off);
+    check("markerown: the player gets the kind that ViceHook moves", mine && !of(me()) && on(away(mine, me())), d);
+    mapMarkerRemove(mine);
+
+    ENTITY::SET_ENTITY_HEALTH(dead, 0, Entity{}, FALSE, FALSE);
+    waitUntil([&] { return !there(dead) || ENTITY::IS_ENTITY_DEAD(dead); }, 3000);
+    const bool died = there(dead) && ENTITY::IS_ENTITY_DEAD(dead);
+    const int onDead = mapMarkerAddForEntity(dead, VH_MARKER_FRIENDLY);
+    WAIT(500);
+    snprintf(d, sizeof(d), "dead %d, id %d, the ped gives %d, %.1f m from it", died, onDead, there(dead) ? of(dead) : 0, there(dead) ? away(onDead, dead) : -1.f);
+    if (!died) stSetup("markerown: a dead ped to mark", d);
+    else check("markerown: a dead ped gets the kind that ViceHook moves", onDead && !of(dead) && on(away(onDead, dead)), d);
+    mapMarkerRemove(onDead);
+
+    // Two pictures from one place. The enemy style is hidden until its ped sees the player or sits in a car near them (read in the game's code). So the first has it on a ped on foot who
+    // looks away: only the red dot. The second has it on a ped in a car too, and nothing else is new, so a dot that comes is that one
+    const int onRed = mapMarkerAddForEntity(red, VH_MARKER_FRIENDLY), onFoe = mapMarkerAddForEntity(foe, enemy);
+    const BOOL reddened = mapMarkerColour(onRed, VH_MARKER_COLOUR_RED);
+    PLAYER::CLEAR_PLAYER_WANTED_LEVEL(me());
+    if (CAM::IS_CINEMATIC_IDLE_CAM_RENDERING()) {  // it hides the minimap: a pad press through the run script ends it
+        logLine("selftest: pipeask idle-cam pad LB 100");
+        const std::wstring done = besideMe(L"shots\\idle-cam.done");
+        for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) WAIT(100);
+        WAIT(1500);
+    }
+    WAIT(3000);  // a new marker pulses at first
+    auto metres = [&](Entity e) { return there(e) ? flat(ENTITY::GET_ENTITY_COORDS(e, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE)) : -1.f; };
+    auto styled = [](int id) { VhMarkerInfo i{}; return mapMarkerInfo(id, &i) ? i.style : 0u; };
+    snprintf(d, sizeof(d), "red id %d coloured %d, enemy id %d style 0x%08X on a ped on foot %.1f m away, their heading %.2f and the player's %.2f, wanted %d", onRed, reddened, onFoe, styled(onFoe), metres(foe),
+             ENTITY::GET_ENTITY_HEADING(foe), ENTITY::GET_ENTITY_HEADING(me()), static_cast<int>(PLAYER::GET_PLAYER_WANTED_LEVEL(me())));
+    stInfo("markerown: what the first picture has", d);
+    shot("markerown-foot", "frame");
+    const int onRider = mapMarkerAddForEntity(rider, enemy);
+    WAIT(3000);
+    const bool sits = there(rider) && PED::IS_PED_SITTING_IN_ANY_VEHICLE(rider);
+    snprintf(d, sizeof(d), "enemy id %d style 0x%08X, the ped gives %d, sits in a car %d, %.1f m away, wanted %d", onRider, styled(onRider), of(rider), sits, metres(rider),
+             static_cast<int>(PLAYER::GET_PLAYER_WANTED_LEVEL(me())));
+    if (!sits) stSetup("markerown: a ped who sits in a car", d);
+    else check("markerown: a ped in a car gets the enemy style", onRider && of(rider) == onRider && styled(onRider) == enemy, d);
+    shot("markerown-car", "frame");
+    mapMarkerRemove(onRider);
+
+    const BOOL took = mapMarkerRemove(onFoe);
+    WAIT(500);
+    snprintf(d, sizeof(d), "id %d, said %d, exists %d, the ped gives %d, the ped is there %d", onFoe, took, HUD::DOES_BLIP_EXIST(onFoe), of(foe), there(foe));
+    check("markerown: mapMarkerRemove takes it off and leaves the ped", onFoe && took && !HUD::DOES_BLIP_EXIST(onFoe) && !of(foe) && there(foe), d);
+
+    // A ped put 30 m away: its marker goes with it. One that mapMarkerMove put somewhere stays there when its ped goes
+    const Vector3 from = ENTITY::GET_ENTITY_COORDS(a, FALSE), to = front(-6, 40), markWas = HUD::GET_BLIP_COORDS(onA);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(a, vec(to.x, to.y, from.z), FALSE, FALSE, FALSE, 0.f);
+    WAIT(1000);
+    const float moved = flat(ENTITY::GET_ENTITY_COORDS(a, FALSE), from), followed = flat(HUD::GET_BLIP_COORDS(onA), markWas);
+    snprintf(d, sizeof(d), "ped moved %.1f m, its marker %.1f m, now %.1f m from the ped", moved, followed, away(onA, a));
+    if (!there(a) || !onA || moved < 20) stSetup("markerown: a marked ped that moved 20 m or more", d);
+    else check("markerown: the marker goes with the ped", followed > 20 && on(away(onA, a)), d);
+
+    // The game can't move a marker off its entity, so ViceHook makes another one there: the first number is gone and the caller's id still works. The second move is the game's own call, which
+    // says yes only for a marker at a place. Where it is on the map is the third picture's: the only red dot, on the left, and its ped 40 m ahead
+    const Vector3 spot = front(-20, 10), redFrom = ENTITY::GET_ENTITY_COORDS(red, FALSE), away2 = front(-2, 40);
+    const BOOL put = mapMarkerMove(onRed, front(-20, 20));
+    WAIT(500);
+    const BOOL again = mapMarkerMove(onRed, spot), oldThere = HUD::DOES_BLIP_EXIST(onRed);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(red, vec(away2.x, away2.y, redFrom.z), FALSE, FALSE, FALSE, 0.f);
+    WAIT(3000);
+    const float redMoved = there(red) ? flat(ENTITY::GET_ENTITY_COORDS(red, FALSE), redFrom) : 0.f;
+    const uint32_t styleNow = styled(onRed);
+    snprintf(d, sizeof(d), "said %d, then %d; the first number exists %d, the ped gives %d, style 0x%08X, the ped moved %.1f m", put, again, oldThere, there(red) ? of(red) : 0, styleNow, redMoved);
+    if (redMoved < 20) stSetup("markerown: a ped that moved after its marker was put elsewhere", d);
+    else check("markerown: mapMarkerMove takes it off the ped, and its id still works", put && again && !oldThere && !of(red) && styleNow == VH_MARKER_FRIENDLY, d);
+    shot("markerown-moved", "frame");
+
+    const bool had = onA && HUD::DOES_BLIP_EXIST(onA);
+    if (there(a)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
+    const ULONGLONG t = GetTickCount64();
+    const bool gone = waitUntil([&] { return !HUD::DOES_BLIP_EXIST(onA); }, 3000);
+    WAIT(100);  // ViceHook's own look at the ped, on its next frame
+    snprintf(d, sizeof(d), "there before %d, gone %d after %llu ms, mapMarkerRemove said %d", had, gone, GetTickCount64() - t, mapMarkerRemove(onA));
+    check("markerown: a deleted ped takes its marker with it, and the id isn't known any more", had && gone && !mapMarkerRemove(onA), d);
+    const BOOL redOff = mapMarkerRemove(onRed);
+    drop();
+    WAIT(500);
+    snprintf(d, sizeof(d), "after the car and the peds were deleted the car's marker exists %d; the moved one was taken off with its first id %d", onCar && HUD::DOES_BLIP_EXIST(onCar), redOff);
+    stInfo("markerown: what is left", d);
 }
 }  // namespace

@@ -660,11 +660,13 @@ VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap);
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
-// Map markers (blips), from a script fiber only (a keyboard handler gets 0/FALSE). mapMarkerAdd puts one at a position, mapMarkerAddForEntity one that
-// ViceHook moves to the entity every frame (when the entity is gone it stays at its last place: remove it); both
-// return the game's marker id, 0 when the game made none. style is the joaat of a blip style name in lowercase, 0 for
+// Map markers (blips), from a script fiber only (a keyboard handler gets 0/FALSE). mapMarkerAdd puts one at a position,
+// mapMarkerAddForEntity one that belongs to a ped, a vehicle or an object: it goes where the entity goes, and it's gone
+// when the entity is (before ViceHook 0.39.0 it stayed at the last place). Both return the game's marker id, 0 when the
+// game made none. style is the joaat of a blip style name in lowercase, 0 for
 // the pin; the four below were seen drawn on the map and the minimap (2026-12-15), and a style can make a marker
-// that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following) and
+// that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following; an entity's marker gets
+// a new number in the game then, so its id is only good for ViceHook's own calls after that) and
 // mapMarkerRemove take only ids these two returned and say FALSE otherwise. A plugin reload removes every marker.
 // Called anywhere else, all five do nothing and return 0/FALSE. So do mapMarkerAdd and mapMarkerMove for a position that
 // is NaN or infinite.

@@ -45,8 +45,8 @@ A reload takes away your markers, labels, phone tiles and pictures. Make them in
 | Export | |
 |---|---|
 | `mapMarkerAdd(pos, style)` | Puts a marker at a place. Returns its id, or 0 when the game made none. Script only. Since 0.10.0. |
-| `mapMarkerAddForEntity(entity, style)` | One that ViceHook moves to the entity every frame. When the entity is gone it stays at the last place, so remove it yourself. Script only. Since 0.10.0. |
-| `mapMarkerMove(id, pos)` | Moves it. One that followed an entity stops following. Script only. Since 0.10.0. |
+| `mapMarkerAddForEntity(entity, style)` | One on a ped, a vehicle or an object. It goes where the entity goes. When the entity is gone, the marker is gone too, and its id is no longer known. Before 0.39.0 it stayed at the last place. Script only. Since 0.10.0. |
+| `mapMarkerMove(id, pos)` | Moves it. One that followed an entity stops following and stays at the place. Its id stays good for the calls on this page. In the game it has a new number then, so don't use the id with the game's own natives after a move. Script only. Since 0.10.0. |
 | `mapMarkerRemove(id)` | Takes it off the map. Script only. Since 0.10.0. |
 | `mapMarkerName(id, label)` | Names it on the map with one of the game's text labels. `label` is the joaat of the label's key, so `CT_CONTACTS` shows "Contacts". Script only. Since 0.10.0. |
 | `mapMarkerInfo(id, &info)` | Fills a `VhMarkerInfo` with what the game holds now: `style`, `sprite`, `category` and `scale`. FALSE when it can't. Script only. Since 0.14.0. |
@@ -62,7 +62,7 @@ The style decides how a marker looks and which filter row of the pause map it is
 | `VH_MARKER_OBJECTIVE` | a pink dot |
 | `VH_MARKER_SAFEHOUSE` | the safehouse icon, under Safehouses in the map's list |
 
-Any joaat of a `BLIP_STYLE_*` name works as a style, but some make a marker that isn't drawn. `BLIP_STYLE_ENEMY` and `BLIP_STYLE_PLAYER_VISIBLE` did that.
+Any joaat of a `BLIP_STYLE_*` name works as a style, but some make a marker that isn't drawn. `BLIP_STYLE_ENEMY` and `BLIP_STYLE_PLAYER_VISIBLE` did that. By the game's code, `BLIP_STYLE_ENEMY` only shows on a ped, while the ped sees the player or sits in a vehicle near them. That isn't seen in the game yet, so take `VH_MARKER_FRIENDLY` and `VH_MARKER_COLOUR_RED` for a red dot that is always there.
 
 ## Change a marker's icon, colour and size
 

@@ -17,6 +17,7 @@
 #include <cmath>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <thread>
 
 // t_failNew = n: this thread's n-th operator new from here throws, once. 0: none does. -1: every one does until it is 0 again.
@@ -822,6 +823,94 @@ void markerThreadTests() {
     g_natives.erase(0xB8555AB50D3C3625ull);
     g_current = nullptr;
     g_tickThread = 0;
+}
+
+// N59: mapMarkerAddForEntity makes a marker that belongs to the entity, so nothing of ours moves it. Where the game gives none it is a
+// marker at a place that ViceHook moves. The made-up game: entity 1 is the player, 2 has a marker of its own, 3 is dead, the rest are plain.
+struct EntityBlips {
+    std::set<uint64_t> there;  // the entities that exist
+    std::vector<uint64_t> asked;  // BLIP_ADD_FOR_ENTITY's arguments, the last time
+    int owned = 0, places = 0, moves = 0, removed = 0;
+    std::vector<uint64_t> dressed;  // the name, sprite and modifier calls: marker, value
+    uint64_t lastRemoved = 0, placeStyle = 0;
+    bool noPlace = false;  // BLIP_ADD_FOR_COORDS gives no marker
+};
+EntityBlips g_eb;
+void markerEntityTests() {
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    const std::pair<uint64_t, Handler> fakes[] = {
+        {0x6471F11FF69D8A77ull, [](NativeContext* c) { c->ret[0] = 1, c->ret[1] = 7; }},                             // PLAYER_PED_ID
+        {0xD1F0E9882BD42914ull, [](NativeContext* c) { c->ret[0] = g_eb.there.count(c->args[0]); }},                 // DOES_ENTITY_EXIST
+        {0x6C660BB25792A0F9ull, [](NativeContext* c) { const float at[4] = {7, 8, 9}; memcpy(c->ret, at, 16); }},    // GET_ENTITY_COORDS
+        {0x4292902F92D3BE57ull, [](NativeContext* c) { c->ret[0] = c->args[0] == 2 && c->args[2] == 0xEA2BE367 ? 900 : 0; }},  // GET_BLIP_FROM_ENTITY
+        {0x2591839EDC08B3D0ull, [](NativeContext* c) {                                                               // BLIP_ADD_FOR_ENTITY
+            g_eb.asked.assign(c->args, c->args + c->argc);
+            c->ret[0] = c->args[1] == 3 ? 0 : 100 + ++g_eb.owned;
+        }},
+        {0x09692FFDAAB262ACull, [](NativeContext* c) { g_eb.placeStyle = c->args[0], c->ret[0] = g_eb.noPlace ? 0 : 200 + ++g_eb.places; }},  // BLIP_ADD_FOR_COORDS
+        {0xDDBB343E2839E45Eull, [](NativeContext* c) { g_eb.dressed.insert(g_eb.dressed.end(), {c->args[0], c->args[1]}); }},  // the name
+        {0xF812ADA38B08B2CDull, [](NativeContext* c) { g_eb.dressed.insert(g_eb.dressed.end(), {c->args[0], c->args[1]}); }},  // SET_BLIP_SPRITE
+        {0x40E921D099D2C9B5ull, [](NativeContext* c) { g_eb.dressed.insert(g_eb.dressed.end(), {c->args[0], c->args[1]}), c->ret[0] = 1; }},  // BLIP_ADD_MODIFIER
+        {0x1DC2B631B0098B0Aull, [](NativeContext* c) { g_eb.moves++, c->ret[0] = 1; }},                              // SET_BLIP_COORDS
+        {0xB8555AB50D3C3625ull, [](NativeContext* c) { g_eb.removed++, g_eb.lastRemoved = std::exchange(*reinterpret_cast<uint64_t*>(c->args[0]), 0); }}};  // REMOVE_BLIP
+    for (auto& [id, fn] : fakes) g_natives[id] = reinterpret_cast<void*>(fn);
+    g_eb = {};
+    g_eb.there = {1, 2, 3, 4, 5};
+
+    const int car = mapMarkerAddForEntity(Entity{4, 7}, VH_MARKER_FRIENDLY);
+    mapMarkersTick();
+    expect(car == 101 && g_eb.asked == std::vector<uint64_t>{VH_MARKER_FRIENDLY, 4, 7, 0xEA2BE367, 0, 0, 0, 0} && !g_eb.places && !g_eb.moves,
+           "marker on an entity: the game's own, with the key its scripts use, and ViceHook doesn't move it");
+    const int pin = mapMarkerAddForEntity(Entity{5, 7}, 0);
+    expect(pin == 102 && g_eb.asked[0] == VH_MARKER_WAYPOINT, "marker on an entity: style 0 is the pin");
+    expect(mapMarkerName(car, 1) && mapMarkerRemove(car) && g_eb.removed == 1 && g_eb.lastRemoved == 101 && !mapMarkerRemove(car),
+           "marker on an entity: the other calls take its id, and a removed one is not ours any more");
+    g_eb.there.erase(5), mapMarkersTick();
+    expect(!mapMarkerMove(pin, Vector3{}) && !mapMarkerRemove(pin) && g_eb.removed == 1, "marker on an entity: gone with the entity, and its id is not ours any more");
+
+    const int owned = g_eb.owned;
+    g_eb.moves = 0;
+    const int player = mapMarkerAddForEntity(Entity{1, 7}, 0), mission = mapMarkerAddForEntity(Entity{2, 7}, 0);
+    const bool notAsked = g_eb.owned == owned;
+    g_eb.asked.clear();
+    const int dead = mapMarkerAddForEntity(Entity{3, 7}, 0);
+    mapMarkersTick();
+    expect(player == 201 && mission == 202 && notAsked && dead == 203 && !g_eb.asked.empty() && g_eb.moves == 3,
+           "marker on an entity: the player, one that has a marker already and a dead one get a marker ViceHook moves");
+    g_eb.there.erase(3), g_eb.moves = 0, mapMarkersTick();
+    expect(g_eb.removed == 2 && g_eb.moves == 2 && !mapMarkerRemove(dead) && mapMarkerRemove(player) && mapMarkerRemove(mission),
+           "marker on an entity: one that ViceHook moves is taken off the map with its entity too");
+    expect(!mapMarkerAddForEntity(Entity{6, 7}, 0) && !mapMarkerAddForEntity(Entity{}, 0), "marker on an entity: 0 for one that isn't there");
+    g_natives.erase(0x2591839EDC08B3D0ull);  // a game without the native
+    const int old = mapMarkerAddForEntity(Entity{4, 7}, 0);
+    expect(old == 204, "marker on an entity: a game without the native gets the kind ViceHook moves");
+    g_natives[0x2591839EDC08B3D0ull] = reinterpret_cast<void*>(fakes[4].second);
+
+    // mapMarkerMove: the game doesn't move a marker of an entity, so one at the place takes over, under the same id
+    const int put = mapMarkerAddForEntity(Entity{4, 7}, VH_MARKER_SAFEHOUSE);
+    mapMarkerName(put, 11), mapMarkerSprite(put, 22), mapMarkerName(put, 33), mapMarkerColour(put, 44);
+    g_eb.dressed.clear(), g_eb.moves = 0, g_eb.noPlace = true;
+    int removed = g_eb.removed;
+    expect(put == 103 && !mapMarkerMove(put, Vector3{1, 2, 3}) && g_eb.removed == removed && g_eb.dressed.empty(), "marker on an entity: it stays as it was when the game makes none at the place");
+    g_eb.noPlace = false;
+    expect(mapMarkerMove(put, Vector3{1, 2, 3}) && !g_eb.moves && g_eb.lastRemoved == 103 && g_eb.places == 5 && g_eb.placeStyle == VH_MARKER_SAFEHOUSE &&
+               g_eb.dressed == std::vector<uint64_t>{205, 22, 205, 33, 205, 44},
+           "marker on an entity: moved, it's one at the place with the same style, icon, name and colour");
+    g_eb.there.erase(4), g_eb.dressed.clear();
+    mapMarkersTick();  // OLD goes with its entity, PUT stays
+    expect(mapMarkerMove(put, Vector3{4, 5, 6}) && g_eb.moves == 1 && g_eb.places == 5 && mapMarkerSprite(put, 55) && g_eb.dressed == std::vector<uint64_t>{205, 55},
+           "marker on an entity: a moved one stays when the entity goes, and its first id still works");
+    expect(!mapMarkerRemove(old) && mapMarkerRemove(put) && g_eb.lastRemoved == 205 && !mapMarkerRemove(put), "marker on an entity: a moved one is removed under its first id");
+
+    g_eb.there.insert(5);
+    const int last = mapMarkerAddForEntity(Entity{5, 7}, 0);
+    removed = g_eb.removed;
+    mapMarkersDrop();
+    expect(last && g_eb.removed == removed + 1 && !mapMarkerRemove(last), "marker on an entity: a reload takes it off the map");
+    for (auto& [id, fn] : fakes) g_natives.erase(id);
+    g_current = wasScript;
 }
 
 // B15: a marker's size is written to the blip's record, times the sprite's own, and again when the game writes a sprite's own size there.
@@ -6237,7 +6326,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    routeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    gravityTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerEntityTests();    markerSizeTests();    routeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    gravityTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();

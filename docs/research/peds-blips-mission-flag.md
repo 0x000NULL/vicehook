@@ -52,8 +52,8 @@ when placing one ped where another stands. (The exact offset was not measured.)
   map showed "Contacts" on it. `_0xB8122E322D15FD34(id, true, colour)` returned false
   and changed nothing for `COLOR_YELLOW`, `COLOR_RED` and `COLOR_PURPLE` on the waypoint, friendly, objective and
   safehouse styles.
-- `BLIP_ADD_FOR_ENTITY(style, entity, 0, 0, a zero vector, false)` returned 0 for a ped from `spawnPed`.
-  `mapMarkerAddForEntity` moves a position marker to the entity every frame instead.
+- `BLIP_ADD_FOR_ENTITY(style, entity, 0, 0, a zero vector, false)` returned 0 for a ped from `spawnPed`. The next
+  section says why.
 
 ### Why BLIP_ADD_FOR_ENTITY gave 0 (read in the game's code, 2026-12-27, build 1.0.2.1)
 
@@ -62,7 +62,13 @@ game doesn't know. We passed 0. The game's scripts pass `0xEA2BE367` in most cal
 
 `BLIP_ADD_FOR_ENTITY(style, entity, 0xEA2BE367, 0, a zero vector, true)`
 
-This should give a marker that the game moves with the entity. It was not tried in the game yet.
+This gives a marker that the game moves with the entity (tried in the game 2026-12-28). A ped was put 30 m away and
+its marker went with it, with no call from us. When the ped was deleted, its marker was gone too. It works on a car as
+well. Key 0 still gave 0.
+
+`mapMarkerAddForEntity` uses it since ViceHook 0.39.0, with false as the last argument. The game's scripts pass true
+there, and then not everyone in the same car has to get a marker. Three kinds of entity still get a marker at a place that
+ViceHook moves every frame: the player, a dead ped, and an entity that already has a marker under this key.
 
 ### A marker's colour
 
