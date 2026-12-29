@@ -133,8 +133,9 @@ try {
     $test = $test | ForEach-Object { Wait-Vh $_ }
     Check 'vh test runs its tests with no Lua on PATH (all three)' (-not ($test | Where-Object code) -and @($test | Where-Object { $_.out -match 'tests passed \(lua\)' }).Count -eq 3) $test.out
 
-    # A copy each: vh deploy writes dist\ in the mod's folder
-    foreach ($pc in $none, $plain, $two) { Copy-Item -LiteralPath $mod "$pc\mine" -Recurse }
+    # A copy each: vh deploy writes dist\ in the mod's folder. clean stays as it is, so it can be copied while the deploys run
+    $clean = "$t\clean mod"
+    foreach ($to in $clean, "$none\mine", "$plain\mine", "$two\mine") { Copy-Item -LiteralPath $mod $to -Recurse }
     $deploy = @(Start-Vh $one $stage "deploy `"$mod`" -SearchRoot `"$one\Games`""), @(Start-Vh $seven $stage "deploy my-first-mod -SearchRoot `"$seven\Games`"" -pwsh), @(Start-Vh $brackets $stage "deploy my-first-mod -Mods Local\larp\mods -SearchRoot Games")
     Expect 'no mods folder found' 'Run the game once under your layer' (Start-Vh $none $stage "deploy mine -SearchRoot `"$none\Games`"")
     Expect 'a mods folder without ViceHook' 'Run install.bat first' (Start-Vh $plain $stage "deploy mine -SearchRoot `"$plain\Games`"")
@@ -142,7 +143,7 @@ try {
     Expect 'a -Mods without ViceHook' 'no ViceHook.dll. If it' (Start-Vh $plain $stage "deploy mine -Mods `"$plain\Games`" -SearchRoot `"$plain\Games`"")
     foreach ($v in '1/2', '..\..\out') {
         $bad = Join-Path $none "version $($errors.Count)"
-        Copy-Item -LiteralPath $mod $bad -Recurse
+        Copy-Item -LiteralPath $clean $bad -Recurse
         $ini = Get-Content -LiteralPath "$bad\mod\manifest.ini" -Raw
         Set-Content -LiteralPath "$bad\mod\manifest.ini" ($ini -replace '(?m)^version\s*=[^\r\n]*', "version = $v") -NoNewline
         Expect "the version $v" "The mod's version is $v, and it goes in the zip's file name" (Start-Vh $none $stage "package `"$bad`"")
