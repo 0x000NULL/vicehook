@@ -8,6 +8,7 @@
 // When no present is seen for 2 s (a layer whose swap chain isn't dxgi.dll's), the overlay window is used again.
 #define VICEHOOK_BUILDING
 #include <windows.h>
+#include <DirectXPackedVector.h>
 #include <d2d1_3.h>
 #include <d3d11on12.h>
 #include <d3d12.h>
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -102,12 +104,14 @@ struct Chain {
 std::mutex g_chainLock;
 Chain g_chain;
 
-// ---- the overlay over a back buffer Direct2D can't draw on: the 10-bit one of a game in HDR (format 24). Its picture
-// goes up into a texture of ours and a triangle of ours blends it over the back buffer (drawOverlayTen, below)
+// ---- the overlay over an HDR back buffer: the 10-bit one (format 24), which Direct2D can't draw on, and the 16-bit one
+// (format 10), where it can but gives the wrong brightness. The picture goes up into a texture of ours and a triangle of
+// ours blends it over the back buffer (drawOverlayTen, below)
 constexpr unsigned kTenSlots = 4;  // a slot is used again four presents later, when the card is done with it
 struct TenPipe {
     ID3D12RootSignature* root = nullptr;
     ID3D12PipelineState* pso = nullptr;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;  // the back buffer pso draws on
     ID3D12DescriptorHeap* srvHeap = nullptr;
     ID3D12DescriptorHeap* rtvHeap = nullptr;
     ID3D12Resource* tex = nullptr;  // the picture, BGRA8 premultiplied
@@ -120,7 +124,7 @@ struct TenPipe {
     UINT64 done[kTenSlots] = {};
     unsigned next = 0;
     ID3D12GraphicsCommandList* list = nullptr;
-    bool pq = true;  // the screen is in HDR: the back buffer holds BT.2020 PQ
+    bool pq = true;  // the screen is in HDR: a 10-bit back buffer holds BT.2020 PQ
     bool pqKnown = false;  // the screen said so itself
     ULONGLONG pqLook = 0;
     bool said = false, lateSaid = false;
@@ -133,7 +137,7 @@ void dropTen(bool idle) {
     TenPipe& t = g_ten;
     if (!idle && t.root) {
         t = TenPipe{};
-        vhLog("frame: the graphics card did not finish in 2 s: what drew the overlay on the 10-bit back buffer stays in memory");
+        vhLog("frame: the graphics card did not finish in 2 s: what drew the overlay on the HDR back buffer stays in memory");
         return;
     }
     for (auto*& a : t.alloc) drop(a);
@@ -451,14 +455,16 @@ void drawBlurs(Chain& c, const std::vector<BlurPass>& passes) {
     c.blurFx->SetInput(0, nullptr);
 }
 
-// ---- the same picture over a 10-bit back buffer (TenPipe, above). The picture's colours are sRGB; when the screen is in
-// HDR the back buffer holds BT.2020 PQ, so the shader puts them there with the picture's white at [overlay] hdr_nits.
-// The blend is done on the encoded values, as it is for the 8-bit back buffer. Blurs behind widgets are not drawn here.
+// ---- the same picture over an HDR back buffer (TenPipe, above). The picture's colours are sRGB. A 10-bit back buffer
+// holds BT.2020 PQ when the screen is in HDR, so the shader puts them there with the picture's white at [overlay]
+// hdr_nits. The blend is done on the encoded values, as it is for the 8-bit back buffer. Blurs behind widgets are not
+// drawn there. A 16-bit back buffer holds scRGB: linear light, 1.0 is 80 nits. White is at hdr_nits there too, and at 1.0
+// when the screen is not in HDR. The blend is done in linear light, and drawOverlay draws the blurs before.
 typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
 const char kTenShader[] =
     "Texture2D<float4> pic : register(t0);\n"
     "SamplerState lin : register(s0);\n"
-    "cbuffer K : register(b0) { float nits; float pq; float2 pad; };\n"
+    "cbuffer K : register(b0) { float nits; float mode; float2 pad; };\n"
     "struct VOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
     "VOut VS(uint id : SV_VertexID) {\n"
     "  VOut o;\n"
@@ -476,7 +482,9 @@ const char kTenShader[] =
     "  float4 s = pic.Sample(lin, i.uv);\n"
     "  if (s.a <= 0) return 0;\n"
     "  float3 c = saturate(s.rgb / s.a);\n"
-    "  if (pq > 0.5) {\n"
+    "  if (mode > 1.5) {\n"  // scRGB
+    "    c = dec(c) * (nits / 80.0);\n"
+    "  } else if (mode > 0.5) {\n"  // BT.2020 PQ
     "    float3 l = dec(c);\n"
     "    float3 w = float3(dot(l, float3(0.627404, 0.329283, 0.043313)), dot(l, float3(0.069097, 0.919540, 0.011362)),\n"
     "                      dot(l, float3(0.016391, 0.088013, 0.895595)));\n"
@@ -486,7 +494,7 @@ const char kTenShader[] =
     "}\n";
 
 bool tenSay(const char* what, HRESULT hr) {
-    vhLog("frame: the overlay on a 10-bit back buffer: %s (0x%08lx)", what, static_cast<unsigned long>(hr));
+    vhLog("frame: the overlay on an HDR back buffer: %s (0x%08lx)", what, static_cast<unsigned long>(hr));
     return false;
 }
 
@@ -501,7 +509,7 @@ bool tenPipe(Chain& c) {
     HRESULT hr = compile(kTenShader, sizeof(kTenShader) - 1, "ten", nullptr, nullptr, "VS", "vs_5_0", 0, 0, &vs, &err);
     if (SUCCEEDED(hr)) hr = compile(kTenShader, sizeof(kTenShader) - 1, "ten", nullptr, nullptr, "PS", "ps_5_0", 0, 0, &ps, &err);
     if (FAILED(hr)) {
-        if (err) vhLog("frame: the overlay on a 10-bit back buffer: shader: %s", static_cast<const char*>(err->GetBufferPointer()));
+        if (err) vhLog("frame: the overlay on an HDR back buffer: shader: %s", static_cast<const char*>(err->GetBufferPointer()));
         drop(vs), drop(ps), drop(err);
         return tenSay("the shader did not compile", hr);
     }
@@ -546,7 +554,7 @@ bool tenPipe(Chain& c) {
     pd.RasterizerState = {D3D12_FILL_MODE_SOLID, D3D12_CULL_MODE_NONE, FALSE, 0, 0.f, 0.f, TRUE, FALSE, FALSE, 0, D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF};
     pd.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     pd.NumRenderTargets = 1;
-    pd.RTVFormats[0] = DXGI_FORMAT_R10G10B10A2_UNORM;
+    pd.RTVFormats[0] = t.format = c.format;
     pd.SampleDesc.Count = 1;
     hr = c.dev->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&t.pso));
     drop(vs), drop(ps);
@@ -563,7 +571,7 @@ bool tenPipe(Chain& c) {
 }
 
 // Whether the screen the game is on is in HDR, asked again every 2 s. A swap chain that can't say counts as in HDR: a
-// game picks this format for HDR10
+// game picks these formats for HDR
 bool tenScreenHdr(Chain& c) {
     TenPipe& t = g_ten;
     if (const int set = g_hdrScreen; set >= 0) return set != 0;
@@ -578,6 +586,9 @@ bool tenScreenHdr(Chain& c) {
     drop(o6), drop(o);
     return t.pq;
 }
+
+// The nits the picture's white gets. 80 is scRGB's 1.0, the white of a screen that is not in HDR
+float hdrWhite(bool hdr) { return hdr ? static_cast<float>(std::clamp(g_hdrNits.load(), 40, 1000)) : 80.f; }
 
 void drawOverlayTen(Chain& c) {
     TenPipe& t = g_ten;
@@ -594,6 +605,10 @@ void drawOverlayTen(Chain& c) {
         if (!t.lateSaid) vhLog("frame: the graphics card did not finish in 2 s: the overlay is left out of the frames until it does");
         t.lateSaid = true;
     };
+    if (t.pso && t.format != c.format) {  // a resize gave the swap chain the other HDR format
+        if (!waitIdle(c)) return late();
+        dropTen(true);
+    }
     if (!tenPipe(c)) return broke(nullptr, 0);
     const unsigned k = t.next % kTenSlots;
     if (!waitFor(c, t.done[k])) return late();
@@ -644,16 +659,17 @@ void drawOverlayTen(Chain& c) {
             upload = true;
         }
     }
-    const bool pq = tenScreenHdr(c);
-    const float nits = static_cast<float>(std::clamp(g_hdrNits.load(), 40, 1000));
+    const bool pq = tenScreenHdr(c), linear = c.format == DXGI_FORMAT_R16G16B16A16_FLOAT;
+    const float nits = hdrWhite(pq);
+    const int bits = linear ? 16 : 10;
     if (!t.said) {
         t.said = true;
         if (pq)
-            vhLog("frame: the back buffer is 10-bit (format %d) and the screen %s: the overlay is drawn in the game's frame by a pass of ViceHook's own, its white at %d nits ([overlay] hdr_nits)",
-                  static_cast<int>(c.format), t.pqKnown ? "is in HDR" : "doesn't say whether it is in HDR, so it counts as in HDR", static_cast<int>(nits));
+            vhLog("frame: the back buffer is %d-bit (format %d) and the screen %s: the overlay is drawn in the game's frame by a pass of ViceHook's own, its white at %d nits ([overlay] hdr_nits)",
+                  bits, static_cast<int>(c.format), t.pqKnown ? "is in HDR" : "doesn't say whether it is in HDR, so it counts as in HDR", static_cast<int>(nits));
         else
-            vhLog("frame: the back buffer is 10-bit (format %d) and the screen is not in HDR: the overlay is drawn in the game's frame by a pass of ViceHook's own",
-                  static_cast<int>(c.format));
+            vhLog("frame: the back buffer is %d-bit (format %d) and the screen is not in HDR: the overlay is drawn in the game's frame by a pass of ViceHook's own",
+                  bits, static_cast<int>(c.format));
     }
     ID3D12CommandAllocator* a = t.alloc[k];
     if (FAILED(a->Reset()) || FAILED(t.list->Reset(a, nullptr))) return broke("the command list could not be used again", 0);
@@ -679,7 +695,7 @@ void drawOverlayTen(Chain& c) {
     const D3D12_RECT sr{std::max<LONG>(0, static_cast<LONG>(vp.TopLeftX)), std::max<LONG>(0, static_cast<LONG>(vp.TopLeftY)),
                         std::min<LONG>(static_cast<LONG>(c.width), static_cast<LONG>(vp.TopLeftX + vp.Width + 0.5f)),
                         std::min<LONG>(static_cast<LONG>(c.height), static_cast<LONG>(vp.TopLeftY + vp.Height + 0.5f))};
-    const float k4[4] = {nits, pq ? 1.f : 0.f, 0, 0};
+    const float k4[4] = {nits, linear ? 2.f : pq ? 1.f : 0.f, 0, 0};
     ID3D12DescriptorHeap* heaps[] = {t.srvHeap};
     t.list->SetGraphicsRootSignature(t.root);
     t.list->SetPipelineState(t.pso);
@@ -704,14 +720,16 @@ void drawOverlayTen(Chain& c) {
 void drawOverlay(Chain& c) {
     if (c.overlayBroken) return;
     if (c.format == DXGI_FORMAT_R10G10B10A2_UNORM) return drawOverlayTen(c);
+    const bool linear = c.format == DXGI_FORMAT_R16G16B16A16_FLOAT;  // Direct2D draws the blurs, our own pass the picture
     std::vector<OverlayBlur> blurs;
     overlayBlurRects(&blurs);
+    if (linear && blurs.empty()) return drawOverlayTen(c);
     RECT box{};
     int cw = 0, ch = 0;
     bool picture = false;
     {
         std::lock_guard<std::mutex> lock(g_picLock);
-        picture = !g_pic.empty() && g_picCW > 0 && g_picCH > 0;
+        picture = !linear && !g_pic.empty() && g_picCW > 0 && g_picCH > 0;
         if (!picture && blurs.empty()) return;
         box = g_picBox, cw = g_picCW, ch = g_picCH;
         const int w = box.right - box.left, h = box.bottom - box.top;
@@ -748,6 +766,7 @@ void drawOverlay(Chain& c) {
     c.dc->SetTarget(nullptr);
     c.on12->ReleaseWrappedResources(&c.wrapped[i], 1);
     c.c11->Flush();
+    if (linear) drawOverlayTen(c);
 }
 
 // ---- captureScreen, and frameshot (the console and the control pipe): the frame as it goes out, as a PNG. A request waits
@@ -801,7 +820,19 @@ void writePng(std::vector<uint32_t> px, UINT w, UINT h, std::wstring path, int i
     vhLog(ok ? "frame: saved %ls, %ux%u" : "frame: %ls not saved (%ux%u)", path.c_str(), w, h);
 }
 
-// Copies back buffer I as it is now and writes it as the request says, opaque, 8 bits a channel
+// Every 16-bit float as an sRGB byte, for a picture of an scRGB back buffer: WHITE and above is 255
+std::vector<uint8_t> halfToByte(float white) {
+    std::vector<uint8_t> to(65536);
+    for (size_t n = 0; n < to.size(); n++) {
+        const float v = DirectX::PackedVector::XMConvertHalfToFloat(static_cast<DirectX::PackedVector::HALF>(n)) / white;
+        const float l = v > 0 ? std::min(v, 1.f) : 0.f;  // a NaN is black
+        to[n] = static_cast<uint8_t>((l <= 0.0031308f ? l * 12.92f : 1.055f * std::pow(l, 1 / 2.4f) - 0.055f) * 255 + 0.5f);
+    }
+    return to;
+}
+
+// Copies back buffer I as it is now and writes it as the request says, opaque, 8 bits a channel. A 16-bit one is written
+// with the overlay's white as white: what is brighter is cut off
 void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
     const auto fail = [&](const char* why) {
         shotDone(r.id, false);
@@ -811,7 +842,8 @@ void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
     const bool bgra = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
     const bool rgba = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     const bool ten = f == DXGI_FORMAT_R10G10B10A2_UNORM;
-    if (!bgra && !rgba && !ten) return fail(("back buffer format " + std::to_string(static_cast<int>(f))).c_str());
+    const bool linear = f == DXGI_FORMAT_R16G16B16A16_FLOAT;
+    if (!bgra && !rgba && !ten && !linear) return fail(("back buffer format " + std::to_string(static_cast<int>(f))).c_str());
     if (!c.shotList &&
         (FAILED(c.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&c.shotAlloc))) ||
          FAILED(c.dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.shotAlloc, nullptr, IID_PPV_ARGS(&c.shotList))) ||
@@ -859,9 +891,16 @@ void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
     }
     const UINT w = static_cast<UINT>(d.Width), h = d.Height;
     std::vector<uint32_t> px(static_cast<size_t>(w) * h);
+    const std::vector<uint8_t> to = linear ? halfToByte(hdrWhite(tenScreenHdr(c)) / 80) : std::vector<uint8_t>();
     uint8_t* m = nullptr;
     if (SUCCEEDED(rb->Map(0, nullptr, reinterpret_cast<void**>(&m)))) {
         for (UINT y = 0; y < h; y++) {
+            if (linear) {
+                const auto* half = reinterpret_cast<const uint16_t*>(m + fp.Offset + static_cast<size_t>(y) * fp.Footprint.RowPitch);
+                for (UINT x = 0; x < w; x++, half += 4)
+                    px[static_cast<size_t>(y) * w + x] = 0xFF000000u | to[half[0]] << 16 | to[half[1]] << 8 | to[half[2]];
+                continue;
+            }
             const auto* row = reinterpret_cast<const uint32_t*>(m + fp.Offset + static_cast<size_t>(y) * fp.Footprint.RowPitch);
             for (UINT x = 0; x < w; x++) {
                 const uint32_t v = row[x];

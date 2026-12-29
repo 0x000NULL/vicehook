@@ -120,9 +120,11 @@ Since 0.21.0. Before that the answer was in `ViceMenu.ini`, and it's taken over 
 
 ViceHook normally draws in a window above the game. A recording of only the game doesn't show that window. Set `in_frame=1` if you record with OBS **Game Capture** and want the menu in the video.
 
-If ViceHook sees no game pictures for 2 seconds, it goes back to its window. With HDR on, the menu can look too dark in this mode.
+If ViceHook sees no game pictures for 2 seconds, it goes back to its window.
 
 When the game's picture is the 10-bit one of HDR10, Direct2D can't draw on it, so ViceHook draws the menu with a pass of its own. `hdr_nits` sets how bright the menu's white is there: raise it if the menu looks dark. Blur isn't drawn there, so you get only the tint. Since next. Before that, the menu went back to its window on such a game.
+
+A few setups give the game a 16-bit picture for HDR. `hdr_nits` works there too, and blur is drawn. See-through panels look lighter there than without HDR. Since next. Before that, the menu was too dark on such a picture.
 
 If the game makes a 10-bit picture without HDR and your screen is in HDR, the menu gets the wrong brightness. ViceHook can't tell the two apart. Set `in_frame=0` then.
 

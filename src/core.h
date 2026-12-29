@@ -75,7 +75,7 @@ bool eventsWantMission();          // someone subscribes to mission_started or m
 // present.cpp: the game's frame. The overlay's setting ([overlay] in_frame), whether its picture goes into the frame
 // now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
 void frameInFrameSetting(bool on);
-void frameHdrNits(int nits);  // [overlay] hdr_nits: the overlay's white on a 10-bit back buffer of a screen in HDR
+void frameHdrNits(int nits);  // [overlay] hdr_nits: the overlay's white on an HDR back buffer of a screen in HDR
 void frameHdrScreen(int hdr);  // for presenttest: 1 or 0 says the screen is in HDR or not, -1 asks the screen again
 bool frameInFrameNow();
 void winmacStart();  // present.cpp: WinMac's Metal-mode overlay calls, when the game's executable has them

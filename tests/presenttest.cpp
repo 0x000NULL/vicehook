@@ -4,10 +4,12 @@
 //   presenttest.exe
 #define VICEHOOK_BUILDING
 #include <windows.h>
+#include <DirectXPackedVector.h>
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <wincodec.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <string>
@@ -117,8 +119,8 @@ std::vector<uint32_t> readFrameShot(UINT* w, UINT* h) {
     return px;
 }
 
-// The pixels of back buffer I (BGRA as uint32), W x H
-std::vector<uint32_t> readBack(IDXGISwapChain3* sc, UINT i, UINT w, UINT h) {
+// The pixels of back buffer I (BGRA as uint32), W x H. A 16-bit one has two uint32 a pixel: WORDS 2
+std::vector<uint32_t> readBack(IDXGISwapChain3* sc, UINT i, UINT w, UINT h, UINT words = 1) {
     ID3D12Resource* bb = nullptr;
     sc->GetBuffer(i, IID_PPV_ARGS(&bb));
     D3D12_RESOURCE_DESC d = bb->GetDesc();
@@ -149,6 +151,7 @@ std::vector<uint32_t> readBack(IDXGISwapChain3* sc, UINT i, UINT w, UINT h) {
     ID3D12CommandList* ls = l;
     g_queue->ExecuteCommandLists(1, &ls);
     finish();
+    w *= words;
     std::vector<uint32_t> px(static_cast<size_t>(w) * h);
     uint8_t* m = nullptr;
     rb->Map(0, nullptr, reinterpret_cast<void**>(&m));
@@ -156,6 +159,17 @@ std::vector<uint32_t> readBack(IDXGISwapChain3* sc, UINT i, UINT w, UINT h) {
     rb->Unmap(0, nullptr);
     l->Release(), a->Release(), rb->Release(), bb->Release();
     return px;
+}
+
+struct Rgb { float r, g, b; };
+Rgb halfPixel(const std::vector<uint32_t>& px, int x, int y) {  // of a 64 wide 16-bit picture
+    const auto* v = reinterpret_cast<const uint16_t*>(&px[(static_cast<size_t>(y) * 64 + x) * 2]);
+    const auto f = [](uint16_t n) { return DirectX::PackedVector::XMConvertHalfToFloat(n); };
+    return {f(v[0]), f(v[1]), f(v[2])};
+}
+bool isRgb(const Rgb& a, float r, float g, float b) {  // a NaN is never near
+    const auto near1 = [](float v, float want) { return std::fabs(v - want) <= 0.012f; };
+    return near1(a.r, r) && near1(a.g, g) && near1(a.b, b);
 }
 }  // namespace
 
@@ -447,7 +461,63 @@ int main() {
             fresh = fresh && (n % 2 ? g3 > 520 : g3 < 8);
         }
         expect(fresh && frameInFrameNow(), "ten new pictures in a row: each frame shows its own, with the upload buffers used again");
+
+        // A 16-bit back buffer holds scRGB: linear light, 1.0 is 80 nits. The same swap chain, so the pass is made again
+        expect(SUCCEEDED(sc->ResizeBuffers(0, 64, 64, DXGI_FORMAT_R16G16B16A16_FLOAT, 0)), "ResizeBuffers to a 16-bit back buffer");
+        const auto shown = [&](uint32_t colour) {  // the frame with a square of this colour (premultiplied BGRA) over red
+            std::vector<uint32_t> flat(16 * 16, colour);
+            framePicture(flat.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+            i = sc->GetCurrentBackBufferIndex();
+            sc->Present(0, 0);
+            finish();
+            return readBack(sc, i, 64, 64, 2);
+        };
+        for (const int hdr : {1, 0}) {
+            frameHdrScreen(hdr);
+            const float white = hdr ? 200.f / 80 : 1.f;  // hdr_nits is 200
+            const float grey = std::pow((128 / 255.f + 0.055f) / 1.055f, 2.4f) * white, a = 128 / 255.f;
+            px = shown(0xFFFFFFFF);
+            const Rgb v = halfPixel(px, 16, 16), e = halfPixel(px, 23, 23), o = halfPixel(px, 24, 24), o2 = halfPixel(px, 40, 40);
+            printf("  16-bit, screen %s HDR: white %.3f %.3f %.3f, outside %.3f %.3f %.3f\n", hdr ? "in" : "not in", v.r, v.g, v.b, o.r, o.g, o.b);
+            expect(isRgb(v, white, white, white) && isRgb(e, white, white, white) && isRgb(o, 1, 0, 0) && isRgb(o2, 1, 0, 0) && frameInFrameNow(),
+                   hdr ? "on a 16-bit back buffer of a screen in HDR white is at hdr_nits (200 nits is 2.5), and the frame around it is as it was"
+                       : "on a 16-bit back buffer of a screen not in HDR white is 1.0, and the frame around it is as it was");
+            const Rgb m = halfPixel(shown(0xFF808080), 16, 16), h = halfPixel(shown(0x80808080), 16, 16);
+            printf("  16-bit: middle grey %.3f (%.3f), half-transparent white over red %.3f %.3f\n", m.r, grey, h.r, h.g);
+            expect(isRgb(m, grey, grey, grey), "a middle grey is linear light there, not its sRGB number");
+            expect(isRgb(h, a * white + 1 - a, a * white, a * white), "and a half-transparent white is blended over the frame");
+            shown(0xFFFFFFFF);
+            DeleteFileW((vhDir() + L"\\ViceFrame.png").c_str());
+            const bool asked16 = frameShot();
+            shown(0xFFFFFFFF);
+            UINT sw = 0, sh = 0;
+            const auto shot = readFrameShot(&sw, &sh);
+            const uint32_t in16 = shot.size() == 64 * 64 ? shot[16 * 64 + 16] : 0, out16 = shot.size() == 64 * 64 ? shot[40 * 64 + 40] : 0;
+            printf("  16-bit: frameshot inside 0x%08X, outside 0x%08X\n", in16, out16);
+            // red at 80 nits beside a white at 200 is 0.4 of it, 170 as an sRGB byte
+            expect(asked16 && in16 == 0xFFFFFFFF && (hdr ? out16 >= 0xFFA90000 && out16 <= 0xFFAB0000 && !(out16 & 0xFFFF) : out16 == 0xFFFF0000),
+                   "frameshot saves a 16-bit frame, with the overlay's white as white");
+        }
         presentUnregister(clears);
+        const int lines = presentRegister(stripes, nullptr);
+        frameHdrScreen(1);
+        g_testBlurs = {{0, 0, 0.5f, 1, 4.f / 64}};
+        px = shown(0xFFFFFFFF);
+        g_testBlurs.clear();
+        const Rgb soft = halfPixel(px, 16, 40), soft2 = halfPixel(px, 17, 40), over = halfPixel(px, 16, 16), hard = halfPixel(px, 48, 40), hard2 = halfPixel(px, 49, 40);
+        printf("  16-bit: blurred %.3f %.3f, the picture over it %.3f, not blurred %.3f %.3f\n", soft.g, soft2.g, over.g, hard.g, hard2.g);
+        expect(std::fabs(soft.g - 0.5f) < 0.1f && std::fabs(soft2.g - 0.5f) < 0.1f && isRgb(over, 2.5f, 2.5f, 2.5f) && isRgb(hard, 1, 1, 1) && isRgb(hard2, 0, 0, 0),
+               "on a 16-bit back buffer a blur is still drawn, under the picture");
+        presentUnregister(lines);
+        expect(SUCCEEDED(sc->ResizeBuffers(0, 64, 64, DXGI_FORMAT_R10G10B10A2_UNORM, 0)), "ResizeBuffers back to 10 bits");
+        frameHdrScreen(0);
+        std::vector<uint32_t> flat(16 * 16, 0xFFFFFFFF);
+        framePicture(flat.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+        i = sc->GetCurrentBackBufferIndex();
+        sc->Present(0, 0);
+        finish();
+        expect(readBack(sc, i, 64, 64)[16 * 64 + 16] == 0xFFFFFFFF && frameInFrameNow(), "and the picture is drawn there again");
+        frameHdrScreen(-1);
         framePicture(nullptr, 0, 0, RECT{}, 0, 0);
     }
 
