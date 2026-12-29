@@ -41,6 +41,7 @@ $checks['pausesave'] = 'python tests\pausesave.py selftest'
 $checks['modelask'] = 'python tests\modelask.py build\Release build\vhsim'
 $checks['otherhook'] = 'python tests\otherhook.py build\Release build\vhsim'
 $checks['pluginpages'] = 'python tests\pluginpages.py build\Release build\vhsim'
+$checks['simthreads'] = 'python tests\simthreads.py build\Release build\vhsim'
 foreach ($t in 'doccheck', 'apidocs', 'wiki', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
 $checks['wiki'] += ' check'

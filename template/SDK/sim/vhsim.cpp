@@ -8,7 +8,9 @@
 
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <map>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,8 +22,15 @@ namespace {
 struct SimName { uint64_t id; const char* name; };
 #include "names.inc"
 
-std::vector<std::string> g_lines;  // the transcript
-void note(const std::string& s) { g_lines.push_back(s); }
+// A plugin may call from any of its threads, as with ViceHook: the transcript and the menu pages are only touched with this
+// held. No callback runs and no fiber is switched under it.
+std::recursive_mutex g_lock;
+using Locked = std::lock_guard<std::recursive_mutex>;
+std::deque<std::string> g_lines;  // the transcript. A deque, as sim_line's text has to stay where it is while lines are added
+void note(const std::string& s) {
+    Locked lock(g_lock);
+    g_lines.push_back(s);
+}
 
 const char* nameOf(uint64_t id) {
     static std::unordered_map<uint64_t, const char*> names;
@@ -51,7 +60,7 @@ alignas(16) uint64_t g_ret[8];
 
 struct Item { std::string label, options; VhMenuItem item; };
 struct Page { HMODULE module; std::string title; std::vector<Item> items; bool gone = false; };
-std::vector<Page> g_pages;  // a page's number is its place here plus 1, so one that is removed stays, marked gone
+std::deque<Page> g_pages;  // a page's number is its place here plus 1, so one that is removed stays, marked gone
 uint32_t g_menuVersion = 1;
 Page* pageOf(int page) {
     return page < 1 || page > static_cast<int>(g_pages.size()) || g_pages[page - 1].gone ? nullptr : &g_pages[page - 1];
@@ -114,12 +123,14 @@ VH_API uint32_t getHookVersion() { return 0x7F0000; }  // newer than any release
 // The menu pages, numbered as ViceHook does: pages from 1, items from 0. A menu loaded beside the plugin can show them.
 VH_API int menuPageAdd(HMODULE module, const char* title) {
     if (!title || !*title) return 0;
+    Locked lock(g_lock);
     g_pages.push_back(Page{module, title, {}});
     g_menuVersion++;
     note("menu: page " + std::to_string(g_pages.size()) + " \"" + title + "\"");
     return static_cast<int>(g_pages.size());
 }
 VH_API int menuItemAdd(int page, const VhMenuItem* item) {
+    Locked lock(g_lock);
     Page* p = pageOf(page);
     if (!p || !item || !item->label) return -1;
     p->items.push_back(Item{item->label, item->options ? item->options : "", *item});
@@ -129,12 +140,14 @@ VH_API int menuItemAdd(int page, const VhMenuItem* item) {
     return static_cast<int>(p->items.size()) - 1;
 }
 VH_API BOOL menuItemSet(int page, int item, int value) {
+    Locked lock(g_lock);
     Item* it = itemOf(page, item);
     if (!it) return FALSE;
     if (it->item.value != value) it->item.value = value, g_menuVersion++;
     return TRUE;
 }
 VH_API BOOL menuPageClear(int page) {
+    Locked lock(g_lock);
     Page* p = pageOf(page);
     if (!p) return FALSE;
     p->items.clear();
@@ -143,6 +156,7 @@ VH_API BOOL menuPageClear(int page) {
     return TRUE;
 }
 VH_API BOOL menuPageRemove(int page) {
+    Locked lock(g_lock);
     Page* p = pageOf(page);
     if (!p) return FALSE;
     p->gone = true;
@@ -150,8 +164,12 @@ VH_API BOOL menuPageRemove(int page) {
     note("menu: page " + std::to_string(page) + " removed");
     return TRUE;
 }
-VH_API uint32_t menuRegistryVersion() { return g_menuVersion; }
+VH_API uint32_t menuRegistryVersion() {
+    Locked lock(g_lock);
+    return g_menuVersion;
+}
 VH_API int menuPageList(int* ids, int cap) {
+    Locked lock(g_lock);
     int n = 0;
     for (size_t i = 0; i < g_pages.size(); i++) {
         if (g_pages[i].gone) continue;
@@ -161,12 +179,14 @@ VH_API int menuPageList(int* ids, int cap) {
     return n;
 }
 VH_API int menuPageInfo(int page, char* title, int cap) {
+    Locked lock(g_lock);
     const Page* p = pageOf(page);
     if (!p) return -1;
     if (title && cap > 0) snprintf(title, cap, "%s", p->title.c_str());
     return static_cast<int>(p->items.size());
 }
 VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int labelCap, char* options, int optionsCap) {
+    Locked lock(g_lock);
     const Item* it = itemOf(page, item);
     if (!it || !out) return -1;
     *out = it->item;
@@ -176,12 +196,14 @@ VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int la
     return it->item.kind;
 }
 VH_API BOOL menuItemUse(int page, int item, int value) {
+    std::unique_lock<std::recursive_mutex> lock(g_lock);
     Item* it = itemOf(page, item);
     if (!it || it->item.kind == VH_ITEM_INFO || it->item.kind == VH_ITEM_LINK) return FALSE;
     note("menu: used \"" + pageOf(page)->title + "/" + it->label + "\"");
     if (it->item.kind == VH_ITEM_ACTION) value = 0;
     else if (it->item.value != value) it->item.value = value, g_menuVersion++;
     const VhMenuItem used = it->item;  // the callback can change the page
+    lock.unlock();
     if (used.callback) used.callback(page, item, value, used.ctx);
     return TRUE;
 }
@@ -218,13 +240,16 @@ extern "C" __declspec(dllexport) BOOL sim_select(const char* path) {
     const char* slash = strrchr(path, '/');
     if (!slash) return FALSE;
     const std::string page(path, slash), label(slash + 1);
+    std::unique_lock<std::recursive_mutex> lock(g_lock);
     for (size_t p = 0; p < g_pages.size(); p++)
         for (size_t i = 0; i < g_pages[p].items.size(); i++) {
             Item& it = g_pages[p].items[i];
             if (g_pages[p].gone || g_pages[p].title != page || it.label != label) continue;
             note("select \"" + page + "/" + label + "\"");
             if (it.item.kind == VH_ITEM_TOGGLE) it.item.value = !it.item.value, g_menuVersion++;
-            if (it.item.callback) it.item.callback(static_cast<int>(p + 1), static_cast<int>(i), it.item.value, it.item.ctx);
+            const VhMenuItem used = it.item;  // the callback can change the page
+            lock.unlock();
+            if (used.callback) used.callback(static_cast<int>(p + 1), static_cast<int>(i), used.value, used.ctx);
             return TRUE;
         }
     return FALSE;
@@ -242,8 +267,14 @@ extern "C" __declspec(dllexport) void sim_key(int vk) {
         if (k) k(static_cast<DWORD>(vk), 1, 0, FALSE, FALSE, TRUE, TRUE);
 }
 
-extern "C" __declspec(dllexport) int sim_lines() { return static_cast<int>(g_lines.size()); }
-extern "C" __declspec(dllexport) const char* sim_line(int i) { return i >= 0 && i < static_cast<int>(g_lines.size()) ? g_lines[i].c_str() : nullptr; }
+extern "C" __declspec(dllexport) int sim_lines() {
+    Locked lock(g_lock);
+    return static_cast<int>(g_lines.size());
+}
+extern "C" __declspec(dllexport) const char* sim_line(int i) {
+    Locked lock(g_lock);
+    return i >= 0 && i < static_cast<int>(g_lines.size()) ? g_lines[i].c_str() : nullptr;
+}
 extern "C" __declspec(dllexport) void sim_unload() {
     for (auto u : g_unloads) u();
     g_unloads.clear();
