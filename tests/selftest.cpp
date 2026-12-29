@@ -915,6 +915,206 @@ void markerSizeTests() {
     g_build = wasBuild, g_current = wasScript;
 }
 
+// N46: the game's route manager with its four slots, made up, and the six natives doing what the game's do: a start copies the
+// request and turns the slot's bit on, a stop flips the bit whatever the slot holds.
+struct RouteGame {
+    static constexpr uint32_t kSize = 0x2FB90;
+    alignas(16) uint8_t manager[0x40];
+    std::vector<uint8_t> slots = std::vector<uint8_t>(4 * kSize);
+    int starts = 0, stops = 0;
+    bool aligned = true, asked = true;  // every point was aligned, every request was as the missions'
+    bool working = false, path = true, refuses = false;
+    Vector3 entity{}, marker{};  // 0, 0, 0: gone
+    uint8_t* slot(int i) { return slots.data() + i * kSize + 0x2F990; }
+    uint8_t& bits() { return manager[0x0C]; }
+    void take(int i, float x, uint32_t thread) {  // as a mission does
+        const float at[3] = {x, 1, 1};
+        slot(i)[0] = 1, memcpy(slot(i) + 0x10, at, 12), memcpy(slot(i) + 0x24, &thread, 4), bits() |= 1 << i;
+    }
+    float x(int i) { float f; memcpy(&f, slot(i) + 0x10, 4); return f; }
+};
+RouteGame* g_routes;
+
+void routeTests() {
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    const uint32_t wasBuild = std::exchange(g_build, 1794606036u);
+    const uint32_t wasMove = g_routeMoveMs;
+    RouteGame game;
+    g_routes = &game;
+    memset(game.manager, 0, sizeof(game.manager));
+    const uint8_t* slots = game.slots.data();
+    memcpy(game.manager + 0x30, &slots, 8);
+    static void* managerAt;
+    managerAt = game.manager;
+    uint8_t* const wasManager = std::exchange(const_cast<PatternResult&>(pattern(P_ROUTE_MANAGER)).at, reinterpret_cast<uint8_t*>(&managerAt));
+    const std::pair<uint64_t, Handler> fakes[] = {
+        {0x4099BB3CF947ADCEull, [](NativeContext* c) {  // start
+            RouteGame& g = *g_routes;
+            const uint8_t* r = *reinterpret_cast<const uint8_t**>(c->args[0]);
+            const uint8_t* target = *reinterpret_cast<const uint8_t* const*>(r + 0x30);
+            const uint8_t* type = *reinterpret_cast<const uint8_t* const*>(target);
+            uint32_t flags;
+            memcpy(&flags, r + 0x20, 4);
+            g.starts++;
+            g.aligned = g.aligned && !(reinterpret_cast<uint64_t>(target + 8) & 15);
+            g.asked = g.asked && r[8] == 2 && flags == 17 && r[0x0C] == 1 && *reinterpret_cast<const uint64_t*>(type + 0x10) == 0x97EAD593B2EF6F44ull;
+            float p[3];
+            memcpy(p, target + 8, 12);
+            if (g.refuses || (!p[0] && !p[1] && !p[2])) return;
+            uint8_t* s = g.slot(r[8]);
+            const uint32_t thread = 77;
+            s[0] = 1, memcpy(s + 0x10, p, 12), memcpy(s + 0x20, r + 0x1C, 4), memcpy(s + 0x24, &thread, 4);
+            g.bits() |= 1 << r[8];
+        }},
+        {0xFD65655FBAC675BEull, [](NativeContext* c) {  // stop
+            g_routes->stops++, g_routes->bits() ^= 1 << c->args[0];
+            memset(g_routes->slot(static_cast<int>(c->args[0])), 0, 0x28);
+        }},
+        {0x985F76BAEAD4B959ull, [](NativeContext* c) { c->ret[0] = g_routes->working; }},
+        {0xA62271C0366ECBA9ull, [](NativeContext* c) { c->ret[0] = g_routes->path; }},
+        {0x8831E3130CC3E2F3ull, [](NativeContext* c) { const float m = 321.5f; memcpy(c->ret, &m, 4); }},
+        {0x684259FCDFE3CE68ull, [](NativeContext* c) { memcpy(c->ret, &g_routes->marker, sizeof(Vector3)); }},           // GET_BLIP_COORDS
+        {0xD1F0E9882BD42914ull, [](NativeContext* c) { c->ret[0] = g_routes->entity.x != 0; }},                          // DOES_ENTITY_EXIST
+        {0x6C660BB25792A0F9ull, [](NativeContext* c) { memcpy(c->ret, &g_routes->entity, sizeof(Vector3)); }}};          // GET_ENTITY_COORDS
+    for (auto& [n, fn] : fakes) g_natives[n] = reinterpret_cast<void*>(fn);
+
+    // The player's waypoint in slot 0 and a mission's route in slot 1: neither may change in any of this
+    game.take(0, 500, 5), game.take(1, 600, 6);
+    const std::vector<uint8_t> before = game.slots;
+    const auto othersAsWere = [&] {
+        for (size_t i = 0; i < before.size(); i++)
+            if (i / RouteGame::kSize != 2 && before[i] != game.slots[i]) return false;
+        return (game.bits() & 0xFB) == 3;
+    };
+    const auto none = [&] { return game.bits() == 3 && !game.slot(2)[0]; };
+    const Vector3 there{10, 20, 30};
+    VhRouteInfo info{};
+
+    expect(getHookFeature("mapRouteAdd") == 1, "map route: getHookFeature says 1 when the game has what it needs");
+    const int id = mapRouteAdd(there, 0);
+    uint32_t colour;
+    memcpy(&colour, game.slot(2) + 0x20, 4);
+    expect(id && game.starts == 1 && game.bits() == 7 && game.x(2) == 10 && colour == VH_ROUTE_OBJECTIVE && game.aligned && game.asked,
+           "map route: it goes in slot 2 in the missions' colour, with an aligned place");
+    expect(!mapRouteAdd(there, 0) && game.starts == 1, "map route: a second one is refused while one is on, and the game isn't asked");
+    game.working = true;
+    expect(mapRouteInfo(id, &info) && info.state == VH_ROUTE_WORKING && !info.shown, "map route: working while the game looks for the way");
+    game.working = false, game.path = false;
+    expect(mapRouteInfo(id, &info) && info.state == VH_ROUTE_WORKING, "map route: no path right after the start still says working");
+    Sleep(1050);
+    expect(mapRouteInfo(id, &info) && info.state == VH_ROUTE_NO_PATH && info.metres == 0, "map route: no path a second later says so");
+    game.path = true, game.slots[2 * RouteGame::kSize + 0x2FA49] = 1;
+    expect(mapRouteInfo(id, &info) && info.state == VH_ROUTE_READY && info.metres == 321.5f && info.shown == 1, "map route: ready, with its metres and shown");
+    game.slots[2 * RouteGame::kSize + 0x2FA49] = 0;
+    expect(!mapRouteInfo(id + 1, &info) && !mapRouteInfo(0, &info) && !mapRouteInfo(id, nullptr) && !mapRouteRemove(id + 1) && !mapRouteRemove(0) && !game.stops,
+           "map route: FALSE for another id, for 0 and for no place to write to");
+    bool refused = false;
+    std::thread([&] {
+        VhRouteInfo i{};
+        refused = !mapRouteAdd(there, 0) && !mapRouteAddForEntity(Entity{1, 1}, 0) && !mapRouteAddForMarker(5, 0) && !mapRouteInfo(id, &i) && !mapRouteRemove(id);
+    }).join();
+    expect(refused && !game.stops && game.starts == 1, "map route: 0/FALSE off the script thread, and the game isn't asked");
+    const bool first = mapRouteRemove(id) != FALSE;
+    expect(first && none() && !mapRouteRemove(id) && !mapRouteInfo(id, &info) && game.stops == 1 && none(),
+           "map route: removed twice, the game is told once and the slot's bit stays off");
+
+    // A target that goes
+    game.entity = {40, 1, 1};
+    const int e = mapRouteAddForEntity(Entity{1, 1}, VH_ROUTE_RED);
+    game.entity = {};
+    mapRoutesTick(), mapRoutesTick();
+    expect(e && e != id && none() && game.stops == 2 && !mapRouteRemove(e) && game.stops == 2, "map route: the entity is deleted: taken off once, and remove after it does nothing");
+    game.marker = {50, 1, 1};
+    const int m = mapRouteAddForMarker(5, 0);
+    game.marker = {};
+    mapRoutesTick(), mapRoutesTick();
+    expect(m && none() && game.stops == 3 && !mapRouteRemove(m) && game.stops == 3, "map route: the marker is removed: the same");
+    expect(!mapRouteAddForEntity(Entity{1, 1}, 0) && !mapRouteAddForMarker(5, 0) && !mapRouteAddForMarker(0, 0) && !mapRouteAddForEntity(Entity{}, 0) && game.starts == 3,
+           "map route: 0 for an entity or a marker that isn't there, and the game isn't asked");
+
+    // A target that moves
+    game.entity = {100, 1, 1};
+    const int moving = mapRouteAddForEntity(Entity{1, 1}, 0);
+    game.entity.x = 109, g_routeMoveMs = 0, mapRoutesTick();
+    const bool still = game.starts == 4;
+    game.entity.x = 111, g_routeMoveMs = 60000, mapRoutesTick();
+    const bool waits = game.starts == 4;
+    g_routeMoveMs = 0, mapRoutesTick();
+    expect(still && waits && game.starts == 5 && game.stops == 4 && game.bits() == 7 && game.x(2) == 111 && mapRouteInfo(moving, &info),
+           "map route: made again when the entity moved over 10 m, not sooner than the pause between, with the same id");
+    game.entity.x = 200, game.refuses = true, mapRoutesTick();
+    expect(none() && game.stops == 5 && !mapRouteInfo(moving, &info), "map route: when the game refuses the new one, the route is gone and the slot's bit is off");
+    expect(!mapRouteAdd(there, 0) && none(), "map route: 0 when the game makes none");
+    game.refuses = false, g_routeMoveMs = wasMove;
+
+    // The game uses the slot
+    const int starts = game.starts, stops = game.stops;
+    game.take(2, 700, 7);
+    expect(!mapRouteAdd(there, 0) && game.starts == starts && game.x(2) == 700, "map route: 0 while a mission has the slot, and its route stays");
+    memset(game.slot(2), 0, 0x28);
+    const int stray = mapRouteAdd(there, 0);
+    expect(stray && game.starts == starts + 1 && mapRouteRemove(stray) && none(), "map route: a script left the empty slot's bit on: a route starts, and the bit is off after it");
+    game.bits() = 7, game.refuses = true;
+    expect(!mapRouteAdd(there, 0) && game.bits() == 7 && game.stops == stops + 1, "map route: the same with a start the game refuses: 0, and no stop");
+    game.bits() = 3, game.refuses = false, game.starts = starts, game.stops = stops;
+    const auto taken = [&](auto after) {  // a mission takes the slot from our route
+        const int r = mapRouteAdd(there, 0);
+        game.take(2, 700, 7);
+        const bool gone = r && !mapRouteInfo(r, &info);
+        after(r);
+        const bool kept = gone && game.stops == stops && game.x(2) == 700 && game.bits() == 7 && !mapRouteInfo(r, &info);
+        memset(game.slot(2), 0, 0x28), game.bits() = 3;
+        return kept;
+    };
+    expect(taken([](int) { mapRoutesTick(); }), "map route: a mission takes the slot: let go without a stop, the mission's route stays");
+    expect(taken([](int r) { mapRouteRemove(r); }), "map route: the same when the mod removes it before the next frame");
+    expect(taken([](int) { mapRoutesDrop(); }), "map route: the same when the plugins unload before the next frame");
+    const int same = mapRouteAdd(there, 0);
+    const uint32_t other = 78;
+    memcpy(game.slot(2) + 0x24, &other, 4), mapRoutesTick();
+    expect(same && game.stops == stops && game.bits() == 7, "map route: a route to the same place by another script is not ours either");
+    memset(game.slot(2), 0, 0x28), game.bits() = 3;
+    const int ended = mapRouteAdd(there, 0);
+    memset(game.slot(2), 0, 0x28), game.bits() = 3;  // the game ended it by itself
+    expect(ended && !mapRouteRemove(ended) && game.stops == stops && none(), "map route: no stop for a slot the game has emptied, so its bit isn't turned on");
+
+    // Unloading with a route on
+    expect(mapRouteAdd(there, 0) && (mapRoutesDrop(), none()) && game.stops == stops + 1, "map route: the plugins unload: taken off");
+    mapRoutesDrop(), mapRoutesTick();
+    expect(none() && game.stops == stops + 1, "map route: unloaded twice, the game is told once");
+
+    // The plugin's script is stopped with a route on
+    static Script plugin{reinterpret_cast<HMODULE>(0x1000), nullptr};
+    g_current = &plugin;
+    const int left = mapRouteAdd(there, 0), stops2 = game.stops;
+    scriptUnregister(reinterpret_cast<HMODULE>(0x2000)), mapRoutesTick();
+    const bool stays = left && mapRouteInfo(left, &info) && game.stops == stops2;
+    scriptUnregister(plugin.module);
+    const bool later = game.stops == stops2;  // it can be called off the script thread, so the next frame asks the game
+    mapRoutesTick(), mapRoutesTick();
+    expect(stays && later && none() && game.stops == stops2 + 1 && !mapRouteInfo(left, &info), "map route: its plugin's script is stopped: taken off once on the next frame, not when another's is");
+    const int next = mapRouteAdd(there, 0);
+    mapRoutesTick();
+    expect(next && mapRouteInfo(next, &info) && mapRouteRemove(next) && none(), "map route: and there is room for the next one");
+    g_current = &standIn;
+
+    const int before2 = game.starts;
+    expect(!mapRouteAdd(Vector3{NAN, 1, 1}, 0) && !mapRouteAdd(Vector3{1, INFINITY, 1}, 0) && game.starts == before2, "map route: NaN and infinity are refused, and the game isn't asked");
+    expect(!mapRouteAdd(Vector3{}, 0) && none(), "map route: 0 for the place 0, 0, 0");
+    g_build = 1;
+    expect(!mapRouteAdd(there, 0) && getHookFeature("mapRouteAdd") == 0, "map route: 0 on a game build ViceHook doesn't know, and getHookFeature says 0");
+    g_build = 1794606036u;
+    managerAt = nullptr;
+    expect(!mapRouteAdd(there, 0) && none(), "map route: 0 when the game has no route manager yet");
+    expect(othersAsWere() && game.aligned && game.asked, "map route: the waypoint and the mission's slot are byte for byte as they were");
+
+    for (auto& [n, fn] : fakes) g_natives.erase(n);
+    const_cast<PatternResult&>(pattern(P_ROUTE_MANAGER)).at = wasManager;
+    g_build = wasBuild, g_current = wasScript, g_routes = nullptr;
+}
+
 int g_finiteCalls;     // natives that finiteTests' calls reached
 Vector3 g_finiteMoved;  // where the marker was put last
 
@@ -3896,7 +4096,8 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
                                           0x28BBCF0, 0x78CB770,
                                           0xA922F30, 0xAB83EC0, 0x32E4E20, 0x32E4A80, 0xA4B9C40, 0xA9E90E0, 0x1831070,
-                                          0x59B2640, 0x59B2620, 0x6DD5D7C, 0x1CA5040, 0x99AAD98, 0x11D9480};
+                                          0x59B2640, 0x59B2620, 0x6DD5D7C, 0x1CA5040, 0x99AAD98, 0x11D9480,
+                                          0x7BC7E88};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -5983,7 +6184,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    gravityTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    routeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    gravityTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();
@@ -6078,7 +6279,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 157 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 158 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -6896,7 +7097,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "157 of 157 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "158 of 158 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
            // ped_register had such a load in its bytes, so it matched here and not in the running game.
             const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
@@ -6936,7 +7137,7 @@ int wmain(int argc, wchar_t** argv) {
                    "gs loads changed as a layer does it: the old ped_register pattern is gone");
             expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
             getPatterns(pats, sizeof(pats));
-            expect(strcmp(pats, "157 of 157 engine patterns resolved") == 0, "the loads are put back");
+            expect(strcmp(pats, "158 of 158 engine patterns resolved") == 0, "the loads are put back");
         }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
@@ -7005,7 +7206,7 @@ int wmain(int argc, wchar_t** argv) {
                 patternsResolve(g_base);
                 pauseHooksForTest();
                 getPatterns(pats, sizeof(pats));
-                expect(strcmp(pats, "157 of 157 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
+                expect(strcmp(pats, "158 of 158 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
             }
             g_self = self;
         }

@@ -1,0 +1,16 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the minimap is drawn",
+   "expect": "drawn",
+   "accepted": "a person looks that no line is left; the check that a new route starts is the strict one",
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ]
+  }
+ ]
+}

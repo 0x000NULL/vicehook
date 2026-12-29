@@ -2223,6 +2223,7 @@ bool markerTo(int id, Vector3 pos) {
     return (nativeCall()[0] & 0xFF) != 0;
 }
 
+}  // namespace
 bool entityAt(Entity e, Vector3* out) {
     nativeInit(kDoesEntityExist);
     nativePush64(e.a), nativePush64(e.b);
@@ -2232,6 +2233,7 @@ bool entityAt(Entity e, Vector3* out) {
     memcpy(out, nativeCall(), 16);
     return true;
 }
+namespace {
 
 bool markerGone(int id) {  // the game zeroes the id when it removed the marker
     uint64_t cell = static_cast<uint32_t>(id);

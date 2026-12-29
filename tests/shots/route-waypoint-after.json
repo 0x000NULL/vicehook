@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the mod's line went, the waypoint's stayed (a person looks)",
+   "expect": "differs",
+   "from": "route-waypoint-both",
+   "min": 0.005,
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ]
+  }
+ ]
+}

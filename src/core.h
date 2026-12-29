@@ -375,7 +375,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB,
                      P_VEH_CATALOG, P_VEH_ITEMS, P_VEH_UNREGISTER, P_VEH_REGISTER, P_VEH_POOL,
                      P_PED_MODEL_POOL, P_PED_REGISTER, P_GRAVITY_SET, P_GRAVITY_RESET, P_GRAVITY_STRENGTH, P_GRAVITY_CARS,
-                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_COUNT };
+                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_ROUTE_MANAGER, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -469,6 +469,7 @@ bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** looku
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
 struct Entity;
+struct Vector3;
 int handlingWheels(const Entity& vehicle, uint8_t* out[8]);  // handling.cpp, script thread, read only: the car's wheel objects
 // The pointers are good for this frame only, since a deleted car's wheels may be freed with it. Look them up again each frame.
 uint8_t* vehicleStoreOf(Entity vehicle);    // gamefields.cpp, script thread: a vehicle's own handling record store (W21), or null
@@ -560,6 +561,13 @@ std::string traceStatus();
 void watchersDrop();       // script thread, a reload: forgets every plugin's nativeWatch watcher
 void mapMarkersDrop();     // script thread, a reload: removes every marker of mapMarkerAdd and mapMarkerAddForEntity
 void mapMarkersTick();     // script thread: moves each marker of mapMarkerAddForEntity to its entity
+bool entityAt(Entity e, Vector3* out);  // spawn.cpp, script thread: where the entity is; false when it is gone
+// route.cpp: the mapRoute* exports
+bool mapRoutesKnown();     // this game build has what they need
+void mapRoutesTick();      // script thread: the route follows its entity or marker, and is let go when the game took its slot
+void mapRoutesDrop();      // script thread, a reload: takes the route off
+void mapRoutesDropFor(HMODULE module);  // any thread, a plugin's script was stopped: the next frame takes its route off
+extern uint32_t g_routeMoveMs;  // at most this often a moving target gets its route again. The tests shorten it
 void traceTick();          // script thread: ends a count when its time is up
 // audio.cpp: sound for plugins and Lua mods
 void audioTick();          // script thread: audioPlayAt's volumes, from where the game camera is now

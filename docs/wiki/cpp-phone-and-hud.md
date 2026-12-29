@@ -90,6 +90,42 @@ WAIT(0);
 
 [examples/map-markers](../../examples/map-markers) is a whole mod with markers, in Lua. The calls are the same.
 
+## A route on the map
+
+| Export | |
+|---|---|
+| `mapRouteAdd(pos, colour)` | Draws a route to a place, like a mission's. Returns its id, or 0 when it made none. Script only. Since next. |
+| `mapRouteAddForEntity(entity, colour)` | One to an entity. It is made again when the entity has moved 10 m, every 2 seconds at most, and ends when the entity is gone. Script only. Since next. |
+| `mapRouteAddForMarker(marker, colour)` | The same for a map marker: an id from `mapMarkerAdd`, or any blip id. Script only. Since next. |
+| `mapRouteInfo(id, &info)` | Fills a `VhRouteInfo`: `state`, `metres` and `shown`. FALSE for a route that is gone. Script only. Since next. |
+| `mapRouteRemove(id)` | Takes it off. FALSE for one that is gone already. Script only. Since next. |
+
+The game has room for one route of a mod, so all plugins and Lua mods share one. `mapRouteAdd` gives 0 while another mod's route is on, while the game uses that room itself, for a place at 0, 0, 0, and for an entity or a marker that isn't there. ViceHook.log says so when the room is taken.
+
+A mission can take the room at any time. Then your route is gone, and `mapRouteInfo` says FALSE. ViceHook never touches the player's waypoint or a mission's route.
+
+The HUD shows the distance of your route only while the player has no waypoint and no mission has a route. `metres` is always yours.
+
+The colour is `VH_ROUTE_OBJECTIVE` (or 0), `VH_ROUTE_RED` or `VH_ROUTE_WAYPOINT`. `state` is `VH_ROUTE_WORKING` while the game looks for the way, then `VH_ROUTE_READY`, or `VH_ROUTE_NO_PATH`. `metres` is the length of the way, and 0 until it is ready. A route to something that moves is made again, and then it says `VH_ROUTE_WORKING` and 0 for a moment. `shown` is 0 while the game hides the route.
+
+A route stays on when the player arrives, so remove it then. A reload takes it away, and so does a fault that stops your script.
+
+This marks a place and draws the way to it, until the player is there:
+
+```cpp part
+static int marker = 0, route = 0;
+if (!marker) {
+    marker = mapMarkerAdd(Vector3{-1035.0f, -2730.0f, 20.0f}, VH_MARKER_OBJECTIVE);
+    route = mapRouteAddForMarker(marker, VH_ROUTE_OBJECTIVE);
+}
+VhRouteInfo way{};
+if (route && mapRouteInfo(route, &way) && way.state == VH_ROUTE_READY && way.metres < 15) {
+    mapRouteRemove(route);
+    route = 0;
+}
+WAIT(0);
+```
+
 ## Your own map icons
 
 A marker can show a picture you made. The picture has to be in a texture dictionary that your mod streams as a loose file. A PNG beside your plugin doesn't work here.

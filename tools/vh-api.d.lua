@@ -402,6 +402,16 @@ function vh.marker_colour(id, colour) end
 function vh.marker_scale(id, scale) end
 ---@return {style: integer, sprite: integer, category: integer, scale: number}?
 function vh.marker_info(id) end
+---Draws a route to a place, an entity or a marker's id. nil when the game has no room for it or can't make it. A mod's new route takes the place of its old one.
+---@param target vh.Vector|vh.Entity|integer
+---@param colour? integer|"objective"|"red"|"waypoint"
+---@return integer?
+function vh.route_add(target, colour) end
+---nil for a route that is gone, or not this mod's.
+---@return {state: "working"|"ready"|"no_path", metres: number, shown: boolean}?
+function vh.route_info(id) end
+---@return boolean
+function vh.route_remove(id) end
 ---Puts a tile on the phone's home screen. false when it was not added, also with `[phone] tiles=0` in ViceHook.ini.
 ---@return boolean
 function vh.phone_app_add(id, icon) end

@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "a line came onto the minimap",
+   "expect": "differs",
+   "from": "route-none",
+   "min": 0.01,
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ]
+  }
+ ]
+}

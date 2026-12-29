@@ -1933,6 +1933,111 @@ vh.notify("bank " .. vh.joaat("BLIP_BANK"))
         check("markers: an unknown colour and a missing size are errors", mg.noted("marker errors false false"));
     }
 
+    // ---- routes: one for each mod, to a place, an entity or a marker; taken off when the mod goes
+    struct RouteGame : FakeGame {
+        std::vector<std::string> did;
+        int last = 40;
+        int add(const std::string& what, uint32_t c) { return did.push_back(what + " " + std::to_string(c)), ++last; }
+        int routeAdd(Vector3 p, uint32_t c) override { return p.x == 5 ? 0 : add("place " + std::to_string(int(p.x)), c); }
+        int routeAddFor(Entity e, uint32_t c) override { return add("entity " + std::to_string(e.a), c); }
+        int routeAddForMarker(int m, uint32_t c) override { return add("marker " + std::to_string(m), c); }
+        bool routeInfo(int id, VhRouteInfo* i) override {
+            return id == last && (*i = VhRouteInfo{last - 41, 12.5f, last != 41}, true);
+        }
+        bool routeRemove(int id) override { return did.push_back("remove " + std::to_string(id)), id == last; }
+    };
+    CreateDirectoryW((g_root + L"\\routes").c_str(), nullptr);
+    put(L"routes\\m\\main.lua", R"(
+local function say(id)
+  local i = vh.route_info(id)
+  return i and string.format("%d %s %.1f %s", id, i.state, i.metres, tostring(i.shown)) or "nil"
+end
+local a = vh.route_add({x = 1, y = 2, z = 3})
+local one = say(a)
+local b = vh.route_add(21, "red")
+local two = say(b)
+local c = vh.route_add(21, 0x1234)
+vh.notify("route " .. one .. "|" .. two .. "|" .. say(c) .. "|" .. say(a))
+vh.notify("route errors " .. tostring(pcall(vh.route_add, {x = 1}, "red")) .. " " .. tostring(pcall(vh.route_add, 21, "teal")) .. " " .. tostring(pcall(vh.route_info)))
+vh.notify("route none " .. tostring(vh.route_add(nil)) .. " " .. tostring(vh.route_add({x = 5, y = 0, z = 0})))
+vh.notify("route off " .. tostring(vh.route_remove(99)) .. " " .. tostring(vh.route_remove(vh.route_add(7, "waypoint"))))
+vh.route_add(8)
+)");
+    {
+        RouteGame rg;
+        {
+            lh::Host rh(rg);
+            rh.loadAll(g_root + L"\\routes");
+            check("routes: working, ready and no path, with the metres and whether it is shown; nil for one that is gone",
+                  rg.noted("route 41 working 12.5 false|42 ready 12.5 true|43 no_path 12.5 true|nil"));
+            check("routes: a bad place, an unknown colour and a missing id are errors", rg.noted("route errors false false false"));
+            check("routes: nil for no target and for a route the game refuses", rg.noted("route none nil nil"));
+            check("routes: remove says whether it was there", rg.noted("route off false true"));
+            const std::vector<std::string> want = {"place 1 76603059", "remove 41", "marker 21 859817522", "remove 42", "marker 21 4660",
+                                                   "remove 43", "marker 7 664388451", "remove 44", "marker 8 76603059"};
+            check("routes: what reaches the game (a new one takes the old one off first, an error takes nothing off)", rg.did == want,
+                  [&] { std::string s; for (auto& d : rg.did) s += d + ", "; return s; }());
+            rg.did.clear();
+            rh.close("reload");
+        }
+        check("routes: a mod that goes takes its route off", rg.did == std::vector<std::string>{"remove 45"}, rg.did.empty() ? "" : rg.did[0]);
+    }
+    // An edit while the route is on: as in the game, there is room for one
+    struct OneRoute : FakeGame {
+        int on = 0, last = 0;
+        std::string to;
+        int add(const std::string& what, uint32_t c) { return on ? 0 : (to = what + " " + std::to_string(c), on = ++last); }
+        int routeAdd(Vector3 p, uint32_t c) override { return add("place " + std::to_string(int(p.x)), c); }
+        int routeAddFor(Entity e, uint32_t c) override { return add("entity " + std::to_string(e.a), c); }
+        int routeAddForMarker(int m, uint32_t c) override { return add("marker " + std::to_string(m), c); }
+        bool routeInfo(int id, VhRouteInfo* i) override { return id == on && (*i = VhRouteInfo{VH_ROUTE_READY, 1, 1}, true); }
+        bool routeRemove(int id) override { return id && id == on && (on = 0, true); }
+    };
+    CreateDirectoryW((g_root + L"\\routehot").c_str(), nullptr);
+    put(L"routehot\\m\\main.lua", "id = vh.route_add({x = 1, y = 2, z = 3})\nvh.notify('v1 ' .. tostring(id))\nvh.every(100, function() vh.notify('has ' .. tostring(vh.route_info(id) ~= nil)) end)\n");
+    put(L"routehot\\n\\main.lua", "vh.every(100, function() vh.notify('n ' .. tostring(vh.route_info(1)) .. ' ' .. tostring(vh.route_remove(1)) .. ' ' .. tostring(vh.route_add({x = 4, y = 5, z = 6}))) end)\n");
+    {
+        OneRoute og;
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\routehot");
+        oh.frame(), og.now += 200, oh.frame();
+        check("routes: another mod can't read it, take it off or add one beside it", og.on == 1 && og.noted("v1 1") && og.noted("n nil false nil") && og.noted("has true"));
+        put(L"routehot\\m\\main.lua", "vh.notify('v2 ' .. tostring(vh.route_add({x = 7, y = 8, z = 9})))\n-- longer than it was, so the size tells the edit from the first version even with the same time\n-- and again\n-- and again\n-- v2\n");
+        og.now += 600, oh.frame();
+        check("routes: an edited main.lua that adds its route again has one", og.on == 2 && og.noted("v2 2"));
+        put(L"routehot\\m\\main.lua", "error('stops before it adds one')\n");
+        og.now += 600, oh.frame();
+        check("routes: an edit that doesn't load leaves the last good version its route", og.on == 2 && og.logged("the last good version keeps running"));
+        put(L"routehot\\n\\main.lua", "-- idle\n");
+        og.now += 600, oh.frame();
+        put(L"routehot\\m\\main.lua", "vh.notify('v3 ' .. tostring(vh.route_add({x = 9, y = 8, z = 9}, 'red')))\nerror('stops after it added one')\n");
+        og.now += 600, oh.frame();
+        check("routes: an edit that adds one and then doesn't load gives the last good version its route back", og.on == 4 && og.noted("v3 3") && og.to == "place 7 76603059",
+              std::to_string(og.on) + " " + og.to);
+        put(L"routehot\\m\\main.lua",
+            "local mark = vh.route_add(21, 'red')\nvh.notify('v4 ' .. tostring(mark))\nvh.every(100, function() vh.notify('v4 has ' .. tostring(vh.route_info(mark) ~= nil)) end)\n"
+            "vh.on('off', function() vh.notify('v4 off ' .. tostring(vh.route_remove(mark)) .. ' ' .. tostring(vh.route_remove(mark))) end)\n");
+        og.now += 600, oh.frame();
+        put(L"routehot\\m\\main.lua", "vh.route_add({x = 9, y = 8, z = 9})\nvh.route_add({x = 6, y = 8, z = 9})\nerror('stops after it added two')\n");
+        og.now += 600, oh.frame();
+        og.notes.clear();
+        og.now += 200, oh.frame();
+        check("routes: the good version still knows it by the id it had", og.on == 8 && og.to == "marker 21 859817522" && og.noted("v4 has true"), std::to_string(og.on) + " " + og.to);
+        oh.event("off", "{}"), oh.frame();
+        check("routes: and takes it off by that id, once", og.on == 0 && og.noted("v4 off true false"));
+        put(L"routehot\\m\\main.lua", "vh.notify('v5 ' .. tostring(vh.route_add({x = 3, y = 8, z = 9})))\n");
+        og.now += 600, oh.frame();
+        og.on = 0;  // a mission took the room
+        put(L"routehot\\m\\main.lua", "vh.route_add({x = 9, y = 8, z = 9})\nerror('stops after it added one, and the good version had lost its own')\n");
+        og.now += 600, oh.frame();
+        check("routes: a route the good version had lost already is not put back", og.on == 0 && og.last == 10, std::to_string(og.on) + " " + std::to_string(og.last));
+        put(L"routehot\\m\\main.lua", "vh.notify('v6 ' .. tostring(vh.route_add({x = 2, y = 8, z = 9})))\n-- v6\n");
+        og.now += 600, oh.frame();
+        put(L"routehot\\m\\main.lua", "vh.notify('v4 has no route')\n-- v4\n");
+        og.now += 600, oh.frame();
+        check("routes: an edit without a route takes the old one off", og.on == 0 && og.noted("v4 has no route"));
+    }
+
     // ---- time-cycle variables (W6): by name or hash, nil/false for one the game doesn't have, a mod's own given back
     struct CycleGame : FakeGame {
         std::map<uint32_t, float> held;
