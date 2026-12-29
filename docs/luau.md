@@ -66,7 +66,7 @@ in each other's way.
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
-- Since next: [pages in ViceMenu](#menu-pages) (`vise.menu`).
+- Since next: [pages in ViceMenu](#menu-pages) (`vise.menu`) and [your own pictures](#your-own-pictures) in the game's UI.
 - Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
   [pause menu and Settings](#pause-menu-and-settings-rows), [bone poses](#bone-poses), and
   [the wardrobe, the gun shop, weapons and add-on cars](#wardrobe-gun-shop-weapons-and-add-on-cars).
@@ -354,7 +354,7 @@ Since next. A station with a name and a picture on the radio wheel. It has no so
 
 | Function | What it does |
 |---|---|
-| `vise.gameui.radio.station_add(name, picture)` | Adds the station. Returns its number, or false and why. `picture` is the key of one of the game's pictures. Without it the station has the picture of Symphony FM. |
+| `vise.gameui.radio.station_add(name, picture)` | Adds the station. Returns its number, or false and why. `picture` is the key of [your own picture](#your-own-pictures) or of one in the game. Without it the station has the picture of Symphony FM. |
 | `vise.gameui.radio.tile_set(station, picture)` | Changes the picture of one of your stations. True, or false and why. |
 | `vise.gameui.radio.station_remove(station)` | Takes one of your stations off. True, or false and `"not_found"`. |
 
@@ -372,7 +372,8 @@ the game doesn't find the dictionary.
 - It returns true when the dictionary is loaded, and false while it loads. Ask again on a later frame.
 - A dictionary the game had loaded already gives true, but your script doesn't hold it. The game can let it go at any time, so
   ask again before you use it. `texture_set_release` gives false and `"not_found"` for it.
-- It returns nil and `"not_found"` when the game has no such dictionary, and nil and `"invalid_arg"` for what isn't a key.
+- It returns nil and `"not_found"` when the game has no such dictionary, and nil and `"invalid_arg"` for what isn't a key
+  or is the key of your own picture.
 - All scripts together can hold 32. The next one gives nil and `"out_of_memory"`.
 - `vise.gameui.texture_set_release(key)` lets it go. The game gets it back when no script holds it. This also happens when
   the script stops or reloads.
@@ -389,6 +390,40 @@ Since next. The game's animation graphs read values that are stored on a ped. `v
 
 - The rest of `vise.anim.graph` does nothing yet: `list` is empty, `vise.anim.graph.info` gives nil, and `has`, `send_signal`,
   `trigger_event` and `request_transition` give false.
+
+## Your own pictures
+
+Since next. A picture from a file, or from pixels your script makes, for the places where the game's UI shows a picture. You
+don't need an archive or a texture dictionary for it.
+
+| Function | What it does |
+|---|---|
+| `vise.gameui.picture_load(path, name)` | Loads a PNG, a JPEG or another picture Windows can read. `path` is under the scripts folder, or starts with `@/` for the package's own folder. Returns the picture's key as text, or false and why. Without a `name` it's the script's name, a slash and the path. |
+| `vise.gameui.picture_rgba(name, w, h, pixels)` | The same from pixels, 4 bytes each: red, green, blue and alpha. `pixels` is a buffer or a string. |
+| `vise.gameui.picture_release(key)` | Lets one of your pictures go. True, or false and why. |
+| `vise.gameui.picture_bind(asset, key)` | Shows your picture where the game shows its own picture `asset`, a name64. With `nil` for `key` the game's picture is back. True, or false and why. |
+
+```luau
+-- a phone tile with a picture of your own
+local icon, why = vise.gameui.picture_load("mymod/icon.png", "mymod_icon")
+if not icon then
+    vise.log("no picture: " .. why)
+    return
+end
+local tile = vise.gameui.phone.app_add("mymod_app", nil, icon)
+
+vise.on_unload(function()
+    if tile then
+        vise.gameui.phone.app_remove(tile)
+    end
+end)
+```
+
+- The key is the name64 of the name, the same as `vise.mm3_64(name)`. Put your mod's name in front, because all mods share
+  the names. The last script that loads a name has it.
+- A side is 1 to 4096 pixels. The game's phone icons are 128 x 128.
+- The same name again replaces the picture. What is on screen already changes when the game makes that screen again.
+- Your pictures and binds go when the script stops or reloads.
 - This is tested without the game, not in it yet.
 
 ## Phone tiles
@@ -397,7 +432,7 @@ Since next. The game's animation graphs read values that are stored on a ped. `v
 
 | Function | What it does |
 |---|---|
-| `vise.gameui.phone.app_add(name, label, icon)` | Adds the tile. Returns its id, or false and `"the phone took no tile"`. `name` is any name no game app has. `icon` is the name64 of a texture, as `vise.mm3_64` gives it. ViceHook doesn't use `label`. |
+| `vise.gameui.phone.app_add(name, label, icon)` | Adds the tile. Returns its id, or false and `"the phone took no tile"`. `name` is any name no game app has. `icon` is the name64 of a texture, as `vise.mm3_64` gives it, or the key of [your own picture](#your-own-pictures). ViceHook doesn't use `label`. |
 | `vise.gameui.phone.app_remove(id)` | Takes it off. Returns false when there is none. |
 | `vise.gameui.phone.app_poll(id)` | How many times the phone has shown the tile, or false and `"no such tile"`. |
 
@@ -607,7 +642,7 @@ Since 0.37.0. An item or a weapon is a name or its hash.
 
 ## What isn't here yet
 
-These are there, so a script loads, but they do nothing: game UI pictures, your own map icons, opening a phone app, map
+These are there, so a script loads, but they do nothing: your own map icons, opening a phone app, map
 styles, phone contacts, sending messages and making calls, adding clothes to the wardrobe, new weapons
 (`vise.weapon.register`), spawn rules, and signals and events for AnimGraphs.
 

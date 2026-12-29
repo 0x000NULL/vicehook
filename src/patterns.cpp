@@ -689,6 +689,20 @@ constexpr Pattern kPatterns[P_COUNT] = {
      "48 8B 0D ? ? ? ? E9 04 00 00 00 CC CC CC CC 56 48 83 EC 20 48 89 CE 48 8B 89 D8 01 00 00 48 85 C9 74 10 48 8B 01 FF 50 60 84 C0 74 06 "
      "80 7E 0C 00",
      3, "mapRoute*"},
+    // A picture of a mod's own at run time (picture.cpp). texture_create: a texture from pixels in memory. Build 1.0.2.1:
+    // game+0x34BEB0, its first 32 bytes.
+    {"texture_create",
+     "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 68 49 89 CC 48 89 D1 44 89 CB 45 89 C7 48 89 D7", -1,
+     "uiPictureLoad and uiPicturePixels"},
+    // ui_image_wrap: the UI's image around a texture. Build 1.0.2.1: game+0x4036F20, its first 32 bytes.
+    {"ui_image_wrap",
+     "41 57 41 56 41 54 56 57 55 53 48 83 EC 60 C5 F8 29 74 24 50 48 85 C9 0F 84 ? ? ? ? 44 89 CE", -1,
+     "uiPictureLoad and uiPicturePixels"},
+    // texture_free: a texture's last reference given back at the end of the frame (an int3 when it isn't the last). Build 1.0.2.1: game+0xBFB010, its first 56 bytes.
+    {"texture_free",
+     "56 48 83 EC 20 48 89 CE 48 8D 0D ? ? ? ? E8 ? ? ? ? 8B 05 ? ? ? ? FF C0 25 FF 0F 00 00 3B 05 ? ? ? ? 74 24 89 05 ? ? ? ? "
+     "89 C0 48 8D 0D ? ? ? ? 48 89 34 C1", -1,
+     "uiPictureLoad and uiPicturePixels"},
 };
 
 // No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would

@@ -1321,6 +1321,7 @@ void onTick() {
     asScript(pedDressTick);
     asScript(radioTick);
     gravityTick();
+    picturesTick();
     updatesTick();
     addonCarsTick();
     addonPedsTick();
@@ -3229,6 +3230,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "pedBody")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B});
     if (!strcmp(name, "pedBodySet")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_PARAM_SET});
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
+    for (const char* s : {"uiPictureLoad", "uiPicturePixels", "uiPictureRelease", "uiPictureBind"})
+        if (!strcmp(name, s)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE});
     if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "vehiclePlate", 12)) return moduleOpen(MODULE_PLATES) && found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
     if (!strncmp(name, "radioStation", 12)) return found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});

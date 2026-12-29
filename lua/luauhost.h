@@ -52,6 +52,8 @@ struct Script {
     std::map<int, std::pair<int, int>> canvases;  // vise.ui.canvas_create: each texture and the size it was made with
     std::set<uint64_t> stations;     // vise.gameui.radio.station_add: taken out when the script closes
     std::set<uint64_t> textures;     // vise.gameui.texture_set: texture dictionaries it holds, let go with the last holder
+    std::set<uint64_t> pictures;     // vise.gameui.picture_load and picture_rgba: released when the script closes
+    std::set<uint64_t> binds;        // vise.gameui.picture_bind: the game's pictures it answers, given back then too
     std::vector<int> pauseRows, settingsTabs;  // vise.gameui.pause and settings: taken out when the script closes
     struct SettingsRow { int id, tab, fn; bool value; };  // FN 0: none
     std::vector<SettingsRow> settingsRows;

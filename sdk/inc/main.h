@@ -759,6 +759,18 @@ VH_API BOOL mapSpriteSwap(uint32_t sprite, const char* dictionary, const char* t
 VH_API void mapSpriteRestore(uint32_t sprite);
 VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* texture);
 VH_API void uiPictureRestore(uint64_t key);
+// A picture for the game's UI from a file or from pixels, with no texture dictionary. Newer than ViceHook 0.38.0
+// (GetProcAddress for older ones). uiPictureLoad reads a PNG, JPEG or another file Windows knows (utf8, a full path);
+// uiPicturePixels takes W x H pixels of 4 bytes, R, G, B and A, with straight alpha, and copies them. Both are for the script
+// thread, take sides of 1 to 4096 pixels and give the picture's key: the name64 of NAME, for phoneAppAdd's icon and other
+// places that take a UI picture. 0 when it can't, and ViceHook.log says why. The same name again replaces the picture.
+// uiPictureBind shows a loaded picture where the game shows the UI picture KEY, as uiPictureSwap does (0 for PICTURE, or
+// uiPictureRestore, gives the game's back). uiPictureRelease lets a picture go; what is on screen stays until its
+// screen is made again. Those two work on any thread. A plugin reload releases every picture.
+VH_API uint64_t uiPictureLoad(const char* utf8Path, const char* name);
+VH_API uint64_t uiPicturePixels(const char* name, int w, int h, const void* rgba);
+VH_API BOOL uiPictureRelease(uint64_t key);
+VH_API BOOL uiPictureBind(uint64_t key, uint64_t picture);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the

@@ -258,11 +258,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::getTextHeight)>("getTextHeight");
         return fn ? fn(s.c_str(), size, font) : -1;
     }
+    static std::string utf8(const std::wstring& w) {
+        std::string u(WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, u.data(), static_cast<int>(u.size()), nullptr, nullptr);
+        return u;
+    }
     int texture(const std::wstring& path) override {
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
-        std::string u(WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
-        WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, u.data(), static_cast<int>(u.size()), nullptr, nullptr);
-        return createTexture(u.c_str());
+        return createTexture(utf8(path).c_str());
     }
     int gameTexture(const std::string& name) override { return createTexture(name.c_str()); }
     bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
@@ -457,6 +460,22 @@ struct HookGame : lh::Game {
         static auto set = hookProc<decltype(::setTexturePixels)>("setTexturePixels");
         if (texture < 0) return make ? make(bgra, w, h) : -1;
         return set && set(texture, bgra, w, h) ? texture : -1;
+    }
+    int pictureLoad(const std::wstring& path, const std::string& name, uint64_t* key) override {
+        static auto fn = hookProc<decltype(::uiPictureLoad)>("uiPictureLoad");
+        return fn ? (*key = fn(utf8(path).c_str(), name.c_str())) != 0 : -1;
+    }
+    int picturePixels(const std::string& name, int w, int h, const void* rgba, uint64_t* key) override {
+        static auto fn = hookProc<decltype(::uiPicturePixels)>("uiPicturePixels");
+        return fn ? (*key = fn(name.c_str(), w, h, rgba)) != 0 : -1;
+    }
+    bool pictureRelease(uint64_t key) override {
+        static auto fn = hookProc<decltype(::uiPictureRelease)>("uiPictureRelease");
+        return fn && fn(key) != FALSE;
+    }
+    int pictureBind(uint64_t key, uint64_t picture) override {
+        static auto fn = hookProc<decltype(::uiPictureBind)>("uiPictureBind");
+        return fn ? fn(key, picture) != FALSE : -1;
     }
     bool screen(int* w, int* h) override { return gameWindowSize(w, h); }
     void mask(const uint8_t* alpha, int w, int h) override {

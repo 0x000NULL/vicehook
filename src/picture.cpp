@@ -12,6 +12,11 @@
 //   (ttdb_ui.ttpf: phone icons, vehicle pictures). A key answered with a mod's picture goes to the first lookup with the
 //   mod's dictionary and texture, with the same image provider (self+0x18) and use.
 // The UI keeps an image it has made: a picture already on screen changes when its screen is made again.
+//
+// A picture made at run time (uiPictureLoad, uiPicturePixels) needs no dictionary: its texture is made from the pixels with
+// the game's own P_TEXTURE_CREATE when the UI first asks for it, on the thread that asks, and P_UI_IMAGE_WRAP puts the UI's
+// image around it. The image holds a reference of its own. P_TEXTURE_FREE is for the last reference only: at the end of the
+// frame the game stops on an int3 when another one is left. So a texture we let go waits until its images are gone.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -20,15 +25,24 @@
 
 #include <MinHook.h>
 #include <windows.h>
+#include <wincodec.h>
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <new>
 #include <set>
 #include <shared_mutex>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <utility>
+#include <vector>
+
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
 
 namespace {
 
@@ -46,6 +60,7 @@ std::map<uint32_t, Swap> g_swaps;
 std::map<std::pair<uint64_t, uint32_t>, Target> g_answers;  // dictionary and texture -> the mod's, made from g_swaps
 uint64_t g_swapOrder = 0;
 std::map<uint64_t, Target> g_pictures;  // a UI store key -> the mod's texture
+std::map<uint64_t, uint64_t> g_bound;   // a UI store key -> the key of a picture in g_made (uiPictureBind)
 std::set<uint64_t> g_requested;         // dictionaries asked for: held until the plugins reload (script thread)
 bool g_hooked = false;
 ULONGLONG g_hookTried = 0;
@@ -81,25 +96,78 @@ using StoreImageFn = void*(__fastcall*)(void* self, const uint8_t* args, uint64_
 TxdImageFn g_txdImage = nullptr;
 StoreImageFn g_storeImage = nullptr;
 
+// A picture made at run time. PX is RGBA8 with straight alpha, and empty once the texture is made.
+struct Made { uint16_t w, h; std::vector<uint8_t> px; void* texture; bool failed; };
+std::mutex g_madeLock;  // never taken with g_lock held, nor g_lock with it
+std::map<uint64_t, Made> g_made;  // the name's name64 -> the picture
+std::atomic<bool> g_anyMade{false};
+std::vector<void*> g_going;  // textures let go, their last reference still ours (guarded by g_madeLock)
+int g_madeLines = 0;         // log lines on textures so far, 64 at most: a script may make a new picture often (guarded by g_madeLock)
+using TextureCreateFn = void*(__fastcall*)(uint64_t name, const void* desc, uint8_t, uint32_t, const void* data, uint32_t, uint8_t, const void* zero16,
+                                           uint64_t, uint64_t);
+using ImageWrapFn = void*(__fastcall*)(void* provider, void* texture, uint32_t, uint32_t use, uint32_t slot, uint64_t key, const void* rect);
+using TextureFreeFn = void(__fastcall*)(void* texture);
+
+struct TextureDesc { uint16_t w, h, slices; uint8_t dimension, format, tile, samples, mips, flags[3]; };
+struct TextureData { const void* pixels; uint64_t size, rest[3]; };
+static_assert(sizeof(TextureDesc) == 14 && sizeof(TextureData) == 0x28);
+
+void* textureMake(const Made& m) {
+    const TextureDesc desc{m.w, m.h, 1, 1, 28 /* DXGI_FORMAT_R8G8B8A8_UNORM */, 0xFF, 0, 1, {}};
+    const TextureData data{m.px.data(), m.px.size(), {}};
+    alignas(16) const uint8_t none[16] = {};
+    return reinterpret_cast<TextureCreateFn>(pattern(P_TEXTURE_CREATE).at)(0, &desc, 0, 2, &data, 8, 0, none, 0, 0);
+}
+uint16_t textureRefs(const void* texture) { return *reinterpret_cast<const volatile uint16_t*>(static_cast<const uint8_t*>(texture) + 0x46); }
+void textureGo(void* texture) {  // g_madeLock held, and the texture out of g_made, so no new image can take it
+    if (texture) g_going.push_back(texture);
+}
+
+// The UI's image of the picture KEY; null when there is none, or the game made no texture of it. The lock is held until the
+// image has its own reference, so uiPictureRelease can't free the texture before. No name64 goes to the game: it would ask
+// its own store for that key.
+void* madeImage(uint64_t key, void* provider, uint32_t use, const void* rect) {
+    if (!g_anyMade.load(std::memory_order_acquire)) return nullptr;
+    std::lock_guard<std::mutex> lock(g_madeLock);
+    auto it = g_made.find(key);
+    if (it == g_made.end() || it->second.failed) return nullptr;
+    Made& m = it->second;
+    if (!m.texture) {
+        m.texture = textureMake(m);
+        m.failed = !m.texture;
+        std::vector<uint8_t>().swap(m.px);
+        if (m.failed) return vhLog("pictures: the game made no texture for %016llX (%d x %d)", static_cast<unsigned long long>(key), m.w, m.h), nullptr;
+        if (g_madeLines < 64) g_madeLines++, vhLog("pictures: made a texture for %016llX (%d x %d)", static_cast<unsigned long long>(key), m.w, m.h);
+    }
+    alignas(16) uint8_t box[16];
+    memcpy(box, rect, sizeof(box));
+    return reinterpret_cast<ImageWrapFn>(pattern(P_UI_IMAGE_WRAP).at)(provider, m.texture, 0, use, 0x3FFFFF /* no store slot */, 0, box);
+}
+
 void* __fastcall hkTxdImage(void* provider, uint32_t use, uint64_t dictionary, uint32_t texture, const void* rect) {
     {
         std::shared_lock<std::shared_mutex> lock(g_lock);
         if (auto swap = g_answers.find({dictionary, texture}); swap != g_answers.end()) dictionary = swap->second.dictionary, texture = swap->second.texture;
         else if (auto it = g_sprites.find(texture); it != g_sprites.end()) dictionary = it->second.dictionary, texture = it->second.texture;
     }
+    // a mod may use a picture's name as a texture dictionary: it has that one picture, whatever the texture
+    if (void* image = madeImage(dictionary, provider, use, rect)) return image;
     return g_txdImage(provider, use, dictionary, texture, rect);
 }
 
 void* __fastcall hkStoreImage(void* self, const uint8_t* args, uint64_t key, const void* rect) {
     Target t{};
+    uint64_t made = key;
     {
         std::shared_lock<std::shared_mutex> lock(g_lock);
-        auto it = g_pictures.find(key);
-        if (it == g_pictures.end()) return g_storeImage(self, args, key, rect);
-        t = it->second;
+        if (auto it = g_pictures.find(key); it != g_pictures.end()) t = it->second;
+        else if (auto bound = g_bound.find(key); bound != g_bound.end()) made = bound->second;
     }
     void* provider = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(self) + 0x18);
-    return g_txdImage(provider, *reinterpret_cast<const uint32_t*>(args + 0x10), t.dictionary, t.texture, rect);
+    const uint32_t use = *reinterpret_cast<const uint32_t*>(args + 0x10);
+    if (t.dictionary) return g_txdImage(provider, use, t.dictionary, t.texture, rect);
+    if (void* image = madeImage(made, provider, use, rect)) return image;
+    return g_storeImage(self, args, key, rect);
 }
 
 bool ensureHooks() {
@@ -197,6 +265,77 @@ void answersMake() {  // g_lock held
     }
 }
 
+// ---- pictures made at run time ----
+
+constexpr int kSideMax = 4096;
+
+std::wstring wide(const char* utf8) {
+    std::wstring w(static_cast<size_t>(MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0)), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w.data(), static_cast<int>(w.size()));
+    if (!w.empty()) w.pop_back();
+    return w;
+}
+
+bool madeReady(const char* what, const char* name) {
+    if (!onScriptThread()) return false;
+    if (!name || !*name) return vhLog("%s: a picture needs a name", what), false;
+    if (std::string off = patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE}); !off.empty())
+        return vhLog("%s: %s", what, off.c_str()), false;
+    return ensureHooks();
+}
+
+uint64_t madePut(const char* name, int w, int h, std::vector<uint8_t>&& px) {
+    const uint64_t key = ttpf::name64(name);
+    std::lock_guard<std::mutex> lock(g_madeLock);
+    Made& m = g_made[key];
+    textureGo(m.texture);
+    m = {static_cast<uint16_t>(w), static_cast<uint16_t>(h), std::move(px), nullptr, false};
+    g_anyMade.store(true, std::memory_order_release);
+    return key;
+}
+
+// The first frame of a picture file as RGBA8 with straight alpha. On a thread of its own, as COM may be set up another way
+// on the game's.
+bool decodeRgba(const std::wstring& path, int* w, int* h, std::vector<uint8_t>* px, const char** why) {
+    IWICImagingFactory* wic = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    UINT cw = 0, ch = 0;
+    bool ok = false;
+    *why = "not a picture Windows can read";
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) {
+        *why = "Windows' picture decoder didn't start";
+    } else if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec))) {
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) *why = "no such file";
+    } else if (SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(frame->GetSize(&cw, &ch))) {
+        if (!cw || !ch || cw > kSideMax || ch > kSideMax) {
+            *why = "a side is over 4096 pixels";
+        } else if (SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
+                   SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeMedianCut))) {
+            try {
+                px->resize(static_cast<size_t>(cw) * ch * 4);
+                ok = SUCCEEDED(conv->CopyPixels(nullptr, cw * 4, static_cast<UINT>(px->size()), px->data()));
+            } catch (const std::bad_alloc&) {
+                *why = "not enough memory";
+            }
+            *w = static_cast<int>(cw), *h = static_cast<int>(ch);
+        }
+    }
+    if (conv) conv->Release();
+    if (frame) frame->Release();
+    if (dec) dec->Release();
+    if (wic) wic->Release();
+    return ok;
+}
+
+void madeDrop() {
+    std::lock_guard<std::mutex> lock(g_madeLock);
+    for (auto& [key, m] : g_made) textureGo(m.texture);
+    g_made.clear();
+    g_anyMade.store(false, std::memory_order_release);
+}
+
 }  // namespace
 
 // blip_location_bank's record copied for a sprite of the mod's: its "blips" name64 and its own joaat (after the vtable)
@@ -215,6 +354,20 @@ bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint
     return *dict == 1 && *tex == 1 && tails <= 1;
 }
 
+void picturesTick() {  // script thread, each frame: the textures no image holds any more go back to the game
+    constexpr size_t kPerFrame = 256;  // the game's list for the end of the frame has 4,096 places, and a full one stops the game
+    std::vector<void*> free;
+    {
+        std::lock_guard<std::mutex> lock(g_madeLock);
+        if (g_going.empty()) return;
+        std::vector<void*> stay;
+        for (void* t : g_going) (free.size() < kPerFrame && textureRefs(t) == 1 ? free : stay).push_back(t);
+        g_going.swap(stay);
+        if (!free.empty() && g_madeLines < 64) g_madeLines++, vhLog("pictures: %zu let go, %zu still in use", free.size(), g_going.size());
+    }
+    for (void* t : free) reinterpret_cast<TextureFreeFn>(pattern(P_TEXTURE_FREE).at)(t);
+}
+
 void picturesDrop() {  // script thread, a reload: every answer gone and the dictionaries let go
     {
         std::unique_lock<std::shared_mutex> lock(g_lock);
@@ -222,8 +375,10 @@ void picturesDrop() {  // script thread, a reload: every answer gone and the dic
         g_swaps.clear();
         g_answers.clear();
         g_pictures.clear();
+        g_bound.clear();
         g_records.clear();
     }
+    madeDrop();
     for (uint64_t key : g_requested) call1(kTxdRelease, key);
     g_requested.clear();
 }
@@ -281,11 +436,74 @@ VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* text
     if (!key || !target("uiPictureSwap", dictionary, texture, &t)) return FALSE;
     std::unique_lock<std::shared_mutex> lock(g_lock);
     g_pictures[key] = t;
+    g_bound.erase(key);
     return TRUE;
 }
 
 VH_API void uiPictureRestore(uint64_t key) {
     std::unique_lock<std::shared_mutex> lock(g_lock);
-    if (!key) return g_pictures.clear();
+    if (!key) return g_pictures.clear(), g_bound.clear();
     g_pictures.erase(key);
+    g_bound.erase(key);
+}
+
+VH_API uint64_t uiPictureLoad(const char* path, const char* name) {
+    if (!path || !*path || !madeReady("uiPictureLoad", name)) return 0;
+    int w = 0, h = 0;
+    std::vector<uint8_t> px;
+    const char* why = "";
+    bool ok = false;
+    const std::wstring file = wide(path);
+    try {
+        std::thread([&] {
+            const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+            ok = decodeRgba(file, &w, &h, &px, &why);
+            if (com) CoUninitialize();
+        }).join();
+    } catch (const std::system_error&) {
+        why = "Windows gave no thread to read it on";
+    }
+    if (!ok) return vhLog("uiPictureLoad: %s: %s", path, why), 0;
+    return madePut(name, w, h, std::move(px));
+}
+
+VH_API uint64_t uiPicturePixels(const char* name, int w, int h, const void* rgba) {
+    if (!madeReady("uiPicturePixels", name)) return 0;
+    if (!rgba || w < 1 || h < 1 || w > kSideMax || h > kSideMax)
+        return vhLog("uiPicturePixels: %s: %s", name, rgba ? "a side is 1 to 4096 pixels" : "no pixels"), 0;
+    const auto* p = static_cast<const uint8_t*>(rgba);
+    std::vector<uint8_t> px;
+    try {
+        px.assign(p, p + static_cast<size_t>(w) * h * 4);
+    } catch (const std::bad_alloc&) {
+        return vhLog("uiPicturePixels: %s: not enough memory", name), 0;
+    }
+    return madePut(name, w, h, std::move(px));
+}
+
+VH_API BOOL uiPictureRelease(uint64_t key) {
+    {
+        std::lock_guard<std::mutex> lock(g_madeLock);
+        auto it = g_made.find(key);
+        if (it == g_made.end()) return FALSE;
+        textureGo(it->second.texture);
+        g_made.erase(it);
+        g_anyMade.store(!g_made.empty(), std::memory_order_release);
+    }
+    std::unique_lock<std::shared_mutex> lock(g_lock);
+    for (auto it = g_bound.begin(); it != g_bound.end();) it = it->second == key ? g_bound.erase(it) : std::next(it);
+    return TRUE;
+}
+
+VH_API BOOL uiPictureBind(uint64_t key, uint64_t picture) {
+    if (!key) return FALSE;
+    if (picture) {
+        std::lock_guard<std::mutex> lock(g_madeLock);
+        if (!g_made.count(picture)) return FALSE;
+    }
+    std::unique_lock<std::shared_mutex> lock(g_lock);
+    if (!picture) return g_bound.erase(key) != 0;
+    g_bound[key] = picture;
+    g_pictures.erase(key);
+    return TRUE;
 }

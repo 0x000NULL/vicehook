@@ -374,7 +374,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB,
                      P_VEH_CATALOG, P_VEH_ITEMS, P_VEH_UNREGISTER, P_VEH_REGISTER, P_VEH_POOL,
                      P_PED_MODEL_POOL, P_PED_REGISTER, P_GRAVITY_SET, P_GRAVITY_RESET, P_GRAVITY_STRENGTH, P_GRAVITY_CARS,
-                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_ROUTE_MANAGER, P_COUNT };
+                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_ROUTE_MANAGER,
+                     P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -473,6 +474,7 @@ int handlingWheels(const Entity& vehicle, uint8_t* out[8]);  // handling.cpp, sc
 // The pointers are good for this frame only, since a deleted car's wheels may be freed with it. Look them up again each frame.
 uint8_t* vehicleStoreOf(Entity vehicle);    // gamefields.cpp, script thread: a vehicle's own handling record store (W21), or null
 uint8_t* vehicleControlOf(Entity vehicle);  // gamefields.cpp, script thread: a vehicle's control component (its driver inputs), or null
+void picturesTick();       // picture.cpp, script thread, each frame: textures of released pictures go when the UI is done with them
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result

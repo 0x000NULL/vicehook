@@ -168,6 +168,10 @@ WAIT(0);
 | `mapSpriteRestore(sprite)` | Gives the game's sprite back. 0 takes back every sprite, the added ones too. Script only. Since 0.20.0. |
 | `uiPictureSwap(key, dictionary, texture)` | Shows your picture in place of one in the game's UI, such as a stock phone icon or a radio tile. `key` is the picture's name64. Script only. Since 0.20.0. |
 | `uiPictureRestore(key)` | Gives the UI picture back. 0 gives all of them back. Script only. Since 0.20.0. |
+| `uiPictureLoad(utf8Path, name)` | Loads a PNG, a JPEG or another file Windows knows as a picture for the game's UI. No dictionary needed. The path is a full one. Returns the picture's key, the name64 of `name`, for `phoneAppAdd`'s icon and other places that take a UI picture. 0 when it can't, and ViceHook.log says why. The same name again replaces it. Script only. Since next, not in the game yet. |
+| `uiPicturePixels(name, w, h, rgba)` | The same from pixels, 4 bytes each: R, G, B and A, with straight alpha. ViceHook copies them. A side is 1 to 4096. Script only. Since next. |
+| `uiPictureBind(key, picture)` | Shows a loaded picture where the game shows its UI picture `key`. 0 for `picture` gives the game's back, and so does `uiPictureRestore`. Any thread. Since next. |
+| `uiPictureRelease(key)` | Lets a loaded picture go. What is on screen stays until its screen is made again. A plugin reload releases them all. Any thread. Since next. |
 
 Some of the game's sprites draw the same picture. `blip_store_food_burgershot` and `blip_store_food_peewees` both draw `blip_store_food_takeaway`. A swap changes all of those, and the last swap of a picture shows. Since 0.32.0 a swap takes the picture from the sprite's own record. Before, about one sprite in four didn't change.
 
