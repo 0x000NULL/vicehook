@@ -11,7 +11,7 @@ Open **Vehicle > Garage (saved vehicles)**.
 | Row | What it does |
 |---|---|
 | Save this vehicle (with the looks set here) | Keeps the vehicle you're in, with every part it has: paint, wheels, trims, performance parts and the rest. It says how many parts it saved. |
-| Your saved vehicles | Pick one and it spawns in front of you with its parts on. |
+| Your saved vehicles | Pick one and it spawns in front of you with its parts on, and with none it didn't have. |
 | Forget a saved vehicle | Lists your vehicles. Pick one to delete it. You see this row once you have one. |
 
 - You can keep 200 vehicles.

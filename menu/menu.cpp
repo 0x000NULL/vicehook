@@ -1417,6 +1417,15 @@ void modelAfterSave() {
     if (m && kind == SPAWN_PED) changeModel(*m);
 }
 
+// The parts on V, in the game's order; empty when they can't be read.
+std::vector<uint32_t> carParts(Vehicle v) {
+    std::vector<uint32_t> ids(512);
+    int n = getVehicleParts(v, ids.data(), static_cast<int>(ids.size()));
+    if (n > static_cast<int>(ids.size())) ids.resize(n), n = getVehicleParts(v, ids.data(), n);
+    ids.resize(n > 0 && n <= static_cast<int>(ids.size()) ? n : 0);
+    return ids;
+}
+
 void saveVehicle() {
     Vehicle v = myVehicle();
     if (!v.valid()) return notify("Get in a vehicle first");
@@ -1427,10 +1436,7 @@ void saveVehicle() {
     if (g_garage.size() >= kMaxGarage) return notifyf("The garage is full (%d): forget one first", int(kMaxGarage));
     GarageCar c{key, {}, {}};
     for (int i = 0; i < kLookSlots; i++) c.look[i] = sameEntity(v, g_lookVeh) ? g_lookSet[i] : -1;
-    c.parts.resize(512);
-    int n = getVehicleParts(v, c.parts.data(), static_cast<int>(c.parts.size()));
-    if (n > static_cast<int>(c.parts.size())) c.parts.resize(n), n = getVehicleParts(v, c.parts.data(), n);
-    c.parts.resize(n > 0 && n <= static_cast<int>(c.parts.size()) ? n : 0);
+    c.parts = carParts(v);
     g_garage.push_back(c);
     notifyf("Saved %s with %d parts", m->label(), static_cast<int>(c.parts.size()));
 }
@@ -1443,6 +1449,11 @@ Entity spawnSaved(const GarageCar& c) {
     if (!e.valid()) return e;
     for (int i = 0; i < kLookSlots; i++)
         if (c.look[i] >= 0 && c.look[i] < kLooks[i].count) addLook(e, i, c.look[i]);
+    // A new car comes with random parts of its own, and adding a part takes off only what is in the same slot. So first
+    // everything the saved car didn't have goes off. A garage line without parts leaves the new car as it is.
+    if (!c.parts.empty())
+        for (uint32_t part : carParts(e))
+            if (std::find(c.parts.begin(), c.parts.end(), part) == c.parts.end()) removeVehiclePart(e, part);
     for (uint32_t part : c.parts) addVehiclePart(e, part);  // every part it had when saved
     noteVehicle(e);
     std::copy(std::begin(c.look), std::end(c.look), std::begin(g_lookSet));
@@ -3356,6 +3367,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // "waypoint" the waypoint teleport to a spot inside a hedge, four times (N53).
 // "movekey" ViceHook's console and reload keys moved on the Keys page (N55, needs the run script; it reloads the plugins
 // once), then in a game started again with [keys] console_key=F9 and reload_key=none, "movedkey".
+// "suvparts" the parts of a saved VDPD SUV, one step at a time (N62, #117).
 // "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
 bool selftestOnly(const char* word) {
     bool ok = false;
@@ -3733,6 +3745,37 @@ void pictureAtLandmark(const char* name, Entity e, Vector3 off, int ms) {
     notTested({(std::string("picture ") + name).c_str()}, d);
 }
 
+// Puts the player on the first landmark's street, for parts that spawn cars. True once its ground is loaded; D says where
+// they are.
+bool toLandmark(char* d, size_t n) {
+    // The cars go on open ground: the first landmark, on the street in both layers. Where the larp test save puts the
+    // player (on top of a tall building), cars fall through the floors even when spawned the usual way (seen 2026-12-11).
+    Vector3 home = vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z);
+    if (dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) > 20.f) {
+        teleportToward(home);
+        // A trip can wait for the ground up to 30 s, go back and hold 10 s more: every self-test wait below allows for it.
+        for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
+        pump(1000);
+    }
+    // Only on ground that reads loaded for 3 s in a row, 30 s at most: on a street still loading the car can fall through
+    // or go away, and right after a teleport it read loaded, then not, up to 5.4 s after the landing (2 logs of
+    // 2026-12-22).
+    const ULONGLONG t0 = GetTickCount64();
+    bool loaded = false;
+    int reads = 0;  // and 10 of them: one long frame isn't 3 s of loaded ground
+    for (ULONGLONG since = t0; !loaded && GetTickCount64() - t0 < 30000;) {
+        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
+        if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) reads++;
+        else reads = 0, since = GetTickCount64();
+        loaded = reads >= 10 && GetTickCount64() - since >= 3000;
+    }
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    const float off = dist(at, home);  // with the height: the player can have fallen through the street
+    snprintf(d, n, "at %.1f %.1f %.1f, %.0f m from the landmark, loaded %d after %llu ms", at.x, at.y, at.z, off, loaded,
+             GetTickCount64() - t0);
+    return loaded && off <= 25.f;
+}
+
 // At the start, before the world has settled: what the last run of the game left Garage to bring back.
 Last g_waiting;
 std::vector<Entity> g_spawnedBefore;
@@ -3795,38 +3838,12 @@ void run() {
     } else {
         logLine("selftest: no last car was waiting (the first run of this series)");
     }
-    // The cars go on open ground: the first landmark, on the street in both layers. Where the larp test save puts the
-    // player (on top of a tall building), cars fall through the floors even when spawned the usual way (seen 2026-12-11).
-    Vector3 home = vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z);
-    if (dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) > 20.f) {
-        teleportToward(home);
-        // A trip can wait for the ground up to 30 s, go back and hold 10 s more: every self-test wait below allows for it.
-        for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
-        pump(1000);
-    }
-    // Only on ground that reads loaded for 3 s in a row, 30 s at most: on a street still loading the car can fall through
-    // or go away, and right after a teleport it read loaded, then not, up to 5.4 s after the landing (2 logs of
-    // 2026-12-22). A game that never got the player there on loaded ground says nothing about Garage.
-    {
-        const ULONGLONG t0 = GetTickCount64();
-        bool loaded = false;
-        int reads = 0;  // and 10 of them: one long frame isn't 3 s of loaded ground
-        for (ULONGLONG since = t0; !loaded && GetTickCount64() - t0 < 30000;) {
-            STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
-            if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) reads++;
-            else reads = 0, since = GetTickCount64();
-            loaded = reads >= 10 && GetTickCount64() - since >= 3000;
-        }
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-        const float off = dist(at, home);  // with the height: the player can have fallen through the street
-        snprintf(d, sizeof(d), "at %.1f %.1f %.1f, %.0f m from the landmark, loaded %d after %llu ms", at.x, at.y, at.z, off, loaded,
-                 GetTickCount64() - t0);
-        if (!loaded || off > 25.f)
-            return notTested({"vehicle parts", "garage", "picture trim-made-same", "picture saved-and-copy", "picture last-car-at-night"},
-                             (std::string(d) + ": no car was made").c_str());
-        logLine((std::string("selftest: garage ground: ") + d).c_str());
-    }
-    home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    // A game that never got the player onto loaded ground says nothing about Garage.
+    if (!toLandmark(d, sizeof(d)))
+        return notTested({"vehicle parts", "garage", "picture trim-made-same", "picture saved-and-copy", "picture last-car-at-night"},
+                         (std::string(d) + ": no car was made").c_str());
+    logLine((std::string("selftest: garage ground: ") + d).c_str());
+    Vector3 home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     // 2. Read-back: a fresh banshee's parts, then the parts ViceMenu adds: paint, tint, neon, rims, engine.
     const SpawnModel* banshee = findModel("banshee");
     if (!banshee) return check("garage: banshee in the spawn list", false, "not found");
@@ -4062,6 +4079,183 @@ void run() {
         CLOCK::SET_CLOCK_TIME(h0, 0, 0, FALSE);
     }
     finish();
+}
+
+// "suvparts", #117: a saved VDPD SUV (landstalker2) came back from ViceMenu's garage without its aerials and with 16 or 17
+// parts of the new car's own. In the run of 2026-12-28 on larp the game took the aerials off within 86 ms, also when they
+// were the only part added, so what the game takes off by itself is tried first and not counted against the garage. A
+// landstalker2 in ViceMenu.ini's garage (a player's own list) goes through the same steps. Every car is deleted again.
+constexpr uint32_t kSuvAerials = 0x6A19498D;  // the part in the slot "aerials"
+bool hasPart(const std::vector<uint32_t>& sorted, uint32_t id) { return std::binary_search(sorted.begin(), sorted.end(), id); }
+void deleteCar(Vehicle v) {
+    if (v.valid() && ENTITY::DOES_ENTITY_EXIST(v)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    pump(500);
+}
+// A new car, once its own parts are in and didn't change for a second, 6 s at most.
+Vehicle freshCar(const SpawnModel& m) {
+    Vehicle v = spawnModel(SPAWN_VEHICLE, m);
+    auto last = partsOf(v);
+    ULONGLONG same = GetTickCount64();
+    for (const ULONGLONG t0 = same; v.valid() && GetTickCount64() - t0 < 6000 && (last.size() <= 3 || GetTickCount64() - same < 1000);) {
+        pump(16);
+        auto now = partsOf(v);
+        if (now != last) last = now, same = GetTickCount64();
+    }
+    return v;
+}
+// The car's parts a frame, 1 s and 5 s after a change, against WANT (sorted). The last read.
+std::vector<uint32_t> followParts(const std::string& what, Vehicle v, const std::vector<uint32_t>& want) {
+    std::vector<uint32_t> now;
+    int at = 0;
+    for (int ms : {0, 50, 1000, 5000}) {
+        pump(ms - at), at = ms;
+        now = partsOf(v);
+        logLine(("selftest: suvparts " + what + ", " + std::to_string(ms) + " ms: there " + std::to_string(ENTITY::DOES_ENTITY_EXIST(v)) +
+                 ", " + std::to_string(now.size()) + " parts, aerials " + (hasPart(now, kSuvAerials) ? "on" : "OFF") + "; missing " +
+                 hexList(minus(want, now), 200) + "; extra " + hexList(minus(now, want), 200)).c_str());
+    }
+    return now;
+}
+// PARTS onto V in their order, as spawnSaved does it, looking after each one which parts that were on are gone.
+void addWatched(const std::string& what, Vehicle v, const std::vector<uint32_t>& parts) {
+    std::string refused, lost;
+    auto before = partsOf(v);
+    int gone = 0;
+    for (size_t i = 0; i < parts.size(); i++) {
+        if (!addVehiclePart(v, parts[i])) refused += " " + hexList({parts[i]});
+        auto now = partsOf(v);
+        for (uint32_t id : minus(before, now)) {
+            const auto from = std::find(parts.begin(), parts.end(), id);
+            if (from == parts.end()) continue;  // one the new car came with
+            gone++;
+            if (gone <= 40 || id == kSuvAerials)
+                lost += " " + hexList({id}) + " (" + std::to_string(from - parts.begin()) + ") at " + hexList({parts[i]}) + " (" +
+                        std::to_string(i) + ")" + (hasPart(now, parts[i]) ? "" : " which isn't listed itself") + ";";
+        }
+        before = now;
+    }
+    logLine(("selftest: suvparts " + what + ": " + std::to_string(parts.size()) + " parts added, refused:" + (refused.empty() ? " none" : refused) +
+             "; saved parts that went off at a later one (" + std::to_string(gone) + "):" + (lost.empty() ? " none" : lost)).c_str());
+}
+void suvParts() {
+    const char* const kAll = "garage: a saved VDPD SUV comes back with every part the game leaves on";
+    const char* const kOnly = "garage: a saved VDPD SUV comes back with no part it did not have";
+    char d[600];
+    const SpawnModel* suv = findModel("landstalker2");
+    if (!suv) return notTested({kAll, kOnly}, "landstalker2 is not in the spawn list");
+    if (!toLandmark(d, sizeof(d))) return notTested({kAll, kOnly}, (std::string(d) + ": no car was made").c_str());
+    logLine((std::string("selftest: suvparts ground: ") + d).c_str());
+    const bool keepIn = S.enterSpawned;
+    S.enterSpawned = false;
+    std::vector<std::pair<std::string, GarageCar>> cars;
+    for (const GarageCar& c : g_garage)
+        if (c.key == suv->key) cars.push_back({"ini car " + std::to_string(cars.size() + 1), c});
+    // 1. Control A: a new car nobody touches keeps its parts. Then it is saved as a player does it: in the car, Save this
+    // vehicle.
+    Vehicle car = freshCar(*suv);
+    const auto first = partsOf(car);
+    bool steady = false, own = false;
+    if (car.valid() && first.size() > 3) {
+        steady = followParts("control A, a new car left alone", car, first) == first;
+        PED::SET_PED_INTO_VEHICLE(me(), car, -1);
+        pump(500);
+        const auto on = partsOf(car);
+        const size_t n = g_garage.size();
+        if (sameEntity(myVehicle(), car)) saveVehicle();
+        if (g_garage.size() == n + 1) {
+            auto got = g_garage.back().parts;
+            std::sort(got.begin(), got.end());
+            snprintf(d, sizeof(d), "%zu parts on the car, %zu saved, the same %d, aerials saved %d", on.size(), got.size(), got == on,
+                     hasPart(got, kSuvAerials));
+            stInfo("garage: what Save this vehicle wrote for the VDPD SUV", d);
+            own = !got.empty() && got == on;
+            if (own) cars.push_back({"own car", g_garage.back()});
+            g_garage.pop_back();
+        }
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), pump(500);
+        if (myVehicle().valid()) teleport(me(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(-3.f, 0, 0))), pump(500);
+    }
+    deleteCar(car);
+    // 2. Control B: one part alone on a new car that doesn't have it. The car's three sets of aerials by the game's file,
+    // and the first part of a saved list the car lacks. What the game takes off by itself here is not ViceMenu's to keep.
+    std::vector<uint32_t> drops;
+    int alone = 0;
+    bool plainStays = false;
+    for (uint32_t id : {kSuvAerials, 0x102E7E4Eu, 0xECC1B775u, 0u}) {
+        Vehicle v = freshCar(*suv);
+        const auto had = partsOf(v);
+        const bool plain = !id;
+        for (size_t i = 0; !id && !cars.empty() && i < cars[0].second.parts.size(); i++) {
+            const uint32_t part = cars[0].second.parts[i];
+            if (part != kSuvAerials && !hasPart(had, part)) id = part;
+        }
+        if (!v.valid() || had.size() <= 3 || !id || hasPart(had, id)) {
+            logLine(("selftest: suvparts control B " + hexList({id}) + " did not run: " + std::to_string(had.size()) + " parts on the car, it has the part " +
+                     std::to_string(hasPart(had, id))).c_str());
+            deleteCar(v);
+            continue;
+        }
+        // Both by id, names not proven: is the part usable on this vehicle, and the hash of the item that stands for it
+        const BOOL usable = vh::invoke<BOOL>(0x2A3EF9B7C56C783Aull, v, static_cast<int>(id));
+        const uint32_t item = static_cast<uint32_t>(vh::invoke<int>(0x84DF289BC5755C43ull, static_cast<int>(id)));
+        const BOOL ok = addVehiclePart(v, id);
+        auto want = had;
+        want.insert(std::lower_bound(want.begin(), want.end(), id), id);
+        snprintf(d, sizeof(d), "control B %08x alone%s, usable %d, item %08x, answer %d", id, plain ? " (a plain part)" : "", usable != 0, item, ok != 0);
+        const auto now = followParts(d, v, want);
+        if (v.valid() && ENTITY::DOES_ENTITY_EXIST(v) && now.size() > 3) {
+            alone++;
+            if (!hasPart(now, id)) drops.push_back(id);
+            else if (plain) plainStays = true;
+        }
+        deleteCar(v);
+    }
+    std::sort(drops.begin(), drops.end());
+    logLine(("selftest: suvparts: the game took off by itself: " + (drops.empty() ? std::string("none") : hexList(drops)) + " (" +
+             std::to_string(alone) + " of 4 tried)").c_str());
+    // 3. Each list on new cars: one part at a time, then spawnSaved itself, three times, as cars of this model come with
+    // different parts.
+    int copies = 0, bad = 0, badExtra = 0;
+    std::string badList;
+    for (const auto& [name, c] : cars) {
+        auto want = c.parts;
+        std::sort(want.begin(), want.end());
+        want.erase(std::unique(want.begin(), want.end()), want.end());
+        {
+            Vehicle v = spawnModel(SPAWN_VEHICLE, *suv);  // no wait, as spawnSaved
+            const std::string what = name + ", one by one";
+            const auto came = partsOf(v);
+            logLine(("selftest: suvparts " + what + ": the new car came with " + std::to_string(came.size()) + " parts, aerials " +
+                     (hasPart(came, kSuvAerials) ? "on" : "off")).c_str());
+            addWatched(what, v, c.parts);
+            followParts(what, v, want);
+            deleteCar(v);
+        }
+        S.enterSpawned = keepIn;
+        for (int i = 0; i < 3; i++) {
+            Vehicle v = spawnSaved(c);
+            const std::string what = name + ", spawnSaved " + std::to_string(i + 1);
+            const auto now = followParts(what, v, want);
+            if (v.valid() && ENTITY::DOES_ENTITY_EXIST(v) && !now.empty()) {
+                const auto gone = minus(want, now);
+                const size_t missing = minus(gone, drops).size(), extra = minus(now, want).size();
+                copies++, bad += missing != 0, badExtra += extra != 0;
+                badList += " " + what + ": " + std::to_string(missing) + " missing, " + std::to_string(gone.size() - missing) +
+                           " taken off by the game, " + std::to_string(extra) + " extra;";
+            }
+            if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), pump(500);
+            deleteCar(v);
+        }
+        S.enterSpawned = false;
+    }
+    S.enterSpawned = keepIn;
+    if (!steady || !plainStays || !own || copies < static_cast<int>(cars.size()) * 3) {
+        snprintf(d, sizeof(d), "a car left alone kept its parts %d, a plain part added alone stayed %d, own car saved %d, %d of %zu copies read:",
+                 steady, plainStays, own, copies, cars.size() * 3);
+        return notTested({kAll, kOnly}, (d + badList).substr(0, 1100).c_str());
+    }
+    check(kAll, bad == 0, (std::to_string(bad) + " of " + std::to_string(copies) + " copies miss a part;" + badList).substr(0, 1100).c_str());
+    check(kOnly, badExtra == 0, (std::to_string(badExtra) + " of " + std::to_string(copies) + " copies have another part").c_str());
 }
 
 }  // namespace gt
@@ -6738,6 +6932,11 @@ void selftest() {
     if (selftestOnly("waypoint")) {
         selftestWaypoint();
         selftestDone("(waypoint)");
+        return;
+    }
+    if (selftestOnly("suvparts")) {
+        gt::suvParts();
+        selftestDone("(suvparts)");
         return;
     }
     if (selftestOnly("noworld")) {
