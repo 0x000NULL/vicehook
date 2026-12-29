@@ -33,6 +33,12 @@ vise.events.on("vhluau.start", function()
     local id = vise.native.resolve("PLAYER::PLAYER_PED_ID")
     report("luau: a native by its 0x hash, from native.resolve", id ~= nil and vise.native.call(id, "->h") == me, id)
 
+    -- names other scripts use: an outfit collection made, filled from the player and given back
+    local coll = vise.native.call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
+    local copied = vise.native.call("MISC::_COPY_PED_OUTFIT_TO_COLLECTION", "h,i32->b", me, coll)
+    vise.native.call("MISC::_RELEASE_OUTFIT_COLLECTION", "i32->", coll)
+    report("luau: natives by the other names scripts use", coll ~= 0 and copied, coll)
+
     local stock = vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", LABEL)
     local set = vise.gameui.text_set(LABEL, "vh-luautest label")
     local now = vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", LABEL)

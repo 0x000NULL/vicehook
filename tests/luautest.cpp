@@ -37,6 +37,8 @@ struct FakeGame : lh::Game {
             const float v[4] = {1, 2, 3, 0};
             return memcpy(ret, v, 16), true;
         }
+        if (id == 0xF3C87E2F9F2FF6B1ull && n == 0) return ret[0] = 0x10002, true;     // makes an outfit collection
+        if (id == 0xB50C7619AE6B8700ull && n == 3) return ret[0] = cells[0] == 7 && cells[2] == 0x10002, true;  // a ped's outfit into it
         if (id == 0xB0Full) {  // counts its buffers' first bytes up and says how far past a 16-byte boundary the last is
             for (int i = 0; i < n; i++) ++*reinterpret_cast<uint8_t*>(cells[i]);
             return ret[0] = cells[n - 1] % 16, true;
@@ -356,6 +358,13 @@ vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
 local key = vise.gameui.text_key("Keyed")
 vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
 vise.log("unknown native " .. tostring(ok3))
+local nat = vise.native
+vise.log("other names " .. tostring(nat.resolve("MISC::_REQUEST_OUTFIT_COLLECTION")) .. " " ..
+    tostring(nat.resolve("MAP::REMOVE_BLIP") == nat.resolve("HUD::REMOVE_BLIP")) .. " " ..
+    tostring(nat.resolve("WEAPON::GIVE_WEAPON_COLLECTION_TO_PED") == nat.resolve("WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED")) .. " " ..
+    tostring(nat.resolve("VISE::PLAYER_PED_ID")) .. " " .. tostring(nat.resolve("PLAYER_PED_ID")) .. " " .. tostring(nat.resolve("NO::SUCH")))
+local hx, hy, hz = nat.call("PED::_GET_ENTITY_COORDS", "h,b->v3", me, true)
+vise.log(string.format("other name's call %.1f %.1f %.1f", hx, hy, hz))
 )";
 
 int loadFolder(const wchar_t* dir) {
@@ -407,6 +416,9 @@ int wmain(int argc, wchar_t** argv) {
           g.logged("buffers 0 8 2 8"));
     check("natives: a handle in a buffer is the pointer DELETE_ENTITY wants", g.deleted[0] == 7 && g.deleted[1] == 9);
     check("natives: an unknown name is an error a script can pcall", g.logged("unknown native false"));
+    check("natives: another name, another namespace or a missing _ finds the native; VISE::, no namespace and an unknown one don't",
+          g.logged("other names 0xF3C87E2F9F2FF6B1 true true nil nil nil"));
+    check("natives: call takes the other names too", g.logged("other name's call 1.0 2.0 3.0"));
     check("hashes: joaat, and mm3_64 gives the game's model key", g.logged("hash 3253274834 0x4892BE1F9E76DE37"));
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
     check("exports: a script's function by name", g.logged("export 5"));
@@ -977,8 +989,8 @@ vise.log("deep " .. tostring(s.get("keep")) .. " " .. tostring(s.set("keep", 1))
             ready |= e.rfind("vhluau.ready ", 0) == 0;
             if (e.rfind("vhluau.check \"", 0) == 0) e[14] == '1' ? ok++ : (bad += e + "; ", 0);
         }
-        check("luau part: tests/luaumods/vh-luautest.luau reports 9 checks, all pass, then ready (run from the repo's root)",
-              ready && ok == 9 && bad.empty(), std::to_string(ok) + " pass; " + bad);
+        check("luau part: tests/luaumods/vh-luautest.luau reports 10 checks, all pass, then ready (run from the repo's root)",
+              ready && ok == 10 && bad.empty(), std::to_string(ok) + " pass; " + bad);
     }
 
     // tests/luaumods/vh-luaumore.luau, the script of the parts "luaumore", "luauphone" and "luaupress"

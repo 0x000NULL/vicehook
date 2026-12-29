@@ -31,6 +31,9 @@ in each other's way.
 - `vise.native.call` with the signature strings (`"h,b->v3"` and the rest), by name, by `0x...` hash, `resolve`,
   `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out. Since 0.31.0, a `buf` reaches the
   native on a 16-byte boundary, as a copy that comes back after the call. Put vectors at offsets that divide by 16.
+  Since 0.39.0, a script can also use another name for a native: one in another namespace (`MAP::REMOVE_BLIP` for
+  `HUD::REMOVE_BLIP`), one without the `_` in front, and some names that `natives.h` doesn't have, like
+  `MISC::_REQUEST_OUTFIT_COLLECTION`. This isn't tried in the game yet.
   To delete an entity, make sure it's there, make it a mission entity, then pass its handle as a `buf`. Don't do it to
   the player's own ped or the car they're using.
 

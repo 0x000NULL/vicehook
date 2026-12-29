@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "lua.h"
@@ -521,12 +523,76 @@ const LuaNative* findNative(const char* name) {
                                [](const LuaNative& n, const char* s) { return strcmp(n.name, s) < 0; });
     return it != end && !strcmp(it->name, name) ? it : nullptr;
 }
+// Names that Luau scripts use for natives natives.h has under another name, or only by number.
+struct OtherName { const char* name; uint64_t id; };
+constexpr OtherName kOtherNames[] = {
+    {"ENTITY::_GET_ALL_ENTITIES_WITH_TAG", 0x19ABD85B91CEBB7Dull},
+    {"GRAPHICS::_SET_TIMECYCLE_MODIFIER_BY_HASH", 0xDF6B189FEBC2F881ull},
+    {"HUD::_GET_MESSAGE_REQUEST_STATUS", 0x333B03B7D4BE2E66ull},
+    {"HUD::_GET_STORED_MESSAGE_COUNT", 0xF5680C120E9A5A0Aull},
+    {"HUD::_IS_UI_MESSAGE_QUEUE_EMPTY", 0x3F6D1CC3BE72B720ull},
+    {"HUD::_STOP_ALL_HUD_MESSAGES_OF_TYPE", 0xD462AAF772414BFBull},
+    {"HUD::_UI_PROMPT_END_REGISTRATION", 0x5DD527460855D969ull},
+    {"HUD::_UI_PROMPT_GET_ACTIVE_PROMPT_TEXT", 0x3F87DCBC45A6BB22ull},
+    {"HUD::_UI_PROMPT_IS_PROMPT_ENABLED", 0x4A7480D7F2FF1220ull},
+    {"INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", 0x33E80177B03DA5B6ull},
+    {"MAP::_BLIP_OVERRIDE_COLOUR", 0xB8122E322D15FD34ull},
+    {"MAP::_BLIP_OVERRIDE_FLASHING", 0x432C7F795B63E048ull},
+    {"MAP::_BLIP_SET_TEXT_BY_HASH", 0xDDBB343E2839E45Eull},
+    {"MAP::_PLAYER_ADD_ROUTE_TO_BLIP", 0x0CC0B6F6B3F609C7ull},
+    {"MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION", 0xC4A66B60B1AB2291ull},
+    {"MISC::_COPY_PED_OUTFIT_TO_COLLECTION", 0xB50C7619AE6B8700ull},
+    {"MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", 0xAFA09F8BEEEE7FB7ull},
+    {"MISC::_HAS_OUTFIT_REQUEST_LOADED", 0xFCB8DFE9665755DBull},
+    {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", 0x702229C7017811F7ull},
+    {"MISC::_RELEASE_OUTFIT_COLLECTION", 0x8D7FC24751107432ull},
+    {"MISC::_RELEASE_OUTFIT_REQUEST", 0x73D9CF64D8561193ull},
+    {"MISC::_REQUEST_OUTFIT_COLLECTION", 0xF3C87E2F9F2FF6B1ull},
+    {"PATH::_GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT", 0x5A9D873E78161EBAull},
+    {"PATH::_GET_ROUTE_LENGTH_IN_GPS_SLOT", 0x8831E3130CC3E2F3ull},
+    {"PATH::_HAS_ROUTE_IN_GPS_SLOT", 0xA62271C0366ECBA9ull},
+    {"PATH::_IS_PENDING_ROUTE_IN_GPS_SLOT", 0x985F76BAEAD4B959ull},
+    {"PATH::_SET_ROUTE_IN_GPS_SLOT_ENABLED", 0x6EE1E720B7892B16ull},
+    {"PATH::_STOP_ROUTE_IN_GPS_SLOT", 0xFD65655FBAC675BEull},
+    {"PED::_SET_PRESET_OUTFIT_FOR_PED", 0x047A20AA90AD25A6ull},
+    {"PLAYER::IS_PLAYER_CONTROL_ON", 0xBF3072E0CFFAE89Eull},
+    {"PLAYER::_GET_HAS_INTERACTION_BEEN_COMPLETED", 0xBBCAC00C33D6CC3Cull},
+    {"PLAYER::_GRANT_INTERACTION", 0x1E2183CFA8476A5Bull},
+    {"PLAYER::_REGISTER_STANDALONE_INTERACTION", 0x80354D9FD1E3C19Full},
+    {"PLAYER::_UNREGISTER_STANDALONE_INTERACTION", 0x00F6E2618E1D85F7ull},
+    {"UILOG::UILOG_HAS_DISPLAYED_CACHED_OBJECTIVE", 0xAD391AC84969651Aull},
+    {"UILOG::UILOG_SET_CACHED_OBJECTIVE", 0xBB8C275AF34A2E1Eull},
+    {"UILOG::_CLEAR_CACHED_OBJECTIVE", 0xD884BE07200F2BE8ull},
+};
+// A native's name without its namespace and the _ in front: scripts put some natives in another namespace
+// (MAP::REMOVE_BLIP is HUD::REMOVE_BLIP here), and no two natives in the table share what is left.
+std::string_view bareName(std::string_view name) {
+    const size_t c = name.find("::");
+    if (c != std::string_view::npos) name.remove_prefix(c + 2);
+    if (!name.empty() && name[0] == '_') name.remove_prefix(1);
+    return name;
+}
+// The native's id, or 0
+uint64_t nativeId(const char* name) {
+    if (const LuaNative* n = findNative(name)) return n->id;
+    static const std::unordered_map<std::string_view, uint64_t> bare = [] {
+        std::unordered_map<std::string_view, uint64_t> m;
+        m.reserve(std::size(kLuaNatives));
+        for (const LuaNative& n : kLuaNatives)
+            if (auto [it, fresh] = m.try_emplace(bareName(n.name), n.id); !fresh && it->second != n.id) it->second = 0;  // two natives: neither
+        return m;
+    }();
+    for (const OtherName& o : kOtherNames)
+        if (!strcmp(o.name, name)) return o.id;
+    if (!strstr(name, "::") || !strncmp(name, "VISE::", 6)) return 0;  // VISE:: ones are the host's own
+    auto it = bare.find(bareName(name));
+    return it == bare.end() ? 0 : it->second;
+}
 struct Target { uint64_t id = 0; Host::Builtin* builtin = nullptr; };
 bool resolve(lua_State* L, const char* name, Target* t) {
     if (name[0] == '0' && (name[1] == 'x' || name[1] == 'X')) return t->id = _strtoui64(name, nullptr, 16), true;
     if (!strncmp(name, "VISE::", 6)) return (t->builtin = scriptOf(L).host->builtin(name)) != nullptr;
-    const LuaNative* n = findNative(name);
-    return n && (t->id = n->id, true);
+    return (t->id = nativeId(name)) != 0;
 }
 std::vector<std::string> splitTokens(const std::string& s) {
     std::vector<std::string> out;
@@ -636,9 +702,9 @@ int nativeCall(lua_State* L) {
 }
 int nativeAvailable(lua_State* L) { return lua_pushboolean(L, 1), 1; }
 int nativeResolve(lua_State* L) {
-    const LuaNative* n = findNative(luaL_checkstring(L, 1));
-    if (!n) return lua_pushnil(L), 1;
-    return pushHex(L, n->id), 1;
+    const uint64_t id = nativeId(luaL_checkstring(L, 1));
+    if (!id) return lua_pushnil(L), 1;
+    return pushHex(L, id), 1;
 }
 int nativeHandleValid(lua_State* L) {
     size_t n = 0;
