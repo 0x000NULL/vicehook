@@ -7,7 +7,7 @@ From a fresh install to a car, a mod and a save you can go back to. You need Vic
 Mods can change your story, and the game saves by itself. So make a copy first.
 
 1. Close the game.
-2. Find your launcher's save folder. VIctory and its forks keep saves in `%LOCALAPPDATA%\victory\data`. Paste that in File Explorer's address bar and press Enter. For the others, look in the launcher's own help.
+2. Find your launcher's save folder. VIctory and its forks keep saves in `%LOCALAPPDATA%\victory\data`. Paste that in File Explorer's address bar and press Enter. For the others, see [where GTA 6 saves are on PC](https://vicehook.com/save-editor/save-location.html).
 3. Copy the whole folder somewhere else, like your Documents folder.
 
 To go back, close the game, rename the save folder (`data-old`, for example) and put your copy in its place, with the old name.

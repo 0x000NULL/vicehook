@@ -33,7 +33,7 @@ If a ViceHook file from the release page is flagged by your antivirus, read [Che
 
 Reports that it works help too, above all with a launcher or graphics card nobody has tried yet.
 
-1. Copy your save folder. The test changes things in the game, so you put the copy back when you're done.
+1. Copy your [save folder](https://vicehook.com/save-editor/save-location.html). The test changes things in the game, so you put the copy back when you're done.
 2. Make an empty file named `ViceMenu.selftest` next to `ViceMenu.asi`.
 3. Start the game, load your save and wait. ViceMenu goes through its own test, and you'll see things happen by themselves.
 4. When `ViceHook.log` has a line with `selftest: done`, close the game, delete `ViceMenu.selftest` and put your save folder back.

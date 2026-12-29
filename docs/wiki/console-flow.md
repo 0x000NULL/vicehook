@@ -8,7 +8,7 @@ To skip part of the story, use the [save editor](https://vicehook.com/save-edito
 
 ## Before you start
 
-- Copy your save folder first. Most of these commands change the story, and the game autosaves after it changes.
+- Copy your [save folder](https://vicehook.com/save-editor/save-location.html) first. Most of these commands change the story, and the game autosaves after it changes.
 - Be in free roam, not in a mission.
 - It only works on game version Xbox Series 1.0.2.1. On any other version it answers `flow does not know this game build's programs` and does nothing.
 - Since 0.4.0.

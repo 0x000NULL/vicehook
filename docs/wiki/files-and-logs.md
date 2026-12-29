@@ -171,7 +171,7 @@ ViceHook doesn't put anything in the game's own folder.
 
 ## Copies of your saves
 
-Since 0.31.0. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. Making a copy only reads your launcher's save folder. ViceHook changes that folder only when you ask it to [put a copy back](#put-a-copy-back).
+Since 0.31.0. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. Making a copy only reads [your launcher's save folder](https://vicehook.com/save-editor/save-location.html). ViceHook changes that folder only when you ask it to [put a copy back](#put-a-copy-back).
 
 - **What:** every save of the launcher you started, the autosave too. ViceHook knows the save folders of larp, GIMZZY's build, VODKA, VIctory, foxhound, darner and Kelvaroq, and since 0.35.0 Coroq's too. Since 0.39.0 it also knows larp-more-better when that runs as `larp-znver5.exe` or `larp-alderlake.exe`. It doesn't know Nerr, or Bogdy's VIctory when it runs as `victory-amd.exe`, `victory-nvidia.exe` or `victory-intel.exe`. For those, [name the save folder](vicehook-ini.md#saves), or you get no copies.
 - **When:** at the start, in the background. The game doesn't wait for it. A save you make later is in the next start's copy. If nothing changed since the last copy, there's no new one.
