@@ -169,6 +169,7 @@ static void rules() {
 
     struct Row { const wchar_t *exe, *var, *home; };
     for (const Row& r : {Row{L"larp.exe", L"LARP_DATA_DIR", L"larp"}, Row{L"VODKA.exe", L"LARP_DATA_DIR", L"larp"},
+                         Row{L"larp-znver5.exe", L"LARP_DATA_DIR", L"larp"}, Row{L"Larp-AlderLake.exe", L"LARP_DATA_DIR", L"larp"},
                          Row{L"darner.exe", L"DARNER_DATA_DIR", L"darner"},
                          Row{L"kelvaroq-engine.exe", L"KELVAROQ_DATA_DIR", L"kelvaroq"},
                          Row{L"coroq-engine.exe", L"COROQ_DATA_DIR", L"Coroq"},
@@ -202,6 +203,8 @@ static void rules() {
     is(L"larp.exe", local + L"\\larp\\data", "GIMZZY without its folder");
     fs::create_directories(base / L"roaming\\GimzzyLarp\\data");
     is(L"larp.exe", b + L"\\roaming\\GimzzyLarp\\data", "GIMZZY with its folder");
+    for (const wchar_t* n : {L"larp-znver5.exe", L"larp-alderlake.exe"})  // GIMZZY's build has no program of these names
+        is(n, local + L"\\larp\\data", "larp-more-better beside GIMZZY's folder");
     contains = 0;
     is(L"larp.exe", local + L"\\larp\\data", "larp beside GIMZZY's folder");
     contains = -1;
@@ -869,7 +872,7 @@ static void refusing() {
     {
         Restore r("a runner that isn't checked");
         check(r.queue(r.first).empty(), "not queued");
-        for (const wchar_t* n : {L"darner.exe", L"other.exe"}) {
+        for (const wchar_t* n : {L"darner.exe", L"larp-znver5.exe", L"larp-alderlake.exe", L"other.exe"}) {
             r.exe = n;
             untouched(r, Applied::Kept, "not checked", r.newer);
         }
@@ -1068,7 +1071,8 @@ static void waiting() {
         is({engine, watcher, {31, 30, L"kelvaroq-engine.exe"}}, 20, "kelvaroq-engine.exe");  // somebody else's child
         is({engine, {21, 20, L"larp.exe"}}, 20, "larp.exe");                                // our child, but another runner
         for (const wchar_t* n : {L"Vodka.exe", L"Vodka-Continued.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe",
-                                 L"Coroq-Engine.exe", L"larp-nerr.exe", L"game_scarlett_master.exe"})
+                                 L"Coroq-Engine.exe", L"larp-nerr.exe", L"Larp-Znver5.exe", L"larp-alderlake.exe",
+                                 L"game_scarlett_master.exe"})
             is({{20, 10, L"larp.exe"}, {30, 10, n}}, 20, narrow(n));
 
         Restore r("another runner runs");

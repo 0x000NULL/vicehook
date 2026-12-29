@@ -308,7 +308,8 @@ public:
 // Where the saves are
 // ---------------------------------------------------------------------------
 
-// One rule for each runner, checked against its source on 2026-12-22 (Coroq 1.5.1 on 2026-12-25). Every runner reads an empty variable as not set.
+// One rule for each runner, checked against its source on 2026-12-22 (Coroq 1.5.1 on 2026-12-25,
+// larp-more-better 0.9.1 on 2026-12-28). Every runner reads an empty variable as not set.
 // Without LOCALAPPDATA they fall back to Unix variables or a relative folder; we don't follow them there.
 Where findSaves(const Host& host) {
     const auto env = [&](const wchar_t* n) { return host.env(n); };
@@ -336,9 +337,12 @@ Where findSaves(const Host& host) {
         if (c >= L'A' && c <= L'Z') c |= 32;
     const std::wstring beside = parentOf(host.exe);
 
-    if (exe == L"larp.exe" || exe == L"vodka.exe") {
+    // larp-more-better has a larp.exe and these two, and its launcher picks one by the processor. All three keep larp's rule.
+    const bool moreBetter = exe == L"larp-znver5.exe" || exe == L"larp-alderlake.exe";
+    if (exe == L"larp.exe" || exe == L"vodka.exe" || moreBetter) {
         if (const auto v = env(L"LARP_DATA_DIR"); !v.empty()) return at(v, "LARP_DATA_DIR");
     }
+    if (moreBetter) return inLocal(L"\\larp\\data", "larp-more-better's data folder in LOCALAPPDATA");
     if (exe == L"larp.exe") {
         // GIMZZY's build is a larp.exe too. It keeps its data in Roaming once that folder is there, and the larp folder
         // until then. A PC can have both runners, so with that folder there the program's own text decides.
@@ -1380,7 +1384,8 @@ std::string otherRunner(const std::vector<Program>& all, DWORD self) {
     }
     for (const Program& p : all) {
         if (own.count(p.pid)) continue;
-        for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"vodka-continued.exe", L"kovak.exe", L"minixs.exe",
+        for (const wchar_t* n : {L"larp.exe", L"larp-znver5.exe", L"larp-alderlake.exe", L"larp-nerr.exe", L"vodka.exe",
+                                 L"vodka-continued.exe", L"kovak.exe", L"minixs.exe",
                                  L"victory.exe", L"victory-amd.exe", L"victory-nvidia.exe", L"victory-intel.exe", L"vesper.exe",
                                  L"kelvaroq-engine.exe", L"coroq-engine.exe", L"leonida.exe", L"darner.exe",
                                  L"game_scarlett_master.exe"})
