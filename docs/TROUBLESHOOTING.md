@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Open `ViceHook.log` in your mods folder first. If there is no new log, nothing loaded ViceHook. Usually it's in the
-wrong folder, or mods are off in the launcher.
+wrong folder, or mods are off in the launcher. Not installed yet? Start with [Install ViceHook](wiki/install.md).
 
 Find what you see in the list, then look for the quoted line in `ViceHook.log`. The log is in the mods folder, beside
 `ViceHook.dll`. It starts over each time the game starts, so copy it before you launch again. `...` in a quoted line
