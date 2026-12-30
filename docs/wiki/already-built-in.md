@@ -114,7 +114,7 @@ if (!spawnVehicle(0x4892BE1F9E76DE37 /* banshee */, at, ENTITY::GET_ENTITY_HEADI
     showNotification("No car. ViceHook.log says why");
 ```
 
-The call loads the model, waits a few frames and gives you the handle. FALSE means you got no handle, and the reason is in `ViceHook.log`. If the game took too long (300 frames), it may still make the thing later.
+The call loads the model, waits a few frames and gives you the handle. FALSE means you got no handle, and `ViceHook.log` says why, except when the game turned down a ped. If the game took too long (300 frames), it may still make the thing later.
 
 - Only your own script can call it, not a key handler.
 - It works on game build 1.0.2.1.

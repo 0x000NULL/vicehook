@@ -71,7 +71,8 @@ the object through the same slot machinery with a table other than 0.
 A finished task has status 5 and holds the entity reference at `+0x28`. Status 3 means it is still running. Creation takes about 200 ms *(SHVI)*.
 Status 6 means the game cancelled it: the cancel token was set, or its script thread is gone. Status 7 means it failed: the game turned
 the create down, for a model it doesn't have, a bad position or the script's limit. It sets 7 at once, in the create call.
-5, 6 and 7 all mean the game is done with the task. *(read from the game's code for 6 and 7)*
+A ped is different: when the game turns one down, its task ends with 5 and no entity.
+5, 6 and 7 all mean the game is done with the task. *(read from the game's code for 6, 7 and the ped)*
 
 ## 3. What has worked (ScriptHook VI)
 
