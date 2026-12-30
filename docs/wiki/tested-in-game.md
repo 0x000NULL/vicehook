@@ -179,7 +179,6 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 - Add-on cars or peds with 0.35.0 on VODKA, or more than one add-on ped with it.
 - The add-on car and ped lists in ViceMenu, the message when there are too many, and the names a mod gives them. We checked those outside the game, with made-up lists.
 - FSR frame generation, and any frame generation on larp.
-- A real DualShock 4 over Bluetooth. We only used made-up reports from one.
 - The installer on the launchers added in 0.31.0. We used made-up folders.
 - Putting a save copy back on any launcher but larp.
 - A save restore that waits while Vodka Continued runs. We tested it without the game. ViceHook itself hasn't run on Vodka Continued here.
