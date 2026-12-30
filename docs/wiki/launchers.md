@@ -119,7 +119,7 @@ To take the loader off:
 install.bat -RemoveLoader "D:\Games\larp\bin"
 ```
 
-**Don't put the loader with any other launcher in this list.** They load mods themselves, and it can start a different copy of ViceHook than the one you want. [The loader's own page](../../loader/LOADER.md) has more on it.
+**Don't put the loader with any other launcher in this list.** They load mods themselves, and it can start a different copy of ViceHook than the one you want. With the loader next to `larp.exe`, larp-more-better 0.9 may not start. If it's there, take it off with the command above and your own folder. That only removes ViceHook's loader, not another mod's file. [The loader's own page](../../loader/LOADER.md) has more on it.
 
 **Tested:** build 8156883 with ViceHook 0.20.0 on 2026-12-19. ViceHook started and found the game. Then the build ran out of memory, which it does on our PC without ViceHook too. So we haven't seen it play.
 

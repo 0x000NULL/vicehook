@@ -47,8 +47,9 @@ Pick `ViceHook.dll` with **Add a mod…** on Coroq's Mods tab. The steps are in 
 ## Who needs it
 
 Only a layer that imports `xinput1_4.dll` and has no mods loader of its own. Today that is GIMZZY's larp build.
-larp (LarpCity), VODKA, Nerr (with its mods option on), VIctory and darner load their mods themselves: don't add it
-there. Under VODKA and Nerr it can load a different `ViceHook.dll` before the layer loads the one it would choose.
+larp (LarpCity), larp-more-better, VODKA, Nerr (with its mods option on), VIctory and darner load their mods themselves:
+don't add it there. Under VODKA and Nerr it can load a different `ViceHook.dll` before the layer loads the one it would
+choose. larp-more-better 0.9 may not start with the loader beside `larp.exe`. [Take it off](#removing-it) if it is there.
 
 ## Placing it
 
