@@ -1,6 +1,8 @@
 # Install ViceHook
 
-How to put ViceHook and a menu on your PC, update them, and take them off again. You don't need a command line for any of it.
+Start the game once and close it. Then download `ViceHook-<version>-windows-x64.zip` from the [releases page](https://github.com/0x000NULL/vicehook/releases/latest), extract it and double-click `install.bat`. Type `v` when it asks for a menu, start the game and press **F4**. You don't need a command line for any of it.
+
+The steps are below, and also how to update ViceHook and take it off again.
 
 ViceHook is for story mode only. It works with one version of the game, the Xbox Series build 1.0.2.1, on Windows. For Linux or a Mac, see [Linux and Mac](linux-mac.md).
 

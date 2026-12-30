@@ -22,6 +22,8 @@ Yours isn't in the table? [Other launchers](#other-launchers) has more of them, 
 
 Paste a path like `%LOCALAPPDATA%\victory\mods` into the File Explorer address bar to open it. If the `mods` folder isn't there, make it.
 
+Looking for your saves? [Where each launcher keeps them](https://vicehook.com/save-editor/save-location.html).
+
 To see if it worked, open `ViceHook.log` in the mods folder. If the launcher loaded ViceHook, the file is there and new.
 
 The keys below are for ViceMenu. It opens with **F4**, or **RB + d-pad right**, in every launcher. Kerosene's key changes with the launcher, so that's in the table under [which menu to pick](install.md#which-menu-to-pick).

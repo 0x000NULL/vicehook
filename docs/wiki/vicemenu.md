@@ -1,6 +1,8 @@
 # ViceMenu: open it, keys, controller, mouse and look
 
-ViceMenu is the GTA VI story mode menu that comes with ViceHook. This page shows how to open it, move around, search, set hotkeys and favourites, and change how it looks.
+Press **F4** to open ViceMenu, the GTA 6 mod menu that comes with ViceHook. On a controller, hold **RB** and press **d-pad right**. It's for story mode only. No ViceHook yet? [Install it first](install.md).
+
+This page shows how to move around the menu, search, set hotkeys and favourites, and change how it looks. Looking for a car? [Here are all 325 spawn names](https://vicehook.com/car-spawn-names.html).
 
 <!-- picture: vicemenu-main | the main page of ViceMenu open in the game, Left layout, Pink accent, highlight on Player, with the key hints visible -->
 
