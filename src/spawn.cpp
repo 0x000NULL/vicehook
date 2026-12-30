@@ -197,9 +197,34 @@ uint64_t resolveStrong(uint32_t handle) {
     }
 }
 
+// A task the game has ended, one way or another. Status byte +0x12: 3 running, 5 done, 6 cancelled (its script thread is gone),
+// 7 failed (a create the game turned down: no such model, a bad position, the script's limit).
+bool taskEnded(uint32_t status) { return status >= 5 && status <= 7; }
+
+// The task HOLDER pins, 64 bytes of it into Q: its status byte, or 0 when it can't be read
+uint32_t heldTask(const uint64_t* holder, uint64_t* q) {
+    const uint64_t at = resolveStrong(static_cast<uint32_t>(holder[0]));
+    return at && rd(at, q, 64) ? (q[2] >> 16) & 0xFF : 0;
+}
+
+uint64_t scriptHeap() {  // the script runtime's memory, where the strong handles live
+    uint64_t heap = 0;
+    uint8_t* const blk = vhGameBlock();
+    return blk && rd(reinterpret_cast<uint64_t>(blk) + 0x1470, &heap, 8) ? heap : 0;
+}
+
+// Tasks that were still running when their spawn gave up: spawnSweepTick lets each go once the game has ended it. A task that
+// stays pinned keeps its slot in the game's task pool, and the game stops itself at the next save load when a slot is in use.
+struct HeldTask {
+    uint64_t holder[4], heap, type;
+    uint32_t thread;
+    const char* what;
+};
+std::vector<HeldTask> g_held;
+
 // Pins the task a create (or give) native returned, waits for it, and takes the entity out of it (out may be null:
-// a give has none). Task layout: +0x00 type record, status byte +0x12 (3 running, 5 done), +0x20 error (0 when
-// none), +0x28 the 16-byte entity reference.
+// a give has none). Task layout: +0x00 type record, +0x08 its script thread's id, status byte +0x12, +0x20 error (0 when
+// none), +0x28 the 16-byte entity reference. Released only once the task has ended: an early release corrupted the heap.
 BOOL finish(uint64_t task, Entity* out, const char* what) {
     if (out) *out = Entity{};
     uint64_t holder[4] = {};
@@ -210,9 +235,13 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
     }
     uint64_t q[8] = {};
     for (int frame = 0; frame < kMaxFrames; frame++) {
-        uint64_t at = resolveStrong(static_cast<uint32_t>(holder[0]));
-        if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
-            engineCall(P_UNPIN, holder, nullptr);  // released only once done: an early release corrupted the heap
+        const uint32_t status = heldTask(holder, q);
+        if (taskEnded(status)) {
+            engineCall(P_UNPIN, holder, nullptr);
+            if (status != 5) {
+                vhLog("%s: the game %s (status %u)", what, status == 7 ? "turned it down" : "cancelled it", status);
+                return FALSE;
+            }
             if (q[4]) {
                 vhLog("%s: the game refused it (error object at +0x20)", what);
                 return FALSE;
@@ -223,10 +252,20 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
         }
         scriptWaitHeld();
     }
-    // shortcut: a task still running after kMaxFrames stays pinned for good (a small leak), as releasing a running
-    // task corrupts the heap; a real fix would hand it to a per-frame sweeper.
-    vhLog("%s: not done after %d frames", what, kMaxFrames);
+    vhLog("%s: not done after %d frames (status %u)", what, kMaxFrames, static_cast<uint32_t>((q[2] >> 16) & 0xFF));
+    HeldTask h{{holder[0], holder[1], holder[2], holder[3]}, scriptHeap(), q[0], static_cast<uint32_t>(q[1]), what};
+    if (h.heap && h.type) g_held.push_back(h);
     return FALSE;
+}
+
+// Does the game know this model? IS_MODEL_VALID makes the same lookup as the create natives do first, so a model that isn't loaded yet
+// or that a mod added counts too. Only a clear no refuses: when the native is missing or faults, the spawn goes on.
+bool knowsModel(const char* what, uint64_t modelKey) {
+    nativeInit(0xF848F103C6D37271ull), nativePush64(modelKey);  // the whole 64-bit key
+    const bool no = !(nativeCall()[0] & 0xFF);
+    if (!no || !nativeAnswered()) return true;
+    vhLog("%s: refused: the game has no model 0x%016llX", what, static_cast<unsigned long long>(modelKey));
+    return false;
 }
 
 // B27, what a script owns. The game stops a script's spawns at what the script owns as mission entities (98 vehicles and 120 peds
@@ -278,8 +317,7 @@ int scriptOwned(int kind) {
     return 0;
 }
 
-// A spawn at the script's limit is refused here, at once, with the count: the game would take the call and let it time out
-// ("not done after 300 frames")
+// A spawn at the script's limit is refused here, at once, with the count: the game would only say that it turned it down
 bool atScriptLimit(int kind, const char* what) {
     if (kind < 0 || kind > 2 || !kScriptLimit[kind]) return false;
     const int owned = scriptOwned(kind);
@@ -322,6 +360,25 @@ bool poolHeader(int kind, PoolHeader* h) {
            h->capacity <= 65536 && h->mask && h->used <= h->capacity;
 }
 }  // namespace
+
+// Once a frame on the script thread. An entry whose memory, type or script thread isn't the same any more is from before a load:
+// its handle is somebody else's now, so it is only forgotten.
+void spawnSweepTick() {
+    if (g_held.empty()) return;
+    const uint64_t heap = scriptHeap();
+    g_held.erase(std::remove_if(g_held.begin(), g_held.end(), [heap](HeldTask& h) {
+        uint64_t q[8] = {};
+        const uint32_t status = heap == h.heap ? heldTask(h.holder, q) : 0;
+        if (!status || q[0] != h.type || static_cast<uint32_t>(q[1]) != h.thread) return true;
+        if (!taskEnded(status)) return false;
+        engineCall(P_UNPIN, h.holder, nullptr);
+        vhLog("%s: the one that took too long has ended (status %u) and is let go", h.what, status);
+        return true;
+    }), g_held.end());
+}
+BOOL spawnFinishForTest(uint64_t task, Entity* out) { return finish(task, out, "spawntest"); }
+size_t spawnHeldForTest() { return g_held.size(); }
+bool spawnKnowsModelForTest(uint64_t modelKey) { return knowsModel("spawntest", modelKey); }
 
 uint64_t vhStrongTarget(uint32_t handle) { return resolveStrong(handle); }
 
@@ -367,7 +424,7 @@ uint64_t vhTypeRecord(uint32_t token) {
 
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
-    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z}) || !ready(what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z}) || !ready(what) || !knowsModel(what, modelKey)) return FALSE;
     uint32_t token = tokenFor(kObjectTask);
     if (!token) return vhLog("%s: no object task type in this script program", what), FALSE;
     // the game's own calls: model, position, false, true, (unread), false, false, 0, cancel token, type token
@@ -380,7 +437,8 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
 
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
-    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || !knowsModel(what, modelKey) || atScriptLimit(VH_WORLD_PEDS, what))
+        return FALSE;
     uint32_t token = tokenFor(kPedTask);
     if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
@@ -401,7 +459,8 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
 
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
-    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || !knowsModel(what, modelKey) || atScriptLimit(VH_WORLD_VEHICLES, what))
+        return FALSE;
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
