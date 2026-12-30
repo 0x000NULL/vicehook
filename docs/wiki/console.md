@@ -432,7 +432,7 @@ If ViceHook can't get at the game's frames, it prints `the swap chain's Present 
 
 ### pad and key
 
-`pad BUTTON... [ms]` presses controller buttons, with or without a controller plugged in. The game and the plugins both see them. `key NAME... [ms]` presses keys for plugins only. The game doesn't get those.
+`pad BUTTON... [ms]` presses controller buttons, with or without a controller plugged in. The game and the plugins both see them. `key NAME... [ms]` presses keys for plugins only. The game doesn't get those. Since 0.39.0, it also takes `INSERT`, `SHIFT`, `CTRL` and `ALT`, so `key SHIFT INSERT 200` presses the two together.
 
 ```text
 > pad A

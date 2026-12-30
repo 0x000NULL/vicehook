@@ -38,7 +38,7 @@ For the settings with 0 and 1, 1 is on and 0 is off.
 | Key | Default | What it does |
 |---|---|---|
 | `console_key` | the key left of 1 | Opens [the console](console.md). On some keyboards [it's another key](#the-console-key-on-other-keyboards), and on more of them in 0.30.0 and older |
-| `reload_key` | `Insert` | Unloads every plugin and loads them again, see [Hot reload](hot-reload.md) |
+| `reload_key` | `Insert` | Unloads every plugin and loads them again, see [Hot reload](hot-reload.md). Since 0.39.0 only when you press it without Shift, Ctrl or Alt |
 | `safe_key` | `F8` | Hold it while the game starts for [safe mode](add-mods.md#safe-mode). Since 0.32.0 |
 
 A key can be:
@@ -47,9 +47,9 @@ A key can be:
 - a Windows key code: `0x2D`
 - `none` or `0` for no key at all. The 0 key itself is `0x30`
 
-Pick keys you never type. Every press of the reload key reloads every plugin.
+Pick keys you never type. Every press of the reload key by itself reloads every plugin.
 
-Mouse buttons and controller buttons don't work here. If ViceHook doesn't know the key, it keeps the default and says so in the log. If both lines name the same key, the console keeps it. Plugins and menus don't see the console key and the reload key, ViceHook takes them first. The one exception is a menu that waits for you to press a new key.
+Mouse buttons and controller buttons don't work here. If ViceHook doesn't know the key, it keeps the default and says so in the log. If both lines name the same key, the console keeps it. Plugins and menus don't see the console key and the reload key, ViceHook takes them first. There are two exceptions: a menu that waits for you to press a new key, and since 0.39.0 the reload key with Shift, Ctrl or Alt held.
 
 Look for this line in `ViceHook.log` to see what it took:
 

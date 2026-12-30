@@ -11,7 +11,7 @@ Lua mods don't need this. A [Lua mod](first-lua-mod.md) loads again by itself wh
 
 Every plugin is unloaded and loaded again, not only yours. A message says `Plugins reloaded: N unloaded, M loaded`. New files in the folder load too, and ones you took out are gone.
 
-You can move the key off Insert with `reload_key` in [`ViceHook.ini`](vicehook-ini.md). Since 0.37.0, there's no reload key while VISE runs unless you set one, because VISE's menu opens with Insert.
+You can move the key off Insert with `reload_key` in [`ViceHook.ini`](vicehook-ini.md). Since 0.37.0, there's no reload key while VISE runs unless you set one, because VISE's menu opens with Insert. Since 0.39.0, the key only reloads without Shift, Ctrl or Alt.
 
 ## Build straight into the mods folder
 

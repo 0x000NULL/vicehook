@@ -857,6 +857,15 @@ bool callKeyHandler(KeyboardHandler h, int vk, BYTE scan, bool alt, bool down) {
     return ok;
 }
 
+// Shift, Ctrl or Alt held with VK, which is not one of the three itself (reload_key=0x10 is Shift). g_keyWas: a press of the
+// key line that was over before a slow frame's poll, which keyPressedPoll gives once and keyPressedNow doesn't.
+bool modifierHeldWith(int vk) {
+    static const int kModifiers[][3] = {{VK_SHIFT, VK_LSHIFT, VK_RSHIFT}, {VK_CONTROL, VK_LCONTROL, VK_RCONTROL}, {VK_MENU, VK_LMENU, VK_RMENU}};
+    for (const auto& m : kModifiers)
+        if (vk != m[0] && vk != m[1] && vk != m[2] && (g_keyWas[m[0]] || keyPressedNow(m[0]) || (gameHasFocus() && keyDownRaw(m[0])))) return true;
+    return false;
+}
+
 void pollKeyboard() {
     std::vector<KeyboardHandler> hs;
     {
@@ -911,13 +920,14 @@ void pollKeyboard() {
         }
         // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
         // setHookKey can move either, or take it away). Their presses don't reach plugins, unless a menu waits for a key
-        // (passHookKeys) and has to say that this one is taken.
+        // (passHookKeys) and has to say that this one is taken. With Shift, Ctrl or Alt the reload key is a key like any
+        // other: Shift+Insert pastes and Ctrl+Insert copies (#110).
         const bool passed = !consoleOpen() && GetTickCount64() < g_hookKeysPassed;
         if (passed) {
             send(vk, true);
         } else if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
             consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
-        } else if (vk == g_hookKeys[VH_KEY_RELOAD]) {
+        } else if (vk == g_hookKeys[VH_KEY_RELOAD] && !modifierHeldWith(vk)) {
             requestReload();
         } else if (consoleOpen()) {
             consoleKey(vk);
