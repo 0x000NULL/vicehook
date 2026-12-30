@@ -584,6 +584,21 @@ typedef struct VhAmmo {
 } VhAmmo;
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap);
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
+// The line a ped is saying now (since next). Script thread, read only. 1 with OUT filled while it talks, 0 when it is silent, -1 when it can't tell (no such ped, a build ViceHook
+// can't find the game's code in, or a call into the game that faulted, which turns this off until the next start: getHookFeature "pedSpeech"). OUT is all 0 unless it says 1. The game keeps hashes of a line, not its text. LINE is the joaat of the line's context, what
+// PLAY_PED_AMBIENT_SPEECH_NATIVE takes ("GENERIC_HI"). RECORDING is the hash of the one recording of it: the same recording
+// has the same number each time. The same RECORDING can be in many voices, so VOICE belongs to it. PLAY is a number of this one play: another PLAY means a new line has started, also when it
+// is the same recording again. POSITION is how much of it was heard and LENGTH how long it is, both in ms; POSITION is 0 for a moment before the voice starts, and the ped goes silent about 0.2 s before LENGTH, so wait for 0 and not for LENGTH.
+typedef struct VhPedSpeech {
+    uint32_t line;
+    uint32_t recording;
+    uint32_t voice;
+    uint32_t play;
+    int32_t position;
+    int32_t length;
+} VhPedSpeech;
+VH_STATIC_ASSERT(sizeof(VhPedSpeech) == 24, "VhPedSpeech keeps its size for good");
+VH_API int pedSpeech(Ped ped, VhPedSpeech* out);
 // A short gas or brake input for a car (since 0.29.2), through the game's own driver input path. Script thread. PEDAL is VH_PEDAL_GAS or VH_PEDAL_BRAKE, VALUE 0 to 1 and MS how long
 // it lasts, 1 to 200 ms: it replaces what the driver is doing with that pedal for that long, so to hold a pedal send it again each frame. TRUE when the game took it, FALSE for a bad argument, a
 // vehicle with no control component, or a build ViceHook can't find the game's code in (getHookFeature "vehiclePedal"). It works on the car's driver input, whoever is driving it.

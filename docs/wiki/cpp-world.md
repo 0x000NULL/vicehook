@@ -185,6 +185,23 @@ An item the player had before `wheelItemAdd` stays theirs. Neither function take
 
 These only see a weapon that has an object in the world: in the hand or on the body. A weapon the ped carries but doesn't show isn't listed. The game's HUD shows `rounds / (total - rounds)`.
 
+### What a ped is saying
+
+| Export | |
+|---|---|
+| `pedSpeech(ped, &out)` | Fills a `VhPedSpeech` with the line a ped is saying. 1 while it talks, 0 when it is silent, -1 when it can't tell. It only reads. Script only. Since next. |
+
+| Field | What it is |
+|---|---|
+| `line` | The joaat of the line's context, what `PLAY_PED_AMBIENT_SPEECH_NATIVE` takes. `GENERIC_HI` is one. |
+| `recording` | The hash of the one recording of that line. It is the same each time the same recording plays. |
+| `voice` | The hash of the voice. Two voices can have a recording with the same hash, so keep both. |
+| `play` | A number for this one play. Another number means that a new line has started, also when it is the same recording again. |
+| `position` | How much of the line was heard, in ms. It is 0 for a moment before the voice starts. |
+| `length` | How long the line is, in ms. |
+
+The game has no text for a line, only these hashes.
+
 ### Aim numbers
 
 | Export | |

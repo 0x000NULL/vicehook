@@ -174,6 +174,43 @@ end)
 - **Volume:** the sound goes through Windows, not the game's own mixer, so the volume sliders in the game's settings don't change it.
 - Your sounds stop when the mod closes, reloads or fails.
 
+## What a ped is saying
+
+Since next. `vh.ped_speech` gives the line a ped is saying now, and how far it is. Use it for your own subtitles, or to wait until a line is over.
+
+This whole mod writes each line that somebody within 20 m says to `ViceHook.log`:
+
+```lua
+local heard = {}
+
+vh.every(100, function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_ENTITY_COORDS", me, true)
+  for _, ped in ipairs(vh.nearby("ped", at, 20)) do
+    local s = vh.ped_speech(ped)
+    if s and heard[ped] ~= s.play then
+      heard[ped] = s.play
+      vh.log(string.format("line %08x recording %08x voice %08x, %d ms", s.line, s.recording, s.voice, s.length))
+    end
+  end
+end)
+```
+
+| Function | What it does |
+|---|---|
+| `vh.ped_speech(ped) -> speech, or nil and why` | Since next. A table while the ped talks. nil alone when it is silent. nil and the reason when ViceHook can't tell. |
+
+| Field | What it is |
+|---|---|
+| `line` | The hash of the line's context. `vh.joaat("GENERIC_HI")` is one. |
+| `recording` | The hash of the one recording of that line. It is the same each time the same recording plays. |
+| `voice` | The hash of the voice. Two voices can have a recording with the same hash, so keep both. |
+| `play` | A number for this one play. Another number means that a new line has started. |
+| `position` | How much of the line was heard, in ms. |
+| `length` | How long the line is, in ms. In our test game each line went silent about 0.2 s before this number. To wait for the end of a line, wait until you get nil. |
+
+The game has no text for a line, only these hashes.
+
 ## Your own radio station
 
 Since 0.31.0. Your mod can add a station to the game's radio, with your own music. Put the files in a folder of the mod, here `music`. This whole mod plays it with F6 while you sit in a car, and F6 again gives the car its own station back:

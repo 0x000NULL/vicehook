@@ -77,6 +77,7 @@ VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value) { simC
 VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat) { simCalled("weaponStatClear"); return {}; }
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap) { simCalled("pedAmmo"); return {}; }
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total) { simCalled("pedAmmoSet"); return {}; }
+VH_API int pedSpeech(Ped ped, VhPedSpeech* out) { simCalled("pedSpeech"); return {}; }
 VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms) { simCalled("vehiclePedal"); return {}; }
 VH_API BOOL gravitySet(HMODULE module, float strength) { simCalled("gravitySet"); return {}; }
 VH_API BOOL gravityReset(HMODULE module) { simCalled("gravityReset"); return {}; }

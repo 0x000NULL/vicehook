@@ -682,3 +682,33 @@ vh.on("vhfields.routekeep", function(_, to)
     vh.emit("vhfields.routeready", "")
   end)
 end)
+
+-- N50: vh.ped_speech on the ped that stands at the place in "vhfields.speechwatch" ({x, y, z}), each frame for 8 s; "vhfields.speech" asks what it saw
+local speech
+vh.on("vhfields.speechwatch", function(_, at)
+  speech = {frames = 0, talked = 0, bad = 0, rose = 0, silent = 0}
+  local near, no = vh.nearby("ped", at, 1.5)
+  local ped, ends, last = near and near[1], vh.game_time() + 8000, nil
+  if not ped then speech.none = no or "no ped at the place" return end
+  vh.on_frame(function()
+    if vh.game_time() > ends then return end
+    speech.frames = speech.frames + 1
+    local s, why = vh.ped_speech(ped)
+    if s then
+      speech.talked = speech.talked + 1
+      if s.line == 0 or s.recording == 0 or s.length <= 0 or s.position < 0 then speech.bad = speech.bad + 1 end
+      if last and last.play == s.play and s.position > last.position then speech.rose = speech.rose + 1 end
+      speech.first = speech.first or s
+      last = s
+    elseif why then speech.none = why
+    else speech.silent = speech.silent + 1 end
+  end)
+end)
+vh.on("vhfields.speech", function()
+  local r = speech or {frames = 0, talked = 0, bad = 0, rose = 0, silent = 0}
+  local f = r.first
+  report("N50 lua: vh.ped_speech gives a talking ped's line with a position that goes up, and nil for a silent one", r.talked > 5 and r.bad == 0 and r.rose > 3 and r.silent > 0,
+    string.format("%d frames, %d answers, %d of them bad, the position rose %d times, %d silent; first %s", r.frames, r.talked, r.bad, r.rose, r.silent,
+      f and string.format("line %08x recording %08x voice %08x play %d, %d of %d ms", f.line, f.recording, f.voice, f.play, f.position, f.length) or r.none or "none"))
+  vh.emit("vhfields.speechready", "")
+end)

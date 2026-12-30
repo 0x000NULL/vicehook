@@ -1438,6 +1438,7 @@ void selftestPauseSave2();
 void selftestShop();
 void selftestStreamList();
 void selftestStreamGone();
+void selftestPedSpeech();
 void selftestShopKeep();
 void selftestWheel();
 void selftestWheelKeep();
@@ -2574,7 +2575,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -11224,6 +11225,142 @@ void selftestWheels() {
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
     gearLuaCheck("the wheels", "vhfields.wheels", "vhfields.wheready");
+}
+
+// ---- part "pedspeech": N50, pedSpeech (read only): a ped of our own that stands still says two lines through the game's native, one of them twice. Before the first line it is silent; while it
+// talks, the line is the joaat we asked for and the one the native 0x56C92433B5671DD7 gives, the position goes up with the clock and stops near the length; each start has another play number, and
+// the second line another recording. A car is -1. The same from Lua, on every frame of the last line, for the ped at the place the test gives. Every raw number goes to the log: which .awc file has the recording is read by hand.
+namespace pedspeech {
+struct Heard {
+    int reads = 0, talked = 0, gone = 0, back = 0, plays = 0, sameNative = 0;  // back: times the position went down in one play; gone: silent reads after it talked
+    VhPedSpeech first{}, last{};
+    int wait = 0, from = 0, ms = 0;  // ms from the native call to the first answer; the first position over 0, and the ms from there to the last answer
+    BOOL took = FALSE;
+};
+constexpr const char* kLines[] = {"generic_shocked", "bump", "blocked", "too_close", "generic_hi", "generic_thanks"};
+// The block PLAY_PED_AMBIENT_SPEECH_NATIVE takes, as the game's scripts fill it: an object, so its fields start 8 bytes in.
+struct alignas(16) Block {
+    uint8_t b[0x60] = {};
+    template <class T>
+    void put(int at, T v) { memcpy(b + 8 + at, &v, sizeof(v)); }
+    explicit Block(uint32_t line) {
+        put(0x08, line), put(0x10, -1), put(0x14, 0xA7D938A5u), put(0x18, 2), put(0x1C, 4), put(0x20, 2), put(0x34, 2), put(0x38, 2);
+        put(0x3C, uint8_t{1}), put(0x3D, uint8_t{1}), put(0x3E, uint8_t{1});
+    }
+};
+std::string text(const VhPedSpeech& s) {
+    char d[160];
+    snprintf(d, sizeof(d), "line %08X recording %08X (file id %08X) voice %08X play %08X, %d of %d ms", s.line, s.recording, s.recording & 0x1FFFFFFF, s.voice, s.play, s.position, s.length);
+    return d;
+}
+// PED says LINE: reads it on every frame until it has been silent for 10 frames, for 12 s at most, or 3 s when nothing starts.
+Heard say(Ped ped, const char* line) {
+    Heard h;
+    Block block(joaat(line));
+    const ULONGLONG t0 = GetTickCount64();
+    ULONGLONG began = 0, voice = 0;
+    h.took = AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE(ped, reinterpret_cast<Any>(&block));
+    while (GetTickCount64() - t0 < (began ? 12000u : 3000u) && h.gone < 10) {
+        VhPedSpeech s{};
+        const int r = pedSpeech(ped, &s);
+        h.reads++;
+        if (r == 1) {
+            if (!h.talked++) h.first = s, began = GetTickCount64(), h.wait = static_cast<int>(began - t0);
+            else if (s.play != h.last.play) h.plays++;
+            else if (s.position < h.last.position) h.back++;
+            h.sameNative += AUDIO::VI_GET_PED_CURRENT_SPEECH_HASH(ped) == s.line;
+            if (!voice && s.position > 0) voice = GetTickCount64(), h.from = s.position;
+            h.last = s, h.gone = 0, h.ms = voice ? static_cast<int>(GetTickCount64() - voice) : 0;
+        } else if (h.talked) h.gone++;
+        WAIT(0);
+    }
+    char d[600];
+    snprintf(d, sizeof(d), "%s: native said %d; %d reads, %d while it talked, the first after %d ms, the last %d ms after the voice began; first %s; last %s; went back %d times, %d more plays, native's hash the same %d times", line, h.took,
+             h.reads, h.talked, h.wait, h.ms, text(h.first).c_str(), text(h.last).c_str(), h.back, h.plays, h.sameNative);
+    stInfo("N50 say", d);
+    pump(1000);
+    return h;
+}
+}  // namespace pedspeech
+void selftestPedSpeech() {
+    using namespace pedspeech;
+    char d[900];
+    const int known = getHookFeature("pedSpeech");
+    check("N50: the speech call is known on this build", known == 1, "");
+    if (!known) return;
+    const SpawnModel* model = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped ped{};
+    if (model) spawnPed(model->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, &ped);
+    if (!ped.valid()) return logLine("selftest SETUP: pedspeech: no ped to talk");
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, TRUE);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(ped, FALSE, FALSE);
+    pump(4000);
+    int silent = 0, other = 0, heard = 0;
+    VhPedSpeech s{};
+    for (int i = 0; i < 60; i++) {
+        s.line = 1;
+        const int r = pedSpeech(ped, &s);
+        silent += r == 0 && !s.line && !s.play && !s.length, other += r < 0, heard += AUDIO::VI_GET_PED_CURRENT_SPEECH_HASH(ped) != 0;
+        WAIT(0);
+    }
+    snprintf(d, sizeof(d), "%d of 60 reads silent, %d couldn't tell, the game's native had a line in %d", silent, other, heard);
+    if (heard) setupMiss("N50: a ped that says nothing gives nothing", d);  // it talked by itself
+    else check("N50: a ped that says nothing gives nothing", silent == 60, d);
+
+    Heard a, b, again;
+    const char *la = nullptr, *lb = nullptr;
+    for (const char* line : kLines) {
+        Heard h = say(ped, line);
+        if (h.talked < 5) continue;
+        if (!la) la = line, a = h;
+        else {
+            lb = line, b = h;
+            break;
+        }
+    }
+    if (!la || !lb) {
+        logLine("selftest SETUP: pedspeech: this ped said fewer than two of the lines, so nothing was tested");
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&ped));
+        return;
+    }
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(ped, FALSE);  // Lua reads the ped that stands there
+    snprintf(d, sizeof(d), "{\"x\":%.3f,\"y\":%.3f,\"z\":%.3f}", at.x, at.y, at.z);
+    eventEmit("vhfields.speechwatch", d);
+    again = say(ped, la);
+    snprintf(d, sizeof(d), "%s: %08X, asked for %08X; %s: %08X, asked for %08X; the native gave the same hash in %d of %d and %d of %d reads", la, a.first.line, joaat(la), lb, b.first.line, joaat(lb), a.sameNative, a.talked,
+             b.sameNative, b.talked);
+    check("N50: the line is the one the ped was told to say, and the one the game's native gives", a.first.line == joaat(la) && b.first.line == joaat(lb) && a.sameNative >= a.talked - 1 && b.sameNative >= b.talked - 1, d);  // the voice can end between the two calls, once a line
+    auto clock = [](const Heard& h) { return h.back == 0 && h.last.position > h.from + 200 && std::abs(h.last.position - h.from - h.ms) <= 250; };
+    snprintf(d, sizeof(d), "%s: from %d to %d in %d ms, back %d times; %s: from %d to %d in %d ms, back %d times", la, a.from, a.last.position, a.ms, a.back, lb, b.from, b.last.position, b.ms, b.back);
+    check("N50: the position goes up with the clock while the ped talks", clock(a) && clock(b), d);
+    auto end = [](const Heard& h) { return h.gone >= 10 && h.last.length > 200 && h.last.length < 30000 && h.last.position <= h.last.length + 100 && h.last.position >= h.last.length - 400; };
+    snprintf(d, sizeof(d), "%s: %d of %d ms, then silent for %d reads; %s: %d of %d ms, then silent for %d reads", la, a.last.position, a.last.length, a.gone, lb, b.last.position, b.last.length, b.gone);
+    check("N50: the line ends near its length, and the ped is silent again after it", end(a) && end(b), d);
+    snprintf(d, sizeof(d), "%s: %s; %s: %s", la, text(a.first).c_str(), lb, text(b.first).c_str());
+    check("N50: another line has another recording and another play", a.first.recording && b.first.recording && a.first.recording != b.first.recording && a.first.play != b.first.play, d);
+    snprintf(d, sizeof(d), "the first time %s; again %s", text(a.first).c_str(), text(again.first).c_str());
+    if (again.talked < 5) logLine("selftest SETUP: pedspeech: the ped didn't say the first line again");
+    else {
+        check("N50: the same line again has another play number", again.first.line == a.first.line && again.first.play != a.first.play, d);
+        stInfo("N50 the recording of the same line again", again.first.recording == a.first.recording ? "the same" : "another one, so the game picked another variation");
+    }
+    uint32_t files = 0;  // whether the recording is the joaat of LINE_01 to LINE_30, the name the sound files' ids are made from
+    for (const auto& [line, h] : {std::pair<const char*, const Heard*>{la, &a}, {lb, &b}, {la, &again}})
+        for (int n = 1; n <= 30; n++) {
+            char name[64];
+            snprintf(name, sizeof(name), "%s_%02d", line, n);
+            if (h->talked && joaat(name) == h->first.recording) stInfo("N50 the recording's name", name), files++;
+        }
+    stInfo("N50 recordings with a name of that form", std::to_string(files).c_str());
+    snprintf(d, sizeof(d), "GET_AMBIENT_VOICE_NAME_HASH %08X, the lines' voices %08X, %08X and %08X", AUDIO::GET_AMBIENT_VOICE_NAME_HASH(ped), a.first.voice, b.first.voice, again.first.voice);
+    stInfo("N50 the voice", d);
+    Entity car{};
+    spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &car);
+    if (!car.valid()) logLine("selftest SETUP: pedspeech: no car to ask about");
+    else check("N50: a car can't be asked", pedSpeech(car, &s) == -1 && !s.line, "");
+    gearLuaCheck("the speech line", "vhfields.speech", "vhfields.speechready", 1);
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&ped));
 }
 
 // ---- part "pedal": B38, vehiclePedal: a banshee with a driver standing at a road node takes gas sent each frame for 2.5 s and gets up to speed (over 3 m/s), then brake sent each frame slows it

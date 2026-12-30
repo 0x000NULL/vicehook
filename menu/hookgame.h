@@ -554,6 +554,10 @@ struct HookGame : lh::Game {
         for (int i = 0; i < got && i < static_cast<int>(v.size()); i++) out->push_back({v[i].weapon, v[i].magazineSize, v[i].rounds, v[i].total});
         return got;
     }
+    int pedSpeech(Entity ped, VhPedSpeech* out) override {
+        static auto fn = hookProc<decltype(::pedSpeech)>("pedSpeech");
+        return fn ? fn(ped, out) : -2;
+    }
     int vehicleWheels(Entity vehicle, std::vector<Wheel>* out) override {
         static auto fn = hookProc<decltype(::vehicleWheels)>("vehicleWheels");
         if (!fn) return -2;

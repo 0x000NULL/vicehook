@@ -689,6 +689,13 @@ constexpr Pattern kPatterns[P_COUNT] = {
      "48 8B 0D ? ? ? ? E9 04 00 00 00 CC CC CC CC 56 48 83 EC 20 48 89 CE 48 8B 89 D8 01 00 00 48 85 C9 74 10 48 8B 01 FF 50 60 84 C0 74 06 "
      "80 7E 0C 00",
      3, "mapRoute*"},
+    // speech_native: the body of the native 0x56C92433B5671DD7 (N50, pedSpeech): push rsi; sub rsp, 0x20; xor esi, esi; test rcx, rcx; je; mov ecx, [rcx+0x9C] (the entity id);
+    // call the speech entity's getter; test; je; mov rcx, rax; mov dl, 1; call the speech sound's getter; test; je; mov rax, [rax+0x1C8] (the wave); test; je; mov eax, [rax+0xA3C].
+    // src/speech.cpp reads both calls from it. Build 1.0.2.1 game+0x4C07E40.
+    {"speech_native", "56 48 83 EC 20 31 F6 48 85 C9 74 46 8B 89 9C 00 00 00 E8 ? ? ? ? 48 85 C0 74 36 48 89 C1 B2 01 E8 ? ? ? ? 48 85 C0 74 27 48 8B 80 C8 01 00 00 48 85 C0 74 0B 8B 80 3C 0A 00 00", -1, "pedSpeech"},
+    // speech_times: bool(sound, int* length, int* position), in ms: pushes; sub rsp, 0x30; mov rdi, rdx; mov rbx, rcx; lea rdx, [rip+lock]; lea rcx, [rsp+0x28]; mov rsi, r8; call (the
+    // lock); mov eax, -1; mov [rdi], eax; mov [rsi], eax; mov rcx, [rbx+0x1C8]; test; je; mov rax, [rcx]; mov rdx, rdi; mov r8, rsi; call [rax+0x60]. Build 1.0.2.1 game+0x36A3B0.
+    {"speech_times", "56 57 53 48 83 EC 30 48 89 D7 48 89 CB 48 8D 15 ? ? ? ? 48 8D 4C 24 28 4C 89 C6 E8 ? ? ? ? B8 FF FF FF FF 89 07 89 06 48 8B 8B C8 01 00 00 48 85 C9 74 22 48 8B 01 48 89 FA 49 89 F0 FF 50 60", -1, "pedSpeech"},
 };
 
 // No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would

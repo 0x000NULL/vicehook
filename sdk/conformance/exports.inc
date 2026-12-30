@@ -90,6 +90,7 @@ inline const ExportLine kExports[] = {
     {"weaponStatClear", "0.29.2"},
     {"pedAmmo", "0.29.2"},
     {"pedAmmoSet", "0.29.2"},
+    {"pedSpeech", "next"},
     {"vehiclePedal", "0.29.2"},
     {"gravitySet", "0.37.0"},
     {"gravityReset", "0.37.0"},

@@ -4262,7 +4262,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x28BBCF0, 0x78CB770,
                                           0xA922F30, 0xAB83EC0, 0x32E4E20, 0x32E4A80, 0xA4B9C40, 0xA9E90E0, 0x1831070,
                                           0x59B2640, 0x59B2620, 0x6DD5D7C, 0x1CA5040, 0x99AAD98, 0x11D9480,
-                                          0x7BC7E88};
+                                          0x7BC7E88, 0x4C07E40, 0x36A3B0};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -5407,6 +5407,89 @@ uint8_t* fakeItemLookup(uint8_t* mgr, uint32_t key) {
     return nullptr;
 }
 bool fakeCatalogReady(uint8_t* root) { return g_fakeReady && root == reinterpret_cast<uint8_t*>(g_catalog); }
+// speechRead (N50): the four objects are separate memory, as in the game, and the "game's calls" check what they are given.
+namespace speechtest {
+uint8_t g_ped[0x100], g_entity[0x40], g_sound[0x300], g_wave[0xB00], g_next[0xB00];
+int g_calls, g_changes, g_length, g_position;
+bool g_hasEntity, g_hasSound, g_plays, g_fault, g_wrong;
+uint8_t* g_goes;  // a wave that is freed while it is read
+void* entity(uint32_t id) {
+    g_calls++;
+    if (id != 0x60007) g_wrong = true;
+    if (g_fault) *static_cast<volatile int*>(nullptr) = 1;
+    return g_hasEntity ? g_entity : nullptr;
+}
+const uint8_t* sound(void* speech, int preparing) {
+    if (speech != g_entity || preparing) g_wrong = true;
+    return g_hasSound ? g_sound : nullptr;
+}
+bool times(const uint8_t* s, int* length, int* position) {
+    if (s != g_sound) g_wrong = true;
+    if (g_changes) {  // the next line starts while this one is read
+        g_changes--;
+        uint64_t handle;
+        memcpy(&handle, g_wave + 0x1C8, 8), handle++;
+        memcpy(g_wave + 0x1C8, &handle, 8);
+    }
+    if (g_goes) VirtualFree(g_goes, 0, MEM_RELEASE);
+    g_goes = nullptr;
+    *length = g_length, *position = g_position;
+    return g_plays;
+}
+uint32_t joaat(const char* text, bool finish) {
+    uint32_t h = 0;
+    for (; *text; text++) h += static_cast<uint8_t>(*text), h += h << 10, h ^= h >> 6;
+    if (finish) h += h << 3, h ^= h >> 11, h += h << 15;
+    return h;
+}
+}  // namespace speechtest
+void speechTests() {
+    using namespace speechtest;
+    auto put32 = [](uint8_t* p, uint32_t v) { memcpy(p, &v, 4); };
+    auto put64 = [](uint8_t* p, uint64_t v) { memcpy(p, &v, 8); };
+    const SpeechCalls calls{entity, sound, times};
+    VhPedSpeech s{};
+    put32(g_ped + 0x9C, 0x60007);
+    expect(speechRead(g_ped, calls, &s) == 0, "speech: a ped with no speech entity is silent");
+    g_hasEntity = true;
+    expect(speechRead(g_ped, calls, &s) == 0, "speech: a ped with no speech sound is silent");
+    g_hasSound = true;
+    expect(speechRead(g_ped, calls, &s) == 0, "speech: a sound without a wave is silence");
+    put64(g_sound + 0x1C8, reinterpret_cast<uint64_t>(g_wave));
+    g_length = g_position = -1;
+    expect(speechRead(g_ped, calls, &s) == 0, "speech: a sound that doesn't play is silence");
+    g_plays = true, g_length = 1800, g_position = 350;
+    put64(g_wave + 0x1C8, 0x1122334455667788ull);
+    put32(g_wave + 0xA30, 0xAAAA0001), put32(g_wave + 0xA38, 0xBBBB0002), put32(g_wave + 0xA3C, joaat("generic_hi", false));
+    const int talks = speechRead(g_ped, calls, &s);
+    expect(talks == 1 && s.line == joaat("generic_hi", true) && s.line == 0x125114D5 && s.recording == 0xBBBB0002 && s.voice == 0xAAAA0001 && s.play == 0x55667788 && s.position == 350 && s.length == 1800,
+           "speech: a talking ped's line, recording, voice, play, position and length");
+    g_position = 0;
+    expect(speechRead(g_ped, calls, &s) == 1 && s.position == 0, "speech: a line that is about to be heard counts, at 0 ms");
+    g_length = 0;
+    expect(speechRead(g_ped, calls, &s) == 0, "speech: a line with no length is silence");
+    g_length = 1800, g_changes = 1, g_calls = 0;
+    expect(speechRead(g_ped, calls, &s) == 1 && g_calls == 2 && s.play == 0x55667789, "speech: a line that changed while it was read is read again");
+    g_changes = 100, g_calls = 0, s = {};
+    expect(speechRead(g_ped, calls, &s) == 0 && g_calls == 3 && !s.line && !s.length, "speech: one that keeps changing gives nothing after three tries");
+    g_changes = 0, g_calls = 0;
+    g_goes = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    put64(g_sound + 0x1C8, reinterpret_cast<uint64_t>(g_goes));
+    expect(speechRead(g_ped, calls, &s) == 0 && g_calls == 3 && !g_goes && !s.line, "speech: a wave that is freed under the read means the line changed, not that a call faulted");
+    put64(g_sound + 0x1C8, reinterpret_cast<uint64_t>(g_wave)), g_calls = 0;
+    expect(speechRead(g_ped, calls, &s) == 1 && g_calls == 1, "speech: and the next line is read again");
+    s = {}, g_calls = 0;
+    put32(g_ped + 0x9C, 0x40007);
+    expect(speechRead(g_ped, calls, &s) == -1 && g_calls == 0, "speech: a car is no ped, and none of the game's calls is made for it");
+    put32(g_ped + 0x9C, 0x60007);
+    g_fault = true;
+    expect(speechRead(g_ped, calls, &s) == -2, "speech: a fault in one of the game's calls is caught");
+    g_fault = false;
+    expect(!g_wrong, "speech: each of the game's calls got the object the one before gave, and no line that is still being prepared was asked for");
+    s.line = 5;
+    expect(pedSpeech(Ped{}, nullptr) == -1 && pedSpeech(Ped{}, &s) == -1 && !s.line, "speech: no place for the answer, or no ped, is refused and leaves nothing behind");
+}
+
 void itemCopyTests() {
     OnScriptThread on;
     const EnginePattern used[] = {P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_CATALOG_READY, P_ITEM_CAPACITY};
@@ -6353,6 +6436,7 @@ int wmain(int argc, wchar_t** argv) {
     keyIsDownTests();
     eventTests();
     memoryTests();
+    speechTests();
     pipeTests();
     keyClaimTests();
     pauseOwnerTest();
@@ -6444,7 +6528,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 158 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 160 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -7262,7 +7346,11 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "158 of 158 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "160 of 160 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        SpeechCalls speech{};
+        expect(speechCalls(&speech) && reinterpret_cast<uint8_t*>(speech.entity) == g_base + 0x5009180 && reinterpret_cast<const uint8_t*>(speech.sound) == g_base + 0x51DC3C0 &&
+                   reinterpret_cast<const uint8_t*>(speech.times) == g_base + 0x36A3B0 && getHookFeature("pedSpeech") == 1,
+               "speech: the calls read from the game's speech native are the ones of 1.0.2.1");
         {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
            // ped_register had such a load in its bytes, so it matched here and not in the running game.
             const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
@@ -7302,7 +7390,7 @@ int wmain(int argc, wchar_t** argv) {
                    "gs loads changed as a layer does it: the old ped_register pattern is gone");
             expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
             getPatterns(pats, sizeof(pats));
-            expect(strcmp(pats, "158 of 158 engine patterns resolved") == 0, "the loads are put back");
+            expect(strcmp(pats, "160 of 160 engine patterns resolved") == 0, "the loads are put back");
         }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
@@ -7371,7 +7459,7 @@ int wmain(int argc, wchar_t** argv) {
                 patternsResolve(g_base);
                 pauseHooksForTest();
                 getPatterns(pats, sizeof(pats));
-                expect(strcmp(pats, "158 of 158 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
+                expect(strcmp(pats, "160 of 160 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
             }
             g_self = self;
         }

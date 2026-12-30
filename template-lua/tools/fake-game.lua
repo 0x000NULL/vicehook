@@ -1871,6 +1871,15 @@ local function api()
     fake.money[kind] = left
     return true
   end
+
+  -- fake.speech[ped] = {line = hash, recording = hash, voice = hash, play = n, position = ms, length = ms}: what the stand-in ped says (false: it is silent; nil: not a ped the stand-in knows)
+  fake.speech = fake.speech or {}
+  function vh.ped_speech(ped)
+    local s = fake.speech[ped]
+    if s == nil then return nil, "can't tell: not a ped, a game build ViceHook doesn't know, or the call is off (ViceHook.log says why)" end
+    if not s then return nil end
+    return {line = s.line, recording = s.recording, voice = s.voice, play = s.play, position = s.position, length = s.length}
+  end
   -- fake.wheels[vehicle] = {{radius = m, rotation_speed = rad/s, load = N, drive_share = n, driven = bool}, ...}: the stand-in car's wheels (nil: not a vehicle the stand-in knows)
   fake.wheels = fake.wheels or {}
   function vh.vehicle_wheels(vehicle)

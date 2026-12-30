@@ -2652,6 +2652,78 @@ vh.notify("bad " .. tostring(pcall(vh.money, "pocket")) .. " " .. tostring(pcall
               has(old.first, "savings nil needs a newer ViceHook") && has(old.first, "out nil needs a newer ViceHook"));
     }
 
+    // ---- the line a ped says (N50): vh.ped_speech gives a table while it talks, nil alone when it is silent, nil and the reason for a ped it can't tell (-1) and an old ViceHook (-2)
+    struct SpeechGame : FakeGame {
+        int mode = 1;
+        int pedSpeech(Entity e, VhPedSpeech* out) override {
+            if (mode == 1 && e.a != 9) return -1;
+            if (mode == 1) *out = {0xF25114D5u, 0x02333B10u, 0xA7D938A5u, 0xFFFFFFF0u, 350, 1800};
+            return mode;
+        }
+    };
+    for (int mode : {1, 0, -1, -2}) {
+        SpeechGame sg;
+        sg.mode = mode;
+        sg.results[0x6471F11FF69D8A77ull] = {9, 6};
+        const std::wstring dir = L"speech" + std::to_wstring(mode + 2);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+local s, why = vh.ped_speech(ped)
+if s then vh.notify(string.format("%d|%d|%d|%d|%d|%d", s.line, s.recording, s.voice, s.play, s.position, s.length))
+else vh.notify(tostring(s) .. "|" .. tostring(why)) end
+)");
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\" + dir);
+        const char* want = mode == 1 ? "4065400021|36911888|2816030885|4294967280|350|1800" : mode == 0 ? "nil|nil" : mode == -1 ? "nil|can't tell: not a ped, a game build ViceHook doesn't know, or the call is off (ViceHook.log says why)" : "nil|needs a newer ViceHook";
+        check(mode == 1    ? "ped speech: vh.ped_speech gives the line, the recording, the voice, the play, the position and the length, the hashes as whole numbers"
+              : mode == 0  ? "ped speech: a silent ped gives nil and no reason"
+              : mode == -1 ? "ped speech: nil and the reason for a ped ViceHook can't tell"
+                           : "ped speech: nil and 'needs a newer ViceHook' when ViceHook has no export",
+              sg.noted(want), sg.notes.empty() ? "" : sg.notes[0]);
+    }
+    // the mod that reads it in the game, tests/luamods/vh-fields: two silent frames, eight of a line, two silent ones. mode 0: nobody stands at the place
+    struct SpeechModGame : FakeGame {
+        int mode = 1, at = 0;
+        std::vector<std::string> sent;
+        uint32_t version() override { return 0x001300; }  // the mod asks for 0.19.0
+        int world(int kind, const Vector3* pos, float radius, std::vector<Entity>* out) override {
+            if (kind != VH_WORLD_PEDS || !pos || pos->x != 10.5f || pos->y != -20.25f || pos->z != 3.f || radius > 2) return -1;
+            if (mode) out->push_back(Entity{9, 6}), out->push_back(Entity{8, 6});
+            return static_cast<int>(out->size());
+        }
+        int pedSpeech(Entity e, VhPedSpeech* out) override {
+            if (e.a != 9) return -1;
+            if (++at <= 2 || at > 10) return 0;
+            *out = {0xF25114D5u, 0x02333B10u, 0xA7D938A5u, 5, (at - 2) * 100, 1000};
+            return 1;
+        }
+        int emit(const std::string& name, const std::string& json) override { return sent.push_back(name + " " + json), 1; }
+    };
+    CreateDirectoryW((g_root + L"\\speechmod").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\speechmod\\vh-fields").c_str(), nullptr);
+    bool speechMod = true;
+    for (const wchar_t* f : {L"main.lua", L"manifest.ini"}) speechMod &= CopyFileW((std::wstring(L"tests\\luamods\\vh-fields\\") + f).c_str(), (g_root + L"\\speechmod\\vh-fields\\" + f).c_str(), FALSE) != 0;
+    check("vh-fields: the mod is copied (run luatest from the repo's folder)", speechMod);
+    for (int mode : {1, 0}) {
+        SpeechModGame mg;
+        mg.mode = mode;
+        lh::Host mh(mg);
+        mh.loadAll(g_root + L"\\speechmod");
+        mh.event("vhfields.speechwatch", R"({"x":10.500,"y":-20.250,"z":3.000})");
+        for (int i = 0; i < 12; i++) mh.frame();
+        mh.event("vhfields.speech", "{}");
+        mh.frame();
+        const std::string want = mode ? "\"1\\tN50 lua: vh.ped_speech gives a talking ped's line with a position that goes up, and nil for a silent one\\t12 frames, 8 answers, 0 of them bad, the position rose 7 times, 4 silent; first line f25114d5 "
+                                        "recording 02333b10 voice a7d938a5 play 5, 100 of 1000 ms\""
+                                      : "\"0\\tN50 lua: vh.ped_speech gives a talking ped's line with a position that goes up, and nil for a silent one\\t0 frames, 0 answers, 0 of them bad, the position rose 0 times, 0 silent; first no ped at the place\"";
+        std::string all;
+        for (const std::string& s : mg.sent) all += s + " | ";
+        for (const std::string& s : mg.logs) all += s + " | ";
+        check(mode ? "vh-fields: the game's test mod reads the line of the ped at the place, and reports it" : "vh-fields: nobody at the place is told as that",
+              mg.sent.size() == 3 && mg.sent[1] == "vhfields.check " + want && mg.sent[2].rfind("vhfields.speechready", 0) == 0, all);
+    }
+
     // ---- a ped's ammo (B38): vh.ped_ammo lists {weapon, magazine_size, rounds, total}, vh.ped_ammo_set reaches the game with the ped, the weapon and both numbers, a
     // weapon the game has no object for is false, numbers out of range are an error, and nil and the reason for a ped it can't tell (-1) and an old ViceHook (-2)
     struct AmmoGame : FakeGame {
@@ -3893,6 +3965,7 @@ vh.notify(string.format("wardrobe %s %s %s %s", w and #w or "nil", w and string.
             "say(vh.ped_worn(car)) say(vh.ped_worn_remove(car, 0x11111111)) say(vh.ped_worn_remove_categories(car, {0xAAAA0002}))", "nil false false");
     notAPed(BodyGame{}, "fake game: a car has no body controls", "say(vh.ped_body(car)) say(vh.ped_body_set(car, 0x11111111, 1))", "nil false");
     notAPed(AmmoGame{}, "fake game: a car has no ammo", "say(vh.ped_ammo(car)) say(vh.ped_ammo_set(car, 0x298D4E30, 1, 2))", "nil false");
+    notAPed(SpeechGame{}, "fake game: a car says nothing", "say(vh.ped_speech(car))", "nil");
     notAPed(EquipGame{}, "fake game: a car puts nothing on", "say(vh.ped_worn_equip(car, string.pack('<I4I4I4', 1, 2, 0xFF000000)))", "false");
     notAPed(WornKeyGame{}, "fake game: a car's pieces have no keys", "say(vh.ped_worn_keys(car))", "nil");
     notAPed(XformGame{}, "fake game: a car has no ped's bones",

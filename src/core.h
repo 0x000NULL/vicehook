@@ -374,12 +374,22 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB,
                      P_VEH_CATALOG, P_VEH_ITEMS, P_VEH_UNREGISTER, P_VEH_REGISTER, P_VEH_POOL,
                      P_PED_MODEL_POOL, P_PED_REGISTER, P_GRAVITY_SET, P_GRAVITY_RESET, P_GRAVITY_STRENGTH, P_GRAVITY_CARS,
-                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_ROUTE_MANAGER, P_COUNT };
+                     P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_ROUTE_MANAGER, P_SPEECH_NATIVE, P_SPEECH_TIMES, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
     int matches;  // in the image's executable sections (at most 16 counted)
 };
+// speech.cpp: the game's calls pedSpeech makes. speechRead: 1 the ped (its object) talks, 0 it doesn't, -1 not a ped, -2 a call faulted.
+struct SpeechCalls {
+    void* (*entity)(uint32_t id);
+    const uint8_t* (*sound)(void* speech, int preparing);
+    bool (*times)(const uint8_t* sound, int* length, int* position);
+};
+struct VhPedSpeech;
+bool speechCalls(SpeechCalls* c);  // false when the game's code isn't as in 1.0.2.1
+bool speechOff();                  // one of the calls faulted, so pedSpeech is off until the next start
+int speechRead(const uint8_t* ped, const SpeechCalls& c, VhPedSpeech* out);
 bool supportBundleMake(std::string* path, std::string* why);  // bundle.cpp: the support zip, written next to ViceHook.dll
 void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed for the game each frame
 void timecycleVarsDrop();  // on reload

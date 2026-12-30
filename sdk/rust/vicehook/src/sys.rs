@@ -185,6 +185,8 @@ extern "C" {
     pub fn pedAmmo(ped: Entity, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn pedAmmoSet(ped: Entity, weapon: u32, rounds: i32, total: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pedSpeech(ped: Entity, out: *mut c_void) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn vehiclePedal(vehicle: Entity, pedal: i32, value: f32, ms: i32) -> BOOL;
     /// Since ViceHook 0.37.0.

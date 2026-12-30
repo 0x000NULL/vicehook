@@ -16,6 +16,20 @@ test("the stand-in game covers every vh function", function()
   end
   eq(table.concat(missing, " "), "", "functions the stand-in lacks")
 end)
+test("speech: a ped that talks gives its line, a silent one nil, and one the stand-in doesn't know the reason too", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local me = fake.player
+  fake.speech[me] = {line = vh.joaat("GENERIC_HI"), recording = 5, voice = 6, play = 7, position = 350, length = 1800}
+  local s = vh.ped_speech(me)
+  eq(s.line, vh.joaat("generic_hi"), "the line")
+  eq(s.position .. " of " .. s.length, "350 of 1800", "the position and the length")
+  fake.speech[me] = false
+  eq(select("#", vh.ped_speech(me)), 1, "silent: nil and no reason")
+  fake.speech[me] = nil
+  local none, why = vh.ped_speech(me)
+  eq(none == nil and type(why), "string", "not known: nil and the reason")
+end)
 test("bones: names hash to the game's tags, a mod's turn is cleared by tag or for the whole ped", function()
   fake.load("mod")
   local vh = fake.mod_vh
