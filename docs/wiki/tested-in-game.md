@@ -101,6 +101,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | Text messages and contacts | 16 threads with 229 messages read, in the order the phone shows them | larp | Dec 20 and 21 |
 | Reminders on the home screen | Passed | larp | Dec 21 |
 | Your own radio station | It plays while the car radio is on, and stops when you turn it off. After tuning back to it, it played only a moment and then the game went back to its own station | larp | Dec 20 |
+| Adding your own radio station and tuning to it | The picture didn't stop for longer than it does with the game's own station. This test can't see a stop under about 0.16 seconds | larp | Dec 30 |
 | [Sound from a mod](lua-animation-and-sound.md) | A sound file played through the sound device, and its volume went down with distance | larp, VIctory-NVIDIA | Dec 17 |
 
 ### Cars

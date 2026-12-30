@@ -35,6 +35,7 @@
 // "bankout" money out of BuckMe checking (B89; needs a copied save in a test home and vh-bankout.txt),
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and scripts\vh-kept),
+// "radiotime" whether the picture freezes when a station is added, tuned and first heard (B13),
 // "radiooff" it stops when the radio is switched off (B13; the run script presses A), "luaradio" a Lua mod's own station
 // (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that doesn't wait for 20 s and the game runs on (B50),
 // "tickcall" the tick beside another mod's hook on PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also
@@ -87,6 +88,7 @@
 #include "../src/stockpeds.h"
 #include "../sdk/inc/natives.h"
 #include "callorder.h"
+#include "gaps.h"
 #include "../menu/nearcar.h"
 #include "../menu/weaponlist.h"
 #include "bonecount.h"
@@ -1481,6 +1483,7 @@ void selftestDetourDrill();
 void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
+void selftestRadioTime();
 void selftestLuaRadio();
 void selftestRadioFreshOff();
 void selftestBoneGone();
@@ -2581,7 +2584,7 @@ void selftest() {
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"menuperf", selftestMenuPerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"addonpeds", selftestAddonPeds}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiotime", selftestRadioTime}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"bankout", selftestBankOut}, {"nearcar", selftestNearCar}, {"spawndraw", selftestSpawnDraw}, {"luakeys", selftestLuaKeys}, {"wide", selftestWide}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -17115,6 +17118,172 @@ void selftestRadioFreshOff() {
     radioStationTune(0);
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// ---- part "radiotime": B13, does the picture freeze when a mod adds a station, tunes to it and its first file starts? The times
+// of the game's Presents say so (tests/gaps.h): a freeze is a gap over three normal ones, over 50 ms and over twice the longest gap
+// in the 3 calm seconds before. Two controls: the game's own Symphony FM tuned the same way, and our second file, which starts by
+// the same code but finds the sound device open. A station may get no stream in its first seconds, so with no sound the tune is
+// tried once more when the station is over a minute old. "selftest SETUP" means that step wasn't tested.
+double g_presentAt[65536];  // over 2 minutes at 500 a second
+std::atomic<int> g_presentTimes{0};
+double qpcMs() {
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now), QueryPerformanceFrequency(&f);
+    return 1000.0 * now.QuadPart / f.QuadPart;
+}
+void presentTime(const VhPresent*, void*) {
+    const int i = g_presentTimes.load();
+    if (i < static_cast<int>(std::size(g_presentAt))) g_presentAt[i] = qpcMs(), g_presentTimes = i + 1;
+}
+// When ViceHook.log's Nth line with TEXT was written, on qpcMs's clock (to about 20 ms); 0 without one
+double logLineAt(const char* text, int nth) {
+    bool read = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &read);
+    size_t at = log.find(text);
+    for (int i = 1; i < nth && at != std::string::npos; i++) at = log.find(text, at + 1);
+    if (at == std::string::npos) return 0;
+    const size_t line = log.rfind('\n', at) + 1;  // npos + 1 is 0, the first line
+    int h = 0, m = 0, s = 0, ms = 0;
+    if (sscanf_s(log.c_str() + line, "[%d:%d:%d.%d]", &h, &m, &s, &ms) != 4) return 0;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    int ago = ((t.wHour - h) * 60 + t.wMinute - m) * 60000 + (t.wSecond - s) * 1000 + t.wMilliseconds - ms;
+    if (ago < 0) ago += 86400000;  // past midnight
+    return qpcMs() - ago;
+}
+void selftestRadioTime() {
+    char d[900];
+    static const char kPlays[] = "plays on 0x5CF9AF69";
+    const char *kAdd = "B13: the picture doesn't freeze when a station is added", *kTune = "B13: the picture doesn't freeze at the first tune to it",
+               *kSound = "B13: the picture doesn't freeze from the tune until its first file plays";
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    auto on = [&] {
+        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+        uint8_t playing = 0;
+        return r && memRead(r + 0x3d8, &playing, 1) && playing == 1;
+    };
+    Vehicle v{};
+    seatInCar(v);
+    const bool seated = PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) != FALSE;
+    for (int i = 0; seated && i < 100 && !on(); i++) WAIT(100);  // it can come on by itself a moment after the seat
+    const bool byItself = on();
+    if (seated && !byItself) {
+        menuPress("radiotime-connect", "CONNECT");
+        menuHeld(1500);
+        menuPress("radiotime-on", "A 120");
+        menuHeld(500);
+        WAIT(3000);
+    }
+    snprintf(d, sizeof(d), "in a car %d; its radio on by itself %d, on now %d", seated, byItself, on());
+    stInfo("B13 radiotime", d);
+
+    int watch = 0;
+    PresentCalm calm;
+    auto watchStart = [&](const char* before) {  // the control: the last 3 s before the call, once they are calm, for 60 s at most
+        watch = presentRegister(presentTime, nullptr);
+        WAIT(500);  // the callback's own start isn't part of it
+        g_presentTimes = 0;
+        calm = {};
+        const double t = qpcMs();
+        while (watch && !calm.calm && qpcMs() < t + 60000) WAIT(0), calm = presentCalm(g_presentAt, g_presentTimes.load());
+        snprintf(d, sizeof(d), "%s, %s after %.1f s: %.1f ms normally, %.1f ms at most in the last 3 s", before,
+                 !watch ? "Present isn't hooked" : calm.calm ? "calm" : "not calm", (qpcMs() - t) / 1000, calm.normal, calm.longest);
+        stInfo("B13: the picture before", d);
+    };
+    auto watchPast = [&](double until) {  // Presents to a second after UNTIL
+        auto last = [] { const int k = g_presentTimes.load(); return k ? g_presentAt[k - 1] : 0.0; };
+        while (watch && last() < until + 1000 && qpcMs() < until + 10000) WAIT(0);
+    };
+    auto gapsOf = [&](double from, double to) {
+        return presentGaps({g_presentAt + calm.first, g_presentAt + g_presentTimes.load()}, from, to);
+    };
+    auto say = [&](const char* what, const PresentGaps& g, bool fine) {
+        if (!watch) setupMiss(what, "not measured: Present isn't hooked");
+        else if (!calm.calm) setupMiss(what, ("the picture was never calm for 3 s in the 60 s before; " + g.says).c_str());
+        else if (g.verdict == PresentGaps::NotMeasured && !fine) setupMiss(what, g.says.c_str());
+        else check(what, fine || g.verdict == PresentGaps::NoFreeze, g.says.c_str());
+    };
+    auto limitOf = [](const PresentGaps& g) { return std::max(50.0, 3 * g.normal); };
+
+    // 1. the add
+    watchStart("the add");
+    double from = qpcMs();
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    double to = qpcMs();
+    const double added = to;
+    watchPast(to);
+    presentUnregister(watch);
+    say(kAdd, gapsOf(from, to), false);
+    auto leave = [&] {
+        radioStationTune(0);
+        if (ours) radioStationRemove(ours);
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    };
+    if (!ours) return check("B13: radioStationAdd adds the station to be timed", false, "0: ViceHook.log says why"), leave();
+    if (!seated) return setupMiss(kTune, "not in a car"), setupMiss(kSound, "not in a car"), leave();
+
+    // 2. the control: the game's own station by the same call, and the 5 s after it
+    watchStart("the game's own station");
+    from = qpcMs();
+    const BOOL stockOk = radioStationTune(0x52D5C2C4u);
+    to = qpcMs();
+    const double stockMs = to - from;
+    watchPast(to + 5000);
+    presentUnregister(watch);
+    const PresentGaps stock = gapsOf(from, to + 5000);
+    snprintf(d, sizeof(d), "Symphony FM: tune %d in %.2f ms, the radio on 0x%08X; the 5 s after it: longest gap %.1f ms, a freeze is over %.1f ms", stockOk,
+             stockMs, radioStationNow(), stock.during, limitOf(stock));
+    stInfo("B13: the control, the game's own station tuned", d);
+    radioStationTune(0);
+    WAIT(3000);
+
+    // 3. ours: the first tune, its first file, then the second one
+    for (int go = 0; go < 2; go++) {
+        if (go) {
+            radioStationTune(0);
+            while (qpcMs() < added + 65000) WAIT(100);
+        }
+        watchStart(go ? "ours, over a minute old" : "ours");
+        const int plays0 = logCount(kPlays);
+        const double age = (qpcMs() - added) / 1000;
+        from = qpcMs();
+        const BOOL tuned = radioStationTune(ours);
+        to = qpcMs();
+        auto heard = [&](int more, double until) {
+            while (qpcMs() < until && logCount(kPlays) < plays0 + more) WAIT(250);
+            return logLineAt(kPlays, plays0 + more);
+        };
+        const double first = heard(1, to + 15000), second = first ? heard(2, first + 9000) : 0;
+        const uint32_t now = radioStationNow();
+        const bool playing = on();
+        watchPast(second ? second : first ? first : to);
+        presentUnregister(watch);
+        const PresentGaps call = gapsOf(from, to);
+        // a gap that begins after the call belongs to the first file when that started within the same second
+        if (!go) say(kTune, call, call.before >= 20 && call.during <= limitOf(call) && first && first < to + 1000);
+        const PresentGaps one = gapsOf(first - 20, first), two = gapsOf(second - 20, second);
+        snprintf(d, sizeof(d), "tune %d in %.2f ms, %.1f s after the add; the first file started %.0f ms after the tune (0 below: never); longest gap at the tune %.1f ms, "
+                 "at the first file %.1f ms, at the second %.1f ms; a freeze is over %.1f ms; the radio on 0x%08X, switched on %d; files started %d",
+                 tuned, to - from, age, first ? first - to : 0.0, call.during, first ? one.during : 0.0, second ? two.during : 0.0, limitOf(call), now, playing,
+                 (first ? 1 : 0) + (second ? 1 : 0));
+        stInfo(go ? "B13: the times, second try" : "B13: the times", d);
+        if (!first) {
+            if (go) setupMiss(kSound, "no file of ours started in two tries: the lines above say what the radio did");
+            continue;
+        }
+        const PresentGaps all = gapsOf(from, first);
+        if (all.verdict == PresentGaps::Froze && stock.verdict == PresentGaps::Froze && call.during <= limitOf(all) && one.during <= limitOf(all))
+            setupMiss(kSound, ("the game's own station does it too, and not at our calls; " + all.says).c_str());
+        else say(kSound, all, false);
+        break;
+    }
+    leave();
 }
 // ---- part "radiotune2": B13, radioStationTune after its in-place fix. Tuned three times in a row (ours, the stock
 // Symphony FM, ours) then back with 0, nothing may be left half-swapped: the car's own station back. Then the radio

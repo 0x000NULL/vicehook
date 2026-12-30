@@ -11,6 +11,7 @@
 #include "../src/pauselayout.h"
 #include "../src/phonelayout.h"
 #include "callorder.h"
+#include "gaps.h"
 
 #include <algorithm>
 #include <array>
@@ -4709,6 +4710,47 @@ void padHoldTests() {
     inputPadPollForTest(GetTickCount64());
 }
 
+// B13: whether the picture froze, from the times of the Presents (what the part radiotime says in game)
+void presentGapTests() {
+    auto times = [](double stop, double from, double hitch) {  // 60 a second for 4 s, none for STOP ms after FROM, one early gap of HITCH
+        std::vector<double> at;
+        for (double t = 0; t < 4000; t += 16) {
+            if (t > from && t < from + stop) continue;
+            if (t > 500 && t < 500 + hitch) continue;
+            at.push_back(t);
+        }
+        return at;
+    };
+    const PresentGaps smooth = presentGaps(times(0, 0, 0), 1500, 1501), froze = presentGaps(times(677, 1500, 0), 1500, 2170);
+    const PresentGaps later = presentGaps(times(300, 1800, 0), 1500, 1501), rough = presentGaps(times(200, 1500, 400), 1500, 1690);
+    std::vector<double> cut = times(0, 0, 0);
+    while (cut.back() > 2000) cut.pop_back();
+    printf("  presentGaps: %s\n", froze.says.c_str());
+    expect(smooth.verdict == PresentGaps::NoFreeze && smooth.during == 16 && froze.verdict == PresentGaps::Froze && froze.during >= 677 && froze.during < 710 && froze.normal == 16 && froze.lead >= 0 && froze.tail >= 0 &&
+               froze.lead + froze.tail > froze.during - 671 && froze.lead + froze.tail < froze.during - 669,
+           "present gaps: a call that holds the game for 670 ms is a freeze of that length, a short one is none");
+    const PresentGaps soon = presentGaps(times(549, 1600, 0), 1489, 1490), blip = presentGaps(times(30, 1800, 0), 1500, 1501);
+    const PresentGaps both = presentGaps(times(549, 1500, 0), 1500, 1501);
+    printf("  presentGaps: %s\n", soon.says.c_str());
+    expect(later.verdict == PresentGaps::NotMeasured && later.after >= 300 && later.during == 16 && soon.verdict == PresentGaps::NotMeasured && soon.after >= 549 && soon.during == 16,
+           "present gaps: a stall that begins 110 ms or 300 ms after the call is told apart from the call's own, and is no pass");
+    expect(blip.verdict == PresentGaps::NoFreeze && blip.after > 16 && blip.after < 50 && both.verdict == PresentGaps::Froze,
+           "present gaps: a later gap under the limit is no matter, and a freeze in the call is still one");
+    expect(rough.verdict == PresentGaps::NotMeasured && presentGaps({}, 1500, 1501).verdict == PresentGaps::NotMeasured &&
+               presentGaps(cut, 1500, 1501).verdict == PresentGaps::NotMeasured,
+           "present gaps: no Presents before or after the call, or as much stutter before it, is not measured");
+    auto calm = [](std::vector<double> at) { return presentCalm(at.data(), static_cast<int>(at.size())); };
+    auto every = [](double gap, int n, double hitch, int where) {  // N Presents GAP ms apart, the one at WHERE late by HITCH
+        std::vector<double> at;
+        for (int i = 0; i < n; i++) at.push_back(i * gap + (i >= where ? hitch : 0));
+        return at;
+    };
+    expect(!calm({}).calm && !calm(every(16, 100, 0, 0)).calm && !calm(every(100, 35, 0, 0)).calm && calm(every(16, 300, 0, 0)).calm && calm(every(100, 50, 0, 0)).calm,
+           "present gaps: calm needs 3 s of Presents and 40 gaps");
+    const PresentCalm slow = calm(every(58.7, 200, 183, 180)), later15 = calm(every(58.7, 200, 183, 100)), skipped = calm(every(16.7, 300, 16.7, 250));
+    expect(!slow.calm && slow.longest > 241 && later15.calm && later15.first > 100 && later15.normal > 58 && later15.normal < 59 && skipped.calm && !calm(every(16.7, 300, 60, 250)).calm,
+           "present gaps: a scene at 17 frames a second with a 240 ms hitch (run 3) is calm once the hitch is 3 s old");
+}
 // radioStationTune(0) ends only the caller's own tune, and an unload ends its plugin's. On a made-up radio manager and
 // car radio. The second plugin is ucrtbase.dll: its bsearch calls the function for us, so the call comes from there.
 void radioTuneTests() {
@@ -6443,6 +6485,7 @@ int wmain(int argc, wchar_t** argv) {
     pauseNameTests();
     pauseLayoutTests(getenv("VH_PAUSE_LAYOUT"));
     inputOwnerTests();
+    presentGapTests();
     radioTuneTests();
     radioIconTests();
     pictureSwapTests();
