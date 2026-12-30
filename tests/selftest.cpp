@@ -2146,6 +2146,21 @@ void keyIsDownTests() {
     press(VK_INSERT);
     expect(g_reload && insert(sent, sent), "reload key: Insert alone still reloads, and the handlers don't get it");
     g_reload = false;
+    {  // the pipe's and the console's key line press the two together
+        std::string text;
+        bool ok = false;
+        expect(consolePress("key SHIFT INSERT 5000", &text, &ok) && ok, "key line: takes SHIFT and INSERT");
+        pollKeyboard();
+        keyPress(VK_SHIFT, 0), keyPress(VK_INSERT, 0), pollKeyboard(), pollKeyboard();
+        ++sent;
+        expect(!g_reload && insert(sent, sent), "key line: SHIFT INSERT reloads nothing, and the handlers get Insert");
+        g_reload = false;
+        keyPress(VK_SHIFT, 0), keyPress(VK_INSERT, 0), pollKeyboard();  // both over before a slow frame's poll
+        expect(!g_reload && insert(sent + 1, sent), "key line: SHIFT INSERT in a slow frame reloads nothing, and the handlers get Insert");
+        g_reload = false;
+        pollKeyboard();
+        ++sent;
+    }
     g_hookKeys[VH_KEY_RELOAD] = 0;  // reload_key=none
     press(VK_INSERT);
     ++sent;

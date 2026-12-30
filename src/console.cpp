@@ -708,7 +708,8 @@ void help() {
              "pad HOLDS             the pad buttons and sticks plugins keep from the game; pad FREE ignores all of it until",
              "   a restart, pad KEEP undoes FREE",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
-             "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
+             "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE INSERT SHIFT CTRL ALT,",
+             "   a letter or digit); the game doesn't get them",
              "view                  whether pads reach the game now: in front, in plain view, or held (and by what)",
              "cursor [hide MS|off]  hide_cursor's state; kept hidden MS ms (test scripts); off: the game window's own procedure back",
              "where                 the mods folder and ViceHook.log's path",
@@ -809,7 +810,8 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
     // key: keys as plugins get them, focus or not (the game doesn't)
     static const struct { const char* name; int vk; } kKeys[] = {
         {"ENTER", VK_RETURN}, {"ESC", VK_ESCAPE}, {"BACK", VK_BACK}, {"UP", VK_UP}, {"DOWN", VK_DOWN},
-        {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}, {"TAB", VK_TAB}, {"SPACE", VK_SPACE}, {"DELETE", VK_DELETE}};
+        {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}, {"TAB", VK_TAB}, {"SPACE", VK_SPACE}, {"DELETE", VK_DELETE},
+        {"INSERT", VK_INSERT}, {"SHIFT", VK_SHIFT}, {"CTRL", VK_CONTROL}, {"ALT", VK_MENU}};
     std::vector<int> vks;
     for (size_t i = 1; i < t.size(); i++) {
         const std::string w = upper(t[i]);
@@ -823,8 +825,8 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
         if (!vk && w.size() == 1 && isalnum(static_cast<unsigned char>(w[0]))) vk = w[0];
         if (vk) vks.push_back(vk);
         else if (!(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
-            return "key NAME... [ms, 1 to 5000]: F1-F24, ENTER, ESC, BACK, UP, DOWN, LEFT, RIGHT, TAB, SPACE, DELETE, a "
-                   "letter or digit. What is " + t[i] + "?";
+            return "key NAME... [ms, 1 to 5000]: F1-F24, ENTER, ESC, BACK, UP, DOWN, LEFT, RIGHT, TAB, SPACE, DELETE, "
+                   "INSERT, SHIFT, CTRL, ALT, a letter or digit. What is " + t[i] + "?";
     }
     if (vks.empty()) return "key: which key?";
     for (int vk : vks) keyPress(vk, static_cast<DWORD>(ms));
