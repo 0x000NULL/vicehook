@@ -50,6 +50,8 @@ struct Script {
     std::vector<Choice> choices;
     std::vector<int> alerts;         // vise.gameui.page: closed when the script closes
     std::map<int, std::pair<int, int>> canvases;  // vise.ui.canvas_create: each texture and the size it was made with
+    std::set<uint64_t> stations;     // vise.gameui.radio.station_add: taken out when the script closes
+    std::set<uint64_t> textures;     // vise.gameui.texture_set: texture dictionaries it holds, let go with the last holder
     std::vector<int> pauseRows, settingsTabs;  // vise.gameui.pause and settings: taken out when the script closes
     struct SettingsRow { int id, tab, fn; bool value; };  // FN 0: none
     std::vector<SettingsRow> settingsRows;
@@ -159,6 +161,11 @@ public:
     struct Weapon { uint32_t hash, group, ammo; };
     std::vector<Weapon>& weapons() { return weapons_; }  // vise.weapon's list, once the game has given it
     int weight(int w);               // vise.ui.draw_text_px's font: 0 regular, 1 semibold, 2 bold
+    // KEY is S's from here on: the last script that asks for it has it, and no other gives it back
+    void own(Script& s, std::set<uint64_t> Script::*set, uint64_t key);
+    // vise.gameui.phone.overlay_set: who has the phone's screen, until the phone closes or that script does
+    struct Overlay { Script* by = nullptr; double token = 0; std::string label; };
+    Overlay& overlay();
     void dropCanvas(int id);         // one pixel from here on, and free for the next canvas
     static constexpr size_t kMemCap = 16u << 20;    // per script VM
     static constexpr int64_t kBudget = 50000000;    // VM interrupts per call, about instructions
@@ -167,6 +174,7 @@ private:
     GameAtlas atlas_;
     std::vector<Weapon> weapons_;
     int uids_ = 0;
+    Overlay overlay_;
     int weights_[3] = {-1, -1, -1};  // weight()'s fonts, made when first asked for
     void builtinDefaults();  // the VISE:: natives ViceHook has, through the Game
     bool load(Script& s);

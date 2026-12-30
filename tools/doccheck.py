@@ -206,7 +206,8 @@ def luau_functions(root):
     """vise.* functions of the Luau host that do something, as lib.name (the ones bound to notYet... or return... don't)."""
     src = read(root, "lua/luauhost.cpp")
     lib = {var: name + "." for name, var in re.findall(r'lib\(L, "(\w+)", (\w+)\)', src)}
-    lib.update(top="", gu="gameui.", phone="gameui.phone.", pose="anim.pose.", pause="gameui.pause.", sets="gameui.settings.")
+    lib.update(top="", gu="gameui.", phone="gameui.phone.", pose="anim.pose.", pause="gameui.pause.", sets="gameui.settings.",
+               radio="gameui.radio.", graph="anim.graph.")
     found = set()
     for var, body in re.findall(r"static const luaL_Reg (\w+)\[\] = \{(.*?)\{nullptr, nullptr\}\};", src, re.S):
         found |= {lib.get(var, var + ".") + n for n, f in re.findall(r'\{"(\w+)", (\w+)\}', body) if not re.match(r"notYet|return[A-Z]", f)}

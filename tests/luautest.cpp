@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +25,12 @@ int g_pass, g_fail;
 void check(const char* what, bool ok, const std::string& detail = "") {
     printf("%s %s%s%s\n", ok ? "pass" : "FAIL", what, ok || detail.empty() ? "" : ": ", ok ? "" : detail.c_str());
     (ok ? g_pass : g_fail)++;
+}
+
+uint32_t joaat(const std::string& s) {  // the game's hash of a name
+    uint32_t h = 0;
+    for (char c : s) h += static_cast<uint8_t>(tolower(static_cast<uint8_t>(c))), h += h << 10, h ^= h >> 6;
+    return h += h << 3, h ^= h >> 11, h + (h << 15);
 }
 
 struct FakeGame : lh::Game {
@@ -50,12 +57,27 @@ struct FakeGame : lh::Game {
             return ret[0] = 0, true;
         }
         if (id == 0x1111ull) return *why = "not in this game", false;
+        // a ped's blackboard (each call's cells as text, the read ones answer) and texture dictionaries
+        const bool put = id == 0xE734F08A346BFE06ull || id == 0xB0141D42BC83F724ull || id == 0xB3C09450A0ACFEF3ull || id == 0x30E9A1F2589D3629ull;
+        const bool get = id == 0x6D246732B6ED201Bull || id == 0xBACEE1485D602FF2ull || id == 0x67070F9848E46E4Cull || id == 0x6816C417B7191100ull;
+        if (put || get) {
+            std::string c;
+            for (int i = 0; i < n; i++) c += (i ? " " : "") + std::to_string(cells[i]);
+            board.push_back(c);
+            return ret[0] = id == 0x6D246732B6ED201Bull ? 1 : id == 0xBACEE1485D602FF2ull ? 0x3FC00000u : 0xFFFFFFFEu, true;
+        }
+        if (id == 0x883D2D2F45FE9C4Dull) return ret[0] = cells[0] < 1000, true;
+        if (id == 0xEAF6001B418DA6E2ull) return ret[0] = txdLoaded.count(cells[0]), true;
+        if (id == 0x4B9BA7B224E42F80ull) return txdCalls.push_back("ask " + std::to_string(cells[0]) + " " + std::to_string(cells[1])), true;
+        if (id == 0x089D534D7DCD0C82ull) return txdCalls.push_back("drop " + std::to_string(cells[0])), true;
         if (id == 0xD1F0E9882BD42914ull) return ret[0] = there, true;                              // ENTITY::DOES_ENTITY_EXIST
         if (id == 0xAE6600DA1235EB35ull) return ret[0] = groups ? cells[0] + 1 : 0, true;          // WEAPON::GET_WEAPONTYPE_GROUP
         if (id == 0x70CEED7D1368EFE5ull) return ret[0] = cells[0] + 2, true;                       // WEAPON::_GET_AMMO_RECOMMENDED_TYPE_FOR_WEAPON
         if (id == 0x41A551CEC0BD72F7ull) return ret[0] = cells[2] == 0x5226 || cells[2] == 0xD3AB || cells[2] == 0xD1AB ? 5 : 0xFFFFFFFFu, true;  // PED::GET_PED_BONE_INDEX
         return ret[0] = 0, true;
     }
+    std::vector<std::string> board, txdCalls;
+    std::set<uint64_t> txdLoaded;
     void notify(const std::string& t) override { notes.push_back(t); }
     void log(const std::string& t) override { logs.push_back(t); }
     bool spawn(lh::ModelKind, uint64_t, Vector3, float, Entity*) override { return false; }
@@ -112,6 +134,17 @@ struct FakeGame : lh::Game {
     void drawText(const std::string& s, float x, float y, float, uint32_t c, int, int f) override { texts.push_back({s, x * w, y * h, c}), fonts.push_back(f); }
     void drawImage(int id, float x, float, float iw, float, float o) override { images.push_back({id, x * w, iw * w, o}); }
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size * 0.25f; }  // 7 px a letter
+    bool radioOld = false;
+    std::map<uint32_t, uint64_t> stations;
+    std::vector<std::string> stationNames;
+    int64_t radioAdd(const std::string& id, const std::string& name, const std::wstring& folder) override {
+        if (radioOld) return -1;
+        const uint32_t hash = joaat(id);
+        if (stations.count(hash) || !folder.empty()) return 0;
+        return stationNames.push_back(id + "|" + name), stations[hash] = 0, hash;
+    }
+    int radioRemove(uint32_t s) override { return stations.erase(s) != 0; }
+    int radioIcon(uint32_t s, uint64_t key) override { return stations.count(s) ? (stations[s] = key, 1) : 0; }
     std::wstring lastTexture;
     int texture(const std::wstring& path) override { lastTexture = path; return -1; }
     bool pad(VhPad*) override { return false; }
@@ -338,7 +371,7 @@ local ok2, why2 = vise.gameui.save_get("t")
 vise.log("save_get " .. tostring(ok2) .. " " .. tostring(why2))
 local gu = vise.gameui
 gu.save_get("t")
-for _, f in {gu.map.style_add, gu.map.style_remove, gu.phone.threads, gu.radio.station_add, gu.glyph_atlas, vise.wardrobe.add,
+for _, f in {gu.map.style_add, gu.map.style_remove, gu.phone.threads, gu.phone.select_watch, gu.glyph_atlas, vise.wardrobe.add,
              vise.weapon.register, vise.weapon.ammo_catalog, vise.spawn.add_rule} do f() f() end
 local ok3, err3 = pcall(vise.native.call, "NO::SUCH", "->")
 local off, count = 0, 0
@@ -415,7 +448,7 @@ int wmain(int argc, wchar_t** argv) {
           g.logged("wait at load false") && g.logged("save_get false not in ViceHook yet"));
     std::string wrong;  // called twice each above
     for (const char* f : {"gameui.save_get", "gameui.map.style_add", "gameui.map.style_remove", "gameui.phone.threads",
-                          "gameui.radio.station_add", "gameui.glyph_atlas", "wardrobe.add", "weapon.register",
+                          "gameui.phone.select_watch", "gameui.glyph_atlas", "wardrobe.add", "weapon.register",
                           "weapon.ammo_catalog", "spawn.add_rule"})
         if (const int n = g.count(std::string("Luau main: vise.") + f + " isn't in ViceHook yet, so it does nothing (logged once)"); n != 1)
             wrong += std::string(f) + " " + std::to_string(n) + " ";
@@ -1109,6 +1142,122 @@ end))x"));
         check("ui: it goes with the menu", g.text("Hud") && !g.text("Mine"));
         g.owner = -1, step(g, h);
         check("ui: a ViceHook that can't say draws it always, as before", g.text("Mine") != nullptr);
+    }
+    const std::string sayTwo = "local G = vise.gameui\nlocal function say(n, a, b) vise.log(string.format('%s %s %s', n, tostring(a), tostring(b))) end\n";
+    {  // radio stations
+        FakeGame g;
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\a.luau", sayTwo + R"x(local R = G.radio
+local s = R.station_add("My FM", "0x77")
+say("add", type(s))
+say("again", R.station_add("My FM") == s)
+say("unnamed", R.station_add(""))
+say("tile", R.tile_set(s, "0x88"))
+say("notile", R.tile_set(s, 0))
+say("notmine", R.tile_set(5, "0x88"))
+local t = R.station_add("Other")
+say("remove", R.station_remove(t))
+say("removeagain", R.station_remove(t)))x");
+        const uint32_t station = joaat("vh_luau_a_My FM");
+        {
+            lu::Host h(g);
+            h.loadAll(g_root + L"\\" + d);
+            check("radio: a station once for each name", g.count("add number nil") == 1 && g.count("again true nil") == 1 && g.stationNames.size() == 2 &&
+                                                             g.stationNames[0] == "vh_luau_a_My FM|My FM" && g.count("unnamed false a station needs a name") == 1);
+            check("radio: its tile", g.count("tile true nil") == 1 && g.stations[station] == 0x88 && g.count("notile false invalid_arg") == 1);
+            check("radio: only your own", g.count("notmine false not_found") == 1 && g.count("remove true nil") == 1 && g.count("removeagain false not_found") == 1 && g.stations.size() == 1);
+        }
+        check("radio: it goes when the script closes", g.stations.empty());
+        g.radioOld = true;
+        lu::Host old(g);
+        old.loadAll(uiDir(sayTwo + "say('old', G.radio.station_add('x'))"));
+        check("radio: an older ViceHook gives a reason", g.count("old false needs a newer ViceHook") == 1);
+    }
+    {  // who has the phone's screen
+        FakeGame g;
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\a.luau", sayTwo + R"x(local P = G.phone
+say("notoken", P.overlay_set(0, true, "x"))
+say("claim", P.overlay_set(7, true, string.rep("x", 62) .. "\195\169"))
+local s = P.screen_state()
+say("state", s.overlay_token, #s.overlay_label)
+say("wrong", P.overlay_set(8, false))
+vise.on_tick(function() local s = P.screen_state() say("tick", s.overlay_token, "[" .. s.overlay_label .. "]") end))x");
+        {
+            lu::Host h(g);
+            h.loadAll(g_root + L"\\" + d);
+            check("overlay: a claim needs a token and shows in screen_state, its label cut between letters",
+                  g.count("notoken false invalid_arg") == 1 && g.count("claim true nil") == 1 && g.count("state 7 62") == 1);
+            check("overlay: another token doesn't let it go", g.count("wrong false not_found") == 1);
+            g.now += 16, h.frame();
+            check("overlay: it stays while the phone is open", g.logged("tick 7 [xx"));
+            g.open = false, g.now += 16, h.frame();
+            g.open = true, g.logs.clear(), g.now += 16, h.frame();
+            check("overlay: it is gone once the phone closed", g.count("tick 0 []") == 1, g.logs.empty() ? "" : g.logs.back());
+        }
+        g.open = false;
+        lu::Host shut(g);
+        shut.loadAll(uiDir(sayTwo + "say('shut', G.phone.overlay_set(7, true)) say('free', G.phone.overlay_set(7, false))"));
+        check("overlay: no claim on a closed phone, and letting go of nothing is fine", g.count("shut false the phone isn't open") == 1 && g.count("free true nil") == 1);
+    }
+    {  // values on a ped's blackboard
+        FakeGame g;
+        const std::string s = sayTwo + R"x(local A, ped = vise.anim.graph, "0x00000000000000070000000000000009"
+say("bool", A.set_bool(ped, 5, true))
+say("float", A.set_float(ped, "speed", 1.5, 2))
+say("int", A.set_int(ped, 5, -3))
+say("hash", A.set_hash(ped, 5, "speed"))
+say("noped", A.set_int(nil, 5, 1))
+say("get", A.get_bool(ped, 5), A.get_float(ped, 5))
+say("get2", A.get_int(ped, 5), A.get_hash(ped, 5))
+say("getno", A.get_int("x", 5))
+say("graphs", #A.list(), A.info("x")))x";
+        lu::Host h(g);
+        h.loadAll(uiDir(s));
+        const std::string speed = std::to_string(joaat("speed"));
+        check("graph: a value goes to the ped's blackboard with its scope, -1 when none is given",
+              g.board.size() == 8 && g.board[0] == "7 9 5 1 4294967295" && g.board[1] == "7 9 " + speed + " 1069547520 2" &&
+                  g.board[2] == "7 9 5 4294967293 4294967295" && g.board[3] == "7 9 5 " + speed + " 4294967295" && g.board[4] == "7 9 5",
+              std::to_string(g.board.size()));
+        check("graph: they answer true, and false for what isn't a ped", g.count("bool true nil") == 1 && g.count("float true nil") == 1 && g.count("int true nil") == 1 &&
+                                                                             g.count("hash true nil") == 1 && g.count("noped false nil") == 1 && g.count("getno false nil") == 1);
+        check("graph: values read back by type", g.count("get true 1.5") == 1 && g.count("get2 -2 4294967294") == 1 && g.count("graphs 0 nil") == 1);
+        g.there = false, g.board.clear(), g.logs.clear();
+        lu::Host gone(g);
+        gone.loadAll(uiDir(s));
+        check("graph: a ped that is gone gets no call", g.board.empty() && g.count("bool false nil") == 1);
+    }
+    {  // texture dictionaries
+        FakeGame g;
+        g.txdLoaded = {20};
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\a.luau", sayTwo + R"x(local T, R = G.texture_set, G.texture_set_release
+say("ask", T(10))
+say("astext", T("0xA"))
+say("loaded", T(20))
+say("none", T(5000))
+for i, k in {0, -1, "12x", ""} do say("bad" .. i, T(k)) end
+for i = 100, 130 do T(i) end
+say("full", T(200))
+say("letgo", R(130))
+say("notheld", R(20))
+say("badkey", R("x")))x");
+        put(d + L"\\b.luau", sayTwo + "say('both', G.texture_set(10))\nsay('mine', G.texture_set_release(100))");
+        {
+            lu::Host h(g);
+            h.loadAll(g_root + L"\\" + d);
+            const auto calls = [&](const char* c) { return std::count(g.txdCalls.begin(), g.txdCalls.end(), c); };
+            check("textures: one that loads answers false and is asked for once, by any of its spellings",
+                  g.count("ask false nil") == 1 && g.count("astext false nil") == 1 && g.count("both false nil") == 1 && calls("ask 10 0") == 1);
+            check("textures: one the game has already isn't held", g.count("loaded true nil") == 1 && !calls("ask 20 0") && g.count("notheld false not_found") == 1);
+            check("textures: no such one, and what isn't a key", g.count("none nil not_found") == 1 && g.count("bad1 nil invalid_arg") == 1 && g.count("bad2 nil invalid_arg") == 1 &&
+                                                                     g.count("bad3 nil invalid_arg") == 1 && g.count("bad4 nil invalid_arg") == 1 &&
+                                                                     g.count("badkey false invalid_arg") == 1);
+            check("textures: 32 at a time", g.count("full nil out_of_memory") == 1 && !calls("ask 200 0"));
+            check("textures: let go once, and only by its holder", g.count("letgo true nil") == 1 && calls("drop 130") == 1 && g.count("mine false not_found") == 1 && !calls("drop 100"));
+        }
+        check("textures: the last script that closes gives one back",
+              std::count(g.txdCalls.begin(), g.txdCalls.end(), "drop 10") == 1 && std::count(g.txdCalls.begin(), g.txdCalls.end(), "drop 100") == 1);
     }
     // The rest of what a script can see: a press is one click on the top window, and what is hidden doesn't get it.
     const std::string two = R"x(vise.ui.on_hud(function() vise.ui.window("T", function()

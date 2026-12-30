@@ -41,7 +41,7 @@ A mod for another loader only sees that loader's functions. Some of them aren't 
 |---|---|
 | ScriptHook VI | the global and static variables of the game's scripts, `world_get_all`, present callbacks, calls into the game's own scripts, tasks, the subtitle and help box |
 | VISE, a plugin | `register_ui`, the pause menu entries, `invoke_interface` |
-| VISE, a Luau script | VISE's own menu, custom animations, radio stations, map styles, the shop and the wardrobe |
+| VISE, a Luau script | VISE's own menu, custom animations, map styles, the shop and the wardrobe |
 | gta6-mod-sdk | the weapon list, vehicles, jam guns and the hide-identity wanted mode |
 
 A mod that checks the answer keeps working without that part. One that doesn't may do nothing or stop. The guides have the full lists.

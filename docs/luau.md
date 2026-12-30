@@ -348,6 +348,49 @@ Press F7 in the game. Both messages come up, and `ViceHook.log` has the `sent` l
 - Listeners run in a later frame, not inside `emit`. The script that sent the event hears it too if it listens.
 - `on` takes a full name. The `"*"` that Lua mods have for every event doesn't work here.
 
+## Radio stations
+
+Since next. A station with a name and a picture on the radio wheel. It has no sound of its own.
+
+| Function | What it does |
+|---|---|
+| `vise.gameui.radio.station_add(name, picture)` | Adds the station. Returns its number, or false and why. `picture` is the key of one of the game's pictures. Without it the station has the picture of Symphony FM. |
+| `vise.gameui.radio.tile_set(station, picture)` | Changes the picture of one of your stations. True, or false and why. |
+| `vise.gameui.radio.station_remove(station)` | Takes one of your stations off. True, or false and `"not_found"`. |
+
+- The same name again in the same script gives the same station.
+- Your stations go when the script stops or reloads.
+- For a station that plays your own music, use a Lua mod: [your own radio station](wiki/lua-animation-and-sound.md#your-own-radio-station).
+- This is tested without the game, not in it yet.
+
+## The game's texture dictionaries
+
+Since next. `vise.gameui.texture_set(key)` loads one of the game's texture dictionaries and holds it for your script. `key`
+is the name64 of its name. Give it as text (`"0x..."`), as `vise.mm3_64` gives it. A number that big gets rounded, and then
+the game doesn't find the dictionary.
+
+- It returns true when the dictionary is loaded, and false while it loads. Ask again on a later frame.
+- A dictionary the game had loaded already gives true, but your script doesn't hold it. The game can let it go at any time, so
+  ask again before you use it. `texture_set_release` gives false and `"not_found"` for it.
+- It returns nil and `"not_found"` when the game has no such dictionary, and nil and `"invalid_arg"` for what isn't a key.
+- All scripts together can hold 32. The next one gives nil and `"out_of_memory"`.
+- `vise.gameui.texture_set_release(key)` lets it go. The game gets it back when no script holds it. This also happens when
+  the script stops or reloads.
+- This is tested without the game, not in it yet.
+
+## Values for a ped's animations
+
+Since next. The game's animation graphs read values that are stored on a ped. `vise.anim.graph` sets and reads those.
+
+| Function | What it does |
+|---|---|
+| `vise.anim.graph.set_bool`, `vise.anim.graph.set_float`, `vise.anim.graph.set_int`, `vise.anim.graph.set_hash` | `(ped, key, value, scope)`. Sets the value. True, or false when `ped` isn't a ped that is there. `key` is a name or its hash. `scope` is -1 when you leave it out. |
+| `vise.anim.graph.get_bool`, `vise.anim.graph.get_float`, `vise.anim.graph.get_int`, `vise.anim.graph.get_hash` | `(ped, key)`. Reads it back, or gives false. |
+
+- The rest of `vise.anim.graph` does nothing yet: `list` is empty, `vise.anim.graph.info` gives nil, and `has`, `send_signal`,
+  `trigger_event` and `request_transition` give false.
+- This is tested without the game, not in it yet.
+
 ## Phone tiles
 
 `vise.gameui.phone` puts a tile of your own on the home screen of the in-game phone, after the game's tiles.
@@ -376,6 +419,16 @@ end)
 - The game doesn't name the tile and opens nothing when the player picks it. The calls for that aren't in ViceLuau yet.
   A Lua mod can draw the name and a screen with [`vh.phone`](wiki/lua-hud-and-phone.md#add-an-app-to-the-phone).
 
+### The phone's screen
+
+Since next. Tested without the game, not in it yet.
+
+`vise.gameui.phone.overlay_set(token, on, label)` says that your script draws over the phone's screen now, so other scripts can
+see it in `screen_state()`. `token` is a number of your own, not 0. With `on` false it lets go. It returns true, or false and why.
+
+- `overlay_set` draws nothing, and it doesn't stop the player from turning the home pages.
+- There is one such claim for all scripts, and the last one has it. It ends when the phone closes or the script stops.
+
 ### Reading the phone
 
 Since 0.37.0. Each gives false and why when it can't tell.
@@ -389,7 +442,7 @@ Since 0.37.0. Each gives false and why when it can't tell.
 | `vise.gameui.phone.app_dot(id, on)` | Puts the red dot on a tile a mod added, or takes it off. The game's own tiles give false and `"no such tile"`. The dot stays when the script stops, for as long as the tile does. |
 | `vise.gameui.phone.messages()` | The messages of every thread, each with `slot`, `message_hash`, `thread_hash` and `state`. `state` is the game's own flags. |
 | `vise.gameui.phone.call_state()` | A table: `state` is `"idle"`, `"ringing"`, `"connected"` or `"ended"`, and there are `is_on_call` and `active_id`. `can_launch`, `applied` and `screen_registered` are always false. |
-| `vise.gameui.phone.screen_state()` | A table: `home_active`, `focused_app_id`, `focused_slot` and `focused_app_kind` (`"stock_app"`, `"vise_app"` or `"none"`), and the counters. `overlay_token` is always 0. |
+| `vise.gameui.phone.screen_state()` | A table: `home_active`, `focused_app_id`, `focused_slot` and `focused_app_kind` (`"stock_app"`, `"vise_app"` or `"none"`), and the counters. `overlay_token` and `overlay_label` are what a script gave `overlay_set`, or 0 and an empty text (always 0 before next). |
 | `vise.gameui.phone.reminders()` | Always false and `"not_supported"`. |
 
 ## Alert pages
@@ -554,12 +607,12 @@ Since 0.37.0. An item or a weapon is a name or its hash.
 
 ## What isn't here yet
 
-These are there, so a script loads, but they do nothing: game UI pictures, phone
-screens past the tiles, radio stations, map styles, phone contacts, sending messages and making calls, adding clothes to
-the wardrobe, new weapons (`vise.weapon.register`), spawn rules and AnimGraphs.
+These are there, so a script loads, but they do nothing: game UI pictures, your own map icons, opening a phone app, map
+styles, phone contacts, sending messages and making calls, adding clothes to the wardrobe, new weapons
+(`vise.weapon.register`), spawn rules, and signals and events for AnimGraphs.
 
 Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reason: they answer only false, nil, 0 or an
-empty list, as AnimGraphs do. A script that checks the answer keeps working.
+empty list, as `vise.anim.graph.list` does. A script that checks the answer keeps working.
 
 The first time a script calls one that answers `"not in ViceHook yet"`, ViceHook.log says so with its name, such as
 `vise.gameui.map.style_add`. A script that calls it again gets the same answer without another line.

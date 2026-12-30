@@ -1753,6 +1753,41 @@ int textKey(lua_State* L) {  // a label hash of our own for TEXT: the script's n
     if (std::find(s.labels.begin(), s.labels.end(), id) == s.labels.end()) s.labels.push_back(id);
     return lua_pushnumber(L, id), 1;
 }
+// ---- vise.gameui.radio: stations with a name and a tile, and no sound of their own
+
+int radioStationAdd(lua_State* L) {
+    Script& s = scriptOf(L);
+    lh::Game& g = gameOf(L);
+    const std::string name = luaL_checkstring(L, 1);
+    const uint64_t icon = lua_isnoneornil(L, 2) ? 0 : check64(L, 2);
+    if (name.empty()) return failWith(L, "a station needs a name");
+    const std::string id = "vh_luau_" + s.name + "_" + name;
+    uint32_t station = joaat(id.c_str(), false);  // radioStationAdd's number for it
+    const bool there = std::any_of(s.host->scripts().begin(), s.host->scripts().end(), [&](const auto& o) { return o->stations.count(station); });
+    if (!there) {
+        const int64_t r = g.radioAdd(id, name, L"");
+        if (r <= 0) return failWith(L, r < 0 ? kOlder : "the radio took no station, see ViceHook.log");
+        station = static_cast<uint32_t>(r);
+    }
+    s.host->own(s, &Script::stations, station);
+    if (icon) g.radioIcon(station, icon);
+    return lua_pushnumber(L, station), 1;
+}
+int radioStationRemove(lua_State* L) {
+    const auto station = static_cast<uint32_t>(luaL_checknumber(L, 1));
+    if (!scriptOf(L).stations.erase(station)) return failWith(L, "not_found");
+    gameOf(L).radioRemove(station);
+    return lua_pushboolean(L, 1), 1;
+}
+int radioTileSet(lua_State* L) {
+    const auto station = static_cast<uint32_t>(luaL_checknumber(L, 1));
+    const uint64_t icon = check64(L, 2);
+    if (!scriptOf(L).stations.count(station)) return failWith(L, "not_found");
+    if (!icon) return failWith(L, "invalid_arg");
+    const int r = gameOf(L).radioIcon(station, icon);
+    if (r <= 0) return failWith(L, r < 0 ? kOlder : "the tile was not changed, see ViceHook.log");
+    return lua_pushboolean(L, 1), 1;
+}
 int phoneAppAdd(lua_State* L) {
     const uint32_t id = joaat(luaL_checkstring(L, 1), false);
     const uint64_t icon = lua_isnoneornil(L, 3) ? 0 : check64(L, 3);
@@ -1989,6 +2024,26 @@ int phoneAppDot(lua_State* L) {
     if (r <= 0) return failWith(L, r < 0 ? kOlder : "no such tile");
     return lua_pushboolean(L, 1), 1;
 }
+int phoneOverlaySet(lua_State* L) {  // token, on or off, a label: the claim screen_state shows. Nothing is drawn
+    Host::Overlay& o = scriptOf(L).host->overlay();
+    const double token = luaL_optnumber(L, 1, 0);
+    if (!lua_toboolean(L, 2)) {
+        if (o.by && token != 0 && token != o.token) return failWith(L, "not_found");
+        o = {};
+        return lua_pushboolean(L, 1), 1;
+    }
+    if (token == 0) return failWith(L, "invalid_arg");
+    const int open = gameOf(L).phoneOpen();
+    if (open <= 0) return failWith(L, open < 0 ? kOlder : "the phone isn't open");
+    std::string label = luaL_optstring(L, 3, "");
+    if (label.size() > 63) {
+        size_t n = 63;
+        while (n && (label[n] & 0xC0) == 0x80) n--;  // not through a letter
+        label.resize(n);
+    }
+    o = {&scriptOf(L), token, label};
+    return lua_pushboolean(L, 1), 1;
+}
 int phoneScreenState(lua_State* L) {
     lh::Game& g = gameOf(L);
     int gen = 0;
@@ -1998,12 +2053,13 @@ int phoneScreenState(lua_State* L) {
     const int slot = phoneSlot(g, focus);
     const bool ours = focus && slot < 0 && g.phoneShown(focus) >= 0;
     if (slot < 0 && !ours) focus = 0;
-    lua_createtable(L, 0, 11);
+    lua_createtable(L, 0, 12);
     setFlag(L, "home_active", open > 0), setFlag(L, "home_fill_active", false), setFlag(L, "native_overlay_busy", false);
     setNumber(L, "focused_app_id", focus), setNumber(L, "focused_tile_id", focus), setNumber(L, "focused_slot", slot);
     setText(L, "focused_app_kind", ours ? "vise_app" : focus ? "stock_app" : "none");
     for (const char* k : {"home_fill_generation", "home_clear_generation", "home_change_generation"}) setNumber(L, k, gen);
-    setNumber(L, "overlay_token", 0);
+    const Host::Overlay& o = scriptOf(L).host->overlay();
+    setNumber(L, "overlay_token", o.token), setText(L, "overlay_label", o.label);
     return 1;
 }
 int phoneCallState(lua_State* L) {
@@ -2018,6 +2074,116 @@ int phoneCallState(lua_State* L) {
     setFlag(L, "is_on_call", c.state == VH_CALL_TALKING), setFlag(L, "can_launch", false);
     return 1;
 }
+
+// vise.gameui.texture_set: a texture dictionary of the game's, held for as long as a script wants it. True when it is
+// loaded, false while it loads.
+bool txd(lh::Game& g, const char* native, uint64_t key, bool* yes) {
+    uint64_t r[4] = {};
+    if (!nativeOn(g, native, {key}, r)) return false;
+    return *yes = (r[0] & 0xFF) != 0, true;
+}
+bool textureHeld(Host& h, uint64_t key) {
+    return std::any_of(h.scripts().begin(), h.scripts().end(), [&](const auto& o) { return o->textures.count(key); });
+}
+bool textureKey(lua_State* L, uint64_t* key) {  // no error for one that isn't a key
+    *key = 0;
+    if (lua_type(L, 1) == LUA_TNUMBER) {
+        const double d = lua_tonumber(L, 1);
+        if (d >= 1 && d < 18446744073709551616.0) *key = static_cast<uint64_t>(d);
+    } else if (lua_type(L, 1) == LUA_TSTRING) {
+        const char* s = lua_tostring(L, 1);
+        char* end = nullptr;
+        if (isdigit(static_cast<uint8_t>(*s))) *key = _strtoui64(s, &end, s[0] == '0' && (s[1] == 'x' || s[1] == 'X') ? 16 : 10);
+        if (!end || *end) *key = 0;
+    }
+    return *key != 0;
+}
+int textureSet(lua_State* L) {
+    constexpr size_t kMost = 32;
+    Script& s = scriptOf(L);
+    lh::Game& g = gameOf(L);
+    uint64_t key = 0;
+    if (!textureKey(L, &key)) return nilWith(L, "invalid_arg");
+    std::set<uint64_t> held;
+    for (auto& o : s.host->scripts()) held.insert(o->textures.begin(), o->textures.end());
+    bool there = false, loaded = false;
+    if (!txd(g, "TXD::DOES_STREAMED_TXD_EXIST", key, &there)) return nilWith(L, "not_supported");
+    if (!there) return nilWith(L, "not_found");
+    if (!txd(g, "TXD::HAS_STREAMED_TXD_LOADED", key, &loaded)) return nilWith(L, "not_supported");
+    if (!held.count(key)) {
+        if (loaded) return lua_pushboolean(L, 1), 1;  // the game has it: not held, as scripts made for VISE expect
+        if (held.size() >= kMost) return nilWith(L, "out_of_memory");
+        uint64_t r[4] = {};
+        if (!nativeOn(g, "TXD::REQUEST_STREAMED_TXD", {key, 0}, r)) return nilWith(L, "not_supported");
+    }
+    s.textures.insert(key);
+    return lua_pushboolean(L, loaded), 1;
+}
+void textureLetGo(lh::Game& g, Host& h, uint64_t key) {  // out of its script's list already
+    uint64_t r[4] = {};
+    if (!textureHeld(h, key)) nativeOn(g, "TXD::SET_STREAMED_TXD_AS_NO_LONGER_NEEDED", {key}, r);
+}
+int textureRelease(lua_State* L) {
+    uint64_t key = 0;
+    if (!textureKey(L, &key)) return failWith(L, "invalid_arg");
+    if (!scriptOf(L).textures.erase(key)) return failWith(L, "not_found");
+    textureLetGo(gameOf(L), *scriptOf(L).host, key);
+    return lua_pushboolean(L, 1), 1;
+}
+
+// vise.anim.graph's values: a ped's blackboard, which its animation graphs read. False when the ped isn't one.
+bool boardArgs(lua_State* L, std::vector<uint64_t>* cells) {
+    Entity e{};
+    uint64_t r[4] = {};
+    if (!pedArg(L, 1, &e) || !nativeOn(gameOf(L), "ENTITY::DOES_ENTITY_EXIST", {e.a, e.b}, r) || !static_cast<uint32_t>(r[0])) return false;
+    return *cells = {e.a, e.b, hashArg(L, 2)}, true;
+}
+int boardSet(lua_State* L, const char* native, uint64_t value) {
+    const auto scope = static_cast<uint32_t>(static_cast<int32_t>(luaL_optnumber(L, 4, -1)));
+    std::vector<uint64_t> c;
+    uint64_t r[4] = {};
+    if (!boardArgs(L, &c)) return returnFalse(L);
+    c.push_back(value), c.push_back(scope);
+    return lua_pushboolean(L, nativeOn(gameOf(L), native, c, r)), 1;
+}
+bool boardGet(lua_State* L, const char* native, uint32_t* out) {
+    std::vector<uint64_t> c;
+    uint64_t r[4] = {};
+    if (!boardArgs(L, &c) || !nativeOn(gameOf(L), native, c, r)) return false;
+    return *out = static_cast<uint32_t>(r[0]), true;
+}
+int graphSetBool(lua_State* L) { return boardSet(L, "PED::_SET_PED_BLACKBOARD_BOOL", lua_toboolean(L, 3)); }
+int graphSetFloat(lua_State* L) {
+    const float v = static_cast<float>(luaL_checknumber(L, 3));
+    uint32_t bits = 0;
+    memcpy(&bits, &v, 4);
+    return boardSet(L, "PED::_SET_PED_BLACKBOARD_FLOAT", bits);
+}
+int graphSetInt(lua_State* L) {
+    return boardSet(L, "PED::_SET_PED_BLACKBOARD_INT", static_cast<uint32_t>(static_cast<int64_t>(luaL_checknumber(L, 3))));
+}
+int graphSetHash(lua_State* L) { return boardSet(L, "PED::_SET_PED_BLACKBOARD_HASH", hashArg(L, 3)); }
+int graphGetBool(lua_State* L) {
+    uint32_t v = 0;
+    return lua_pushboolean(L, boardGet(L, "PED::GET_PED_BLACKBOARD_SCRIPT_BOOL", &v) && (v & 0xFF)), 1;
+}
+int graphGetFloat(lua_State* L) {
+    uint32_t v = 0;
+    float f = 0;
+    if (!boardGet(L, "PED::GET_PED_BLACKBOARD_SCRIPT_FLOAT", &v)) return returnFalse(L);
+    return memcpy(&f, &v, 4), lua_pushnumber(L, f), 1;
+}
+int graphGetInt(lua_State* L) {
+    uint32_t v = 0;
+    if (!boardGet(L, "PED::GET_PED_BLACKBOARD_SCRIPT_INT", &v)) return returnFalse(L);
+    return lua_pushnumber(L, static_cast<int32_t>(v)), 1;
+}
+int graphGetHash(lua_State* L) {
+    uint32_t v = 0;
+    if (!boardGet(L, "PED::VI_GET_PED_BLACKBOARD_SCRIPT_HASH", &v)) return returnFalse(L);
+    return lua_pushnumber(L, v), 1;
+}
+int graphInfo(lua_State* L) { return luaL_checkstring(L, 1), returnNil(L); }  // no graph a mod added is known here
 
 // The wardrobe, read only
 bool wardrobeOf(lua_State* L, int pedAt, std::vector<uint32_t>* out, const char** why) {
@@ -2624,7 +2790,7 @@ void openVise(lua_State* L) {
         {"picture_load", notYet}, {"picture_rgba", notYet}, {"picture_release", notYet}, {"picture_bind", notYet},
         {"mission_flag", gameuiMissionFlag}, {"save_get", notYet}, {"save_set", notYet}, {"game_atlas", gameuiAtlas},
         {"need_text", notYet}, {"glyph_atlas", notYetNil}, {"save_reset", notYet}, {"text_override", textSet},
-        {"texture_set", notYetNil}, {"texture_set_release", notYet}, {"phone_contact_add", notYet},
+        {"texture_set", textureSet}, {"texture_set_release", textureRelease}, {"phone_contact_add", notYet},
         {"phone_contact_remove", notYet}, {"phone_contact_poll", notYet}, {"text_key", textKey}, {"text_key_release", textClear},
         {"text_set", textSet}, {"text_clear", textClear}, {nullptr, nullptr}};
     addFns(L, "vise.gameui", gu);
@@ -2634,7 +2800,7 @@ void openVise(lua_State* L) {
         {"label_show", notYet}, {"label_rows", notYet}, {"reminder_add", notYet}, {"message_send", notYet},
         {"feed_post", notYet}, {"wallpaper_set", notYet}, {"picture_set", notYet}, {"is_open", phoneIsOpen},
         {"screen_rect", returnNil}, {"set_screen_rect", notYet}, {"call_show", notYet}, {"call_update", notYet},
-        {"call_end", notYet}, {"call_state", phoneCallState}, {"screen_state", phoneScreenState}, {"overlay_set", notYet},
+        {"call_end", notYet}, {"call_state", phoneCallState}, {"screen_state", phoneScreenState}, {"overlay_set", phoneOverlaySet},
         {"select_watch", notYet}, {"select_poll", notYet}, {"contact_add", notYet}, {"contact_remove", notYet},
         {"contact_clear", notYet}, {"contact_poll", notYetNil}, {"contact_choose", notYet}, {nullptr, nullptr}};
     lib(L, "phone", phone, "vise.gameui");
@@ -2643,7 +2809,7 @@ void openVise(lua_State* L) {
     static const luaL_Reg sets[] = {{"section_add", settingsTabAdd}, {"section_remove", settingsTabRemove}, {"row_add", settingsAdd},
                                     {"row_remove", settingsRemove}, {nullptr, nullptr}};
     lib(L, "settings", sets, "vise.gameui");
-    static const luaL_Reg radio[] = {{"station_add", notYet}, {"station_remove", notYet}, {"tile_set", notYet}, {nullptr, nullptr}};
+    static const luaL_Reg radio[] = {{"station_add", radioStationAdd}, {"station_remove", radioStationRemove}, {"tile_set", radioTileSet}, {nullptr, nullptr}};
     lib(L, "radio", radio, "vise.gameui");
     static const luaL_Reg map[] = {{"style_add", notYet}, {"style_remove", notYet}, {"sprite_add", notYet}, {"sprite_remove", notYet},
                                    {"sprite_swap", notYet}, {"row_add", notYet}, {"row_remove", notYet}, {nullptr, nullptr}};
@@ -2665,10 +2831,10 @@ void openVise(lua_State* L) {
     static const luaL_Reg pose[] = {{"set", poseSet}, {"set_many", poseSetMany}, {"clear", poseClear}, {"clear_all", poseClearAll},
                                     {"is_available", poseAvailable}, {nullptr, nullptr}};
     lib(L, "pose", pose);
-    static const luaL_Reg graph[] = {{"list", returnEmpty}, {"has", returnFalse}, {"send_signal", returnFalse},
-        {"trigger_event", returnFalse}, {"set_bool", returnFalse}, {"set_float", returnFalse}, {"set_int", returnFalse},
-        {"set_hash", returnFalse}, {"get_bool", returnFalse}, {"get_float", returnFalse}, {"get_int", returnFalse},
-        {"get_hash", returnFalse}, {"request_transition", returnFalse}, {nullptr, nullptr}};
+    static const luaL_Reg graph[] = {{"list", returnEmpty}, {"info", graphInfo}, {"has", returnFalse}, {"send_signal", returnFalse},
+        {"trigger_event", returnFalse}, {"set_bool", graphSetBool}, {"set_float", graphSetFloat}, {"set_int", graphSetInt},
+        {"set_hash", graphSetHash}, {"get_bool", graphGetBool}, {"get_float", graphGetFloat}, {"get_int", graphGetInt},
+        {"get_hash", graphGetHash}, {"request_transition", returnFalse}, {nullptr, nullptr}};
     lib(L, "graph", graph);
     lua_newtable(L), lua_setfield(L, -2, "flags");
     lua_newtable(L), lua_setfield(L, -2, "ik_flags");
@@ -2834,10 +3000,26 @@ void Host::dropGameThings(Script& s) {
     for (int id : s.pauseRows) game_.pauseRowRemove(id);
     for (int id : s.settingsTabs) game_.settingsSectionRemove(id);  // with its rows
     for (auto& m : s.menus) game_.menuPageRemove(m.page);
+    for (uint64_t station : s.stations) game_.radioRemove(static_cast<uint32_t>(station));
+    s.stations.clear();
+    const std::set<uint64_t> textures = std::move(s.textures);
+    s.textures.clear();
+    for (uint64_t key : textures) textureLetGo(game_, *this, key);
+    if (overlay_.by == &s) overlay_ = {};
     shopGiveBack(game_, s);
     poseGiveBack(game_, s, [](const Script::Bone&) { return true; });
     s.pauseRows.clear(), s.settingsTabs.clear(), s.settingsRows.clear(), s.menus.clear();
     s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear(), s.alerts.clear(), s.canvases.clear();
+}
+
+void Host::own(Script& s, std::set<uint64_t> Script::*set, uint64_t key) {
+    for (auto& other : scripts_) ((*other).*set).erase(key);
+    (s.*set).insert(key);
+}
+
+Host::Overlay& Host::overlay() {
+    if (overlay_.by && game_.phoneOpen() <= 0) overlay_ = {};
+    return overlay_;
 }
 
 int Host::canvas(int w, int h) {
@@ -3214,6 +3396,7 @@ void Host::frame() {
     takeMenuClicks();
     const int menu = game_.inputOwnerTop();
     uiFrame(menu);
+    overlay();  // a phone closed and opened again between a script's looks has none
     if (now - watchedAt_ >= 500) {  // edited files reload, one script at a time
         watchedAt_ = now;
         for (size_t i = 0; i < scripts_.size(); i++)
