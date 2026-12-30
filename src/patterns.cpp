@@ -683,6 +683,12 @@ constexpr Pattern kPatterns[P_COUNT] = {
      "F0 0F B6 88 FA 00 00 00 83 F9 07 0F 84 FF 00 00 00 83 F9 02 0F 84 15 01 00 00 8B 88 9C 00 00 00 E8 ? ? ? ? 8B 48 30 "
      "85 C9", -1,
      "gravitySet, and Gravity in ViceMenu"},
+    // route_manager: the global pointing at the route manager: mov rcx, [manager]; jmp; int3s; then the function after it, which reads the
+    // manager's byte of slots in use (cmp byte [rsi+0x0C], 0). Build 1.0.2.1 game+0x7BC7E88, read at game+0x65FAC0.
+    {"route_manager",
+     "48 8B 0D ? ? ? ? E9 04 00 00 00 CC CC CC CC 56 48 83 EC 20 48 89 CE 48 8B 89 D8 01 00 00 48 85 C9 74 10 48 8B 01 FF 50 60 84 C0 74 06 "
+     "80 7E 0C 00",
+     3, "mapRoute*"},
 };
 
 // No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would

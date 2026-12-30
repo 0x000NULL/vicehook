@@ -616,7 +616,7 @@ bool runScriptMain(Script* s) {
 
 void WINAPI scriptEntry(void* p) {
     auto s = static_cast<Script*>(p);
-    if (!runScriptMain(s)) pluginFault(s->module, "its script");
+    if (!runScriptMain(s)) mapRoutesDropFor(s->module), pluginFault(s->module, "its script");
     s->dead = true;
     for (;;) SwitchToFiber(g_tickFiber);
 }
@@ -1311,6 +1311,7 @@ void onTick() {
     asScript(spawnSweepTick);
     asScript(textCardTick);
     asScript(mapMarkersTick);
+    asScript(mapRoutesTick);  // after the markers moved
     asScript(audioTick);
     timecycleTick();
     asScript(bankTick);
@@ -2138,6 +2139,7 @@ void reloadPlugins() {
     watchersDrop();
     phoneAppsDrop();
     asScript(textCardsDrop);
+    asScript(mapRoutesDrop);
     asScript(mapMarkersDrop);
     audioDropAll();
     timecycleVarsDrop();
@@ -2492,6 +2494,7 @@ VH_API void scriptRegister(HMODULE module, void (*main)()) {
 VH_API void scriptRegisterAdditionalThread(HMODULE module, void (*main)()) { scriptRegister(module, main); }
 
 VH_API void scriptUnregister(HMODULE module) {
+    mapRoutesDropFor(module);
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     for (auto s : g_scripts) if (s->module == module) s->dead = true;
     g_pending.erase(std::remove_if(g_pending.begin(), g_pending.end(), [&](Script* s) {
@@ -2902,7 +2905,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), bonePosesDropFor(module), texturesDrop(module), radioDrop(module), phoneScreenDrop(module), pauseDrop(module), animScenesDrop(module), gravityDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), bonePosesDropFor(module), texturesDrop(module), radioDrop(module), phoneScreenDrop(module), pauseDrop(module), animScenesDrop(module), gravityDrop(module), mapRoutesDropFor(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -3237,6 +3240,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "hudPrompt")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_PROMPT_LOOKUP, P_PROMPT_SET_TEXT});
     if (!strcmp(name, "mapMarkerInfo")) return found({P_BLIP_POOL});
     if (!strcmp(name, "mapMarkerScale")) return knownBuild() && found({P_BLIP_POOL});
+    if (!strncmp(name, "mapRoute", 8)) return mapRoutesKnown();
     if (!strcmp(name, "hudHint")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER});
     if (!strcmp(name, "worldGetAll")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE});
     if (!strcmp(name, "worldGetNear")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE});

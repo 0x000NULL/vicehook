@@ -65,6 +65,36 @@ vh.page("Bank icon"):action("Put it here", function()
 end)
 ```
 
+## A route on the map
+
+| Function | What it does |
+|---|---|
+| `vh.route_add(target, colour) -> id or nil` | Since next. Draws a route like a mission's. `target` is a place, an entity or a marker's id. `colour` is `"objective"` (the default), `"red"`, `"waypoint"` or a colour hash. |
+| `vh.route_info(id) -> table or nil` | Since next. `state` is `"working"`, `"ready"` or `"no_path"`. `metres` is the length of the way, 0 until it is ready. `shown` is false while the game hides the route, and it can still be false for a moment after `"ready"`. nil for a route that is gone. |
+| `vh.route_remove(id) -> bool` | Since next. Takes it off. false for one that is gone already. |
+
+The game has room for one route of a mod, so all mods share one. `vh.route_add` gives nil while another mod's route is on, while the game uses that room itself, for a place at 0, 0, 0, and for an entity or a marker that isn't there. Your own new route takes the place of your old one, which goes first, also when the new one gives nil. An edit of your mod that fails to load gives the last good version its route back, under the same id. `vh.route_info` and `vh.route_remove` know only your own route. A mission can take the room at any time, and then `vh.route_info` gives nil. The player's waypoint is left alone.
+
+The HUD shows the distance of your route only while the player has no waypoint and no mission has a route. `metres` is always yours.
+
+A route to an entity or a marker follows it, and ends when it is gone. It is `"working"` with 0 metres for a moment each time it is made again. It stays on when the player arrives, so remove it then:
+
+```lua
+local mark = vh.marker_add({x = -1035.0, y = -2730.0, z = 20.0}, "objective")
+local route = mark and vh.route_add(mark)
+
+vh.every(1000, function()
+  local way = route and vh.route_info(route)
+  if way and way.state == "ready" and way.metres < 15 then
+    vh.route_remove(route)
+    route = nil
+    vh.notify("You're there")
+  end
+end)
+```
+
+[examples/find-my-car](../../examples/find-my-car) is a whole mod with a route to the car you left.
+
 ## Your own map icon from a picture
 
 | Function | What it does |

@@ -288,6 +288,26 @@ struct HookGame : lh::Game {
     bool markerColour(int id, uint32_t c) override { return mapMarkerColour(id, c) != FALSE; }
     bool markerScale(int id, float s) override { return mapMarkerScale(id, s) != FALSE; }
     bool markerInfo(int id, VhMarkerInfo* out) override { return mapMarkerInfo(id, out) != FALSE; }
+    int routeAdd(Vector3 p, uint32_t c) override {
+        static auto fn = hookProc<decltype(::mapRouteAdd)>("mapRouteAdd");
+        return fn ? fn(p, c) : 0;
+    }
+    int routeAddFor(Entity e, uint32_t c) override {
+        static auto fn = hookProc<decltype(::mapRouteAddForEntity)>("mapRouteAddForEntity");
+        return fn ? fn(e, c) : 0;
+    }
+    int routeAddForMarker(int marker, uint32_t c) override {
+        static auto fn = hookProc<decltype(::mapRouteAddForMarker)>("mapRouteAddForMarker");
+        return fn ? fn(marker, c) : 0;
+    }
+    bool routeInfo(int id, VhRouteInfo* out) override {
+        static auto fn = hookProc<decltype(::mapRouteInfo)>("mapRouteInfo");
+        return fn && fn(id, out) != FALSE;
+    }
+    bool routeRemove(int id) override {
+        static auto fn = hookProc<decltype(::mapRouteRemove)>("mapRouteRemove");
+        return fn && fn(id) != FALSE;
+    }
     bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
     bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
     int phoneShown(uint32_t id) override { return phoneAppShown(id); }

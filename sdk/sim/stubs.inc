@@ -103,6 +103,11 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) { simCalled("mapMarkerSprit
 VH_API BOOL mapMarkerColour(int id, uint32_t colour) { simCalled("mapMarkerColour"); return {}; }
 VH_API BOOL mapMarkerScale(int id, float scale) { simCalled("mapMarkerScale"); return {}; }
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) { simCalled("mapMarkerInfo"); return {}; }
+VH_API int mapRouteAdd(Vector3 pos, uint32_t colour) { simCalled("mapRouteAdd"); return {}; }
+VH_API int mapRouteAddForEntity(Entity entity, uint32_t colour) { simCalled("mapRouteAddForEntity"); return {}; }
+VH_API int mapRouteAddForMarker(int marker, uint32_t colour) { simCalled("mapRouteAddForMarker"); return {}; }
+VH_API BOOL mapRouteInfo(int id, VhRouteInfo* out) { simCalled("mapRouteInfo"); return {}; }
+VH_API BOOL mapRouteRemove(int id) { simCalled("mapRouteRemove"); return {}; }
 VH_API int pictureDictionaryLoad(const char* dictionary) { simCalled("pictureDictionaryLoad"); return {}; }
 VH_API uint32_t mapSpriteAdd(const char* dictionary, const char* texture) { simCalled("mapSpriteAdd"); return {}; }
 VH_API BOOL mapSpriteSwap(uint32_t sprite, const char* dictionary, const char* texture) { simCalled("mapSpriteSwap"); return {}; }

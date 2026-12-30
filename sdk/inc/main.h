@@ -709,6 +709,34 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite);
 VH_API BOOL mapMarkerColour(int id, uint32_t colour);
 VH_API BOOL mapMarkerScale(int id, float scale);
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
+// A route like a mission's: the line on the map and the minimap, to a place, an entity or a map marker. From a script
+// only, since next (GetProcAddress for older ones). The player's waypoint and its own route are never touched.
+// The game has room for one route of a mod, so there is one at a time over all plugins and Lua mods. Each mapRouteAdd*
+// returns the route's id, or 0: one is on already, the game uses that room itself, the place is 0, 0, 0, NaN or infinite, or the
+// target isn't there. ViceHook.log says so when the room is taken. To send it somewhere else, remove it and add a new one.
+// A route to an entity or a marker is made again when that has moved 10 m, every 2 seconds at most, and ends when that is
+// gone. For a moment after that it is VH_ROUTE_WORKING again, with 0 metres.
+// mapRouteAddForMarker takes an id of mapMarkerAdd, or any blip id of the game's natives.
+// The HUD shows your distance only while the player has no waypoint and no mission has a route. metres is always yours.
+// A mission can take the route's place at any time: then yours is gone, and mapRouteInfo and mapRouteRemove say FALSE.
+// A plugin reload takes the route off, and so does a fault that stops your script. It stays when the player arrives: remove it then.
+// COLOUR is the joaat of one of the game's UI colours, 0 for the missions' own. The game's scripts use these three:
+#define VH_ROUTE_OBJECTIVE 0x0490DEB3u  // COLOR_OBJECTIVE
+#define VH_ROUTE_RED 0x333FC632u        // COLOR_RED
+#define VH_ROUTE_WAYPOINT 0x2799C363u   // COLOR_WAYPOINT, as the player's own
+#define VH_ROUTE_WORKING 0  // the game is still looking for the way
+#define VH_ROUTE_READY 1
+#define VH_ROUTE_NO_PATH 2  // it found none
+typedef struct VhRouteInfo {
+    int state;     // VH_ROUTE_*
+    float metres;  // along the way, not straight. 0 until it is ready
+    int shown;     // 1 when the game shows the route now. It hides one shorter than 4 m, and all of them at times
+} VhRouteInfo;
+VH_API int mapRouteAdd(Vector3 pos, uint32_t colour);
+VH_API int mapRouteAddForEntity(Entity entity, uint32_t colour);
+VH_API int mapRouteAddForMarker(int marker, uint32_t colour);
+VH_API BOOL mapRouteInfo(int id, VhRouteInfo* out);  // FALSE for a route that is gone
+VH_API BOOL mapRouteRemove(int id);                  // FALSE for one that is gone already, and nothing happens
 // Pictures of a mod's own where the game shows its own. Newer than ViceHook 0.19.0 (GetProcAddress for older ones).
 // Script thread (0/FALSE/-1 off it). The pictures are textures of a texture dictionary the mod streams as a loose file
 // through vicerpf's mod loader (loose\<mod>\stream\<dictionary>.ztd in the mods folder, docs/PACKAGE.md; vicerpf mod pack --loose makes one).

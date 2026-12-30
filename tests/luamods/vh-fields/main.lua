@@ -642,3 +642,43 @@ vh.on("vhfields.wardrobe", function()
   local w, why = vh.wardrobe(vh.native("PLAYER::PLAYER_PED_ID"))
   vh.emit("vhfields.wardrobeready", w and string.format("%d %d %d", #w, w[1] or 0, w[#w] or 0) or ("nil " .. tostring(why)))
 end)
+
+-- N46: a mod's route on the map (vh.route_*), for the route parts. The event brings the place, a road 150 to 600 m away.
+local function settled(id)
+  local way
+  for _ = 1, 300 do  -- two of these fit in the 30 s the plugin waits
+    way = vh.route_info(id)
+    if not way or way.state ~= "working" then break end
+    vh.wait(0)
+  end
+  return way
+end
+local function way_text(id, way)
+  return string.format("id %s, %s, %s m, shown %s", tostring(id), way and way.state or "gone", way and math.floor(way.metres) or "no", tostring(way and way.shown))
+end
+
+vh.on("vhfields.route", function(_, to)
+  vh.after(0, function()
+    local id = vh.route_add(to, "red")
+    local way = id and settled(id)
+    report("N46 lua: vh.route_add draws a route, and vh.route_info gives its length", way ~= nil and way.state == "ready" and way.metres > 100, way_text(id, way))
+    local first, second = id and vh.route_remove(id), id and vh.route_remove(id)
+    report("N46 lua: vh.route_remove takes it off once", first == true and second == false and vh.route_info(id) == nil,
+      string.format("%s, then %s", tostring(first), tostring(second)))
+    local mark = vh.marker_add(to, "objective")
+    local there = mark and vh.route_add(mark, "red")
+    local on = there and settled(there)
+    report("N46 lua: vh.route_add draws one to a marker's id", on ~= nil and on.state == "ready" and on.metres > 100, "marker " .. tostring(mark) .. ", " .. way_text(there, on))
+    if there then vh.route_remove(there) end
+    if mark then vh.marker_remove(mark) end
+    vh.emit("vhfields.routeready", "")
+  end)
+end)
+vh.on("vhfields.routekeep", function(_, to)
+  vh.after(0, function()
+    local id = vh.route_add(to, "red")
+    local way = id and settled(id)
+    report("N46 lua: a route is on, left there for the reload", way ~= nil and way.state == "ready", way_text(id, way))
+    vh.emit("vhfields.routeready", "")
+  end)
+end)

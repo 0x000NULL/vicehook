@@ -237,6 +237,16 @@ extern "C" {
     pub fn mapMarkerScale(id: i32, scale: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn mapMarkerInfo(id: i32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn mapRouteAdd(pos: Vector3, colour: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn mapRouteAddForEntity(entity: Entity, colour: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn mapRouteAddForMarker(marker: i32, colour: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn mapRouteInfo(id: i32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn mapRouteRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn pictureDictionaryLoad(dictionary: *const c_char) -> i32;
     /// Since ViceHook 0.20.0.

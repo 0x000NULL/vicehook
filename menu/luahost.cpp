@@ -1877,6 +1877,52 @@ int vhMarkerInfo(lua_State* L) {
     lua_pushinteger(L, i.category), lua_setfield(L, -2, "category");
     return setNum(L, "scale", i.scale), 1;
 }
+uint32_t routeColour(lua_State* L, int i) {
+    if (lua_isnoneornil(L, i)) return VH_ROUTE_OBJECTIVE;
+    if (lua_isinteger(L, i)) return static_cast<uint32_t>(lua_tointeger(L, i));
+    const char* s = luaL_checkstring(L, i);
+    if (!strcmp(s, "objective")) return VH_ROUTE_OBJECTIVE;
+    if (!strcmp(s, "red")) return VH_ROUTE_RED;
+    if (!strcmp(s, "waypoint")) return VH_ROUTE_WAYPOINT;
+    luaL_error(L, "route colour \"%s\": objective, red, waypoint, or a colour hash", s);
+    return 0;
+}
+int routeStart(Game& game, const Mod::RouteTo& to) {
+    return to.marker         ? game.routeAddForMarker(to.marker, to.colour)
+           : to.place          ? game.routeAdd(to.pos, to.colour)
+           : to.entity.valid() ? game.routeAddFor(to.entity, to.colour)
+                               : 0;
+}
+int vhRouteAdd(lua_State* L) {  // to a place, an entity, or a marker's id
+    const uint32_t colour = routeColour(L, 2);
+    const bool marker = lua_isinteger(L, 1), place = lua_istable(L, 1);
+    const Vector3 pos = place ? checkVector(L, 1) : Vector3{};
+    const Entity e = marker || place ? Entity{} : checkEntity(L, 1);
+    Mod& m = modOf(L);
+    if (m.route) gameOf(L).routeRemove(m.route);  // a mod's new route takes the place of its old one
+    if (m.before && m.before->route) m.before->routeTaken = gameOf(L).routeRemove(m.before->route), m.before->route = 0;
+    m.routeTaken = false;  // called by the edit that took its route: this one goes in its place
+    m.routeTo = {place, pos, e, marker ? static_cast<int>(lua_tointeger(L, 1)) : 0, colour};
+    m.route = m.routeId = routeStart(gameOf(L), m.routeTo);
+    return pushId(L, m.route);
+}
+int vhRouteInfo(lua_State* L) {
+    VhRouteInfo i{};
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    if (!id || !modOf(L).route || id != modOf(L).routeId || !gameOf(L).routeInfo(modOf(L).route, &i)) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 3);
+    lua_pushstring(L, i.state == VH_ROUTE_READY ? "ready" : i.state == VH_ROUTE_NO_PATH ? "no_path" : "working"), lua_setfield(L, -2, "state");
+    lua_pushboolean(L, i.shown), lua_setfield(L, -2, "shown");
+    return setNum(L, "metres", i.metres), 1;
+}
+int vhRouteRemove(lua_State* L) {
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    const int mine = modOf(L).route;
+    if (id && id == modOf(L).routeId) modOf(L).routeTaken = false;  // called by the edit that took it: it stays off
+    if (!id || !mine || id != modOf(L).routeId) return lua_pushboolean(L, false), 1;  // ids are small numbers: a wrong one could be another mod's
+    modOf(L).route = 0;
+    return lua_pushboolean(L, gameOf(L).routeRemove(mine)), 1;
+}
 // NamedThings' lists of (name, value): sets NAME's value, or adds it at the end (true); takes NAME out (false: it wasn't there)
 template <class K, class V>
 bool putNamed(std::vector<std::pair<K, V>>& list, K name, const V& value) {
@@ -4334,6 +4380,7 @@ void openApi(lua_State* L, Mod& m) {
         {"marker_add", vhMarkerAdd},  {"marker_add_for", vhMarkerAddFor}, {"marker_move", vhMarkerMove},
         {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName}, {"marker_sprite", vhMarkerSprite},
         {"marker_colour", vhMarkerColour}, {"marker_scale", vhMarkerScale}, {"marker_info", vhMarkerInfo},
+        {"route_add", vhRouteAdd}, {"route_info", vhRouteInfo}, {"route_remove", vhRouteRemove},
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown}, {"phone_app_badge", vhPhoneBadge},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
@@ -4792,6 +4839,7 @@ void Host::putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>&
 }
 
 void Host::dropGameThings(Mod& m) {
+    if (m.route) game_.routeRemove(m.route), m.route = 0;
     for (int id : m.markers) game_.markerRemove(id);
     dropNamed(m);
     for (int id : m.sounds) game_.soundStop(id);
@@ -4985,7 +5033,9 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     // and come back with their icon if the new version doesn't load.
     dropRadio(old);
     const uint32_t tunes = radioTunes_;
+    fresh->before = &old;  // the game has room for one route, so the new version's takes the old one's place
     const bool ok = load(*fresh);
+    fresh->before = nullptr;
     fresh->trial = false;
     if (!ok && old.on) {
         for (const auto& s : stations)
@@ -4994,6 +5044,7 @@ bool Host::reloadMod(size_t index, bool storeBack) {
                 if (s.icon) game_.radioIcon(s.station, s.icon);
             }
         tuneBack(tune);  // this mod's, or another mod's that ended with this mod's station
+        if (old.routeTaken) old.route = routeStart(game_, old.routeTo), old.routeTaken = false;  // under the id the mod has
         old.stamp = fresh->stamp;  // not tried again until the files change again
         game_.log("Lua mod " + old.folder + ": the edited files did not load, so the last good version keeps running: " +
                   fresh->error);

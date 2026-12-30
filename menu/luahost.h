@@ -122,6 +122,11 @@ struct Game {
     virtual bool markerColour(int, uint32_t) { return false; }
     virtual bool markerScale(int, float) { return false; }
     virtual bool markerInfo(int, VhMarkerInfo*) { return false; }
+    virtual int routeAdd(Vector3, uint32_t) { return 0; }
+    virtual int routeAddFor(Entity, uint32_t) { return 0; }
+    virtual int routeAddForMarker(int, uint32_t) { return 0; }
+    virtual bool routeInfo(int, VhRouteInfo*) { return false; }
+    virtual bool routeRemove(int) { return false; }
     virtual bool phoneAdd(uint32_t, uint64_t) { return false; }
     virtual bool phoneRemove(uint32_t) { return false; }
     virtual int phoneShown(uint32_t) { return -1; }
@@ -475,6 +480,12 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
+    struct RouteTo { bool place = false; Vector3 pos{}; Entity entity{}; int marker = 0; uint32_t colour = 0; };
+    int route = 0;                          // vh.route_add: the mod's route, taken off as its markers are
+    int routeId = 0;                        // the id the mod has for it: another one after the route was put back
+    RouteTo routeTo;                        // where it goes, to put it back
+    bool routeTaken = false;                // the edited version that loads now took it off, so a load that fails puts it back
+    Mod* before = nullptr;                  // while an edited main.lua loads: the version before it, whose route a new one replaces
     int uid = 0;                            // this load's number (not reused: a row picked before a reload finds no mod)
     struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
     std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off

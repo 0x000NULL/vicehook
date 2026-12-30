@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game's own line went with the waypoint",
+   "expect": "differs",
+   "from": "route-control",
+   "min": 0.01,
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ]
+  }
+ ]
+}

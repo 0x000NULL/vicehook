@@ -53,6 +53,8 @@
 // script),
 // "pausetwo" two mods with a row each in the pause menu, by controller (N49; needs the run script, ViceLua.asi and
 // scripts\vh-pausetwo),
+// "route" a mod's route on the map, "routekeep" one left on and "routereload" that it is gone after a reload (N46; need the run
+// script, and ViceLua.asi and scripts\vh-fields for the Lua half),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <array>
@@ -1440,6 +1442,9 @@ void selftestShopKeep();
 void selftestWheel();
 void selftestWheelKeep();
 void selftestWheelReload();
+void selftestRoute();
+void selftestRouteKeep();
+void selftestRouteReload();
 void selftestBlackboard();
 void selftestShopReload();
 void selftestWardrobeSave();
@@ -2568,7 +2573,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -4355,7 +4360,7 @@ void selftestShopReload() {
           counterOffers(0xF591E1D5, 0x11A918CA) == 0 && counterOffers(0x01B42DD9, 0x5E35092A) == 1, d);
 }
 
-static void gearLuaCheck(const char* what, const char* start, const char* ready, int want);
+static void gearLuaCheck(const char* what, const char* start, const char* ready, int want, const char* json = "{}");
 // ---- part "blackboard": the ped's blackboard, a named value store, through the game's own natives. A script's values are
 // kept apart from the game's: the setters and the GET_..._SCRIPT_ getters mark the name, the _GET_PED_BLACKBOARD_ ones don't.
 void selftestBlackboard() {
@@ -4437,6 +4442,258 @@ void selftestWheelReload() {
     pump(2000);
     snprintf(d, sizeof(d), "after the reload, 2 s on: in the wheel %d", wheelItemHas(kWheelBat));
     check("W26: after a reload the bat is gone from the wheel and not given again", !wheelItemHas(kWheelBat), d);
+}
+
+// ---- parts "route", "routekeep" and "routereload": N46, a mod's route on the map (mapRoute*, vh.route_*). "route" draws one
+// to a place, a marker, an entity that moves and is deleted, on foot and in a car, and beside the player's waypoint, which
+// must still be there after. First of all comes the control: the game's own way to a waypoint. "routekeep" leaves one on; the run script reloads the plugins, and "routereload" checks that it is
+// gone: a route starts only in an empty slot, so a new one says so. It then has the Lua mod leave one, so "routereload" run a
+// second time says the same for Lua. Pictures route-*: a person looks for the line on the minimap and the distance.
+namespace route {
+const char* const kStates[] = {"working", "ready", "no path"};
+float flat(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+// Waits for the game to find the way, 15 s at most.
+VhRouteInfo settled(int id, bool* there) {
+    VhRouteInfo i{};
+    *there = false;
+    waitUntil([&] { return !(*there = mapRouteInfo(id, &i) != 0) || i.state != VH_ROUTE_WORKING; }, 15000);
+    if (*there) pump(1000), *there = mapRouteInfo(id, &i) != 0;  // shown and the HUD's number come a moment later
+    return i;
+}
+std::string say(int id, bool there, const VhRouteInfo& i, float straight) {
+    char d[200];
+    snprintf(d, sizeof(d), "id %d, there %d, %s, %.0f m along the way, %.0f m straight, shown %d", id, there, kStates[i.state], i.metres, straight, i.shown);
+    return d;
+}
+std::string jsonPlace(Vector3 p) {  // for the Lua half
+    char d[120];
+    snprintf(d, sizeof(d), "{\"x\":%.2f,\"y\":%.2f,\"z\":%.2f}", p.x, p.y, p.z);
+    return d;
+}
+bool good(bool there, const VhRouteInfo& i, float straight) {
+    // under the straight distance: the game's length can leave out the ends that are off the road
+    return there && i.state == VH_ROUTE_READY && i.metres > straight * 0.7f && i.metres < straight * 20 + 200;
+}
+// A road node 150 to 600 m away. SKIP: leaves out that many, for another one.
+bool farRoad(int skip, Vector3* out) {
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    for (float r : {350.f, 250.f, 500.f})
+        for (int k = 0; k < 8; k++) {
+            const Vector3 want = vec(at.x + r * cosf(k * 0.7854f), at.y + r * sinf(k * 0.7854f), at.z), n = drive::road(want);
+            if ((n.x == want.x && n.y == want.y) || flat(n, at) < 150 || flat(n, at) > 600 || skip-- > 0) continue;
+            return *out = n, true;
+        }
+    return false;
+}
+// Sets the player's waypoint with the native most of the game's scripts use. When that gives none, with the other one they
+// call, which takes x, y and z (unnamed). HOW: which of the two did it, 0 for neither.
+bool waypointSet(Vector3 at, int* how = nullptr) {
+    auto there = [&] { return HUD::IS_WAYPOINT_ACTIVE() && flat(MAP::_GET_WAYPOINT_COORDS(), at) < 50; };
+    PLAYER::VI_SET_PLAYER_WAYPOINT_TO_COORD(0, at);
+    int by = waitUntil(there, 2000) ? 1 : 0;
+    if (!by) TASK::_0x43D5F41AED047FF0(at.x, at.y, at.z, 0), by = waitUntil(there, 2000) ? 2 : 0;
+    if (how) *how = by;
+    return by != 0;
+}
+bool waypointOff() {
+    HUD::SET_WAYPOINT_OFF();
+    return waitUntil([] { return !HUD::IS_WAYPOINT_ACTIVE(); }, 2000);
+}
+// The control, before anything of ours: does the game draw its own way to a waypoint, for this player state and at this place?
+// Read with the natives ViceHook uses for its slot, here for the waypoint's (0). The waypoint stays on.
+bool control(const char* state, Vector3 to) {
+    int how = 0, working = -1, path = -1;
+    float metres = 0;
+    const float straight = flat(ENTITY::GET_ENTITY_COORDS(me(), FALSE), to);
+    const bool set = waypointSet(to, &how);
+    const ULONGLONG from = GetTickCount64();
+    const bool ok = set && waitUntil([&] {
+        working = vh::invoke<int>(0x985F76BAEAD4B959ull, 0) & 0xFF, path = vh::invoke<int>(0xA62271C0366ECBA9ull, 0) & 0xFF;
+        metres = vh::invoke<float>(0x8831E3130CC3E2F3ull, 0);
+        return !working && path && metres > straight * 0.7f && metres < straight * 20 + 200;
+    }, 15000);
+    char d[300];
+    snprintf(d, sizeof(d), "%s; waypoint set %d by way %d, active %d; working %d, path %d, %.0f m along the way, %.0f m straight, after %llu ms", state, set, how,
+             HUD::IS_WAYPOINT_ACTIVE(), working, path, metres, straight, GetTickCount64() - from);
+    stInfo(ok ? "N46 control: the game has its own way to the waypoint" : "N46 control: the game has NO way to the waypoint", d);
+    return ok;
+}
+bool start() {
+    if (lacks("mapRouteAdd")) return check("N46: this ViceHook has mapRouteAdd", false, "an older ViceHook.dll"), false;
+    char d[200];
+    std::string why;
+    const bool ready = drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    snprintf(d, sizeof(d), "fixture onfoot %s", ready ? "took" : why.c_str());
+    if (!ready) return stSetup("N46: standing at the test place", d), false;
+    pump(1500);
+    return true;
+}
+}  // namespace route
+
+void selftestRoute() {
+    using namespace route;
+    char d[600];
+    if (!start()) return;
+    Vector3 to{}, other{};
+    if (!farRoad(0, &to) || !farRoad(3, &other)) return stSetup("N46: a road 150 to 600 m away", "no road node found in 8 directions");
+    auto straight = [&](Vector3 p) { return flat(ENTITY::GET_ENTITY_COORDS(me(), FALSE), p); };
+    bool there = false;
+    VhRouteInfo i{};
+    const bool hadWaypoint = HUD::IS_WAYPOINT_ACTIVE();
+    const Vector3 theirs = hadWaypoint ? MAP::_GET_WAYPOINT_COORDS() : Vector3{};  // set again at the end
+    if (hadWaypoint) waypointOff(), pump(1000);  // it takes the HUD's distance
+
+    // On foot, and when the game itself draws nothing there, in a car. Then the rest of the part is in that car too.
+    std::string why;
+    bool inCar = false;
+    if (!control("on foot", to)) {
+        waypointOff();
+        inCar = drive::fixture("car", L"car", &why);
+        if (inCar) pump(1000);
+        if (!inCar || !control("in a car", to)) {
+            waypointOff();
+            snprintf(d, sizeof(d), "no way on foot, and %s: nothing of ours was tried", inCar ? "none in a car" : why.c_str());
+            return stSetup("N46: the game draws its own way to a waypoint", d);
+        }
+        stInfo("N46: no route on foot was tried", "the game drew none of its own there, so the part goes on in a car");
+    }
+    pump(1500);
+    shot("route-control", "frame");  // the game's own line on the minimap, and its distance
+    waypointOff();
+    pump(1500);
+    shot("route-none", "frame");
+    const int id = mapRouteAdd(to, VH_ROUTE_RED);
+    i = settled(id, &there);
+    check("N46: mapRouteAdd draws a route to a place, with its length", good(there, i, straight(to)) && i.shown,
+          (std::string(inCar ? "in a car; " : "on foot; ") + say(id, there, i, straight(to))).c_str());
+    shot("route-on", "frame");
+    const int second = mapRouteAdd(other, 0);
+    snprintf(d, sizeof(d), "the second said %d, the first is there: %d", second, mapRouteInfo(id, &i));
+    check("N46: a second route is refused while one is on, and the first stays", id && !second && mapRouteInfo(id, &i), d);
+    const BOOL off = mapRouteRemove(id), again = mapRouteRemove(id), info = mapRouteInfo(id, &i);
+    snprintf(d, sizeof(d), "remove %d, a second remove %d, info after %d", off, again, info);
+    check("N46: mapRouteRemove takes it off once, and refuses the second time", off && !again && !info, d);
+    pump(1000);
+    shot("route-off", "frame");
+
+    // to a marker, then the marker goes
+    const int pin = mapMarkerAdd(to, VH_MARKER_OBJECTIVE), onPin = mapRouteAddForMarker(pin, 0);
+    i = settled(onPin, &there);
+    check("N46: mapRouteAddForMarker draws one to a marker", pin && good(there, i, straight(to)), say(onPin, there, i, straight(to)).c_str());
+    mapMarkerRemove(pin);
+    const bool ended = waitUntil([&] { return !mapRouteInfo(onPin, &i); }, 2000);
+    const BOOL late = mapRouteRemove(onPin);
+    snprintf(d, sizeof(d), "ended by itself %d, a remove after that %d", ended, late);
+    check("N46: the route ends when its marker is removed", onPin && ended && !late, d);
+
+    // to a car that moves, then the car goes
+    Entity car{};
+    spawnVehicle(drive::kCar, vec(to.x, to.y, to.z + 0.5f), 0.f, &car);
+    if (!car.valid()) {
+        stSetup("N46: a route to an entity", "the car didn't spawn");
+    } else {
+        ENTITY::FREEZE_ENTITY_POSITION(car, TRUE);
+        const int onCar = mapRouteAddForEntity(car, 0);
+        i = settled(onCar, &there);
+        const float first = i.metres;
+        check("N46: mapRouteAddForEntity draws one to a car", good(there, i, straight(to)), say(onCar, there, i, straight(to)).c_str());
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, vec(other.x, other.y, other.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+        pump(3500);  // made again 2 s after the start at the earliest
+        i = settled(onCar, &there);
+        const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        snprintf(d, sizeof(d), "%s; before the move %.0f m; the car is %.0f m from where it was", say(onCar, there, i, straight(now)).c_str(), first, flat(now, to));
+        if (!ENTITY::DOES_ENTITY_EXIST(car)) stSetup("N46: the route follows the car", "the game removed the car");
+        else if (flat(now, to) < 50) stSetup("N46: the route follows the car", d);
+        else check("N46: the route follows the car to its new place", good(there, i, straight(now)) && fabsf(i.metres - first) > 1, d);
+        const BOOL carThere = ENTITY::DOES_ENTITY_EXIST(car), before = mapRouteInfo(onCar, &i);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        const bool gone = waitUntil([&] { return !mapRouteInfo(onCar, &i); }, 2000);
+        const BOOL after = mapRouteRemove(onCar);
+        snprintf(d, sizeof(d), "the car was there %d, its route %d; ended by itself %d, a remove after that %d", carThere, before, gone, after);
+        if (!carThere) stSetup("N46: the route ends when its car is deleted", d);
+        else check("N46: the route ends when its car is deleted", before && gone && !after, d);
+    }
+
+    // beside the player's waypoint
+    if (!waypointSet(other)) {
+        snprintf(d, sizeof(d), "the test could not set a waypoint there: active %d", HUD::IS_WAYPOINT_ACTIVE());
+        stSetup("N46: the player's waypoint stays", d);
+        waypointOff();
+    } else {
+        const Vector3 before = MAP::_GET_WAYPOINT_COORDS();
+        pump(4000);  // the game looks for the waypoint's own way first
+        shot("route-waypoint-before", "frame");
+        const int beside = mapRouteAdd(to, VH_ROUTE_RED);
+        i = settled(beside, &there);
+        check("N46: a route beside the waypoint is ready", good(there, i, straight(to)), say(beside, there, i, straight(to)).c_str());
+        shot("route-waypoint-both", "frame");
+        const BOOL on = HUD::IS_WAYPOINT_ACTIVE(), removed = mapRouteRemove(beside);
+        pump(1000);
+        const BOOL still = HUD::IS_WAYPOINT_ACTIVE();
+        const Vector3 after = MAP::_GET_WAYPOINT_COORDS();
+        snprintf(d, sizeof(d), "active with the route %d, after its remove (%d) %d, moved %.2f m", on, removed, still, flat(before, after));
+        check("N46: the player's waypoint is still there, in its place, after the route is taken off", on && removed && still && flat(before, after) < 1, d);
+        shot("route-waypoint-after", "frame");
+        const bool cleared = waypointOff();
+        pump(500);
+        // the other way round: the game stops the route in its own slot when a waypoint is set or taken off
+        const int first = mapRouteAdd(to, 0);
+        settled(first, &there);
+        const bool set = waypointSet(other);
+        pump(500);
+        const BOOL withIt = mapRouteInfo(first, &i);
+        const bool takenOff = waypointOff();
+        pump(500);
+        const BOOL without = mapRouteInfo(first, &i);
+        snprintf(d, sizeof(d), "the first waypoint went %d; route started %d; waypoint set %d, the route is there with it %d; waypoint taken off %d, the route is there after %d",
+                 cleared, there, set, withIt, takenOff, without);
+        if (!cleared || !set || !takenOff) stSetup("N46: a waypoint set and taken off while a route is on leaves the route", d);
+        else check("N46: a waypoint set and taken off while a route is on leaves the route", there && withIt && without, d);
+        mapRouteRemove(first);
+    }
+
+    // in a car: the game can hide a route by the player's state
+    if (!inCar && !drive::fixture("car", L"car", &why)) {
+        stSetup("N46: a route in a car", why.c_str());
+    } else {
+        pump(1000);
+        const int drives = mapRouteAdd(to, 0);
+        i = settled(drives, &there);
+        check("N46: a route is drawn in a car too", good(there, i, straight(to)) && i.shown, say(drives, there, i, straight(to)).c_str());
+        shot("route-car", "frame");
+        mapRouteRemove(drives);
+        drive::fixture("onfoot", L"onfoot", &why);
+    }
+    gearLuaCheck("the routes (N46)", "vhfields.route", "vhfields.routeready", 3, jsonPlace(to).c_str());
+    if (hadWaypoint) {
+        snprintf(d, sizeof(d), "set again: %d", waypointSet(theirs));
+        stInfo("N46: the waypoint that was there before the part", d);
+    }
+}
+void selftestRouteKeep() {
+    using namespace route;
+    if (!start()) return;
+    Vector3 to{};
+    if (!farRoad(0, &to)) return stSetup("N46: a road 150 to 600 m away", "no road node found in 8 directions");
+    bool there = false;
+    const int id = mapRouteAdd(to, VH_ROUTE_RED);
+    const VhRouteInfo i = settled(id, &there);
+    const float far0 = flat(ENTITY::GET_ENTITY_COORDS(me(), FALSE), to);
+    check("N46: a route is on (left there for the reload)", good(there, i, far0), say(id, there, i, far0).c_str());
+}
+void selftestRouteReload() {
+    using namespace route;
+    if (!start()) return;
+    Vector3 to{};
+    if (!farRoad(0, &to)) return stSetup("N46: a road 150 to 600 m away", "no road node found in 8 directions");
+    shot("route-reloaded", "frame");
+    bool there = false;
+    const int id = mapRouteAdd(to, 0);
+    const VhRouteInfo i = settled(id, &there);
+    const float far0 = flat(ENTITY::GET_ENTITY_COORDS(me(), FALSE), to);
+    check("N46: after a reload the old route is gone: a new one starts in the empty slot", good(there, i, far0), say(id, there, i, far0).c_str());
+    mapRouteRemove(id);
+    gearLuaCheck("a route left on for the next reload (N46)", "vhfields.routekeep", "vhfields.routeready", 1, jsonPlace(to).c_str());
 }
 
 // ---- parts "streamlist" and "streamgone": W15, the custom clip dictionaries the loose-file loader registered, through
@@ -10855,7 +11112,7 @@ void selftestAmmo() {
 // research this is from), "loco2" is high_0 to high_2. The player's values are read (each 0 to 30 m/s, a low no higher than its high, not all 0), one is changed by 0.5 and read back at
 // once and half a second later (an INFO line whether the game gave its own back), and put back; a spawned ped's are read as INFO; a car is refused. The same from Lua ("vhfields.loco").
 static bool gearScene(Entity* car, Entity* driver, char* d, size_t cap);
-static void gearLuaCheck(const char* what, const char* start, const char* ready, int want = 2);
+static void gearLuaCheck(const char* what, const char* start, const char* ready, int want = 2, const char* json);
 static void locoRun(const char* const* names, int n, const char* lua) {
     char d[900], info[5][200] = {};
     int confirmed = 0;
@@ -14977,13 +15234,13 @@ static bool gearScene(Entity* car, Entity* driver, char* d, size_t cap) {
     return seated;
 }
 
-static void gearLuaCheck(const char* what, const char* start, const char* ready, int want) {
+static void gearLuaCheck(const char* what, const char* start, const char* ready, int want, const char* json) {
     char d[200];
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo(what, "no ViceLua.asi: the Lua checks were not run");
     for (const char* ev : {"vhfields.check", ready})
         eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
     size_t from = g_luaEvents.size(), cursor = from;
-    eventEmit(start, "{}");
+    eventEmit(start, json);
     const bool done = luaEvent(ready, &cursor, 30000);
     int checks = 0;
     for (size_t i = from; i < g_luaEvents.size(); i++) {
