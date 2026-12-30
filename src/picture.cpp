@@ -17,6 +17,8 @@
 // the game's own P_TEXTURE_CREATE when the UI first asks for it, on the thread that asks, and P_UI_IMAGE_WRAP puts the UI's
 // image around it. The image holds a reference of its own. P_TEXTURE_FREE is for the last reference only: at the end of the
 // frame the game stops on an int3 when another one is left. So a texture we let go waits until its images are gone.
+// The UI asks for the image of a store key only when P_UI_PICTURE_READY says the key is loaded and P_UI_PICTURE_SIZE gives it a
+// size. The store knows neither for a name of ours, so both are hooked too and answer for our keys (g_known).
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -108,6 +110,71 @@ using TextureCreateFn = void*(__fastcall*)(uint64_t name, const void* desc, uint
 using ImageWrapFn = void*(__fastcall*)(void* provider, void* texture, uint32_t, uint32_t use, uint32_t slot, uint64_t key, const void* rect);
 using TextureFreeFn = void(__fastcall*)(void* texture);
 
+// What the UI asks about a picture of ours before it draws it, apart from g_made: a caller of these two can hold a lock of the
+// game's, so they only read this and never wait for a texture being made.
+enum KnownAsk { kAskReady, kAskSize, kAskImage, kAsks };
+struct Known {
+    uint16_t w = 0, h = 0;
+    std::atomic<uint32_t> by[kAsks] = {};  // the thread that asked first, for the log
+    bool told[kAsks] = {};                 // script thread
+};
+std::shared_mutex g_knownLock;  // always the last one taken: nothing is locked or called with it held
+std::map<uint64_t, Known> g_known;
+std::atomic<bool> g_knownNews{false};  // a first ask the log doesn't have yet
+
+void knownPut(uint64_t key, int w, int h) {
+    std::unique_lock<std::shared_mutex> lock(g_knownLock);
+    Known& k = g_known[key];
+    k.w = static_cast<uint16_t>(w), k.h = static_cast<uint16_t>(h);
+}
+void knownDrop(uint64_t key) {
+    std::unique_lock<std::shared_mutex> lock(g_knownLock);
+    g_known.erase(key);
+}
+bool known(uint64_t key, KnownAsk ask, float* size = nullptr) {
+    if (!g_anyMade.load(std::memory_order_acquire)) return false;
+    std::shared_lock<std::shared_mutex> lock(g_knownLock);
+    const auto it = g_known.find(key);
+    if (it == g_known.end()) return false;
+    uint32_t none = 0;
+    if (!it->second.by[ask].load(std::memory_order_relaxed) && it->second.by[ask].compare_exchange_strong(none, GetCurrentThreadId()))
+        g_knownNews.store(true, std::memory_order_release);
+    if (size) size[0] = it->second.w, size[1] = it->second.h;
+    return true;
+}
+void knownLog() {  // script thread, each frame: who asked for a picture first
+    if (!g_knownNews.exchange(false, std::memory_order_acquire)) return;
+    static constexpr const char* kWhat[kAsks] = {"asked if it is loaded", "asked for its size", "got its image"};
+    struct Line { uint64_t key; int ask; uint32_t by; };
+    std::vector<Line> lines;
+    {
+        std::shared_lock<std::shared_mutex> lock(g_knownLock);
+        for (auto& [key, k] : g_known)
+            for (int i = 0; i < kAsks; i++)
+                if (const uint32_t by = k.by[i].load(std::memory_order_relaxed); by && !k.told[i]) k.told[i] = true, lines.push_back({key, i, by});
+    }
+    for (const Line& l : lines) {
+        {
+            std::lock_guard<std::mutex> lock(g_madeLock);
+            if (g_madeLines >= 64) return;
+            g_madeLines++;
+        }
+        vhLog("pictures: the UI %s, %016llX (thread %u)", kWhat[l.ask], static_cast<unsigned long long>(l.key), l.by);
+    }
+}
+
+using PictureReadyFn = bool(__fastcall*)(const uint8_t* ref);
+using PictureSizeFn = void(__fastcall*)(float* out, uint64_t key);
+PictureReadyFn g_pictureReady = nullptr;
+PictureSizeFn g_pictureSize = nullptr;
+
+bool __fastcall hkPictureReady(const uint8_t* ref) {
+    return known(*reinterpret_cast<const uint64_t*>(ref + 8), kAskReady) || g_pictureReady(ref);
+}
+void __fastcall hkPictureSize(float* out, uint64_t key) {
+    if (!known(key, kAskSize, out)) g_pictureSize(out, key);
+}
+
 struct TextureDesc { uint16_t w, h, slices; uint8_t dimension, format, tile, samples, mips, flags[3]; };
 struct TextureData { const void* pixels; uint64_t size, rest[3]; };
 static_assert(sizeof(TextureDesc) == 14 && sizeof(TextureData) == 0x28);
@@ -136,9 +203,11 @@ void* madeImage(uint64_t key, void* provider, uint32_t use, const void* rect) {
         m.texture = textureMake(m);
         m.failed = !m.texture;
         std::vector<uint8_t>().swap(m.px);
+        if (m.failed) knownDrop(key);  // not loaded any more: the UI would ask for it in vain
         if (m.failed) return vhLog("pictures: the game made no texture for %016llX (%d x %d)", static_cast<unsigned long long>(key), m.w, m.h), nullptr;
         if (g_madeLines < 64) g_madeLines++, vhLog("pictures: made a texture for %016llX (%d x %d)", static_cast<unsigned long long>(key), m.w, m.h);
     }
+    known(key, kAskImage);
     alignas(16) uint8_t box[16];
     memcpy(box, rect, sizeof(box));
     return reinterpret_cast<ImageWrapFn>(pattern(P_UI_IMAGE_WRAP).at)(provider, m.texture, 0, use, 0x3FFFFF /* no store slot */, 0, box);
@@ -188,6 +257,25 @@ bool ensureHooks() {
     g_hooked = true;
     vhLog("pictures: ready");
     return true;
+}
+
+// The two questions the UI asks before it draws a picture, for the pictures made at run time only.
+bool ensureKnownHooks() {
+    static bool hooked = false;
+    static ULONGLONG tried = 0;
+    if (hooked) return true;
+    const ULONGLONG now = GetTickCount64();
+    if (tried && now - tried < 5000) return false;  // as ensureHooks
+    tried = now;
+    const OwnHook both[2] = {
+        {pattern(P_UI_PICTURE_READY).at, reinterpret_cast<void*>(&hkPictureReady), reinterpret_cast<void**>(&g_pictureReady)},
+        {pattern(P_UI_PICTURE_SIZE).at, reinterpret_cast<void*>(&hkPictureSize), reinterpret_cast<void**>(&g_pictureSize)},
+    };
+    if (const MH_STATUS s = hookAll(both, 2); s != MH_OK) {
+        vhLog("pictures: hooking the UI's questions about a picture failed (%s)", MH_StatusToString(s));
+        return false;
+    }
+    return hooked = true;
 }
 
 uint32_t joaatOf(const std::string& s) {
@@ -279,9 +367,11 @@ std::wstring wide(const char* utf8) {
 bool madeReady(const char* what, const char* name) {
     if (!onScriptThread()) return false;
     if (!name || !*name) return vhLog("%s: a picture needs a name", what), false;
-    if (std::string off = patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE}); !off.empty())
+    if (std::string off = patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE,
+                                       P_UI_PICTURE_READY, P_UI_PICTURE_SIZE});
+        !off.empty())
         return vhLog("%s: %s", what, off.c_str()), false;
-    return ensureHooks();
+    return ensureHooks() && ensureKnownHooks();
 }
 
 uint64_t madePut(const char* name, int w, int h, std::vector<uint8_t>&& px) {
@@ -290,6 +380,7 @@ uint64_t madePut(const char* name, int w, int h, std::vector<uint8_t>&& px) {
     Made& m = g_made[key];
     textureGo(m.texture);
     m = {static_cast<uint16_t>(w), static_cast<uint16_t>(h), std::move(px), nullptr, false};
+    knownPut(key, w, h);  // after the picture is there: from here on the UI may ask for it
     g_anyMade.store(true, std::memory_order_release);
     return key;
 }
@@ -331,6 +422,10 @@ bool decodeRgba(const std::wstring& path, int* w, int* h, std::vector<uint8_t>* 
 
 void madeDrop() {
     std::lock_guard<std::mutex> lock(g_madeLock);
+    {
+        std::unique_lock<std::shared_mutex> all(g_knownLock);
+        g_known.clear();
+    }
     for (auto& [key, m] : g_made) textureGo(m.texture);
     g_made.clear();
     g_anyMade.store(false, std::memory_order_release);
@@ -355,6 +450,7 @@ bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint
 }
 
 void picturesTick() {  // script thread, each frame: the textures no image holds any more go back to the game
+    knownLog();
     constexpr size_t kPerFrame = 256;  // the game's list for the end of the frame has 4,096 places, and a full one stops the game
     std::vector<void*> free;
     {
@@ -486,6 +582,7 @@ VH_API BOOL uiPictureRelease(uint64_t key) {
         std::lock_guard<std::mutex> lock(g_madeLock);
         auto it = g_made.find(key);
         if (it == g_made.end()) return FALSE;
+        knownDrop(key);
         textureGo(it->second.texture);
         g_made.erase(it);
         g_anyMade.store(!g_made.empty(), std::memory_order_release);

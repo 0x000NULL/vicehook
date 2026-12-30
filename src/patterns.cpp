@@ -703,6 +703,16 @@ constexpr Pattern kPatterns[P_COUNT] = {
      "56 48 83 EC 20 48 89 CE 48 8D 0D ? ? ? ? E8 ? ? ? ? 8B 05 ? ? ? ? FF C0 25 FF 0F 00 00 3B 05 ? ? ? ? 74 24 89 05 ? ? ? ? "
      "89 C0 48 8D 0D ? ? ? ? 48 89 34 C1", -1,
      "uiPictureLoad and uiPicturePixels"},
+    // ui_picture_ready: is a picture of the UI store loaded, bool(ref*), its key at ref+8. A UI image asks this before it draws, and a key
+    // the store doesn't know is never loaded. Build 1.0.2.1: game+0x13B8A20, its first 32 bytes.
+    {"ui_picture_ready",
+     "41 57 41 56 41 55 41 54 56 57 53 48 83 EC 30 4C 8B 79 08 8B 05 ? ? ? ? 48 89 CE 49 BC 00 00", -1,
+     "uiPictureLoad and uiPicturePixels"},
+    // ui_picture_size: that picture's width and height, void(float out[2], key), 0 and 0 for a key the store doesn't know. Build 1.0.2.1:
+    // game+0x15BE960, its first 32 bytes.
+    {"ui_picture_size",
+     "56 48 83 EC 20 48 C7 01 00 00 00 00 48 85 D2 74 55 48 89 CE 48 89 D1 E8 ? ? ? ? 48 85 C0 74", -1,
+     "uiPictureLoad and uiPicturePixels"},
 };
 
 // No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would

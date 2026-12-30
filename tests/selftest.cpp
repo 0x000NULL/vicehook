@@ -4151,7 +4151,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x28BBCF0, 0x78CB770,
                                           0xA922F30, 0xAB83EC0, 0x32E4E20, 0x32E4A80, 0xA4B9C40, 0xA9E90E0, 0x1831070,
                                           0x59B2640, 0x59B2620, 0x6DD5D7C, 0x1CA5040, 0x99AAD98, 0x11D9480,
-                                          0x7BC7E88, 0x34BEB0, 0x4036F20, 0xBFB010};
+                                          0x7BC7E88, 0x34BEB0, 0x4036F20, 0xBFB010, 0x13B8A20, 0x15BE960};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -4795,6 +4795,18 @@ __declspec(noinline) void __fastcall fakeTextureFree(void* texture) {
     g_texFreed.push_back(texture);
 }
 
+// What a UI image asks before it draws a store picture. The game knows one key, with a size of 64 x 32
+constexpr uint64_t kStorePicture = 0x5555666677778888ull;
+std::atomic<int> g_readyAsks{0}, g_sizeAsks{0};
+__declspec(noinline) bool __fastcall fakePictureReady(const uint8_t* ref) {
+    g_readyAsks++;
+    return *reinterpret_cast<const uint64_t*>(ref + 8) == kStorePicture;
+}
+__declspec(noinline) void __fastcall fakePictureSize(float* out, uint64_t key) {
+    g_sizeAsks++;
+    out[0] = key == kStorePicture ? 64.0f : 0.0f, out[1] = key == kStorePicture ? 32.0f : 0.0f;
+}
+
 // A mod's pictures for the game's own: the swaps change the lookup of that sprite or picture only, and restoring gives it back.
 void pictureSwapTests() {
     constexpr uint64_t kBlips = 0x6D1CC0F2D54799BBull, kPhoneIcon = 0x1111222233334444ull, kTile = 0x5555666677778888ull;
@@ -4912,6 +4924,21 @@ void pictureSwapTests() {
            "uiPicturePixels: 0 while the game's texture functions aren't found, and the swaps don't need them");
     at(P_TEXTURE_CREATE, reinterpret_cast<void*>(&fakeTextureCreate)), at(P_UI_IMAGE_WRAP, reinterpret_cast<void*>(&fakeImageWrap));
     at(P_TEXTURE_FREE, reinterpret_cast<void*>(&fakeTextureFree));
+    bool (__fastcall *volatile readyFn)(const uint8_t*) = &fakePictureReady;
+    void (__fastcall *volatile sizeFn)(float*, uint64_t) = &fakePictureSize;
+    at(P_UI_PICTURE_READY, reinterpret_cast<void*>(&fakePictureReady));
+    expect(!uiPicturePixels("my_icon", 2, 1, two) && !getHookFeature("uiPictureLoad"), "uiPicturePixels: 0 while the UI's question for the size isn't found");
+    at(P_UI_PICTURE_SIZE, reinterpret_cast<void*>(&fakePictureSize));
+    // what the UI hears about KEY before it draws: loaded, W x H, and from whom
+    auto hears = [&](uint64_t key, bool loaded, float w, float h, bool ours) {
+        alignas(8) uint8_t ref[16] = {};
+        memcpy(ref + 8, &key, 8);
+        float size[2] = {-1, -1};
+        const int asks = g_readyAsks, sizes = g_sizeAsks;
+        const bool ready = readyFn(ref);
+        sizeFn(size, key);
+        return ready == loaded && size[0] == w && size[1] == h && g_readyAsks - asks == !ours && g_sizeAsks - sizes == !ours;
+    };
     expect(getHookFeature("uiPictureLoad") == 1 && getHookFeature("uiPicturePixels") == 1 && getHookFeature("uiPictureRelease") == 1 && getHookFeature("uiPictureBind") == 1,
            "getHookFeature: the run-time pictures");
     // answered with the texture TEX, through the store lookup and as a dictionary
@@ -4926,6 +4953,8 @@ void pictureSwapTests() {
     std::thread([&] { off = !uiPicturePixels("my_icon", 2, 1, two) && !uiPictureLoad("C:\\none.png", "my_icon"); }).join();
     expect(off && uiOwn(icon), "uiPicturePixels, uiPictureLoad: 0 off the script thread");
     expect(uiPicturePixels("My_Icon", 2, 1, two) == icon && g_texMade.empty(), "uiPicturePixels: the key is the name's name64, and no texture before the UI asks");
+    expect(hears(icon, true, 2, 1, true) && g_texMade.empty(), "uiPicturePixels: the UI hears it is loaded and its size, and no texture is made for that");
+    expect(hears(kTile, true, 64, 32, false) && hears(other, false, 0, 0, false), "uiPicturePixels: the game answers for its own picture and for a key nobody has");
     const uint8_t desc[8] = {1, 28, 0xFF, 0, 1, 0, 0, 0};
     expect(uiMade(icon, 1) && g_texMade.size() == 1 && !g_texMade[0].name && g_texMade[0].w == 2 && g_texMade[0].h == 1 && g_texMade[0].slices == 1 &&
                !memcmp(g_texMade[0].desc, desc, 8) && g_texMade[0].px == twoPx,
@@ -4936,12 +4965,14 @@ void pictureSwapTests() {
            "uiPictureBind: a key of the game's shows the picture. FALSE for key 0 and a picture that isn't there");
     expect(uiPictureSwap(kPhoneIcon, "mine", "gold") && uiSwapped(kPhoneIcon, gold) && !uiPictureBind(kPhoneIcon, 0) && uiPictureBind(kPhoneIcon, icon) && uiMade(kPhoneIcon, 1),
            "uiPictureBind, uiPictureSwap: the last one on a key shows");
+    expect(uiPictureBind(kTile, icon) && hears(kTile, true, 64, 32, false) && uiMade(kTile, 1) && uiPictureBind(kTile, 0), "uiPictureBind: the game's picture keeps the game's size");
     expect(uiPictureBind(kPhoneIcon, 0) && uiOwn(kPhoneIcon), "uiPictureBind: 0 gives the game's picture back, the swap before it too");
     uiPictureBind(kPhoneIcon, icon), uiPictureRestore(kPhoneIcon);
     expect(uiOwn(kPhoneIcon) && uiMade(icon, 1), "uiPictureRestore: takes a bind back, and the picture stays loaded");
     uiPictureBind(kPhoneIcon, icon), g_texFreed.clear();
     expect(uiPicturePixels("my_icon", 1, 2, two) == icon && uiMade(kPhoneIcon, 2) && g_texMade[1].h == 2,
            "uiPicturePixels: the same name again replaces the picture, and a bind shows the new one");
+    expect(hears(icon, true, 1, 2, true), "uiPicturePixels: and the UI hears the new size");
     // the texture N after its images are gone, and after a frame before that
     const auto held = [&] { const size_t n = g_texFreed.size(); return picturesTick(), g_texFreed.size() == n; };
     const auto goes = [&](size_t n) {
@@ -4958,12 +4989,20 @@ void pictureSwapTests() {
     char made[80];
     snprintf(made, sizeof(made), "pictures: made a texture for %016llX (1 x 2)", static_cast<unsigned long long>(icon));
     expect(logged(made) && logged("pictures: 1 let go, 0 still in use"), "ViceHook.log: a texture made and one let go");
-    expect(uiPictureRelease(icon) && !uiPictureRelease(icon) && uiOwn(icon) && uiOwn(kPhoneIcon), "uiPictureRelease: both keys are the game's again");
+    bool asks = true;
+    for (const char* what : {"asked if it is loaded", "asked for its size", "got its image"}) {
+        char line[120];
+        snprintf(line, sizeof(line), "pictures: the UI %s, %016llX (thread %lu)", what, static_cast<unsigned long long>(icon), GetCurrentThreadId());
+        asks &= logged(line);
+    }
+    expect(asks, "ViceHook.log: the UI's first questions about a picture, with the thread");
+    expect(uiPictureRelease(icon) && !uiPictureRelease(icon) && uiOwn(icon) && uiOwn(kPhoneIcon) && hears(icon, false, 0, 0, false),
+           "uiPictureRelease: both keys are the game's again");
     expect(held() && goes(2), "uiPictureRelease: the texture stays while an image holds it, and then goes once");
     expect(uiPicturePixels("other", 2, 1, two) && uiPictureRelease(other) && held(), "uiPictureRelease: one the UI never asked for has no texture to let go");
     g_texRefused = true;
     uiPicturePixels("other", 2, 1, two);
-    const bool refused = uiOwn(other);
+    const bool refused = hears(other, true, 2, 1, true) && uiOwn(other) && hears(other, false, 0, 0, false);
     g_texRefused = false;
     expect(refused && uiOwn(other), "uiPicturePixels: when the game makes no texture it is asked once, and the game's own lookup answers");
     // a PNG of two pixels, half clear and solid
@@ -4983,7 +5022,7 @@ void pictureSwapTests() {
     DeleteFileA(good), DeleteFileA(bad);
     uiPictureBind(kPhoneIcon, icon), g_texFreed.clear();
     picturesDrop();
-    expect(uiOwn(icon) && uiOwn(kPhoneIcon) && uiOwn(other) && held() && g_texFreed.empty() && goes(3),
+    expect(uiOwn(icon) && hears(icon, false, 0, 0, false) && uiOwn(kPhoneIcon) && uiOwn(other) && held() && g_texFreed.empty() && goes(3),
            "picturesDrop: a reload lets every picture go, each texture when no image holds it");
     g_texFreed.clear();
     for (int i = 0; i < 300; i++) {
@@ -4996,11 +5035,29 @@ void pictureSwapTests() {
     picturesTick();
     const std::set<void*> each(g_texFreed.begin(), g_texFreed.end());
     expect(first == 256 && g_texFreed.size() == 300 && each.size() == 300, "picturesDrop: 300 textures go over two frames, each once");
+    // the UI asks from two threads while the picture comes, changes and goes: a whole answer each time, ours or the game's
+    std::atomic<bool> stop{false}, odd{false};
+    std::vector<std::thread> askers;
+    for (int i = 0; i < 2; i++)
+        askers.emplace_back([&] {
+            alignas(8) uint8_t ref[16] = {};
+            memcpy(ref + 8, &icon, 8);
+            while (!stop) {
+                float s[2] = {-1, -1};
+                readyFn(ref), sizeFn(s, icon);
+                if (!(s[0] == 2 && s[1] == 1) && !(s[0] == 1 && s[1] == 2) && !(s[0] == 0 && s[1] == 0)) odd = true;
+            }
+        });
+    for (int i = 0; i < 2000; i++) uiPicturePixels("my_icon", 2, 1, two), uiPicturePixels("my_icon", 1, 2, two), i % 2 ? (void)uiPictureRelease(icon) : picturesDrop();
+    stop = true;
+    for (std::thread& t : askers) t.join();
+    expect(!odd && hears(icon, false, 0, 0, false), "pictures: asked from other threads all the while, the size is always a whole one");
     expect(!g_texStopped, "pictures: the game's late free only ever got a texture's last reference");
 
     g_current = nullptr;
     for (uint64_t id : kNatives) g_natives.erase(id);
-    for (EnginePattern p : {P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE}) at(p, nullptr);
+    for (EnginePattern p : {P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE, P_UI_PICTURE_READY,
+                            P_UI_PICTURE_SIZE}) at(p, nullptr);
 }
 
 // gameState: the bits of a made-up reading, what a thread gets from a fresh one and from none, and a menu's bit. The
@@ -6461,7 +6518,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 161 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 163 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -7279,7 +7336,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "161 of 161 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "163 of 163 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
            // ped_register had such a load in its bytes, so it matched here and not in the running game.
             const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
@@ -7319,7 +7376,7 @@ int wmain(int argc, wchar_t** argv) {
                    "gs loads changed as a layer does it: the old ped_register pattern is gone");
             expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
             getPatterns(pats, sizeof(pats));
-            expect(strcmp(pats, "161 of 161 engine patterns resolved") == 0, "the loads are put back");
+            expect(strcmp(pats, "163 of 163 engine patterns resolved") == 0, "the loads are put back");
         }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
@@ -7388,7 +7445,7 @@ int wmain(int argc, wchar_t** argv) {
                 patternsResolve(g_base);
                 pauseHooksForTest();
                 getPatterns(pats, sizeof(pats));
-                expect(strcmp(pats, "161 of 161 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
+                expect(strcmp(pats, "163 of 163 engine patterns resolved") == 0 && getHookFeature("pauseRowAdd") == 1, "pause rows: on again with the places as they were");
             }
             g_self = self;
         }

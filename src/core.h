@@ -375,7 +375,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VEH_CATALOG, P_VEH_ITEMS, P_VEH_UNREGISTER, P_VEH_REGISTER, P_VEH_POOL,
                      P_PED_MODEL_POOL, P_PED_REGISTER, P_GRAVITY_SET, P_GRAVITY_RESET, P_GRAVITY_STRENGTH, P_GRAVITY_CARS,
                      P_GRAVITY_CAR_POOL, P_GRAVITY_CAR, P_ROUTE_MANAGER,
-                     P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE, P_COUNT };
+                     P_TEXTURE_CREATE, P_UI_IMAGE_WRAP, P_TEXTURE_FREE, P_UI_PICTURE_READY, P_UI_PICTURE_SIZE, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
