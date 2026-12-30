@@ -106,7 +106,7 @@ A mission can take the room at any time. Then your route is gone, and `mapRouteI
 
 The HUD shows the distance of your route only while the player has no waypoint and no mission has a route. `metres` is always yours.
 
-The colour is `VH_ROUTE_OBJECTIVE` (or 0), `VH_ROUTE_RED` or `VH_ROUTE_WAYPOINT`. `state` is `VH_ROUTE_WORKING` while the game looks for the way, then `VH_ROUTE_READY`, or `VH_ROUTE_NO_PATH`. `metres` is the length of the way, and 0 until it is ready. A route to something that moves is made again, and then it says `VH_ROUTE_WORKING` and 0 for a moment. `shown` is 0 while the game hides the route.
+The colour is `VH_ROUTE_OBJECTIVE` (or 0), `VH_ROUTE_RED` or `VH_ROUTE_WAYPOINT`. `state` is `VH_ROUTE_WORKING` while the game looks for the way, then `VH_ROUTE_READY`, or `VH_ROUTE_NO_PATH`. `metres` is the length of the way, and 0 until it is ready. A route to something that moves is made again, and then it says `VH_ROUTE_WORKING` and 0 for a moment. `shown` is 0 while the game hides the route, and it can still be 0 for a moment after `VH_ROUTE_READY`.
 
 A route stays on when the player arrives, so remove it then. A reload takes it away, and so does a fault that stops your script.
 
