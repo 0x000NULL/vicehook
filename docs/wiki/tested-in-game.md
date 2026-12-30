@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.38.1 | Dec 30 | 15 | On our second PC. The same as 0.38.0 below: all 15 reached the end without a crash, and only the pause map's picture check was marked as failed, by its wrong rule. On VODKA the checks ran behind the loading picture again |
 | 0.38.0 | Dec 29 | 15 | On our second PC. All 15 reached the end without a crash. The only thing marked as failed was the pause map's picture check, because its rule was wrong. The panel it looks for is in both pictures. On VODKA the checks ran while the loading picture was still up |
 | 0.37.0 | Dec 28 | 15 | No failed check |
 | 0.36.0 | Dec 27 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The other three starts with ViceMenu passed |
@@ -65,7 +66,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2 and 0.38.0, see [the first table](#every-release) | Dec 19 to 29 |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2, 0.38.0 and 0.38.1, see [the first table](#every-release) | Dec 19 to 30 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
@@ -117,6 +118,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | What | Seen in the game | Launcher | Date |
 |---|---|---|---|
 | [Gravity](menu-world.md#world) in ViceMenu | On Low, Very low and Moon, a car and a barrel fell at about 61%, 30% and 16% of their normal speed-up. A new car and one the player had sat in did the same on Very low. People fell slower too. Normal put it back. One run, one car model | larp | Dec 27 |
+| A save load after failed spawns | With the fix from 0.38.1, five bad spawns were turned down or let go. A save loaded after that, and the game ran on for about a minute | larp | Dec 30 |
 
 ### Player, weapons and items
 
