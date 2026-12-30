@@ -3,10 +3,13 @@
 One plugin, `UnlockDoors.asi`. Turn it on, walk up to a locked door, and it unlocks. You open it yourself. It is off
 until you turn it on, and it does nothing on doors that aren't locked.
 
-Story mode only. Tried in the game with larp on one PC, on one locked door: with the mod on the player walked in, with it
-off the door stopped them. In an earlier test six locked doors took the same unlock, and the player walked through one.
-Not tried yet: VODKA and VIctory, a real mission (the test wrote the mission's lock itself), car doors and gates, and more
-than one door at a time.
+Story mode only. Tried in the game with larp on one PC and ViceHook 0.37.0, on one locked door. With the mod on the player
+walked in, with it off the door stopped them. After a save load it unlocked the door again. When the test locked the door
+the way a mission does, the mod left it alone. In an earlier test six locked doors took the same unlock, and the player
+walked through one.
+
+Not tried yet: VODKA and VIctory, a real mission or cutscene, car doors and gates, more than one door at a time, and Alt+U
+itself (the test used another key).
 
 ## Use it
 
