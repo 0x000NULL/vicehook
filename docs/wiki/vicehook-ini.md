@@ -47,9 +47,9 @@ A key can be:
 - a Windows key code: `0x2D`
 - `none` or `0` for no key at all. The 0 key itself is `0x30`
 
-Pick keys you never type. Every press of the reload key reloads every plugin.
+Pick keys you never type. Every press of the reload key by itself reloads every plugin.
 
-Mouse buttons and controller buttons don't work here. If ViceHook doesn't know the key, it keeps the default and says so in the log. If both lines name the same key, the console keeps it. Plugins and menus don't see the console key and the reload key, ViceHook takes them first. The one exception is a menu that waits for you to press a new key.
+Mouse buttons and controller buttons don't work here. If ViceHook doesn't know the key, it keeps the default and says so in the log. If both lines name the same key, the console keeps it. Plugins and menus don't see the console key and the reload key, ViceHook takes them first. There are two exceptions: a menu that waits for you to press a new key, and since 0.39.0 the reload key with Shift, Ctrl or Alt held.
 
 Look for this line in `ViceHook.log` to see what it took:
 

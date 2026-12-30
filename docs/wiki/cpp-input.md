@@ -184,7 +184,7 @@ When you open a window, become the owner of the input. Then a second menu that's
 | `resetHookKeys()` | Both keys back to their defaults, and their lines out of `ViceHook.ini`. FALSE off the script thread. Since 0.38.0. |
 | `passHookKeys(ms)` | For the next `ms` milliseconds, at most 1000, presses of the two keys go to every handler and do nothing else. 0 ends it. Any thread. Since 0.38.0. |
 
-Presses of those two keys never reach your handler, except after `passHookKeys`. Call that each frame while your menu waits for a new key. Then you can tell the player that a key is taken, and the console doesn't open over your menu.
+Presses of those two keys never reach your handler, except after `passHookKeys`. Call that each frame while your menu waits for a new key. Then you can tell the player that a key is taken, and the console doesn't open over your menu. Since 0.39.0, the reload key does reach your handler while Shift, Ctrl or Alt is held.
 
 ## Next
 
