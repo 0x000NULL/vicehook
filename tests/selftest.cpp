@@ -826,7 +826,7 @@ void markerThreadTests() {
 }
 
 // N59: mapMarkerAddForEntity makes a marker that belongs to the entity, so nothing of ours moves it. Where the game gives none it is a
-// marker at a place that ViceHook moves. The made-up game: entity 1 is the player, 2 has a marker of its own, 3 is dead, the rest are plain.
+// marker at a place that ViceHook moves. The made-up game: entity 1 is the player, 2 has a marker of its own, the game makes none for 3, the rest are plain.
 struct EntityBlips {
     std::set<uint64_t> there;  // the entities that exist
     std::vector<uint64_t> asked;  // BLIP_ADD_FOR_ENTITY's arguments, the last time
@@ -875,12 +875,12 @@ void markerEntityTests() {
     const int player = mapMarkerAddForEntity(Entity{1, 7}, 0), mission = mapMarkerAddForEntity(Entity{2, 7}, 0);
     const bool notAsked = g_eb.owned == owned;
     g_eb.asked.clear();
-    const int dead = mapMarkerAddForEntity(Entity{3, 7}, 0);
+    const int refused = mapMarkerAddForEntity(Entity{3, 7}, 0);
     mapMarkersTick();
-    expect(player == 201 && mission == 202 && notAsked && dead == 203 && !g_eb.asked.empty() && g_eb.moves == 3,
-           "marker on an entity: the player, one that has a marker already and a dead one get a marker ViceHook moves");
+    expect(player == 201 && mission == 202 && notAsked && refused == 203 && !g_eb.asked.empty() && g_eb.moves == 3,
+           "marker on an entity: the player, one that has a marker already and one the game makes none for get a marker ViceHook moves");
     g_eb.there.erase(3), g_eb.moves = 0, mapMarkersTick();
-    expect(g_eb.removed == 2 && g_eb.moves == 2 && !mapMarkerRemove(dead) && mapMarkerRemove(player) && mapMarkerRemove(mission),
+    expect(g_eb.removed == 2 && g_eb.moves == 2 && !mapMarkerRemove(refused) && mapMarkerRemove(player) && mapMarkerRemove(mission),
            "marker on an entity: one that ViceHook moves is taken off the map with its entity too");
     expect(!mapMarkerAddForEntity(Entity{6, 7}, 0) && !mapMarkerAddForEntity(Entity{}, 0), "marker on an entity: 0 for one that isn't there");
     g_natives.erase(0x2591839EDC08B3D0ull);  // a game without the native

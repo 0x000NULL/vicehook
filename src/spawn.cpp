@@ -2306,9 +2306,9 @@ int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
     return id;
 }
 
-// A marker that belongs to the entity, 0 when it can't: a dead entity gets none from the game. The player keeps the
-// other kind, because the game marks them itself and hides the later of two markers on one entity. An entity with a
-// marker in this slot (a mission's, or another mod's) keeps that one.
+// A marker that belongs to the entity, 0 when the game makes none, and then the caller makes the other kind. A ped who had
+// just died got one (in the game, 2026-12-30). The player keeps the other kind, because the game marks them itself and hides
+// the later of two markers on one entity. An entity with a marker in this slot (a mission's, or another mod's) keeps that one.
 int markerOwned(uint32_t style, Entity on) {
     nativeInit(kPlayerPedId);
     const uint64_t* const r = nativeCall();

@@ -18637,9 +18637,11 @@ void selftestMarkerOwn() {
     const bool died = there(dead) && ENTITY::IS_ENTITY_DEAD(dead);
     const int onDead = mapMarkerAddForEntity(dead, VH_MARKER_FRIENDLY);
     WAIT(500);
-    snprintf(d, sizeof(d), "dead %d, id %d, the ped gives %d, %.1f m from it", died, onDead, there(dead) ? of(dead) : 0, there(dead) ? away(onDead, dead) : -1.f);
+    const int deadHas = there(dead) ? of(dead) : 0;
+    snprintf(d, sizeof(d), "dead %d, id %d, the ped gives %d, %.1f m from it, so it's the kind that %s moves", died, onDead, deadHas, there(dead) ? away(onDead, dead) : -1.f,
+             onDead && deadHas == onDead ? "the game" : "ViceHook");
     if (!died) stSetup("markerown: a dead ped to mark", d);
-    else check("markerown: a dead ped gets the kind that ViceHook moves", onDead && !of(dead) && on(away(onDead, dead)), d);
+    else check("markerown: a ped who just died gets a marker", onDead && on(away(onDead, dead)), d);
     mapMarkerRemove(onDead);
 
     // Two pictures from one place. The enemy style is hidden until its ped sees the player or sits in a car near them (read in the game's code). So the first has it on a ped on foot who

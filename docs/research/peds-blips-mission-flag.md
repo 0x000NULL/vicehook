@@ -67,8 +67,11 @@ its marker went with it, with no call from us. When the ped was deleted, its mar
 well. Key 0 still gave 0.
 
 `mapMarkerAddForEntity` uses it since ViceHook 0.39.0, with false as the last argument. The game's scripts pass true
-there, and then not everyone in the same car has to get a marker. Three kinds of entity still get a marker at a place that
-ViceHook moves every frame: the player, a dead ped, and an entity that already has a marker under this key.
+there, and then not everyone in the same car has to get a marker. Two kinds of entity still get a marker at a place that
+ViceHook moves every frame: the player, and an entity that already has a marker under this key.
+
+A ped who had just died got the game's own kind too (tried in the game 2026-12-30). Not tried: a ped who has been dead for
+longer, and what happens to a marker that was there before the ped died.
 
 ### A marker's colour
 
