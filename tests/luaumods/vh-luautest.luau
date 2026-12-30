@@ -37,8 +37,16 @@ vise.events.on("vhluau.start", function()
     local coll = vise.native.call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
     local copied = vise.native.call("MISC::_COPY_PED_OUTFIT_TO_COLLECTION", "h,i32->b", me, coll)
     report("luau: natives by the other names scripts use", coll ~= 0 and copied, coll)
-    local look = vise.native.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", coll)
-    local function lookLoaded() return vise.native.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", look) end
+    -- The outfit's look, asked for again each time: it's empty until something asks the game to load the outfit. The game
+    -- writes 12 of its 16 bytes, so the last four are cut (as outfitApply does). Is it loaded, and its bytes ("empty")
+    local function lookNow(): (boolean, string)
+        local look = vise.native.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", coll)
+        look = string.sub(look, 1, 12) .. string.rep("\0", 4)
+        local loaded = vise.native.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", look)
+        if look == string.rep("\0", 16) then return loaded, "empty" end
+        local hex = string.gsub(string.sub(look, 1, 12), ".", function(c) return string.format("%02x", string.byte(c)) end)
+        return loaded, hex
+    end
 
     local stock = vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", LABEL)
     local set = vise.gameui.text_set(LABEL, "vh-luautest label")
@@ -62,20 +70,22 @@ vise.events.on("vhluau.start", function()
         report("luau: timer.after runs", true, "")
     end)
     -- ten looks before the call: a look that is loaded by itself would prove nothing
-    local tries, early, taken, poll = 0, false, nil, nil
+    local tries, early, before, taken, poll = 0, false, "empty", nil, nil
     poll = vise.timer.every(100, function()
         tries += 1
-        local loaded = lookLoaded()
+        local loaded, look = lookNow()
         if tries <= 10 then
             early = early or loaded
+            if look ~= "empty" then before = look end
             if tries == 10 then taken = vise.native.call("VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", coll) end
             return
         end
         if not loaded and tries < 110 then return end
         vise.timer.cancel(poll)
         vise.native.call("MISC::_RELEASE_OUTFIT_COLLECTION", "i32->", coll)
-        report("luau: VISE::_LOAD_OUTFIT_COLLECTION loads an outfit", taken and loaded,
-            "loaded without the call " .. tostring(early) .. ", taken " .. tostring(taken) .. ", loaded " .. tostring(loaded) .. " after " .. tries .. " looks")
+        report("luau: VISE::_LOAD_OUTFIT_COLLECTION loads an outfit", taken and loaded and look ~= "empty",
+            "loaded without the call " .. tostring(early) .. ", the look before it " .. before .. ", taken " .. tostring(taken)
+                .. ", the look after it " .. look .. ", loaded " .. tostring(loaded) .. " after " .. tries .. " looks")
         vise.events.emit("vhluau.ready", "")
     end)
 end)

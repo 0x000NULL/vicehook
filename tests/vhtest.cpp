@@ -1666,6 +1666,12 @@ void selftestLuau() {
     char d[96];
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("luau: the test script answered under ViceLuau (scripts\\vh-luautest.luau)", ready && checks == 11, d);
+    // The control for the script's outfit check, after it so it can't load anything for it: the same steps by outfitApply
+    const uint32_t own = outfitSave(me());
+    const BOOL worn = own ? outfitApply(me(), own) : FALSE;
+    if (own) outfitRelease(own);
+    snprintf(d, sizeof(d), "saved 0x%08X, put on %d", own, worn);
+    check("luau: the control, the player's own outfit through outfitSave and outfitApply", own && worn, d);
     eventEmit("vhluau.draw", "{}");
     pump(1500);
     shot("luau-draw", "overlay", [] { WAIT(0); });

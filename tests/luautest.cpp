@@ -41,7 +41,8 @@ struct FakeGame : lh::Game {
         }
         if (id == 0xF3C87E2F9F2FF6B1ull && n == 0) return ret[0] = 0x10002, true;     // makes an outfit collection
         if (id == 0xB50C7619AE6B8700ull && n == 3) return ret[0] = cells[0] == 7 && cells[2] == 0x10002, true;  // a ped's outfit into it
-        if (id == 0xAFA09F8BEEEE7FB7ull && n == 1) return ret[0] = 5, ret[1] = 6, true;  // its look's handle
+        if (id == 0xAFA09F8BEEEE7FB7ull && n == 1)  // its look: empty before the load, then 12 bytes with leftovers behind them
+            return ret[0] = lookLoaded ? 5 : 0, ret[1] = lookLoaded ? 0xDEAD00000006ull : 0, true;
         if (id == 0xFCB8DFE9665755DBull && n == 2) return ret[0] = cells[0] == 5 && cells[1] == 6 && lookLoaded, true;  // is the look loaded?
         if (id == 0xB0Full) {  // counts its buffers' first bytes up and says how far past a 16-byte boundary the last is
             for (int i = 0; i < n; i++) ++*reinterpret_cast<uint8_t*>(cells[i]);
