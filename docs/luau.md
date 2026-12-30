@@ -442,7 +442,7 @@ Since 0.37.0. Each gives false and why when it can't tell.
 | `vise.gameui.phone.app_dot(id, on)` | Puts the red dot on a tile a mod added, or takes it off. The game's own tiles give false and `"no such tile"`. The dot stays when the script stops, for as long as the tile does. |
 | `vise.gameui.phone.messages()` | The messages of every thread, each with `slot`, `message_hash`, `thread_hash` and `state`. `state` is the game's own flags. |
 | `vise.gameui.phone.call_state()` | A table: `state` is `"idle"`, `"ringing"`, `"connected"` or `"ended"`, and there are `is_on_call` and `active_id`. `can_launch`, `applied` and `screen_registered` are always false. |
-| `vise.gameui.phone.screen_state()` | A table: `home_active`, `focused_app_id`, `focused_slot` and `focused_app_kind` (`"stock_app"`, `"vise_app"` or `"none"`), and the counters. `overlay_token` and `overlay_label` are what a script gave `overlay_set`, or 0 and an empty text (always 0 before next). |
+| `vise.gameui.phone.screen_state()` | A table: `home_active`, `focused_app_id`, `focused_slot` and `focused_app_kind` (`"stock_app"`, `"vise_app"` or `"none"`), and the counters. `overlay_token` and `overlay_label` are what a script gave `overlay_set` (since next), or 0 and an empty text. |
 | `vise.gameui.phone.reminders()` | Always false and `"not_supported"`. |
 
 ## Alert pages
