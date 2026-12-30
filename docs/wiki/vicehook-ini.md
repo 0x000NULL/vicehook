@@ -38,7 +38,7 @@ For the settings with 0 and 1, 1 is on and 0 is off.
 | Key | Default | What it does |
 |---|---|---|
 | `console_key` | the key left of 1 | Opens [the console](console.md). On some keyboards [it's another key](#the-console-key-on-other-keyboards), and on more of them in 0.30.0 and older |
-| `reload_key` | `Insert` | Unloads every plugin and loads them again, see [Hot reload](hot-reload.md) |
+| `reload_key` | `Insert` | Unloads every plugin and loads them again, see [Hot reload](hot-reload.md). Since 0.39.0 only when you press it without Shift, Ctrl or Alt |
 | `safe_key` | `F8` | Hold it while the game starts for [safe mode](add-mods.md#safe-mode). Since 0.32.0 |
 
 A key can be:

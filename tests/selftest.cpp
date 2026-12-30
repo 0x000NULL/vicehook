@@ -1957,6 +1957,10 @@ int g_upDowns, g_upUps, g_otherKeys;  // what the handler got: Up's presses, its
 void countKeys(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { ++(key != VK_UP ? g_otherKeys : isUpNow ? g_upUps : g_upDowns); }
 SHORT WINAPI noneHeld(int) { return 0; }
 SHORT WINAPI allHeld(int) { return static_cast<SHORT>(0x8000); }
+int g_modifier;  // the one modifierHeld says is held
+SHORT WINAPI modifierHeld(int vk) { return vk == g_modifier ? static_cast<SHORT>(0x8000) : 0; }
+int g_insertDowns, g_insertUps;
+void countInsert(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { if (key == VK_INSERT) ++(isUpNow ? g_insertUps : g_insertDowns); }
 
 // B84: keyIsDown, and the releases the key poll sends when the console opens. The keys, the pads and the game's focus are
 // stand-ins, so neither the keyboard nor the window in front matters.
@@ -2116,8 +2120,42 @@ void keyIsDownTests() {
     press(VK_OEM_3);
     expect(!consoleOpen() && others(4), "passHookKeys: an open console keeps its keys");
     passHookKeys(0);
-
     keyboardHandlerUnregister(&countKeys);
+
+    // #110: with Shift, Ctrl or Alt the reload key is a key like any other
+    keyboardHandlerRegister(&countInsert);
+    g_insertDowns = g_insertUps = 0;
+    auto insert = [](int downs, int ups) {
+        const bool ok = g_insertDowns == downs && g_insertUps == ups;
+        if (!ok) printf("  Insert: %d press(es), %d release(s)\n", g_insertDowns, g_insertUps);
+        return ok;
+    };
+    int sent = 0;
+    for (const auto& m : {std::pair{VK_SHIFT, "Shift"}, std::pair{VK_CONTROL, "Ctrl"}, std::pair{VK_MENU, "Alt"}}) {
+        g_modifier = m.first;
+        inputKeySourceForTest(&modifierHeld);
+        pollKeyboard();
+        press(VK_INSERT);
+        ++sent;
+        expect(!g_reload && insert(sent, sent),
+               (std::string("reload key: ") + m.second + "+Insert reloads nothing, and the handlers get its press and release").c_str());
+        g_reload = false;
+        inputKeySourceForTest(&noneHeld);
+        pollKeyboard();
+    }
+    press(VK_INSERT);
+    expect(g_reload && insert(sent, sent), "reload key: Insert alone still reloads, and the handlers don't get it");
+    g_reload = false;
+    g_hookKeys[VH_KEY_RELOAD] = 0;  // reload_key=none
+    press(VK_INSERT);
+    ++sent;
+    expect(!g_reload && insert(sent, sent), "reload key: with none, Insert alone reloads nothing and reaches the handlers");
+    g_hookKeys[VH_KEY_RELOAD] = VK_SHIFT;  // reload_key=0x10
+    press(VK_SHIFT);
+    expect(g_reload, "reload key: Shift as the reload key isn't held with itself");
+    g_reload = false;
+    keyboardHandlerUnregister(&countInsert);
+
     g_hookKeys[VH_KEY_CONSOLE] = oldConsole, g_hookKeys[VH_KEY_RELOAD] = oldReload;
     g_consoleKeyAuto = oldAuto, g_consoleKeyLayout = oldLayout;
     inputPadSourceForTest(oldPad);
