@@ -1014,6 +1014,7 @@ struct RouteGame {
     bool aligned = true, asked = true;  // every point was aligned, every request was as the missions'
     bool working = false, path = true, refuses = false;
     Vector3 entity{}, marker{};  // 0, 0, 0: gone
+    uint32_t blip = 0;  // the only blip there is, 0: any id is the marker
     uint8_t* slot(int i) { return slots.data() + i * kSize + 0x2F990; }
     uint8_t& bits() { return manager[0x0C]; }
     void take(int i, float x, uint32_t thread) {  // as a mission does
@@ -1064,7 +1065,10 @@ void routeTests() {
         {0x985F76BAEAD4B959ull, [](NativeContext* c) { c->ret[0] = g_routes->working; }},
         {0xA62271C0366ECBA9ull, [](NativeContext* c) { c->ret[0] = g_routes->path; }},
         {0x8831E3130CC3E2F3ull, [](NativeContext* c) { const float m = 321.5f; memcpy(c->ret, &m, 4); }},
-        {0x684259FCDFE3CE68ull, [](NativeContext* c) { memcpy(c->ret, &g_routes->marker, sizeof(Vector3)); }},           // GET_BLIP_COORDS
+        {0x684259FCDFE3CE68ull, [](NativeContext* c) {  // GET_BLIP_COORDS
+            const Vector3 at = !g_routes->blip || g_routes->blip == c->args[0] ? g_routes->marker : Vector3{};
+            memcpy(c->ret, &at, sizeof(at));
+        }},
         {0xD1F0E9882BD42914ull, [](NativeContext* c) { c->ret[0] = g_routes->entity.x != 0; }},                          // DOES_ENTITY_EXIST
         {0x6C660BB25792A0F9ull, [](NativeContext* c) { memcpy(c->ret, &g_routes->entity, sizeof(Vector3)); }}};          // GET_ENTITY_COORDS
     for (auto& [n, fn] : fakes) g_natives[n] = reinterpret_cast<void*>(fn);
@@ -1188,6 +1192,25 @@ void routeTests() {
     mapRoutesTick();
     expect(next && mapRouteInfo(next, &info) && mapRouteRemove(next) && none(), "map route: and there is room for the next one");
     g_current = &standIn;
+
+    // A marker taken off its entity has another number in the game: the route goes on to it under the caller's id
+    const std::pair<uint64_t, Handler> markers[] = {
+        {0x6471F11FF69D8A77ull, [](NativeContext* c) { c->ret[0] = 9, c->ret[1] = 9; }},        // PLAYER_PED_ID
+        {0x4292902F92D3BE57ull, [](NativeContext* c) { c->ret[0] = 0; }},                       // GET_BLIP_FROM_ENTITY
+        {0x2591839EDC08B3D0ull, [](NativeContext* c) { c->ret[0] = g_routes->blip = 301; }},    // BLIP_ADD_FOR_ENTITY
+        {0x09692FFDAAB262ACull, [](NativeContext* c) { c->ret[0] = g_routes->blip = 302; }},    // BLIP_ADD_FOR_COORDS
+        {0xB8555AB50D3C3625ull, [](NativeContext* c) { *reinterpret_cast<uint64_t*>(c->args[0]) = 0; }}};  // REMOVE_BLIP
+    for (auto& [n, fn] : markers) g_natives[n] = reinterpret_cast<void*>(fn);
+    game.entity = game.marker = {60, 1, 1};
+    const int pin = mapMarkerAddForEntity(Entity{1, 1}, 0), toPin = mapRouteAddForMarker(pin, 0);
+    game.marker = {80, 1, 1}, g_routeMoveMs = 0;
+    const bool pinMoved = mapMarkerMove(pin, game.marker);
+    mapRoutesTick();
+    expect(pin == 301 && toPin && pinMoved && game.x(2) == 80 && mapRouteInfo(toPin, &info) && mapRouteRemove(toPin), "map route: it goes on to a marker that mapMarkerMove took off its entity");
+    const int again = mapRouteAddForMarker(pin, 0);
+    expect(again && mapRouteRemove(again) && mapMarkerRemove(pin) && !mapRouteAddForMarker(pin, 0), "map route: that marker's id takes a new route too, until it is removed");
+    for (auto& [n, fn] : markers) g_natives.erase(n);
+    g_routeMoveMs = wasMove, game.blip = 0, game.entity = game.marker = {};
 
     const int before2 = game.starts;
     expect(!mapRouteAdd(Vector3{NAN, 1, 1}, 0) && !mapRouteAdd(Vector3{1, INFINITY, 1}, 0) && game.starts == before2, "map route: NaN and infinity are refused, and the game isn't asked");

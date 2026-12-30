@@ -140,7 +140,7 @@ bool routeStop() {
 
 bool markerAt(int marker, Vector3* out) {  // the game says 0, 0, 0 for a marker it doesn't have
     nativeInit(kGetBlipCoords);
-    nativePush64(static_cast<uint32_t>(marker));
+    nativePush64(static_cast<uint32_t>(mapMarkerBlip(marker)));  // a marker taken off its entity has another number
     memcpy(out, nativeCall(), 16);
     return out->x != 0 || out->y != 0 || out->z != 0;
 }

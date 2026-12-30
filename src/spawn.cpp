@@ -2380,6 +2380,11 @@ VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
     return markerTo(it->blip, pos) ? TRUE : FALSE;
 }
 
+int mapMarkerBlip(int id) {
+    auto it = markerFind(id);
+    return it == g_markers.end() ? id : it->blip;
+}
+
 // The native is unnamed in NativeDB; what it does is VISE's finding (MAP::_BLIP_SET_TEXT_BY_HASH(id, label),
 // docs/game-ui-framework.md there), seen working here on 2026-12-15. Its neighbour for a marker's colour
 // (0xB8122E322D15FD34: id, on, colour) returned false for four styles and changed nothing, so there is no colour.

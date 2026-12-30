@@ -560,6 +560,7 @@ std::string traceStatus();
 void watchersDrop();       // script thread, a reload: forgets every plugin's nativeWatch watcher
 void mapMarkersDrop();     // script thread, a reload: removes every marker of mapMarkerAdd and mapMarkerAddForEntity
 void mapMarkersTick();     // script thread: moves the markers of mapMarkerAddForEntity the game doesn't move, and forgets those whose entity is gone
+int mapMarkerBlip(int id);  // spawn.cpp, script thread: the game's number now for a marker of ours, any other id as it is
 bool entityAt(Entity e, Vector3* out);  // spawn.cpp, script thread: where the entity is; false when it is gone
 // route.cpp: the mapRoute* exports
 bool mapRoutesKnown();     // this game build has what they need
