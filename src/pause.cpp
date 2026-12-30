@@ -35,6 +35,9 @@ constexpr int kRows = 4;
 constexpr uint32_t kTextBase = 0x56485030;           // "VHP0": row N's label is kTextBase + N + 1
 constexpr uint32_t kBackText = kTextBase + 0x10;      // "Back", on our alert page's button
 constexpr uint32_t kSettingsLabel = 0x2226FB22;       // the text label of the pause list's Settings row
+// The alert page's look, the last value of alert_push. The game knows six and turns five into a 64-bit value it keeps with the page (read in
+// the exe; most likely the background). Its own code gives this one most often. With 0 the page was white with white text (pictures of 2026-12-20).
+constexpr uint32_t kAlertLook = 0x9E2894F1;
 // Layout source nodes: first child, next sibling, and the flag of a plain value array (its bytes are no children)
 constexpr size_t kFirstChild = 0x48, kNextSibling = 0x30, kFlags = 0x1A;
 constexpr uint8_t kValueArray = 0x20;
@@ -625,7 +628,7 @@ uint64_t pushGuarded(void* mgr, uint32_t heading, const char* body) {
     } buttons{{kBackText, 0, 0, 0, 0}, 0, {}};
     static_assert(sizeof(Buttons) == 0x18, "the game's alert button record");
     __try {
-        return g_alertPush(mgr, heading, body, &buttons, 0, 0);
+        return g_alertPush(mgr, heading, body, &buttons, 0, kAlertLook);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         turnOff("opening the alert page faulted");
         return 0;
@@ -930,7 +933,7 @@ uint64_t pushRaw(void* mgr, uint32_t heading, const char* body, const uint32_t* 
     memcpy(b.labels, labels, sizeof(b.labels)), b.hold = 0, memset(b.pad, 0, sizeof(b.pad));
     static_assert(sizeof(Buttons) == 0x18, "the game's alert button record");
     __try {
-        return g_alertPush(mgr, heading, body, &b, 0, 0);
+        return g_alertPush(mgr, heading, body, &b, 0, kAlertLook);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         vhLog("alert pages: the game faulted opening a page");
         return 0;
