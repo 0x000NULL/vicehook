@@ -14710,7 +14710,7 @@ namespace {
 // checked against the game's own natives: the top speed modifier reads what MODIFY_VEHICLE_TOP_SPEED set and takes a
 // write; writing the siren's state bits turns IS_VEHICLE_SIREN_ON on and off (a police car); the knock-off setting
 // follows SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE, and the player's own is put back. A ped's field on a car is refused.
-// With ViceLua.asi and scripts\vh-fields (tests/luamods) beside it, the same from Lua.
+// With ViceLua.asi and scripts\vh-fields (tests/luamods) beside it, the same from Lua, and two checks of a model's whole key (N72).
 void selftestFields() {
     char d[400], info[3][200] = {};
     const char* names[3] = {"vehicle.top_speed_modifier", "vehicle.siren.state", "ped.knock_off_vehicle"};
@@ -14776,7 +14776,7 @@ void selftestFields() {
         check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
-    check("B25: the Lua mod read and wrote game fields under ViceLua (scripts\\vh-fields)", ready && checks == 3, d);
+    check("B25: the Lua mod read and wrote game fields under ViceLua (scripts\\vh-fields)", ready && checks == 5, d);
 }
 
 // ---- part "weather": B38 batch 1, the weather fields. They are globals of the game's weather state, so no entity:

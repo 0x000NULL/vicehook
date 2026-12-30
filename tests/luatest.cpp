@@ -1629,6 +1629,7 @@ vh.notify("buf errors " .. tostring(pcall(buf.i32, buf, 13)) .. " " .. tostring(
 vh.notify(string.format("api %d has %s %s %s %s", vh.api, tostring(vh.has("draw.rect")), tostring(vh.has("api")),
   tostring(vh.has("nope.x")), tostring(vh.has("draw.nope"))))
 vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE"), vh.model_hash("PLAYER_ZERO")))
+for _, h in ipairs({0x8F8AD1211E7CA63B, 0x4892BE1F9E76DE37, 0xB779A091, -1216765807, 0, -1, 0xFFFFFFFF}) do vh.native("STREAMING::IS_MODEL_VALID", h) end
 local car = vh.spawn_vehicle(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0)
 local held = vh.buffer(32)
 held:set_entity(16, car)
@@ -1660,6 +1661,11 @@ vh.notify("deleted player " .. tostring(vh.delete_entity(vh.native("PLAYER::PLAY
                 cells = c.second.size() == 4 && c.second[0] == 1 && f == 2.5f && c.second[2] == 1 && c.second[3] != 0;
             }
         check("natives: an unknown id takes an integer, a float, a boolean and a buffer's address as cells", cells);
+        std::vector<uint64_t> hashes;
+        for (auto& c : ag.calls)
+            if (c.first == 0xF848F103C6D37271ull && c.second.size() == 1) hashes.push_back(c.second[0]);
+        check("natives: a model's 64-bit key goes in whole, also one with its top bit set; a 32-bit hash goes in as before, also a negative one (N72)",
+              hashes == std::vector<uint64_t>{0x8F8AD1211E7CA63Bull, 0x4892BE1F9E76DE37ull, 0xB779A091ull, 0xB779A091ull, 0, 0xFFFFFFFFull, 0xFFFFFFFFull});
         check("natives: the game fills a buffer through its pointer; the raw result comes back", ag.noted("raw 7 filled 42 size 16"));
         int buffers = 0, aligned = 0;
         for (auto& c : ag.calls)

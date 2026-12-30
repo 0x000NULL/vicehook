@@ -35,16 +35,21 @@ static void note(const std::string& line) {
 VH_API void scriptRegister(HMODULE, void (*main)()) { g_main = main; }
 VH_API void scriptUnregister(HMODULE) {}
 VH_API void scriptWait(DWORD) { SwitchToFiber(g_test); }
-#ifdef STANDIN_NATIVES  // nettest: each native's id in the log
+#ifdef STANDIN_NATIVES  // nettest, jstest: each native's id in the log, then each cell it gets
 VH_API void nativeInit(uint64_t id) {
     char b[40];
     snprintf(b, sizeof(b), "native 0x%016llX", static_cast<unsigned long long>(id));
     note(b);
 }
+VH_API void nativePush64(uint64_t cell) {
+    char b[40];
+    snprintf(b, sizeof(b), "  cell 0x%016llX", static_cast<unsigned long long>(cell));
+    note(b);
+}
 #else
 VH_API void nativeInit(uint64_t) {}
-#endif
 VH_API void nativePush64(uint64_t) {}
+#endif
 VH_API uint64_t* nativeCall() {
     static uint64_t cells[16];
     return cells;

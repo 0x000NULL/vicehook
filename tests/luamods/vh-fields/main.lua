@@ -19,6 +19,13 @@ vh.on("vhfields.start", function()
     one == 1 and set and two == 2,
     string.format("was %s, after the native's 1: %s, set 2 %s, then %s", tostring(was), tostring(one), tostring(set), tostring(two)))
 
+  -- N72: banshee's key, and the key of prop_am_light_cone_01a, which has its top bit set and is negative in Lua
+  local car_ok, cone_ok = vh.native("STREAMING::IS_MODEL_VALID", 0x4892BE1F9E76DE37), vh.native("STREAMING::IS_MODEL_VALID", 0x8F8AD1211E7CA63B)
+  local half, wrong = vh.native("STREAMING::IS_MODEL_VALID", 0x9E76DE37), vh.native("STREAMING::IS_MODEL_VALID", 0x4892BE1F9E76DE38)
+  report("N72 lua: IS_MODEL_VALID says true for a model's whole key, and false for half of it and for a wrong one",
+    car_ok and cone_ok and not half and not wrong,
+    string.format("banshee %s, cone %s, half %s, wrong %s", tostring(car_ok), tostring(cone_ok), tostring(half), tostring(wrong)))
+
   local at = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 8, z = 0})
   local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, at, 0)  -- banshee
   if not car then return report("B25 lua: a car to read", false, "vh.spawn_vehicle gave nil") end
@@ -30,7 +37,30 @@ vh.on("vhfields.start", function()
   report("B25 lua: a car's top speed modifier reads the native's 20 and takes 35.5; a ped field on a car is nil",
     a == 20 and wrote and b == 35.5 and n == nil,
     string.format("%s, set %s, %s; the ped field: %s (%s)", tostring(a), tostring(wrote), tostring(b), tostring(n), tostring(why)))
-  vh.emit("vhfields.ready", "")
+
+  -- N72: REQUEST_MODEL gets a whole key too: a light cone, a barrel, a work light or a ped. The game has to load the model it asks for, and it wasn't loaded before.
+  vh.after(0, function()
+    local key
+    for _, k in ipairs({0x8F8AD1211E7CA63B, 0xA547D832EDF2E103, 0xA89682D298317E30, 0x05FE32FB3876D61D}) do
+      if not vh.native("STREAMING::HAS_MODEL_LOADED", k) then key = k break end
+    end
+    if not key then
+      report("N72 lua: a model that isn't loaded yet, to ask for", false, "all of them were loaded: nothing was tested")
+      return vh.emit("vhfields.ready", "")
+    end
+    vh.wait(1000)
+    local early = vh.native("STREAMING::HAS_MODEL_LOADED", key)
+    vh.native("STREAMING::REQUEST_MODEL", key, false)
+    local t, loaded = vh.game_time(), false
+    while not loaded and vh.game_time() - t < 10000 do
+      vh.wait(0)
+      loaded = vh.native("STREAMING::HAS_MODEL_LOADED", key)
+    end
+    report("N72 lua: REQUEST_MODEL loads a model by its whole key", not early and loaded,
+      string.format("key %X, loaded a second before the call %s, after it %s, %d ms", key, tostring(early), tostring(loaded), vh.game_time() - t))
+    vh.native("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", key)
+    vh.emit("vhfields.ready", "")
+  end)
 end)
 
 -- B38: the weather fields belong to no entity, so the entity is nil

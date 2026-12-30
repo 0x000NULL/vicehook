@@ -15,6 +15,7 @@
 #include "lua.h"
 #include "lualib.h"
 #include "hash64.h"
+#include "hashcell.h"
 #include "luanatives.h"
 #include "settings.h"
 #include "vh_lua.h"
@@ -297,7 +298,7 @@ int vhNative(lua_State* L) {
         case 'V': { Vector3 v = checkVector(L, a); uint64_t two[2]; memcpy(two, &v, 16); c[k++] = two[0]; c[k++] = two[1]; break; }
         case 'f': cell(c, &k, static_cast<float>(luaL_checknumber(L, a))); break;
         case 'i': cell(c, &k, static_cast<int32_t>(luaL_checkinteger(L, a))); break;
-        case 'h': cell(c, &k, static_cast<uint32_t>(luaL_checkinteger(L, a))); break;
+        case 'h': c[k++] = vm::hashCell(luaL_checkinteger(L, a)); break;
         case 'b': cell(c, &k, static_cast<int32_t>(lua_isboolean(L, a) ? lua_toboolean(L, a) : luaL_checkinteger(L, a) != 0)); break;
         default:  // 'a': a raw cell, or a buffer's address for a pointer argument
             if (luaL_testudata(L, a, kBuffer)) c[k++] = reinterpret_cast<uint64_t>(checkBuffer(L, a)->bytes());

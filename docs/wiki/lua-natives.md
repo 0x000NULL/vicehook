@@ -66,7 +66,7 @@ Names and arguments aren't always the ones from GTA V. These differ:
 | `Vector3` | a table `{x=, y=, z=}` | the same |
 | `float` | a number | a number |
 | `int` | an integer | an integer |
-| `Hash` | an integer | an integer from 0 to 0xFFFFFFFF |
+| `Hash` | an integer, or a model's 64-bit key | an integer from 0 to 0xFFFFFFFF |
 | `BOOL` | a boolean, or an integer where 0 is false | a boolean |
 | `Any` | an integer, a boolean or a buffer | an integer: the raw 64 bits |
 | `void` | | nothing |
@@ -202,9 +202,11 @@ The [stand-in game](test-a-mod.md) for tests takes a buffer only in a call by id
 
 ## Hashes
 
-The game knows most things by a 32-bit hash of their name: weapons, weathers, models. `vh.joaat` makes it. It's one way, so you can't get the name back from the number.
+The game knows most things by a 32-bit hash of their name, such as weapons and weathers. `vh.joaat` makes it. It's one way, so you can't get the name back from the number.
 
 Model keys in GTA VI are 64-bit numbers and not these hashes. `vh.spawn_vehicle` and the other spawn functions take those. See [Spawning](lua-spawning.md).
+
+Since 0.39.0, `vh.native` passes a model key whole, so `STREAMING::IS_MODEL_VALID` and `STREAMING::REQUEST_MODEL` work with one. `vh.find_model` gives the key of a name. Before that it cut the key to 32 bits, and the game said the model isn't there. A native that gives a model back, such as `ENTITY::GET_ENTITY_MODEL`, still gives half of the key. Use `vh.model_key` for that.
 
 ## Read the game's memory
 

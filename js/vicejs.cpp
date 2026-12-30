@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../sdk/inc/main.h"
+#include "../menu/hashcell.h"
 #include "../menu/luanatives.h"
 #include "quickjs.h"
 
@@ -160,12 +161,18 @@ JSValue jsNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
             cell(c, &k, &b, 4);
             break;
         }
-        case 'h':  // a number, or a name hashed as the game does (joaat of the lower case name)
+        case 'h':  // a number, a model's 64-bit key as a BigInt, or a name hashed as the game does (joaat of the lower case name)
             if (JS_IsString(a)) {
                 const char* s = JS_ToCString(ctx, a);
                 const uint32_t h = s ? joaat(s) : 0;
                 if (s) JS_FreeCString(ctx, s);
                 cell(c, &k, &h, 4);
+                break;
+            }
+            if (JS_IsBigInt(a)) {
+                uint64_t v;
+                if (JS_ToBigUint64(ctx, &v, a)) return JS_EXCEPTION;
+                c[k++] = vm::hashCell(static_cast<int64_t>(v));
                 break;
             }
             [[fallthrough]];

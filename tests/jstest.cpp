@@ -4,6 +4,7 @@
 // run, changes a script and waits for it to start again, then unloads.
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -55,6 +56,16 @@ vh.onTick(() => {
   vh.log(`MSG: key 0x${vh.modelKey("banshee").toString(16)} car ${car ? car.a + "," + car.b : "none"}`);
 });
 )";
+// N72: what a Hash argument puts in its cell. The last line says that all of them ran.
+const char* kHashes = R"(let done = false;
+vh.onTick(() => {
+  if (done) return;
+  done = true;
+  for (const h of [0x8F8AD1211E7CA63Bn, vh.modelKey("banshee"), 0xB779A091, -1216765807, 0xB779A091n, -1216765807n, "adder"])
+    vh.native("STREAMING::IS_MODEL_VALID", h);
+  vh.log("all hashes");
+});
+)";
 const char* kBad = "let a = 1;\nlet b = 2;\nlet c = ;\n";
 const char* kThrow = "vh.onTick(() => {\n  throw new Error(\"on purpose\");\n});\n";
 }  // namespace
@@ -70,6 +81,7 @@ int main() {
     std::string hello = kHello;
     write(scripts + L"\\hello.js", hello.replace(hello.find("MSG"), 3, "hello").c_str());
     write(scripts + L"\\bad.js", kBad);
+    write(scripts + L"\\hashes.js", kHashes);
     write(scripts + L"\\thrower.js", kThrow);
     const bool copied = CopyFileW((here + L"netvh.dll").c_str(), (g_dir + L"\\ViceHook.dll").c_str(), FALSE) &&
                         CopyFileW((here + L"ViceJS.asi").c_str(), (g_dir + L"\\ViceJS.asi").c_str(), FALSE);
@@ -94,6 +106,18 @@ int main() {
     expect(count("ViceJS: hello.js: started") == 1, "the log says hello.js started");
     expect(count("native 0x04D21127C5AD3A60") == 1, "vh.native(\"CLOCK::SET_CLOCK_TIME\", ...) calls that native");
     expect(count("native 0x6471F11FF69D8A77") && count("native 0x6C660BB25792A0F9"), "PLAYER_PED_ID, then GET_ENTITY_COORDS with the entity");
+    expect(frames("ViceJS: hashes.js: all hashes", 30), "hashes.js runs");
+    std::vector<std::string> cells;  // the one cell of each IS_MODEL_VALID
+    for (size_t i = 0; i + 1 < g_log.size(); i++)
+        if (g_log[i].find("native 0xF848F103C6D37271") != std::string::npos) {
+            const size_t at = g_log[i + 1].find("cell 0x");
+            cells.push_back(at == std::string::npos ? "none" : g_log[i + 1].substr(at + 7));
+        }
+    const std::string hash = "00000000B779A091";
+    expect(cells.size() == 7 && cells[0] == "8F8AD1211E7CA63B" && cells[1] == "4892BE1F9E76DE37",
+           "a model's 64-bit key goes to a native whole, also one with its top bit set (N72)");
+    expect(cells.size() == 7 && std::count(cells.begin() + 2, cells.end(), hash) == 5,
+           "a 32-bit hash goes in as before: a number, a negative one, both as a BigInt, and a name");
     expect(count("spawnVehicle 0x4892BE1F9E76DE37") == 1, "vh.spawnVehicle(\"banshee\") spawns by the game's key");
     expect(count("hello: key 0x4892be1f9e76de37 car 1,2"), "vh.modelKey and the new car's {a, b} come back to the script");
     expect(count("ViceJS: bad.js: not started: SyntaxError") && count("bad.js:3"), "a syntax error names the file and line: bad.js:3");
