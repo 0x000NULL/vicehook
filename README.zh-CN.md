@@ -227,7 +227,7 @@ GTA VI 的脚本虚拟机与 GTA V 的有什么不同。
 SET_CLOCK_TIME 12 0 0
 GET_ENTITY_COORDS me false          -> $1 = (123.40, -456.70, 21.03)
 SET_ENTITY_COORDS me $1 false false false false -1.0
-GET_ENTITY_MODEL veh                -> $2 = 0x6B13B6B43F959856   (模型键是 64 位的)
+GET_ENTITY_MODEL me                 -> $2 = 0x6B13B6B43F959856   (模型键是 64 位的)
 ```
 
 它还有读取和推进故事的 `flow` 命令，只在 1.0.2.1 版上有效。全部命令见 [docs/CONSOLE.md](docs/CONSOLE.md)。

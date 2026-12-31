@@ -192,7 +192,7 @@ ViceMenu.selftest. Logs, the save and a picture: `H:\GTA6\save-backups\tests-202
 ## The ped list
 
 The spawn list's peds come from vicerpf's name list (`tools/spawnlist.py`, `PED_GROUPS`). They include the two leads,
-`player_story000_00` (`0x6B13B6B43F959856`) and `player_story000_01` (`0xFBF1DAE41545B75D`)
+`player_story000_00` (`0x6B13B6B43F959856`, Lucia) and `player_story000_01` (`0xFBF1DAE41545B75D`, Jason)
 (`menu/spawnlist.h:15303-15304`, group "Leads"), and 1,030 other peds in six groups (ambient, service, gangs, story
 characters).
 
