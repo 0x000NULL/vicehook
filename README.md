@@ -227,7 +227,7 @@ name yet.
 SET_CLOCK_TIME 12 0 0
 GET_ENTITY_COORDS me false          -> $1 = (123.40, -456.70, 21.03)
 SET_ENTITY_COORDS me $1 false false false false -1.0
-GET_ENTITY_MODEL veh                -> $2 = 0x6B13B6B43F959856   (model keys are 64-bit)
+GET_ENTITY_MODEL me                 -> $2 = 0x6B13B6B43F959856   (model keys are 64-bit)
 ```
 
 It also has `flow` commands that read and drive the story. They work on build 1.0.2.1 only.

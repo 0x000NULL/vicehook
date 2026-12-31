@@ -70,7 +70,7 @@ When the game switches between Jason and Lucia it calls `VI_CHANGE_PLAYER_PED`. 
 ```cpp part
 Ped me = PLAYER::PLAYER_PED_ID();
 Ped other;
-if (spawnPed(0x6B13B6B43F959856ull, ENTITY::GET_ENTITY_COORDS(me, FALSE), 0.0f, &other))  // player_story000_00
+if (spawnPed(0x6B13B6B43F959856ull, ENTITY::GET_ENTITY_COORDS(me, FALSE), 0.0f, &other))  // player_story000_00, Lucia
     _UNNAMED::VI_CHANGE_PLAYER_PED(PLAYER::GET_PLAYER_INDEX(), other, FALSE, TRUE, FALSE);
 WAIT(0);
 ```

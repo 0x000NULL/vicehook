@@ -16,7 +16,7 @@ static void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
 }
 
 static void makeFriend() {
-    const uint64_t kJason = 0x6B13B6B43F959856ull;  // player_story000_00
+    const uint64_t kLucia = 0x6B13B6B43F959856ull;  // player_story000_00
     const uint32_t kPistol = 0x63701876;            // WEAPONSPEC_PISTOL_SERVICE_DEFAULT
     const Ped me = PLAYER::PLAYER_PED_ID();
     const Vector3 place = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me, Vector3{0.0f, 2.0f, 0.0f});
@@ -24,8 +24,8 @@ static void makeFriend() {
     const uint32_t outfit = outfitSave(me);
     Ped ped{};
     // FALSE with a ped means only the outfit failed, so look at the ped
-    if (outfit) spawnPedOutfit(kJason, place, 0.0f, outfit, &ped);
-    else spawnPed(kJason, place, 0.0f, &ped);
+    if (outfit) spawnPedOutfit(kLucia, place, 0.0f, outfit, &ped);
+    else spawnPed(kLucia, place, 0.0f, &ped);
     if (outfit) outfitRelease(outfit);
     if (!ped.valid()) {
         showNotification("No ped: see ViceHook.log");
