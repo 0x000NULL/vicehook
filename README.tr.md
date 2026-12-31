@@ -13,7 +13,7 @@
 <img src="assets/console.png" width="49%" alt="ViceHook konsolu">
 </p>
 
-[English](README.md) | **Türkçe** | [中文说明](README.zh-CN.md)
+[English](README.md) | [Français](README.fr.md) | **Türkçe** | [中文说明](README.zh-CN.md)
 
 > Bu belge [İngilizce README](README.md) dosyasının Türkçe çevirisidir. İkisi arasında fark olursa İngilizce metin geçerlidir.
 
