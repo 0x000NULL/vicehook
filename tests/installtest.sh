@@ -107,6 +107,21 @@ tree "$la/larp-more-better/bin/larp.exe" "$la/larp-more-better/mods/"
 loads 'larp-more-better from AmericasLauncher' "$la/larp-more-better/mods"
 tree "$la/larp-more-better/bin/larp.exe"
 loads 'larp-more-better with no mods folder yet' "$la/larp-more-better/mods"
+# larp-more-better 0.9 has larp.exe and larp_runtime.dll in its main folder, and may not start with ViceHook's loader there
+tree "$la/larp-more-better/larp.exe" "$la/larp-more-better/larp_runtime.dll"
+loads 'larp-more-better 0.9, no bin and no mods folder yet' "$la/larp-more-better/mods"
+check 'the same: no word about the loader' '! echo "$out" | grep -q "xinput1_4\|with no mods folder"'
+tree "$al/users/steamuser/Local Settings/Application Data/larp-more-better/larp.exe"
+loads 'the same in an older prefix' "$al/users/steamuser/Local Settings/Application Data/larp-more-better/mods"
+tree "$al/LMB/larp.exe" "$al/LMB/larp_runtime.dll" "$al/LMB/mods/" "$al/LMB/xinput1_4.dll"
+loads 'larp-more-better 0.9 in a folder elsewhere' "$al/LMB/mods"
+check "the same: another mod's xinput1_4.dll gets no warning" '! echo "$out" | grep -q "ViceHook loader"'
+printf 'V\000i\000c\000e\000H\000o\000o\000k\000L\000o\000a\000d\000e\000r\000.\000l\000o\000g\000' > "$H/$al/LMB/xinput1_4.dll"
+loads "the same with ViceHook's loader beside larp.exe" "$al/LMB/mods"
+check 'the same: a warning, and the loader stays' '[ "$(echo "$out" | grep -cF "Warning: $H/$al/LMB has the ViceHook loader (xinput1_4.dll).")" = 1 ] && echo "$out" | grep -q "it may not start" && [ -f "$H/$al/LMB/xinput1_4.dll" ]'
+tree "$al/LMB/larp.exe" "$al/LMB/larp_runtime.dll"
+tells 'larp-more-better 0.9 elsewhere with no mods folder' 'beside it and run this again.'
+check 'the same: no word about the loader' '! echo "$out" | grep -q "xinput1_4\|GIMZZY"'
 tree "$la/CNF-Larp-Community/bin/larp.exe"
 loads 'LarpCity from AmericasLauncher' "$la/CNF-Larp-Community/mods"
 tree "$share/larp/pfx/pfx/drive_c/Larp/bin/larp.exe" "$share/larp/pfx/pfx/drive_c/Larp/mods/"

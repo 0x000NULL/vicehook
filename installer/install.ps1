@@ -104,7 +104,8 @@
 # larp build). It is never copied into a mods folder, and these do nothing else:
 #   -Loader <folder>         put it beside the layer's program in that folder (from the loader folder beside this
 #                            script). An older ViceHook loader there is replaced after a backup; another mod's
-#                            xinput1_4.dll is kept, unless -Replace is given too (then it is backed up first)
+#                            xinput1_4.dll is kept, unless -Replace is given too (then it is backed up first).
+#                            Refused beside larp-more-better 0.9, with -Replace too
 #   -LoaderFrom <folder>     take the loader from this folder instead
 #   -RemoveLoader <folder>   remove it from that folder, only if it is the ViceHook loader
 [CmdletBinding(PositionalBinding = $false)]
@@ -435,6 +436,8 @@ function Update-ModLoaders([string]$zipped) {
 
 # The ViceHook loader, by the name of the log it writes (UTF-16): ours, an older one, and the one Kerosene ships
 function Test-Loader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('ViceHookLoader.log') }
+# larp-more-better 0.9, by the DLL it has beside larp.exe. It may not start with the ViceHook loader there.
+function Test-LarpRuntime([string]$dir) { [IO.File]::Exists((Join-Path $dir 'larp_runtime.dll')) }
 # VISE's xinput1_4.dll: it loads vise_core.dll, by that name
 function Test-ViseLoader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('vise_core.dll') }
 
@@ -478,6 +481,11 @@ if ($Loader -or $RemoveLoader) {
         }
         Write-Host "$to, the ViceHook loader, ${would}removed."
         exit 0
+    }
+    if (Test-LarpRuntime $dir) {
+        Write-Host "The ViceHook loader was not put in $dir`: larp-more-better is there (larp_runtime.dll). It loads mods itself, and with the loader beside larp.exe it may not start. Nothing was changed."
+        if (Test-Loader $have) { Write-Host "The loader is there already. To take it off: install.bat -RemoveLoader `"$dir`"" }
+        exit 1
     }
     $from = if ($LoaderFrom) { $LoaderFrom } else { Join-Path $PSScriptRoot 'loader' }
     $ours = Read-Bytes (Join-Path $from 'xinput1_4.dll')
@@ -1151,7 +1159,10 @@ function Test-Vise([string]$dir) {
     ($viseAnswers[$dir] = $false)
 }
 function Write-LoaderNote([string]$dir) {
-    if (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll'))) {
+    if (-not (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll')))) { return }
+    if (Test-LarpRuntime $dir) {
+        Write-Host "Warning: $dir has the ViceHook loader (xinput1_4.dll). larp-more-better loads mods itself, and with the loader beside larp.exe it may not start. To take the loader off: install.bat -RemoveLoader `"$dir`""
+    } else {
         Write-Host "$dir has the ViceHook loader (xinput1_4.dll). It loads mods\ViceHook.dll, so it starts this ViceHook as well; a layer that loads its own mods doesn't need it (install.bat -RemoveLoader `"$dir`")."
     }
 }
@@ -1221,6 +1232,7 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
     if ($layer -eq 'Leonida') { Add-Note "Found Leonida at $exe. It only loads mods with a ``mod.json``, so nothing was installed there."; return }
     if (-not (Test-Vise $dir)) { return }
     $isLarp = $layer -like 'larp*'
+    $lmb = $isLarp -and (Test-LarpRuntime $dir)  # it loads mods, so no word about the loader
     # The mods folder beside the exe and, for a larp in bin\, the one beside bin\, which larp loads first. A larp in a
     # folder of another name loads the one above it too: taken when larp's launcher is there or ViceHook already is.
     # Only a mods folder that exists: copies of the exe (backups, build folders) have none.
@@ -1241,7 +1253,7 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
     elseif ($kind -eq 'none' -and -not $there -and -not (Test-Dir "$larpHome")) { }
     else {
         # larp-more-better and larp's own launcher set LARP_MODS_DIR themselves
-        $shared = if (-not $dir.StartsWith("$LocalAppData\larp-more-better\", 'OrdinalIgnoreCase') -and
+        $shared = if (-not "$dir\".StartsWith("$LocalAppData\larp-more-better\", 'OrdinalIgnoreCase') -and
             -not ($parent -and [IO.File]::Exists((Join-Path $parent 'larp-launcher.exe')))) { $lmd }
         Add-Order $layer ($there + $larpHome + $shared)
         $usesHome = [bool]$larpHome
@@ -1249,8 +1261,8 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
     if (-not $beside) { }  # only Keystone's, which has its own note
     elseif (-not $there) {
         if ($layer -eq 'VODKA') { $script:skipped += "$layer at $exe (no mods folder beside it)" }
-        elseif ($usesHome) { Add-Note "Found larp at $exe. It has no ``mods`` folder beside it, so larp uses its own, $larpHome. If your build loads no mods (GIMZZY, the original CNF-Larp), make a ``mods`` folder beside it, run this again, and put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." }
-        elseif ($isLarp) { Add-Note "Found larp at $exe, with no mods folder. Make a ``mods`` folder beside it and run this again. If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." }
+        elseif ($usesHome) { Add-Note "Found larp at $exe. It has no ``mods`` folder beside it, so larp uses its own, $larpHome.$(if (-not $lmb) { " If your build loads no mods (GIMZZY, the original CNF-Larp), make a ``mods`` folder beside it, run this again, and put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." })" }
+        elseif ($isLarp) { Add-Note "Found larp at $exe, with no mods folder. Make a ``mods`` folder beside it and run this again.$(if (-not $lmb) { " If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." })" }
         elseif ($layer -eq 'Kovak') {
             if (-not (Test-Dir "$AppData\app.kovak\mods")) { Add-Note "Found Kovak at $exe, with no mods folder. Its mods folder is ``%APPDATA%\app.kovak\mods``: if yours loads mods, make it and run this again." }
         }
@@ -1322,9 +1334,9 @@ if (Test-Dir $LocalAppData) {
     # VODKA's setup installs it here, where the search below doesn't look (it skips AppData). VODKA loads the extra
     # folder first; a new install goes beside vodka.exe, where Kerosene's loader looks too.
     if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe'))) { Add-Runner (Join-Path $LocalAppData 'VODKA') 'vodka.exe' 'loads' }
-    # The runners in AppData, by name: the search skips it. The first two are known to load mods, the next two only by
-    # AmericasLauncher's word, and the last two are known not to.
-    foreach ($n in 'larp-more-better', 'CNF-Larp-Community') { Add-RunnersIn "$LocalAppData\$n\bin" 'loads' }
+    # The runners in AppData, by name: the search skips it. larp-more-better and LarpCity's larp are known to load mods, the
+    # next two only by AmericasLauncher's word, and the last two are known not to. larp-more-better 0.9 has no bin folder.
+    foreach ($n in 'larp-more-better', 'larp-more-better\bin', 'CNF-Larp-Community\bin') { Add-RunnersIn "$LocalAppData\$n" 'loads' }
     foreach ($n in 'CNF-Larp-AMD\bin', 'minixs') { Add-RunnersIn "$LocalAppData\$n" }
     foreach ($n in 'CNF-Larp', 'gimzzylarp') { Add-RunnersIn "$LocalAppData\$n\bin" 'none' }
     # Bogdy's launcher keeps each version in a folder of its own, some with only a victory.exe

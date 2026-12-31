@@ -478,6 +478,54 @@ Assert-Run '-Loader, unreadable: said so, kept' 1 'xinput1_4\.dll could not be r
 $script:code, $script:out = $c2, $o2
 Assert-Run '-Loader -Replace, unreadable: said so, kept' 1 'xinput1_4\.dll could not be read \(in use\? no access\?\), so it was not replaced\.$'
 
+# larp-more-better 0.9: larp_runtime.dll beside larp.exe, in its main folder. It loads mods itself and may not start with
+# the ViceHook loader beside larp.exe: never put there, and one that is there is named. Nothing is taken away by itself.
+foreach ($c in @(
+    @{ what = 'in LocalAppData'; dir = 'LocalAppData\larp-more-better'; more = @{} },
+    @{ what = 'in a folder elsewhere'; dir = 'Games\LMB'; more = @{ 'Games\LMB\mods\readme.txt' = $dummy } }
+)) {
+    $d = $c.dir
+    $e = [regex]::Escape($d)
+    $r = New-Tree (@{ "$d\larp.exe" = $dummy; "$d\larp_runtime.dll" = $dummy } + $c.more)
+    Invoke-Install $r
+    Assert-Run "larp-more-better 0.9 $($c.what): found, its mods folder gets the files" 0 "^larp: .*\\$e\\mods$" `
+        ((Test-Path "$r\$d\mods\ViceHook.dll") -and -not @($out -match 'xinput1_4\.dll|RemoveLoader').Count)
+    foreach ($replace in @(), @('-Replace')) {
+        Invoke-Install $r (@('-Loader', "$r\$d", '-LoaderFrom', (Split-Path $ours)) + $replace)
+        Assert-Run "larp-more-better 0.9 $($c.what): -Loader $replace refused, nothing written" 1 "^The ViceHook loader was not put in .*\\$e`: larp-more-better is there .* it may not start\. Nothing was changed\.$" `
+            (-not (Test-Path "$r\$d\xinput1_4.dll") -and -not @($out -match 'RemoveLoader').Count)
+    }
+    Put $loader "$r\$d\xinput1_4.dll"
+    $take = "install\.bat -RemoveLoader `"$([regex]::Escape("$r\$d"))`"$"
+    Invoke-Install $r
+    Assert-Run "larp-more-better 0.9 $($c.what): a loader beside larp.exe gets a warning, and stays" 0 "^Warning: .*\\$e has the ViceHook loader \(xinput1_4\.dll\)\. .* it may not start\. To take the loader off: $take" `
+        ((Get-Hash "$r\$d\xinput1_4.dll") -eq (Get-Hash $loader))
+    Invoke-Install $r @('-Loader', "$r\$d", '-LoaderFrom', (Split-Path $ours), '-Replace')
+    Assert-Run "larp-more-better 0.9 $($c.what): -Loader -Replace over an older loader refused, how to take it off" 1 "^The loader is there already\. To take it off: $take" `
+        ((Get-Hash "$r\$d\xinput1_4.dll") -eq (Get-Hash $loader) -and -not (Get-ChildItem $r -Recurse -Filter 'ViceHook-backup'))
+    Invoke-Install $r @('-RemoveLoader', "$r\$d")
+    Assert-Run "larp-more-better 0.9 $($c.what): -RemoveLoader takes it off" 0 'xinput1_4\.dll, the ViceHook loader, removed\.$' (-not (Test-Path "$r\$d\xinput1_4.dll"))
+}
+# Another mod's xinput1_4.dll there is no ViceHook loader: no warning, and kept
+$r = New-Tree @{ 'Games\LMB\larp.exe' = $dummy; 'Games\LMB\larp_runtime.dll' = $dummy; 'Games\LMB\xinput1_4.dll' = $dummy; 'Games\LMB\mods\readme.txt' = $dummy }
+Invoke-Install $r
+Assert-Run "larp-more-better 0.9: another mod's xinput1_4.dll gets no warning" 0 '^larp: .*\\Games\\LMB\\mods$' (-not @($out -match 'ViceHook loader').Count)
+Invoke-Install $r @('-Loader', "$r\Games\LMB", '-LoaderFrom', (Split-Path $ours), '-Replace')
+Assert-Run "larp-more-better 0.9: -Loader -Replace over another mod's file refused, kept" 1 '^The ViceHook loader was not put in ' `
+    ((Get-Hash "$r\Games\LMB\xinput1_4.dll") -eq (Get-Hash $dummy) -and -not @($out -match 'RemoveLoader').Count)
+# With no mods folder beside it: found, and no word about putting the loader there, with larp's own folder or without
+foreach ($own in $false, $true) {
+    $r = New-Tree @{ 'Games\LMB\larp.exe' = $dummy; 'Games\LMB\larp_runtime.dll' = $dummy }
+    if ($own) { Put $dummy "$r\LocalAppData\larp\readme.txt" }
+    Invoke-Install $r
+    Assert-Run "larp-more-better 0.9 with no mods folder$(if ($own) { ", and larp's own in AppData" }): found, no word about the loader" 0 'Found larp at .*\\Games\\LMB\\larp\.exe' (-not @($out -match 'xinput1_4|GIMZZY').Count)
+}
+# LARP_MODS_DIR is not for the one in the main folder either
+$r = New-Tree @{ 'LocalAppData\larp-more-better\larp.exe' = $dummy; 'LarpMods\ViceHook.dll' = $lean }
+Invoke-Install $r -larpModsDir "$r\LarpMods"
+Assert-Run 'larp-more-better 0.9 in LocalAppData: LARP_MODS_DIR is left alone' 0 '^larp: .*\\LocalAppData\\larp-more-better\\mods$' `
+    ((Get-Hash "$r\LarpMods\ViceHook.dll") -eq (Get-Hash $lean))
+
 # -Loader and -RemoveLoader refuse the options that mean nothing to them, before anything is written
 $r = New-Tree @{ 'Games\gimzzy\bin\larp.exe' = $dummy }
 $g = "$r\Games\gimzzy\bin"
