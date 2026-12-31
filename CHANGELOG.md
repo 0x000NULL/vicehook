@@ -1,5 +1,106 @@
 # Changelog
 
+## 0.39.0 (2027-01-01)
+
+- **The control pipe never runs the end of a line that is too long.** The end of a line over 8,192 bytes could run as a command
+  of its own. Now the whole line is dropped and you get `a line is at most 4096 bytes`. By PraneetNS (#127).
+- **The control pipe doesn't open when ViceHook can't limit it to your Windows user.** `ViceHook.log` says so. By PraneetNS (#127).
+- **A program that sends its lines to the control pipe and closes at once gets them all run.** Now and then they were lost.
+
+- **The overlay has the right brightness on a 16-bit HDR picture.** With `[overlay] in_frame=1` and a 16-bit back buffer (scRGB),
+  menus and messages were too dark and their colours were off. ViceHook now converts its picture, with the white at
+  `[overlay] hdr_nits` when the screen is in HDR. `frameshot` can save such a frame too. `presenttest` has the check. We have no
+  HDR screen, so we did not see this in the game.
+
+- **A Luau mod's settings window now shows only while a menu is open.** `vise.ui.on_menu` drew it all the time. With no place
+  of its own the window is on the right now, beside ViceMenu.
+- **A Luau window in the middle of the screen no longer takes your shots under larp's keyboard and mouse.** larp pins the
+  hidden cursor there while you play. This part is tested without the game, not in it yet.
+
+- **Shift+Insert and Ctrl+Insert no longer reload every plugin.** With Shift, Ctrl or Alt held, the reload key is a key like
+  any other, so you can paste in a plugin's text box. The key alone still reloads (#110). By A6uh.
+- **The console's and the pipe's `key` line takes `INSERT`, `SHIFT`, `CTRL` and `ALT`.** `key SHIFT INSERT 200` presses the
+  two together, for plugins only.
+
+- **New example: Unlock Doors.** A C++ plugin that unlocks a door the map keeps locked when you walk up to it. Off until
+  you press Alt+U. It leaves a door alone when the game locks it again. The guide is in `examples/unlock-doors`.
+
+- **A Luau script can have its own pages in ViceMenu, under Plugins.** `vise.menu.sync` makes the pages and
+  `vise.menu.poll_cmd` tells the script what the player used. Up to now both did nothing. For C++ plugins there are two new
+  exports, `menuPageClear` and `menuPageRemove`. A script's pages, a page swap and 600 more pages ran in the game.
+
+- **`tools/live.py` ends a test part that hangs behind the pause menu.** An open pause menu stops the game's scripts, so such
+  a part waited until its 10 minutes were over. Now `live.py` asks the game if any script still runs once a part has logged
+  nothing for 3 minutes. After three times no, the part ends as `NO DONE LINE` with the reason. Tested without the game.
+
+- **A cookbook recipe for animations.** Recipe 77 plays a looping animation on the player and stops it when you pick the
+  item again. By Nasrin-Pherdowsi.
+
+- **A mod can draw a route on the map like a mission's, with its distance.** `mapRouteAdd` goes to a place,
+  `mapRouteAddForEntity` to an entity and `mapRouteAddForMarker` to a map marker. In Lua it is `vh.route_add`. There is one route
+  at a time over all mods, and the player's waypoint is left alone. The HUD shows the distance while there is no waypoint and no
+  mission route. Seen in the game on larp from a car.
+  We have not seen the line on foot yet.
+
+- **A mod can read what a ped is saying.** `pedSpeech` in C++ and `vh.ped_speech` in Lua give the line, its recording and its
+  voice as hashes, how much of it was heard and how long it is. The game has no text for a line. It only reads.
+
+- **The game moves the marker you put on a ped, a car or an object.** `mapMarkerAddForEntity` and Lua's `vh.marker_add_for`
+  now make a marker that belongs to it, so ViceHook doesn't have to move it every frame. When the ped or car is gone, the
+  marker is gone too, and `mapMarkerRemove` says FALSE for it. Before, the marker stayed at the last place. The player, and
+  a ped or car that already has such a marker, still get the kind that ViceHook moves. `mapMarkerMove` takes a marker off
+  its ped or car and leaves it at the place. Its id still works for ViceHook's own calls then, but the game knows the
+  marker by another number. Tried in the game with peds and a car. A marker on an object wasn't,
+  and neither was a route on a marker that `mapMarkerMove` took off its ped or car.
+
+- **A phone app that moves costs less.** Putting a new picture on the phone's screen took about 2.6 ms in a small test program
+  on my PC and now takes 0.4. In the game on larp, on my second PC, it took 0.3 ms on average over 388 pictures. One of them
+  took 25 ms, in the first 10 seconds. A screen that doesn't change costs the same as before.
+  If the graphics card falls behind, the phone keeps its last picture, and past 8 frames the game's own screen shows until it
+  catches up. Before, it could show a wrong picture. With `perf_log=1` the log says how long it took.
+
+- **A vehicle from ViceMenu's garage no longer keeps parts of the new car.** The game gives a new car random parts of its
+  own. ViceMenu put the saved parts on top, so a saved VDPD SUV came back with 16 or 17 parts it never had. Now those go off
+  first. Its aerials (#117) can still be missing: the game takes that part off by itself, and why is not known yet.
+
+- **A mod's menu under another menu gets no keys, pad or mouse, also when its function ends in the call.** ViceHook could
+  take `keyIsDown`, `getPadState` and `getMouseState` for its own call then, so both menus moved. `vh.money` and
+  `vh.money_add` also name the other ViceHook when one is running, and don't say to update. This is tested without the
+  game, not in it yet.
+
+- **ViceHook copies your saves on larp-more-better's `larp-znver5.exe` and `larp-alderlake.exe` too.** Its launcher starts
+  one of these on some processors. ViceHook didn't know the names, so it made no copy unless you named the save folder.
+  A queued restore on another launcher also waits while one of them runs. ViceHook doesn't put a copy back on these two,
+  so do that by hand. This is tested without the game, not in it yet.
+
+- **The overlay is drawn in the game's frame when the game is in HDR.** With `[overlay] in_frame=1` and a game in HDR10, the
+  back buffer is 10-bit (`frame: Direct2D can't draw on the back buffer (format 24)` in ViceHook.log), and the overlay went
+  back to its window. ViceHook now draws its picture there with a Direct3D 12 pass of its own, in BT.2020 PQ when the screen
+  is in HDR. `[overlay] hdr_nits` sets how bright the picture's white is (200 nits when it isn't set, 40 to 1000). Blurs
+  behind widgets are not drawn on such a back buffer: a widget shows its tint alone. `presenttest` has the check.
+  The author played with HDR10 on, before our last fixes to it. We have no HDR screen, so we did not try that part
+  ourselves.
+
+- **ViceMenu no longer crashes when plugins add a lot of menu pages.** The list of plugins could be written to memory that was
+  already given back. In the simulator it took between 400 and 700 pages.
+- **A plugin's page you have open stays that plugin's page.** When a plugin replaced several pages at once, the open one could
+  turn into another one, and Enter used that one's item. Now it says the page is gone.
+- **vhsim keeps the menu pages a plugin adds, and a menu loaded beside it can show them.** Items are numbered from 0 there now, as
+  in ViceHook. They were numbered from 1.
+
+- **vhsim no longer crashes now and then when a plugin calls ViceHook from two threads.** About 1 start in 30 did with ViceMenu
+  loaded beside a plugin. Its transcript and menu pages have a lock now. The game was not affected.
+
+- **Four newer Turkish menu texts match the rest of the menu.** The Turkish README also has the latest changes. Both are
+  from bugycugy (#119).
+
+- **`install.bat` puts ViceHook where darner loads it when `DARNER_HOME` is set.** That's `%LOCALAPPDATA%\darner\mods`. Before, it went into
+  `DARNER_HOME\mods`, and darner doesn't load mods from there. It still goes there when `darner.exe` is in the `DARNER_HOME` folder or
+  in a folder right in it. `install.bat` tells you about an old copy and doesn't change it.
+
+- **The installer brings vicerpf 0.18.0.** It was 0.17.1. The mod loader is still 0.2.10. The licenses of the libraries in
+  `vicerpf.exe` are in the zip too, in `vicerpf\LICENSES.md`.
+
 ## 0.38.1 (2026-12-31)
 
 - **The game could close when you loaded a save after a mod's spawn had failed.** When the game turned a spawn down

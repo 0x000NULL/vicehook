@@ -185,7 +185,7 @@ extern "C" {
     pub fn pedAmmo(ped: Entity, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn pedAmmoSet(ped: Entity, weapon: u32, rounds: i32, total: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn pedSpeech(ped: Entity, out: *mut c_void) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn vehiclePedal(vehicle: Entity, pedal: i32, value: f32, ms: i32) -> BOOL;
@@ -239,15 +239,15 @@ extern "C" {
     pub fn mapMarkerScale(id: i32, scale: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn mapMarkerInfo(id: i32, out: *mut c_void) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn mapRouteAdd(pos: Vector3, colour: u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn mapRouteAddForEntity(entity: Entity, colour: u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn mapRouteAddForMarker(marker: i32, colour: u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn mapRouteInfo(id: i32, out: *mut c_void) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn mapRouteRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn pictureDictionaryLoad(dictionary: *const c_char) -> i32;
@@ -503,9 +503,9 @@ extern "C" {
     pub fn menuItemUse(page: i32, item: i32, value: i32) -> BOOL;
     /// Since ViceHook 0.12.0.
     pub fn menuTakeOpen() -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn menuPageClear(page: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.39.0.
     pub fn menuPageRemove(page: i32) -> BOOL;
     /// Since ViceHook 0.9.1.
     pub fn holdGameSaves(ms: u32) -> u32;

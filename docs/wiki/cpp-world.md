@@ -189,7 +189,7 @@ These only see a weapon that has an object in the world: in the hand or on the b
 
 | Export | |
 |---|---|
-| `pedSpeech(ped, &out)` | Fills a `VhPedSpeech` with the line a ped is saying. 1 while it talks, 0 when it is silent, -1 when it can't tell. It only reads. Script only. Since next. |
+| `pedSpeech(ped, &out)` | Fills a `VhPedSpeech` with the line a ped is saying. 1 while it talks, 0 when it is silent, -1 when it can't tell. It only reads. Script only. Since 0.39.0. |
 
 | Field | What it is |
 |---|---|

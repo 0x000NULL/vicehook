@@ -584,7 +584,7 @@ typedef struct VhAmmo {
 } VhAmmo;
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap);
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
-// The line a ped is saying now (since next). Script thread, read only. 1 with OUT filled while it talks, 0 when it is silent, -1 when it can't tell (no such ped, a build ViceHook
+// The line a ped is saying now (since 0.39.0). Script thread, read only. 1 with OUT filled while it talks, 0 when it is silent, -1 when it can't tell (no such ped, a build ViceHook
 // can't find the game's code in, or a call into the game that faulted, which turns this off until the next start: getHookFeature "pedSpeech"). OUT is all 0 unless it says 1. The game keeps hashes of a line, not its text. LINE is the joaat of the line's context, what
 // PLAY_PED_AMBIENT_SPEECH_NATIVE takes ("GENERIC_HI"). RECORDING is the hash of the one recording of it: the same recording
 // has the same number each time. The same RECORDING can be in many voices, so VOICE belongs to it. PLAY is a number of this one play: another PLAY means a new line has started, also when it
@@ -727,7 +727,7 @@ VH_API BOOL mapMarkerColour(int id, uint32_t colour);
 VH_API BOOL mapMarkerScale(int id, float scale);
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // A route like a mission's: the line on the map and the minimap, to a place, an entity or a map marker. From a script
-// only, since next (GetProcAddress for older ones). The player's waypoint and its own route are never touched.
+// only, since 0.39.0 (GetProcAddress for older ones). The player's waypoint and its own route are never touched.
 // The game has room for one route of a mod, so there is one at a time over all plugins and Lua mods. Each mapRouteAdd*
 // returns the route's id, or 0: one is on already, the game uses that room itself, the place is 0, 0, 0, NaN or infinite, or the
 // target isn't there. ViceHook.log says so when the room is taken. To send it somewhere else, remove it and add a new one.
@@ -1339,7 +1339,7 @@ VH_API int menuTakeOpen();
 // For a page whose items change while the game runs. menuPageClear takes every item out and keeps the page, with its place in
 // the menu: add its items again right after, from index 0. menuPageRemove takes the page out for good. FALSE: no such page.
 // Any thread, but change a page that is on screen from your script: a press goes by the item's index, so a page filled again from
-// another thread can give it to the item that has that index now. Since next (GetProcAddress for older ones).
+// another thread can give it to the item that has that index now. Since 0.39.0 (GetProcAddress for older ones).
 VH_API BOOL menuPageClear(int page);
 VH_API BOOL menuPageRemove(int page);
 

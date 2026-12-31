@@ -94,11 +94,11 @@ WAIT(0);
 
 | Export | |
 |---|---|
-| `mapRouteAdd(pos, colour)` | Draws a route to a place, like a mission's. Returns its id, or 0 when it made none. Script only. Since next. |
-| `mapRouteAddForEntity(entity, colour)` | One to an entity. It is made again when the entity has moved 10 m, every 2 seconds at most, and ends when the entity is gone. Script only. Since next. |
-| `mapRouteAddForMarker(marker, colour)` | The same for a map marker: an id from `mapMarkerAdd`, or any blip id. Script only. Since next. |
-| `mapRouteInfo(id, &info)` | Fills a `VhRouteInfo`: `state`, `metres` and `shown`. FALSE for a route that is gone. Script only. Since next. |
-| `mapRouteRemove(id)` | Takes it off. FALSE for one that is gone already. Script only. Since next. |
+| `mapRouteAdd(pos, colour)` | Draws a route to a place, like a mission's. Returns its id, or 0 when it made none. Script only. Since 0.39.0. |
+| `mapRouteAddForEntity(entity, colour)` | One to an entity. It is made again when the entity has moved 10 m, every 2 seconds at most, and ends when the entity is gone. Script only. Since 0.39.0. |
+| `mapRouteAddForMarker(marker, colour)` | The same for a map marker: an id from `mapMarkerAdd`, or any blip id. Script only. Since 0.39.0. |
+| `mapRouteInfo(id, &info)` | Fills a `VhRouteInfo`: `state`, `metres` and `shown`. FALSE for a route that is gone. Script only. Since 0.39.0. |
+| `mapRouteRemove(id)` | Takes it off. FALSE for one that is gone already. Script only. Since 0.39.0. |
 
 The game has room for one route of a mod, so all plugins and Lua mods share one. `mapRouteAdd` gives 0 while another mod's route is on, while the game uses that room itself, for a place at 0, 0, 0, and for an entity or a marker that isn't there. ViceHook.log says so when the room is taken.
 

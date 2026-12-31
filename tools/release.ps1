@@ -311,7 +311,7 @@ if (-not ($Publish -or $Finish)) {
             Expand-Archive "$tmp\vicerpf.zip" "$tmp\x"
             $exe = Get-ChildItem "$tmp\x" -Recurse -Filter vicerpf.exe | Select-Object -First 1
             New-Item -ItemType Directory -Path stage\vicerpf | Out-Null
-            foreach ($f in 'vicerpf.exe', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md') { Copy-Item (Join-Path $exe.DirectoryName $f) stage\vicerpf }
+            foreach ($f in 'vicerpf.exe', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'LICENSES.md') { Copy-Item (Join-Path $exe.DirectoryName $f) stage\vicerpf }
             Copy-Item "$tmp\vicerpf_mods.dll" stage\vicerpf
             Write-Host "stage\vicerpf: vicerpf $($rpf.Version) and vicerpf_mods.dll $($ldr.Version) (SHA-256 checked)"
         } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }

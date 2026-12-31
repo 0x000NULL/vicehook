@@ -87,8 +87,8 @@ These are since 0.12.0 unless the table says so. They work from any thread, so y
 | `menuItemAdd(page, &item)` | Adds an item to the end of a page and returns its index, from 0. -1 means the page or the item was bad. It copies the item and its texts. |
 | `menuItemSet(page, item, value)` | Changes the value of a toggle, choice or slider. It does not run your callback. |
 | `menuPageOpen(page)` | Asks the menu to open this page. |
-| `menuPageClear(page)` | Takes every item out, so you can fill the page again. The page keeps its id and its place in the list. FALSE for no such page. Since next. |
-| `menuPageRemove(page)` | Takes the page out. FALSE for no such page. Since next. |
+| `menuPageClear(page)` | Takes every item out, so you can fill the page again. The page keeps its id and its place in the list. FALSE for no such page. Since 0.39.0. |
+| `menuPageRemove(page)` | Takes the page out. FALSE for no such page. Since 0.39.0. |
 
 Clear and fill a page from your script, not from another thread. A press goes by the item's index, so it could reach the item that has just taken that index.
 
