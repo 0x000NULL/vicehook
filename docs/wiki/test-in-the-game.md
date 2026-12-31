@@ -116,7 +116,7 @@ It copies the plugin in, writes `basics` to the word file with `settle 1` in fro
 |---|---|
 | `PASS` | The part said done and nothing failed |
 | `FAIL` | A check or a picture failed |
-| `NO DONE LINE` | The part didn't finish in time. That's 10 minutes, or `--minutes N`. Since next it can also end sooner, see the pause menu under [Limits](#limits) |
+| `NO DONE LINE` | The part didn't finish in time. That's 10 minutes, or `--minutes N`. Since 0.39.0 it can also end sooner, see the pause menu under [Limits](#limits) |
 | `RELOAD FAILED` | The game didn't answer `reload`. Check that the pipe is on |
 | `GAME ENDED` | The game closed during the part. Only with `--pid` |
 | `SETUP` | Since 0.31.0. The game on the pipe uses another mods folder than the one you gave, or it can't tell. Then the part didn't run and nothing was written. Or the part ran with no failure, but logged a `selftest SETUP` line for something it couldn't test |
@@ -142,7 +142,7 @@ The results folder gets the log of that part (`log.txt`), the check lines (`line
 
 - A reload loads every plugin again, not only yours.
 - `reload` doesn't change `ViceHook.dll`. A new one needs a restart of the game.
-- The pause menu stops the game's scripts, so a part waits while it's open. Since next, when a part logs nothing for 3 minutes, `tools/live.py` asks the game if any script still runs. After three times no, it ends the part as `NO DONE LINE` and gives the reason. A long quiet part whose scripts still run goes on until `--minutes`.
+- The pause menu stops the game's scripts, so a part waits while it's open. Since 0.39.0, when a part logs nothing for 3 minutes, `tools/live.py` asks the game if any script still runs. After three times no, it ends the part as `NO DONE LINE` and gives the reason. A long quiet part whose scripts still run goes on until `--minutes`.
 - A test that starts missions or spends money changes your save. Use a copy.
 - When the game is frozen, `tools/live.py pipe` stops waiting for the answer after 120 s and says `pipe: no answer within 120 s`. The next call can't open the pipe, as the frozen game still has it taken. It tries for 10 s and gives Windows' error after `pipe:`. Since 0.33.0.
 

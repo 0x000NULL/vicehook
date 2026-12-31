@@ -817,7 +817,7 @@ function vh.money(kind) end
 ---@return boolean? ok
 ---@return string? why
 function vh.money_add(kind, amount) end
----The line a ped is saying now (since next). While it talks: a table with `line` (the joaat of the line's context, like "GENERIC_HI"), `recording` (the hash of the one recording of it, the same
+---The line a ped is saying now (since 0.39.0). While it talks: a table with `line` (the joaat of the line's context, like "GENERIC_HI"), `recording` (the hash of the one recording of it, the same
 ---each time that recording plays), `voice` (the voice it belongs to: many voices can have the same recording's hash), `play` (another number each time a line starts), `position` (ms heard) and
 ---`length` (ms; the ped goes silent about 0.2 s before it, so wait for nil). nil alone when it is silent. nil and a reason when ViceHook can't tell (not a ped, a game build it doesn't know) or in a ViceHook without it. The game keeps no text of a line.
 ---@param ped vh.Entity

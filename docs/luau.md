@@ -66,7 +66,7 @@ in each other's way.
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
-- Since next: [pages in ViceMenu](#menu-pages) (`vise.menu`).
+- Since 0.39.0: [pages in ViceMenu](#menu-pages) (`vise.menu`).
 - Since 0.37.0: the game's [alert pages](#alert-pages), reading [the phone](#reading-the-phone), rows in the
   [pause menu and Settings](#pause-menu-and-settings-rows), [bone poses](#bone-poses), and
   [the wardrobe, the gun shop, weapons and add-on cars](#wardrobe-gun-shop-weapons-and-add-on-cars).
@@ -438,7 +438,7 @@ ViceHook doesn't keep the value either: save it with `vise.storage`. Rows and ta
 
 ## Menu pages
 
-Since next. A script can have its own pages in ViceMenu, under **Plugins**.
+Since 0.39.0. A script can have its own pages in ViceMenu, under **Plugins**.
 
 | Function | What it does |
 |---|---|

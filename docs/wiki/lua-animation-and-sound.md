@@ -176,7 +176,7 @@ end)
 
 ## What a ped is saying
 
-Since next. `vh.ped_speech` gives the line a ped is saying now, and how far it is. Use it for your own subtitles, or to wait until a line is over.
+Since 0.39.0. `vh.ped_speech` gives the line a ped is saying now, and how far it is. Use it for your own subtitles, or to wait until a line is over.
 
 This whole mod writes each line that somebody within 20 m says to `ViceHook.log`:
 
@@ -198,7 +198,7 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.ped_speech(ped) -> speech, or nil and why` | Since next. A table while the ped talks. nil alone when it is silent. nil and the reason when ViceHook can't tell. |
+| `vh.ped_speech(ped) -> speech, or nil and why` | Since 0.39.0. A table while the ped talks. nil alone when it is silent. nil and the reason when ViceHook can't tell. |
 
 | Field | What it is |
 |---|---|
