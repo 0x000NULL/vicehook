@@ -247,7 +247,7 @@ This works on build 1.0.2.1. Taking money out of checking was tested with larp, 
 |---|---|
 | `outfitSave(ped)` | Keeps a copy of what a ped wears and returns its id, or 0. Script only. Since 0.14.0. |
 | `outfitApply(ped, outfit)` | Puts a saved outfit on any ped. It waits for the game to load it, up to 5 seconds. Own script. Since 0.14.0. |
-| `outfitLoad(outfit)` | Starts loading a saved outfit and doesn't wait, for a script that puts it on with the game's own natives. It also gives FALSE for one that's already loaded. Ask for the outfit's appearance after this call, because it's empty before. Script only. Since 0.39.0. It isn't tried in the game yet. |
+| `outfitLoad(outfit)` | Starts loading a saved outfit and doesn't wait, for a script that puts it on with the game's own natives. It also gives FALSE for one that's already loaded. Ask for the outfit's appearance after this call, because it's empty before. Script only. Since next. Tested with larp, with one outfit. |
 | `outfitRelease(outfit)` | Lets the copy go. Do this when you're done with it. Script only. Since 0.14.0. |
 | `pedsDressed(out, cap)` | The peds the game dressed itself in the last frame, or -1 when it can't tell. The first call starts it, so that one gives 0. Script only. Since 0.23.0. |
 
