@@ -47,12 +47,15 @@ DWORD WINAPI serve(void* arg) {
     const std::unique_ptr<std::wstring> name(static_cast<std::wstring*>(arg));
     // Only this Windows user: the pipe's owner (OW), no one else, and never from another PC.
     PSECURITY_DESCRIPTOR sd = nullptr;
-    ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;GA;;;OW)", SDDL_REVISION_1, &sd, nullptr);
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;GA;;;OW)", SDDL_REVISION_1, &sd, nullptr) || !sd) {
+        vhLog("pipe: %ls could not be secured (%lu)", name->c_str(), GetLastError());
+        return 0;
+    }
     SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
     for (bool said = false; !g_stop;) {
         HANDLE pipe = CreateNamedPipeW(name->c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1,
-                                       64 * 1024, 64 * 1024, 0, sd ? &sa : nullptr);
+                                       64 * 1024, 64 * 1024, 0, &sa);
         if (pipe == INVALID_HANDLE_VALUE) {
             const DWORD e = GetLastError();
             vhLog("pipe: %ls could not be made (%lu)%s", name->c_str(), e,
@@ -64,17 +67,28 @@ DWORD WINAPI serve(void* arg) {
         if (!said) vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", name->c_str()), said = true;
         if (ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) {
             std::string buf;
+            bool tooLong = false;
             char chunk[4096];
             DWORD n;
             while (!g_stop && ReadFile(pipe, chunk, sizeof(chunk), &n, nullptr) && n) {
                 buf.append(chunk, n);
+                bool writeOk = true;
                 for (size_t nl; (nl = buf.find('\n')) != std::string::npos;) {
+                    if (tooLong) {
+                        buf.erase(0, nl + 1);
+                        tooLong = false;
+                        const std::string reply = "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}\n";
+                        DWORD w;
+                        if (!WriteFile(pipe, reply.data(), static_cast<DWORD>(reply.size()), &w, nullptr)) { writeOk = false; break; }
+                        continue;
+                    }
                     Request r;
                     r.line = buf.substr(0, nl);
                     if (!r.line.empty() && r.line.back() == '\r') r.line.pop_back();
                     buf.erase(0, nl + 1);
                     std::string text;
                     bool ok = false;
+                    bool stopped = false;
                     if (r.line.size() > 4096) r.reply = "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}";
                     else if (consolePress(r.line, &text, &ok)) {  // input state only: answered here, scripts held or not
                         vhLog("pipe: %s: %s", r.line.c_str(), text.c_str());
@@ -84,26 +98,36 @@ DWORD WINAPI serve(void* arg) {
                         g_queue.push_back(&r);
                         // The pause menu holds the scripts: a line no script took within 10 s is taken back unrun, so
                         // one native sent then doesn't block the pipe for the "pad" press that would close the menu
-                        if (!g_doneCv.wait_for(lock, std::chrono::seconds(10), [&] { return r.done || g_stop.load(); })) {
+                        g_doneCv.wait_for(lock, std::chrono::seconds(10), [&] { return r.done || g_stop.load(); });
+                        if (!r.done) {
                             auto it = std::find(g_queue.begin(), g_queue.end(), &r);
                             if (it != g_queue.end()) {
                                 g_queue.erase(it);
-                                r.reply = "{\"ok\":false,\"lines\":[\"not run: no script ran it within 10 s (the pause menu holds them)\"]}";
-                                vhLog("pipe: %s: not run, no script tick within 10 s", r.line.c_str());
-                            } else g_doneCv.wait(lock, [&] { return r.done || g_stop.load(); });  // running now: it ends
+                                if (g_stop.load()) {
+                                    stopped = true;
+                                } else {
+                                    r.reply = "{\"ok\":false,\"lines\":[\"not run: no script ran it within 10 s (the pause menu holds them)\"]}";
+                                    vhLog("pipe: %s: not run, no script tick within 10 s", r.line.c_str());
+                                }
+                            } else g_doneCv.wait(lock, [&] { return r.done; });  // running now: wait until pipeRun finishes with r
                         }
                     }
+                    if (stopped) { writeOk = false; break; }
                     r.reply += "\n";
                     DWORD w;
-                    WriteFile(pipe, r.reply.data(), static_cast<DWORD>(r.reply.size()), &w, nullptr);
+                    if (!WriteFile(pipe, r.reply.data(), static_cast<DWORD>(r.reply.size()), &w, nullptr)) { writeOk = false; break; }
                 }
-                if (buf.size() > 8192) buf.clear();
+                if (!writeOk) break;
+                // Keep memory bounded while discarding the rest of an oversized line until its newline,
+                // so its tail is never executed as a new command.
+                if (tooLong) buf.clear();
+                else if (buf.size() > 4097) tooLong = true, buf.clear();
             }
         }
         DisconnectNamedPipe(pipe);
         CloseHandle(pipe);
     }
-    if (sd) LocalFree(sd);
+    LocalFree(sd);
     return 0;
 }
 }  // namespace

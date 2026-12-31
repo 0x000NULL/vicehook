@@ -3920,6 +3920,13 @@ void pipeTests() {
     printf("  %s", got.c_str());
     expect(held && got.find("{\"ok\":true,\"lines\":[\"key: pressed for 300 ms\"]}\n{\"ok\":true,\"lines\":[\"pad: pressed for 300 ms\"]}\n{\"ok\":false") == 0,
            "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
+    // an oversized line (> 8192 bytes) is discarded through its newline rather than having its tail run as a command,
+    // and the next line on the same connection still runs normally
+    got = pipeAsk(name, std::string(12288, 'a') + "key F8 300\nkey F7 50\n", 2);
+    printf("  %s", got.c_str());
+    expect(got == "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}\n{\"ok\":true,\"lines\":[\"key: pressed for 50 ms\"]}\n" &&
+               !keyPressedNow(VK_F8),
+           "pipe: an oversized line is rejected without executing its tail, and the following line still runs");
     // a line for the scripts while none runs (the pause menu) is answered unrun after 10 s, and the pipe still takes pad
     const ULONGLONG t0 = GetTickCount64();
     got = pipeAsk(name, "find PLAYER_PED_ID\npad B 100\n", 2);
