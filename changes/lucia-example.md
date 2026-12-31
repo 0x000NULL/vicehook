@@ -1,0 +1,1 @@
+- **The "make a friend" example in the wiki names the right character.** It spawns Lucia, and the code called her Jason.
