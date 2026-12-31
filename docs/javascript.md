@@ -60,7 +60,7 @@ An entity is `{a, b}`, its two 64-bit halves as BigInts. Keep it and pass it bac
 ViceJS: argc.js: a tick failed, so it is stopped: TypeError: CLOCK::SET_CLOCK_TIME takes 4 arguments, not 3
 ```
 
-A native that takes a hash takes a number or a name. Since 0.39.0 it also takes a model's 64-bit key as a BigInt, as
+A native that takes a hash takes a number or a name. Since next, it also takes a model's 64-bit key as a BigInt, as
 `vh.modelKey` gives it. Don't give a model by its name there: a name becomes a 32-bit hash, and that is not a model.
 
 A native that takes a raw 64-bit value takes a number or a BigInt, and one that returns it gives a BigInt. The
