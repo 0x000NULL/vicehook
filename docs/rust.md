@@ -20,6 +20,10 @@ described in the C++ pages, starting with [scripts and natives](wiki/cpp-scripts
   `wait`, `log`, `notify`, `draw_text`, `spawn_vehicle`, `model_key`, `key_down` and `key_pressed`. The `unsafe`
   `invoke(id, args)` calls a native by its id.
 
+A model's key has 64 bits. Since next, each native that reads all of them is there a second time with `_64` at the end of its
+name, and that one takes a `u64`: `STREAMING::IS_MODEL_VALID_64(vicehook::model_key("banshee"))`. The one without `_64` takes
+32 bits, as before, and doesn't find a model.
+
 ViceHook.dll is linked by name (`raw-dylib`), so you don't need `ViceHook.lib`.
 
 You need Windows, [Rust](https://rustup.rs) 1.82 or newer (the usual `x86_64-pc-windows-msvc` toolchain, which needs

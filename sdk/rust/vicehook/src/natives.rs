@@ -1199,10 +1199,16 @@ pub mod ENTITY {
     #[inline] pub fn CLEAR_ENTITY_LAST_DAMAGE_ENTITY(p0: Entity) { unsafe { invoke::<()>(0xB23102F044E65382, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn CREATE_MODEL_HIDE(p0: Vector3, p1: f32, p2: u32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x04C3BBD9F967B74C, &[&p0, &p1, &p2, &p3, &p4]) } }
+    /// [`CREATE_MODEL_HIDE`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn CREATE_MODEL_HIDE_64(p0: Vector3, p1: f32, p2: u64, p3: bool, p4: bool) { unsafe { invoke::<()>(0x04C3BBD9F967B74C, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated, not checked in game
     #[inline] pub fn CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS(p0: Vector3, p1: f32, p2: u32, p3: bool) { unsafe { invoke::<()>(0x65554E822EC9F6F5, &[&p0, &p1, &p2, &p3]) } }
+    /// [`CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS_64(p0: Vector3, p1: f32, p2: u64, p3: bool) { unsafe { invoke::<()>(0x65554E822EC9F6F5, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn CREATE_MODEL_SWAP(p0: Vector3, p1: f32, p2: u32, p3: u32, p4: bool) { unsafe { invoke::<()>(0xDF490A53EF4DDE7C, &[&p0, &p1, &p2, &p3, &p4]) } }
+    /// [`CREATE_MODEL_SWAP`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn CREATE_MODEL_SWAP_64(p0: Vector3, p1: f32, p2: u64, p3: u64, p4: bool) { unsafe { invoke::<()>(0xDF490A53EF4DDE7C, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DELETE_ENTITY(p0: u64) { unsafe { invoke::<()>(0x42E65B68B32C7387, &[&p0]) } }
     /// corroborated, not checked in game
@@ -1279,6 +1285,8 @@ pub mod ENTITY {
     #[inline] pub fn GET_IS_ANIMAL(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0BAB99D665EFF0E3, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_MATCHING_ENTITIES(p0: i32, p1: i32, p2: i32, p3: i32, p4: u32, p5: u64) -> i32 { unsafe { invoke::<i32>(0xD6BD37C27B33065E, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    /// [`GET_MATCHING_ENTITIES`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn GET_MATCHING_ENTITIES_64(p0: i32, p1: i32, p2: i32, p3: i32, p4: u64, p5: u64) -> i32 { unsafe { invoke::<i32>(0xD6BD37C27B33065E, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// verified-high
     #[inline] pub fn GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(p0: Entity, p1: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0xD3651963B68394E5, &[&p0, &p1]) } }
     /// verified-high
@@ -1347,6 +1355,8 @@ pub mod ENTITY {
     #[inline] pub fn IS_ENTITY_TOUCHING_ENTITY(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xB3C37BDC65DCFB59, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_TOUCHING_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x21468974D51C1437, &[&p0, &p1]) } }
+    /// [`IS_ENTITY_TOUCHING_MODEL`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_ENTITY_TOUCHING_MODEL_64(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x21468974D51C1437, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_ENTITY_UPRIGHT(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x2B04D9A709095027, &[&p0, &p1]) } }
     /// corroborated, not checked in game
@@ -1361,12 +1371,18 @@ pub mod ENTITY {
     #[inline] pub fn IS_MAP_ENTITY_PINNED(p0: i32) -> bool { unsafe { invoke::<bool>(0x6AB078F6E00BBE28, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn PIN_CLOSEST_MAP_ENTITY(p0: u32, p1: Vector3, p2: i32) -> i32 { unsafe { invoke::<i32>(0x75B661AD90CF97DA, &[&p0, &p1, &p2]) } }
+    /// [`PIN_CLOSEST_MAP_ENTITY`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn PIN_CLOSEST_MAP_ENTITY_64(p0: u64, p1: Vector3, p2: i32) -> i32 { unsafe { invoke::<i32>(0x75B661AD90CF97DA, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn PLACE_ENTITY_ON_GROUND_PROPERLY(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x6188D2D66A786EC4, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REMOVE_MODEL_HIDE(p0: Vector3, p1: f32, p2: u32, p3: bool) { unsafe { invoke::<()>(0x8909DEC5C0C7567A, &[&p0, &p1, &p2, &p3]) } }
+    /// [`REMOVE_MODEL_HIDE`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn REMOVE_MODEL_HIDE_64(p0: Vector3, p1: f32, p2: u64, p3: bool) { unsafe { invoke::<()>(0x8909DEC5C0C7567A, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REMOVE_MODEL_SWAP(p0: Vector3, p1: f32, p2: u32, p3: u32, p4: bool) { unsafe { invoke::<()>(0x5EB347E87DB1E3D9, &[&p0, &p1, &p2, &p3, &p4]) } }
+    /// [`REMOVE_MODEL_SWAP`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn REMOVE_MODEL_SWAP_64(p0: Vector3, p1: f32, p2: u64, p3: u64, p4: bool) { unsafe { invoke::<()>(0x5EB347E87DB1E3D9, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated, not checked in game
     #[inline] pub fn RESET_ENTITY_ALPHA(p0: Entity) { unsafe { invoke::<()>(0xB88626548BB4610B, &[&p0]) } }
     /// corroborated, not checked in game
@@ -1617,6 +1633,8 @@ pub mod ENTITY {
     #[inline] pub fn VI_SET_ENTITY_TARGETTABLE(p0: Entity, p1: bool, p2: i32) { unsafe { invoke::<()>(0x618BFCE29642D86F, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn WOULD_ENTITY_BE_OCCLUDED(p0: u32, p1: Vector3, p2: bool) -> bool { unsafe { invoke::<bool>(0x6C00D67ECAB9054D, &[&p0, &p1, &p2]) } }
+    /// [`WOULD_ENTITY_BE_OCCLUDED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn WOULD_ENTITY_BE_OCCLUDED_64(p0: u64, p1: Vector3, p2: bool) -> bool { unsafe { invoke::<bool>(0x6C00D67ECAB9054D, &[&p0, &p1, &p2]) } }
     /// old name, now ENTITY::VI_IS_ENTITY_LAST_DAMAGED_BY_ENTITY
     #[inline] pub fn _0x00536222C13D725E(p0: Entity, p1: Entity, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x00536222C13D725E, &[&p0, &p1, &p2, &p3]) } }
     /// old name, now ENTITY::VI_GET_FACTION_COMPOUNDS
@@ -1989,6 +2007,8 @@ pub mod EVENT {
     #[inline] pub fn SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME() { unsafe { invoke::<()>(0xB1B1B1967B66B052, &[]) } }
     /// guide, not checked in game
     #[inline] pub fn _ADD_MODEL_TO_EVENT_MONITOR(p0: u32, p1: bool, p2: bool) { unsafe { invoke::<()>(0x9BB568019F752C95, &[&p0, &p1, &p2]) } }
+    /// [`_ADD_MODEL_TO_EVENT_MONITOR`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _ADD_MODEL_TO_EVENT_MONITOR_64(p0: u64, p1: bool, p2: bool) { unsafe { invoke::<()>(0x9BB568019F752C95, &[&p0, &p1, &p2]) } }
     /// guide, not checked in game
     #[inline] pub fn _CREATE_SHOCKING_EVENT(p0: u64) -> i32 { unsafe { invoke::<i32>(0xC465D7B835ECEA3C, &[&p0]) } }
     /// guide, not checked in game
@@ -2955,6 +2975,8 @@ pub mod MAP {
     #[inline] pub fn _0xD25677C4A0CFEB4F(p0: i32, p1: i32, p2: Vector3, p3: bool, p4: bool) -> i32 { unsafe { invoke::<i32>(0xD25677C4A0CFEB4F, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// guide, not checked in game
     #[inline] pub fn _ADD_PROP_TO_MINIMAP(p0: u32, p1: f32, p2: f32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x57744004EC6DEFA2, &[&p0, &p1, &p2, &p3, &p4]) } }
+    /// [`_ADD_PROP_TO_MINIMAP`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _ADD_PROP_TO_MINIMAP_64(p0: u64, p1: f32, p2: f32, p3: i32, p4: i32) { unsafe { invoke::<()>(0x57744004EC6DEFA2, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// guide, not checked in game
     #[inline] pub fn _BLIP_ADD_FOR_STYLE(p0: u32) -> i32 { unsafe { invoke::<i32>(0x3D69D139C1A6C206, &[&p0]) } }
     /// guide, not checked in game
@@ -2973,6 +2995,8 @@ pub mod MAP {
     #[inline] pub fn _IS_BLIP_ATTACHED_TO_ANY_ENTITY(p0: i32) -> bool { unsafe { invoke::<bool>(0x7072A1E116098987, &[&p0]) } }
     /// guide, not checked in game
     #[inline] pub fn _REMOVE_PROP_FROM_MINIMAP(p0: u32) { unsafe { invoke::<()>(0x5DD14C111FA80156, &[&p0]) } }
+    /// [`_REMOVE_PROP_FROM_MINIMAP`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _REMOVE_PROP_FROM_MINIMAP_64(p0: u64) { unsafe { invoke::<()>(0x5DD14C111FA80156, &[&p0]) } }
     /// guide, not checked in game
     #[inline] pub fn _SET_MINIMAP_FOW_SHOULD_UPDATE(p0: bool, p1: u32) { unsafe { invoke::<()>(0x0815AC2C9CD55EF4, &[&p0, &p1]) } }
     /// guide, not checked in game
@@ -3027,6 +3051,8 @@ pub mod MISC {
     #[inline] pub fn GET_LINE_PLANE_INTERSECTION(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: u64) -> bool { unsafe { invoke::<bool>(0x3BD7DA745495FB31, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_MODEL_DIMENSIONS(p0: u32, p1: u64, p2: u64) { unsafe { invoke::<()>(0x2FAB58182347222A, &[&p0, &p1, &p2]) } }
+    /// [`GET_MODEL_DIMENSIONS`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn GET_MODEL_DIMENSIONS_64(p0: u64, p1: u64, p2: u64) { unsafe { invoke::<()>(0x2FAB58182347222A, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_NEXT_WEATHER_TYPE_HASH_NAME() -> u32 { unsafe { invoke::<u32>(0x09D5557CAEFDE2C9, &[]) } }
     /// corroborated, not checked in game
@@ -3613,10 +3639,14 @@ pub mod OBJECT {
     #[inline] pub fn BLOCK_PICKUP_FROM_PLAYER_COLLECTION(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8F449242470AF9DF, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn CREATE_PICKUP(p0: u32, p1: Vector3, p2: u32, p3: i32, p4: bool, p5: u32, p6: i32, p7: f32, p8: Entity, p9: i32) -> Entity { unsafe { invoke::<Entity>(0xC22A05A7045F73AF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
+    /// [`CREATE_PICKUP`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn CREATE_PICKUP_64(p0: u32, p1: Vector3, p2: u32, p3: i32, p4: bool, p5: u64, p6: i32, p7: f32, p8: Entity, p9: i32) -> Entity { unsafe { invoke::<Entity>(0xC22A05A7045F73AF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DELETE_OBJECT(p0: u64) { unsafe { invoke::<()>(0x78DD3D9C6CE6EBD9, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS(p0: Vector3, p1: f32, p2: u32, p3: bool) -> bool { unsafe { invoke::<bool>(0x0BE8DEC0405B71D0, &[&p0, &p1, &p2, &p3]) } }
+    /// [`DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS_64(p0: Vector3, p1: f32, p2: u64, p3: bool) -> bool { unsafe { invoke::<bool>(0x0BE8DEC0405B71D0, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DOES_PICKUP_EXIST(p0: Entity) -> bool { unsafe { invoke::<bool>(0x52BF8B2E503E358A, &[&p0]) } }
     /// corroborated, not checked in game
@@ -3627,6 +3657,8 @@ pub mod OBJECT {
     #[inline] pub fn FIX_OBJECT_FRAGMENT(p0: Entity) { unsafe { invoke::<()>(0xB83742EA063E97EC, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_OBJECT_OF_TYPE(p0: Vector3, p1: f32, p2: u32, p3: bool, p4: bool, p5: bool) -> Entity { unsafe { invoke::<Entity>(0xB6C9BC961EBC05DD, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    /// [`GET_CLOSEST_OBJECT_OF_TYPE`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn GET_CLOSEST_OBJECT_OF_TYPE_64(p0: Vector3, p1: f32, p2: u64, p3: bool, p4: bool, p5: bool) -> Entity { unsafe { invoke::<Entity>(0xB6C9BC961EBC05DD, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_OBJECT_FRAGMENT_DAMAGE_HEALTH(p0: Entity, p1: bool, p2: bool) -> f32 { unsafe { invoke::<f32>(0x6472FA69490402F8, &[&p0, &p1, &p2]) } }
     /// inferred-medium, not checked in game
@@ -3641,6 +3673,8 @@ pub mod OBJECT {
     #[inline] pub fn HIDE_PORTABLE_PICKUP_WHEN_DETACHED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x832176EF02C98921, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_DOOR_CLOSED(p0: u32) -> bool { unsafe { invoke::<bool>(0xEEBA5EB63ACE1175, &[&p0]) } }
+    /// [`IS_DOOR_CLOSED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_DOOR_CLOSED_64(p0: u64) -> bool { unsafe { invoke::<bool>(0xEEBA5EB63ACE1175, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_POINT_IN_ANGLED_AREA(p0: Entity, p1: Vector3, p2: Vector3, p3: f32, p4: bool, p5: bool) -> bool { unsafe { invoke::<bool>(0x77C1B37ED58F4517, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// corroborated, not checked in game
@@ -3835,6 +3869,8 @@ pub mod OBJECT {
     #[inline] pub fn _DAMAGE_OBJECT_FRAGMENT_BY_INDEX(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x406466F555530CC3, &[&p0, &p1]) } }
     /// guide, not checked in game
     #[inline] pub fn _DOOR_SYSTEM_CHECK_ACTION_FLAG(p0: u32, p1: i32) -> bool { unsafe { invoke::<bool>(0x4F3FC8D791D557F4, &[&p0, &p1]) } }
+    /// [`_DOOR_SYSTEM_CHECK_ACTION_FLAG`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _DOOR_SYSTEM_CHECK_ACTION_FLAG_64(p0: u64, p1: i32) -> bool { unsafe { invoke::<bool>(0x4F3FC8D791D557F4, &[&p0, &p1]) } }
     /// guide, not checked in game
     #[inline] pub fn _DOOR_SYSTEM_CLEAR_FORCED_OPEN_PLAYER(p0: u64) { unsafe { invoke::<()>(0x14F139BAADCF40CB, &[&p0]) } }
     /// guide, not checked in game
@@ -4291,6 +4327,8 @@ pub mod PED {
     #[inline] pub fn IS_PED_MALE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8B7745B99260A055, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_PED_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xCA75A408362AA4E5, &[&p0, &p1]) } }
+    /// [`IS_PED_MODEL`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_PED_MODEL_64(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xCA75A408362AA4E5, &[&p0, &p1]) } }
     /// inferred-high, not checked in game
     #[inline] pub fn IS_PED_ON_ANY_BIKE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x94C74948338D2A83, &[&p0]) } }
     /// corroborated, not checked in game
@@ -5977,6 +6015,8 @@ pub mod PLAYER {
     #[inline] pub fn SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(p0: i32, p1: f32) { unsafe { invoke::<()>(0x14308F2177663DBB, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_MODEL(p0: i32, p1: u32, p2: bool) { unsafe { invoke::<()>(0x895CEAF912BFC7FF, &[&p0, &p1, &p2]) } }
+    /// [`SET_PLAYER_MODEL`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn SET_PLAYER_MODEL_64(p0: i32, p1: u64, p2: bool) { unsafe { invoke::<()>(0x895CEAF912BFC7FF, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_SIMULATE_AIMING(p0: i32, p1: bool) { unsafe { invoke::<()>(0x7E33202D1FBB8210, &[&p0, &p1]) } }
     /// corroborated, not checked in game
@@ -7091,6 +7131,8 @@ pub mod PLAYER {
     #[inline] pub fn _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET(p0: i32, p1: i32) { unsafe { invoke::<()>(0xBDA0EE0E3985B6EF, &[&p0, &p1]) } }
     /// guide, not checked in game
     #[inline] pub fn _GET_CONSTRUCTED_DISCOVERED_CHARACTER_NAME(p0: u32, p1: i32, p2: u32) -> u32 { unsafe { invoke::<u32>(0xDC3E99DC717BEE65, &[&p0, &p1, &p2]) } }
+    /// [`_GET_CONSTRUCTED_DISCOVERED_CHARACTER_NAME`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _GET_CONSTRUCTED_DISCOVERED_CHARACTER_NAME_64(p0: u64, p1: i32, p2: u32) -> u32 { unsafe { invoke::<u32>(0xDC3E99DC717BEE65, &[&p0, &p1, &p2]) } }
     /// guide, not checked in game
     #[inline] pub fn _GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP(p0: i32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0x84F88E65F88D0782, &[&p0, &p1, &p2]) } }
     /// guide, not checked in game
@@ -7163,6 +7205,8 @@ pub mod PROPSET {
     #[inline] pub fn _DELETE_PROP_SET(p0: Entity, p1: bool, p2: bool) { unsafe { invoke::<()>(0xAA26284BA753E8C5, &[&p0, &p1, &p2]) } }
     /// guide, not checked in game
     #[inline] pub fn _GET_ENTITIES_FROM_PROP_SET(p0: Entity, p1: i32, p2: u32, p3: bool, p4: bool) -> i32 { unsafe { invoke::<i32>(0x9F01F96A8C7D8E49, &[&p0, &p1, &p2, &p3, &p4]) } }
+    /// [`_GET_ENTITIES_FROM_PROP_SET`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _GET_ENTITIES_FROM_PROP_SET_64(p0: Entity, p1: i32, p2: u64, p3: bool, p4: bool) -> i32 { unsafe { invoke::<i32>(0x9F01F96A8C7D8E49, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// guide, not checked in game
     #[inline] pub fn _GET_VEHICLE_PROP_SET(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x9FD7FC1A31D53290, &[&p0, &p1]) } }
     /// guide, not checked in game
@@ -7347,6 +7391,8 @@ pub mod STREAMING {
     #[inline] pub fn HAS_COLLISION_FOR_MODEL_LOADED(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0xAF22F749C8DEC91C, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn HAS_MODEL_LOADED(p0: u32) -> bool { unsafe { invoke::<bool>(0x622A2E49ED7C4747, &[&p0]) } }
+    /// [`HAS_MODEL_LOADED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn HAS_MODEL_LOADED_64(p0: u64) -> bool { unsafe { invoke::<bool>(0x622A2E49ED7C4747, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn HAS_NAMED_PTFX_ASSET_LOADED(p0: u32) -> bool { unsafe { invoke::<bool>(0x6EC70A299A448D0D, &[&p0]) } }
     /// inferred-medium, not checked in game
@@ -7359,12 +7405,20 @@ pub mod STREAMING {
     #[inline] pub fn IS_LOAD_SCENE_LOADED() -> bool { unsafe { invoke::<bool>(0xA3F8F868F6F608E4, &[]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_A_PED(p0: u32) -> bool { unsafe { invoke::<bool>(0x292E82253C0F6216, &[&p0]) } }
+    /// [`IS_MODEL_A_PED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_MODEL_A_PED_64(p0: u64) -> bool { unsafe { invoke::<bool>(0x292E82253C0F6216, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_A_VEHICLE(p0: u32) -> bool { unsafe { invoke::<bool>(0xD21824F5CAB09D98, &[&p0]) } }
+    /// [`IS_MODEL_A_VEHICLE`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_MODEL_A_VEHICLE_64(p0: u64) -> bool { unsafe { invoke::<bool>(0xD21824F5CAB09D98, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_IN_CDIMAGE(p0: u32) -> bool { unsafe { invoke::<bool>(0x8E930071290C4928, &[&p0]) } }
+    /// [`IS_MODEL_IN_CDIMAGE`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_MODEL_IN_CDIMAGE_64(p0: u64) -> bool { unsafe { invoke::<bool>(0x8E930071290C4928, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_MODEL_VALID(p0: u32) -> bool { unsafe { invoke::<bool>(0xF848F103C6D37271, &[&p0]) } }
+    /// [`IS_MODEL_VALID`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_MODEL_VALID_64(p0: u64) -> bool { unsafe { invoke::<bool>(0xF848F103C6D37271, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_PLAYER_SWITCH_IN_PROGRESS() -> bool { unsafe { invoke::<bool>(0xAD6886E212DF34E0, &[]) } }
     /// inferred-medium, not checked in game
@@ -7397,6 +7451,8 @@ pub mod STREAMING {
     #[inline] pub fn REQUEST_IPL_HASH(p0: u64) { unsafe { invoke::<()>(0x85651925A68983A5, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REQUEST_MODEL(p0: u32, p1: bool) { unsafe { invoke::<()>(0x9DB903CF05D701C5, &[&p0, &p1]) } }
+    /// [`REQUEST_MODEL`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn REQUEST_MODEL_64(p0: u64, p1: bool) { unsafe { invoke::<()>(0x9DB903CF05D701C5, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REQUEST_NAMED_PTFX_ASSET(p0: u32) { unsafe { invoke::<()>(0x43F2B1700D4DCAC4, &[&p0]) } }
     /// corroborated, not checked in game
@@ -7407,6 +7463,8 @@ pub mod STREAMING {
     #[inline] pub fn SET_HD_AREA(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x05CA34B247746FA5, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_MODEL_AS_NO_LONGER_NEEDED(p0: u32) { unsafe { invoke::<()>(0xD742B065B5269106, &[&p0]) } }
+    /// [`SET_MODEL_AS_NO_LONGER_NEEDED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn SET_MODEL_AS_NO_LONGER_NEEDED_64(p0: u64) { unsafe { invoke::<()>(0xD742B065B5269106, &[&p0]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn SET_PLAYER_SWITCH_OUTRO(p0: Vector3, p1: Vector3, p2: f32, p3: f32, p4: i32) { unsafe { invoke::<()>(0xC13AA2AD9E8B21B2, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// inferred-descriptive, not checked in game
@@ -7501,6 +7559,8 @@ pub mod STREAMING {
     #[inline] pub fn _HAS_SCENARIO_TYPE_LOADED(p0: u32, p1: bool) -> bool { unsafe { invoke::<bool>(0xD1BF6B5B6BD836B2, &[&p0, &p1]) } }
     /// guide, not checked in game
     #[inline] pub fn _IS_MODEL_AN_OBJECT(p0: u32) -> bool { unsafe { invoke::<bool>(0xF3059961D8B11E46, &[&p0]) } }
+    /// [`_IS_MODEL_AN_OBJECT`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn _IS_MODEL_AN_OBJECT_64(p0: u64) -> bool { unsafe { invoke::<bool>(0xF3059961D8B11E46, &[&p0]) } }
     /// guide, not checked in game
     #[inline] pub fn _REMOVE_SCENARIO_ASSET(p0: u32) -> bool { unsafe { invoke::<bool>(0x35A5067AB1222616, &[&p0]) } }
 }
@@ -8457,12 +8517,20 @@ pub mod TXD {
     use super::*;
     /// corroborated, not checked in game
     #[inline] pub fn DOES_STREAMED_TXD_EXIST(p0: u32) -> bool { unsafe { invoke::<bool>(0x883D2D2F45FE9C4D, &[&p0]) } }
+    /// [`DOES_STREAMED_TXD_EXIST`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn DOES_STREAMED_TXD_EXIST_64(p0: u64) -> bool { unsafe { invoke::<bool>(0x883D2D2F45FE9C4D, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn HAS_STREAMED_TXD_LOADED(p0: u32) -> bool { unsafe { invoke::<bool>(0xEAF6001B418DA6E2, &[&p0]) } }
+    /// [`HAS_STREAMED_TXD_LOADED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn HAS_STREAMED_TXD_LOADED_64(p0: u64) -> bool { unsafe { invoke::<bool>(0xEAF6001B418DA6E2, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REQUEST_STREAMED_TXD(p0: u32, p1: bool) { unsafe { invoke::<()>(0x4B9BA7B224E42F80, &[&p0, &p1]) } }
+    /// [`REQUEST_STREAMED_TXD`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn REQUEST_STREAMED_TXD_64(p0: u64, p1: bool) { unsafe { invoke::<()>(0x4B9BA7B224E42F80, &[&p0, &p1]) } }
     /// guide-order-conflict, not checked in game
     #[inline] pub fn SET_STREAMED_TXD_AS_NO_LONGER_NEEDED(p0: u32) { unsafe { invoke::<()>(0x089D534D7DCD0C82, &[&p0]) } }
+    /// [`SET_STREAMED_TXD_AS_NO_LONGER_NEEDED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn SET_STREAMED_TXD_AS_NO_LONGER_NEEDED_64(p0: u64) { unsafe { invoke::<()>(0x089D534D7DCD0C82, &[&p0]) } }
 }
 
 pub mod UIAPPS {
@@ -8529,6 +8597,8 @@ pub mod VEHICLE {
     #[inline] pub fn EXPLODE_VEHICLE(p0: Entity, p1: bool, p2: bool, p3: Entity) { unsafe { invoke::<()>(0x13A896288A231261, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_CLOSEST_VEHICLE(p0: Vector3, p1: f32, p2: u32, p3: i32) -> Entity { unsafe { invoke::<Entity>(0xC9BAE7E4AD0BA2FC, &[&p0, &p1, &p2, &p3]) } }
+    /// [`GET_CLOSEST_VEHICLE`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn GET_CLOSEST_VEHICLE_64(p0: Vector3, p1: f32, p2: u64, p3: i32) -> Entity { unsafe { invoke::<Entity>(0xC9BAE7E4AD0BA2FC, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_DRIVER_OF_VEHICLE(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0x9C8175D8D69C4A3E, &[&p0]) } }
     /// inferred-medium, not checked in game
@@ -8585,6 +8655,8 @@ pub mod VEHICLE {
     #[inline] pub fn GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xEA19D1F9563AA0E3, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_MODEL_NUMBER_OF_SEATS(p0: u32) -> i32 { unsafe { invoke::<i32>(0x00C5E83C65A878C9, &[&p0]) } }
+    /// [`GET_VEHICLE_MODEL_NUMBER_OF_SEATS`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn GET_VEHICLE_MODEL_NUMBER_OF_SEATS_64(p0: u64) -> i32 { unsafe { invoke::<i32>(0x00C5E83C65A878C9, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_NUMBER_OF_PASSENGERS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x8832864DA60C0E9A, &[&p0]) } }
     /// inferred-medium, not checked in game
@@ -8615,6 +8687,8 @@ pub mod VEHICLE {
     #[inline] pub fn IS_HELI_PART_BROKEN(p0: Entity, p1: bool, p2: bool, p3: bool) -> bool { unsafe { invoke::<bool>(0x573F05454566636A, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_BOAT(p0: u32) -> bool { unsafe { invoke::<bool>(0xA48BC4EA86630383, &[&p0]) } }
+    /// [`IS_THIS_MODEL_A_BOAT`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_THIS_MODEL_A_BOAT_64(p0: u64) -> bool { unsafe { invoke::<bool>(0xA48BC4EA86630383, &[&p0]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_CAR(p0: u64) -> bool { unsafe { invoke::<bool>(0x53852E42645E00E9, &[&p0]) } }
     /// inferred-medium, not checked in game
@@ -8627,6 +8701,8 @@ pub mod VEHICLE {
     #[inline] pub fn IS_THIS_MODEL_A_QUADBIKE(p0: u64) -> bool { unsafe { invoke::<bool>(0xEAFCEB0E8164EABF, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_THIS_MODEL_A_TRAIN(p0: u32) -> bool { unsafe { invoke::<bool>(0x3E120E8B03F73707, &[&p0]) } }
+    /// [`IS_THIS_MODEL_A_TRAIN`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_THIS_MODEL_A_TRAIN_64(p0: u64) -> bool { unsafe { invoke::<bool>(0x3E120E8B03F73707, &[&p0]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn IS_TURRET_SEAT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x8E42F445123DFA25, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
@@ -8647,6 +8723,8 @@ pub mod VEHICLE {
     #[inline] pub fn IS_VEHICLE_IN_BURNOUT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x03F9F3B7C0AFD657, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_VEHICLE_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x385DDBAAFFBA5AB1, &[&p0, &p1]) } }
+    /// [`IS_VEHICLE_MODEL`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn IS_VEHICLE_MODEL_64(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x385DDBAAFFBA5AB1, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_VEHICLE_ON_ALL_WHEELS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD69AB11FF2A2EE6A, &[&p0]) } }
     /// inferred-medium, not checked in game
@@ -8693,6 +8771,8 @@ pub mod VEHICLE {
     #[inline] pub fn REMOVE_VEHICLE_WINDOW(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xEA0D220E8BA0EA5D, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REQUEST_VEHICLE_ASSET(p0: u32, p1: i32) { unsafe { invoke::<()>(0xB9F054C57E5EA7EE, &[&p0, &p1]) } }
+    /// [`REQUEST_VEHICLE_ASSET`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn REQUEST_VEHICLE_ASSET_64(p0: u64, p1: i32) { unsafe { invoke::<()>(0xB9F054C57E5EA7EE, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REQUEST_VEHICLE_HIGH_DETAIL_MODEL(p0: Entity) { unsafe { invoke::<()>(0x742DDCA87B47E108, &[&p0]) } }
     /// corroborated, not checked in game
@@ -8903,6 +8983,8 @@ pub mod VEHICLE {
     #[inline] pub fn SET_VEHICLE_MAX_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xD264EE6C33562751, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_MODEL_IS_SUPPRESSED(p0: u32, p1: bool) { unsafe { invoke::<()>(0x7991D342A806DA20, &[&p0, &p1]) } }
+    /// [`SET_VEHICLE_MODEL_IS_SUPPRESSED`] with a whole 64-bit key, as `model_key` gives it.
+    #[inline] pub fn SET_VEHICLE_MODEL_IS_SUPPRESSED_64(p0: u64, p1: bool) { unsafe { invoke::<()>(0x7991D342A806DA20, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_MOD_KIT(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x3A33F4F946FA55EE, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game

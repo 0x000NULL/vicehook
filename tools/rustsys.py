@@ -90,6 +90,8 @@ def sys_rs():
 NTYPE = {"void": "()", "Entity": "Entity", "int": "i32", "float": "f32", "BOOL": "bool", "Hash": "u32", "Any": "u64",
          "Vector3": "Vector3"}
 LINE = re.compile(r"static inline (\w+) (\w+)\(([^)]*)\) \{.*?invoke<\w+>\(0x([0-9A-F]+)ull")
+# The function beside it for a whole 64-bit key. Rust has no second function of the same name, so this one gets _64.
+KEYS = re.compile(r"template <[^(]*> inline (\w+) (\w+)\(([^)]*)\) \{.*?invoke<\w+>\(0x([0-9A-F]+)ull")
 
 
 def natives_rs():
@@ -113,15 +115,19 @@ def natives_rs():
             ns = m.group(1)
             lines += ["", f"pub mod {ns} {{", "    use super::*;"]
             continue
-        m = LINE.search(line)
+        k = KEYS.search(line)
+        m = k or LINE.search(line)
         if not m:
             status = None
             continue
         ret, name, params, nid = m.groups()
+        if k:
+            status = f"[`{name}`] with a whole 64-bit key, as `model_key` gives it."
+            name += "_64"
         args, pushes = [], []
         for p in (p.strip() for p in params.split(",") if p.strip()):
             t, n = p.rsplit(" ", 1)
-            args.append(f"{n}: {NTYPE[t]}")
+            args.append(f"{n}: {'u64' if re.fullmatch(r'K[0-9]+', t) else NTYPE[t]}")
             pushes.append(f"&{n}")
         r = NTYPE[ret]
         sig = ", ".join(args)

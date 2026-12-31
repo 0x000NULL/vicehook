@@ -78,6 +78,23 @@ Natives work **only from a script**, or from a callback that this wiki says may 
 
 When a native crashes on what you gave it, ViceHook catches that. The answer is zeros and the log has the native's id. Since 0.38.0, the line also has the native's name and which mod called it. The game can still hang after such a crash, so fix the call. After three crashes in a row it isn't called again until the game restarts. A native that isn't in this build gives zeros too.
 
+### Give a native a model's key
+
+A model's key has 64 bits, and a `Hash` has 32. `IS_MODEL_VALID`, `REQUEST_MODEL`, `HAS_MODEL_LOADED` and 38 more natives read all 64. Since next, `natives.h` has each of them twice: with a `Hash`, and for a 64-bit number, which goes in whole. Your compiler picks the second one when you give it a `uint64_t`:
+
+```cpp part
+const uint64_t banshee = 0x4892BE1F9E76DE37;
+if (STREAMING::IS_MODEL_VALID(banshee)) {
+    STREAMING::REQUEST_MODEL(banshee, FALSE);
+    while (!STREAMING::HAS_MODEL_LOADED(banshee)) WAIT(0);
+}
+```
+
+- **Keep the key in a `uint64_t`.** In a `Hash` it loses its upper half, and the game doesn't know that model.
+- **Before that,** the key was cut to 32 bits on the way in. `vh::invoke<BOOL>(id, key)` passes it whole in every version.
+- **What a native gives back didn't change.** `ENTITY::GET_ENTITY_MODEL` still gives half of the key.
+- To make something from a key, use [`spawnVehicle` and the others](cpp-world.md#spawn-things). They load the model for you.
+
 ## Saves
 
 | Export | |

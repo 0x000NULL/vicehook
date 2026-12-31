@@ -359,6 +359,12 @@ endforeach()
 add_library(pluginpages SHARED tests/pluginpages.cpp)
 target_link_libraries(pluginpages PRIVATE ViceHook)
 set_target_properties(pluginpages PROPERTIES SUFFIX ".asi")
+# Gives models' 64-bit keys to the natives, for tests/modelkeys.py and for a run in the game. Never in the zip.
+add_library(modelkeys SHARED tests/modelkeys.cpp)
+target_link_libraries(modelkeys PRIVATE ViceHook)
+set_target_properties(modelkeys PROPERTIES SUFFIX ".asi")
+target_compile_options(modelkeys PRIVATE /W4 /utf-8)
+target_compile_definitions(modelkeys PRIVATE _CRT_SECURE_NO_WARNINGS)
 # ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
 # vhsim, the plugin simulator, in build/vhsim: built here against this commit's headers (sdk/sim/README.md)
 add_subdirectory(sdk/sim)

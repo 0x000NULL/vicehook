@@ -174,7 +174,7 @@ static void createExperiment(const wchar_t* dir) {
     if (got < 2) return say("SpawnLab.go: expected \"TYPEHASH MODELKEY\" in hex");
     unsigned token = tokenForType(typeHash);
     if (!token) return say("type 0x%016llX is in none of this program's modules: nothing created", typeHash);
-    // Model natives take the full 64-bit key (natives.h types it as a 32-bit Hash).
+    // Model natives take the full 64-bit key.
     auto modelCall = [&](uint64_t id, bool flag) {
         nativeInit(id);
         nativePush64(model);

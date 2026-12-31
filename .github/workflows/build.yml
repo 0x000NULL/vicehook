@@ -242,6 +242,8 @@ jobs:
           cargo test --manifest-path sdk/rust/vicehook/Cargo.toml
           # the template gets the crate from GitHub; here it builds against this commit's crate
           cargo build --release --manifest-path template-rust/Cargo.toml --config 'patch."https://github.com/0x000NULL/vicehook".vicehook.path="sdk/rust/vicehook"'
+          # a model's 64-bit key goes to the native whole, from C++ and from Rust
+          python tests/modelkeys.py build/Release build/vhsim build/check/modelkeys
       # main.h through Zig's translate-c, and the example builds.
       - name: wait for Zig
         wait: zig

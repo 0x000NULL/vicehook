@@ -1,7 +1,8 @@
 //! ViceHook plugins in Rust. Two layers:
 //! - [`sys`]: every export of ViceHook.dll as main.h declares it, generated from sdk/abi/exports.txt (unsafe);
 //! - the rest: [`plugin!`] for the entry point, [`natives`] (every native, typed, generated from natives.h),
-//!   [`wait`], [`log`], [`notify`], [`spawn_vehicle`], [`model_key`] and the keys.
+//!   [`wait`], [`log`], [`notify`], [`spawn_vehicle`], [`model_key`] and the keys. A native that ends in `_64` takes a
+//!   model's whole key, as [`model_key`] gives it.
 //!
 //! ```ignore
 //! vicehook::plugin!(main);

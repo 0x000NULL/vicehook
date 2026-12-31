@@ -41,6 +41,7 @@ $checks['pausesave'] = 'python tests\pausesave.py selftest'
 $checks['modelask'] = 'python tests\modelask.py build\Release build\vhsim'
 $checks['otherhook'] = 'python tests\otherhook.py build\Release build\vhsim'
 $checks['pluginpages'] = 'python tests\pluginpages.py build\Release build\vhsim'
+$checks['modelkeys'] = 'python tests\modelkeys.py build\Release build\vhsim build\check\modelkeys'  # also cargo, so it gets the long limit
 $checks['simthreads'] = 'python tests\simthreads.py build\Release build\vhsim'
 foreach ($t in 'doccheck', 'apidocs', 'wiki', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
@@ -172,7 +173,7 @@ try {
             $start.Environment['TEMP'] = $start.Environment['TMP'] = $own
             [void]$start.Environment.Remove('PSModulePath')  # PowerShell 7's, which Windows PowerShell 5.1 (installtest) can't use
             $running[$name] = @{ process = [Diagnostics.Process]::Start($start); clock = [Diagnostics.Stopwatch]::StartNew()
-                limit = $checks[$name] -match 'cmake|cargo|vhcli|vhzip|installtest|(sync|doccheck)\.py' ? 900 : 300 }
+                limit = $checks[$name] -match 'cmake|cargo|modelkeys|vhcli|vhzip|installtest|(sync|doccheck)\.py' ? 900 : 300 }
             [void]$waiting.Remove($name)
         }
         Start-Sleep -Milliseconds 50
