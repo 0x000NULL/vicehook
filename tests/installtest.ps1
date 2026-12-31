@@ -44,9 +44,10 @@ function New-Tree([hashtable]$put = @{}) {
 }
 # Everything install.ps1 looks at is inside the tree. A folder that doesn't exist stands for none, not '': Windows
 # PowerShell drops an empty argument to a program it starts, so the next option would take its place.
-function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir, [string]$victoryHome) {
+function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir, [string]$victoryHome, [string]$darnerHome) {
     if (-not $larpModsDir) { $larpModsDir = "$r\none" }
     if (-not $victoryHome) { $victoryHome = "$r\none" }
+    if (-not $darnerHome) { $darnerHome = "$r\none" }
     # Kerosene, the default menu, from no release unless a run gives one: never from GitHub, so ViceMenu as its fallback
     if ($more -notcontains '-Menu' -and $more -notcontains '-KeroseneUrl') { $more += '-KeroseneUrl', ([Uri]"$t\no-kerosene.json").AbsoluteUri }
     # -Loader and -RemoveLoader refuse the options that find folders, so those runs give only -LocalAppData
@@ -56,7 +57,7 @@ function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo
         return
     }
     $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -From $bin `
-        -SearchRoot "$r\Games" -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome "$r\none" `
+        -SearchRoot "$r\Games" -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome $darnerHome `
         -LarpModsDir $larpModsDir -VictoryHome $victoryHome @more)
     $script:code = $LASTEXITCODE
 }
@@ -331,6 +332,41 @@ $r = New-Tree @{
 }
 Invoke-Install $r
 Assert-Run 'larp: the folder it loads first was kept as it is' 1 "^Warning: larp loads $([regex]::Escape("$r\Games\larp\mods")) first, where ViceHook\.dll was kept as it is: ViceMenu\.asi in $([regex]::Escape("$r\Games\larp\bin\mods")) can't run on it\.$"
+}
+
+if ($Part -eq 'darner') {
+# DARNER_HOME moves darner's data, not its mods. DARNER_HOME\mods only with darner.exe there or in a folder right in it.
+$dLocal = 'LocalAppData\darner\mods\ViceHook.dll'
+$dHome = 'DarnerHome\mods\ViceHook.dll'
+$dOld = '^There is a ViceHook in .*\\DarnerHome\\mods too\. darner doesn''t load mods from there'
+function Test-Is([string]$path, [string]$hash) { (Test-Path -LiteralPath $path) -and (Get-Hash $path) -eq $hash }
+foreach ($exe in 'darner.exe', 'bin\darner.exe') {
+    $r = New-Tree @{ "DarnerHome\$exe" = $dummy; $dHome = $lean; 'LocalAppData\darner\settings.txt' = $dummy }
+    Invoke-Install $r -darnerHome "$r\DarnerHome"
+    Assert-Run "darner: DARNER_HOME\mods with $exe in DARNER_HOME" 0 '^darner: .*\\DarnerHome\\mods$' `
+        ((Test-Is "$r\$dHome" $mine) -and -not (Test-Path "$r\$dLocal") -and -not @($out -match $dOld).Count)
+}
+$r = New-Tree @{ 'DarnerHome\a\b\darner.exe' = $dummy }
+Invoke-Install $r -darnerHome "$r\DarnerHome"
+Assert-Run 'darner: two folders down is not in DARNER_HOME, and no word about an old copy without one' 0 '^darner: .*\\LocalAppData\\darner\\mods$' `
+    ((Test-Is "$r\$dLocal" $mine) -and -not (Test-Path "$r\DarnerHome\mods") -and -not @($out -match $dOld).Count)
+$r = New-Tree @{ $dHome = $lean; 'DarnerHome\mods\ViceMenu.ini' = $dummy }
+Invoke-Install $r -darnerHome "$r\DarnerHome"
+Assert-Run 'darner: an old copy in DARNER_HOME\mods is named once and left as it is' 0 $dOld `
+    ((Test-Is "$r\$dLocal" $mine) -and (Test-Is "$r\$dHome" (Get-Hash $lean)) -and
+     @(Get-ChildItem -LiteralPath "$r\DarnerHome" -Recurse -File).Count -eq 2 -and @($out -match $dOld).Count -eq 1)
+Invoke-Install $r @('-Uninstall') -darnerHome "$r\DarnerHome"
+Assert-Run 'darner: -Uninstall names the old copy too' 0 $dOld (-not (Test-Path "$r\$dLocal") -and (Test-Path "$r\$dHome"))
+$r = New-Tree @{ $dHome = $lean }
+Invoke-Install $r @('-ModsFolder', "$r\DarnerHome\mods") -darnerHome "$r\DarnerHome"
+Assert-Run 'darner: -ModsFolder with DARNER_HOME\mods installs there' 0 '^given: .*\\DarnerHome\\mods$' `
+    ((Test-Is "$r\$dHome" $mine) -and -not @($out -match $dOld).Count)
+Invoke-Install $r @('-Uninstall', '-ModsFolder', "$r\DarnerHome\mods") -darnerHome "$r\DarnerHome"
+Assert-Run 'darner: -Uninstall -ModsFolder takes the old copy out, as that line says' 0 '^given: .*\\DarnerHome\\mods$' `
+    (-not (Test-Path "$r\$dHome") -and -not @($out -match $dOld).Count)
+$r = New-Tree @{ 'DarnerHome\settings.txt' = $dummy }
+Invoke-Install $r @('-Uninstall') -darnerHome "$r\DarnerHome"
+Assert-Run 'darner: -Uninstall makes no folder' 0 '^darner: .*\\LocalAppData\\darner\\mods$' (-not (Test-Path "$r\LocalAppData\darner"))
 }
 
 if ($Part -eq 'loader') {

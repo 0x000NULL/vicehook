@@ -126,7 +126,7 @@ install.bat -RemoveLoader "D:\Games\larp\bin"
 ## darner
 
 1. Start the game once and close it.
-2. Run `install.bat`. It uses `%LOCALAPPDATA%\darner\mods`, or the `mods` folder in `DARNER_HOME` if you've set that.
+2. Run `install.bat`. It uses `%LOCALAPPDATA%\darner\mods`, also when you've set `DARNER_HOME`, because that only moves darner's data. The exception is a `DARNER_HOME` folder with `darner.exe` in it, or in a folder right in it: then it uses the `mods` folder there. ViceHook before 0.39.0 used the `mods` folder in `DARNER_HOME` every time. If you have an old copy there, `install.bat` tells you.
 3. Start the game like normal.
 
 darner uses **F1**, **F5**, **F6** and **F8** to **F10** itself, so don't put a mod on those keys.

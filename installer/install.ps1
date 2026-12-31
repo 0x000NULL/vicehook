@@ -23,7 +23,8 @@
 #
 # Where it looks:
 #   VIctory  %LOCALAPPDATA%\victory\mods (once the game has run under VIctory)
-#   darner   %DARNER_HOME%\mods, else %LOCALAPPDATA%\darner\mods
+#   darner   %LOCALAPPDATA%\darner\mods, or %DARNER_HOME%\mods when darner.exe is in %DARNER_HOME% or in a folder right
+#            in it
 #   larp     %LOCALAPPDATA%\larp\mods, %LARP_MODS_DIR%, and the mods folders beside each larp.exe it finds and
 #            beside its bin folder
 #   VODKA    %LARP_MODS_DIR%, %LOCALAPPDATA%\VODKA\mods, the launcher's extra mods folder (in
@@ -1175,6 +1176,15 @@ function Test-HasHook([string]$mods) {
     [IO.File]::Exists("$mods\ViceHook.dll") -or [IO.File]::Exists("$mods\ViceMenu.ini") -or
         ($Uninstall -and ([IO.File]::Exists("$mods\ViceHook-installed.json") -or [IO.File]::Exists("$mods\ViceHook-installed.json.new")))
 }
+# DARNER_HOME moves darner's data, not its mods. By its code darner loads the mods folder beside darner.exe and the one
+# beside that folder, then the one in LocalAppData. So DARNER_HOME\mods counts only with darner.exe there or one folder down.
+function Test-DarnerHome {
+    if (-not (Test-Dir $DarnerHome)) { return $false }
+    foreach ($dir in @($DarnerHome) + @(try { [IO.Directory]::GetDirectories($DarnerHome) } catch { })) {
+        if ([IO.File]::Exists((Join-Path $dir 'darner.exe'))) { return $true }
+    }
+    $false
+}
 # A folder named in another program's JSON config, or nothing: a missing file, a broken one, or a value that isn't a
 # folder on a drive of this PC (never a network path or drive) is the same as no value.
 function Get-ConfigDir([string]$file, [string]$key) {
@@ -1297,6 +1307,7 @@ if ($config -and [IO.File]::Exists($config)) {
     } catch { $extra = $null; Write-Host "Could not read $config, so VODKA's extra mods folder (if it has one) is left out." }
 }
 $lmd = if (Test-Dir $LarpModsDir) { $LarpModsDir }  # larp and VODKA load it too
+$darnerHere = Test-DarnerHome
 $larpHome = $null  # larp's own mods folder, the last in every larp.exe's order
 if (Test-Dir $LocalAppData) {
     # VIctory keeps its data in VICTORY_HOME when that is set
@@ -1304,7 +1315,7 @@ if (Test-Dir $LocalAppData) {
         Add-Target 'VIctory' (Join-Path $LocalAppData 'victory\mods')
         Write-LoaderNote (Join-Path $LocalAppData 'victory')
     }
-    if (-not (Test-Dir $DarnerHome) -and (Test-Dir (Join-Path $LocalAppData 'darner'))) {
+    if (-not $darnerHere -and ((Test-Dir $DarnerHome) -or (Test-Dir (Join-Path $LocalAppData 'darner')))) {
         Add-Target 'darner' (Join-Path $LocalAppData 'darner\mods')
     }
     if (Test-Dir (Join-Path $LocalAppData 'larp')) { $larpHome = Join-Path $LocalAppData 'larp\mods' }
@@ -1338,7 +1349,7 @@ if (Test-Dir $AppData) {
     }
 }
 foreach ($r in $LocalAppData, $AppData) { if ($r -and (Test-Dir "$r\Kelvaroq")) { Add-Note $kelvaroqNote } }
-if (Test-Dir $DarnerHome) { Add-Target 'darner' (Join-Path $DarnerHome 'mods') }
+if ($darnerHere) { Add-Target 'darner' (Join-Path $DarnerHome 'mods') }
 if ((Test-Dir $VictoryHome) -and (Test-Vise $VictoryHome)) { Add-Target 'VIctory' (Join-Path $VictoryHome 'mods') }
 
 # The runners elsewhere: a breadth-first walk, skipping system folders and links.
@@ -1383,6 +1394,13 @@ foreach ($m in $keystones) {  # no runner beside it named this one
     if (@($targets.Keys) -notcontains [IO.Path]::GetFullPath($m).TrimEnd('\') -and (Test-Vise (Split-Path $m))) { Add-Target 'Keystone' $m }
 }
 foreach ($m in $ModsFolder) { Add-Target 'given' $m }
+# An older install.ps1 put ViceHook in DARNER_HOME\mods, wherever darner.exe was
+if (-not $darnerHere -and (Test-Dir $DarnerHome)) {
+    $old = [IO.Path]::GetFullPath((Join-Path $DarnerHome 'mods')).TrimEnd('\')
+    if ((Test-HasHook $old) -and -not $targets.Contains($old)) {
+        Write-Host "There is a ViceHook in $old too. darner doesn't load mods from there, so it was left as it is. To take it out, run install.bat -Uninstall -ModsFolder `"$old`"."
+    }
+}
 foreach ($s in $skipped) { Write-Host "Skipped ${s}: make that folder, or name it with -ModsFolder" }
 if (-not $Uninstall) { foreach ($n in $notes) { Write-Host $n } }
 if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-Path $LocalAppData 'larp'))) {

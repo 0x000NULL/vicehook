@@ -60,7 +60,7 @@ The rest of the zip is the docs, the SDK and the installers.
 | Layer | Mods folder |
 |---|---|
 | VIctory and its forks | `%LOCALAPPDATA%\victory\mods`, or `%VICTORY_HOME%\mods` when that is set |
-| darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
+| darner | `%LOCALAPPDATA%\darner\mods`, also when `DARNER_HOME` is set: that only moves its data. When `darner.exe` is in the `DARNER_HOME` folder or in a folder right in it, `%DARNER_HOME%\mods` |
 | larp and Nerr's | `mods` beside `larp.exe`'s folder, then beside `larp.exe`, then `%LOCALAPPDATA%\larp\mods`. larp runs the first `ViceHook.dll` it finds in that order |
 | GIMZZY's | `mods` beside `larp.exe`. It loads no mods, so it needs the ViceHook loader beside `larp.exe` |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the launcher's extra mods folder, or `mods` beside `vodka.exe` |
