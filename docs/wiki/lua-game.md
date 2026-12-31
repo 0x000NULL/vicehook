@@ -237,6 +237,7 @@ end)
 | Function | What it does |
 |---|---|
 | `vh.item_count(ped, item) -> count or nil` | Since 0.19.0. How many of an item a ped has, by the item's name or hash. A piece of clothing the player owns counts 1 or more. |
+| `vh.take_item(ped, item, count) -> boolean, or nil and why` | Since next. Takes items out of the player's inventory, 1 when you leave out `count`. true when the game says it's done. With fewer than `count` it's false and nothing is taken. It's also false when the game isn't done after about 2 seconds, and then the items can still go a moment later. Read `vh.item_count` before you take again. A new take is false until that one has ended. It doesn't take cash or a weapon that isn't thrown. |
 | `vh.wardrobe(ped) -> list, or nil and why` | Since 0.30.0. The keys of the items in the player's wardrobe, in the game's order. Items a mod granted are in it too. Read it once and use the list. nil for a ped that isn't the player's, or before the game has filled it. |
 | `vh.item_award(award) -> id or nil` | Since 0.19.0. Gives the player one of the game's awards, by name or hash: its items go to the inventory and its unlocks open. nil when the game refuses, for example because it was given before. **It stays with the save.** |
 | `vh.shop_items(shop) -> list or nil` | Since 0.19.0. What a shop offers, each `{item, category}`. `shop` is its name in the game's shop catalogue (`"catalog_shop_sp"`) or its hash. The gun counter is `0x15812A9B`. nil too while the game's item catalogue is still loading. |

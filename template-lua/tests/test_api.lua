@@ -500,6 +500,19 @@ test("items: one that another item was copied from stays until the copy is out",
   eq(vh.item_info_remove(102), true, "the copy goes")
   eq(vh.item_info_remove(101), true, "then the first")
 end)
+test("items: vh.take_item takes 1 without a count, and none when there are fewer than asked", function()
+  fake.load("mod")
+  local vh, me = fake.mod_vh, fake.player
+  fake.items[7] = 5
+  eq(vh.take_item(me, 7), true, "one")
+  eq(vh.item_count(me, 7), 4, "4 left")
+  eq(vh.take_item(me, 7, 5), false, "more than there are")
+  eq(vh.item_count(me, 7), 4, "still 4")
+  eq(vh.take_item(fake.vehicle(), 7), false, "a car holds no items")
+  eq(pcall(vh.take_item, me, 7, 0), false, "a count of 0 is an error")
+  eq(vh.take_item(me, 7, 4), true, "the rest")
+  eq(vh.item_count(me, 7), 0, "none left")
+end)
 test("pictures: a dictionary, a sprite of the mod's own, swaps by name, and a restore gives back only the mod's own", function()
   fake.load("mod")
   local vh = fake.mod_vh

@@ -1110,6 +1110,14 @@ function vh.ui_picture_restore(key) end
 ---@param item string|integer
 ---@return integer?
 function vh.item_count(ped, item) end
+---Takes items out of the player's inventory and waits for it. true when the game says it is done. ViceHook.log says why it was false.
+---After about 2 seconds it stops waiting and is false, but the items can still go a moment later: read vh.item_count before you take again.
+---nil and a reason in a ViceHook without it (since next).
+---@param ped any
+---@param item string|integer
+---@param count? integer 1 to 65535, 1 without it
+---@return boolean?, string?
+function vh.take_item(ped, item, count) end
 ---The keys of the items in the player's wardrobe (as vh.item_count takes them), in the game's order, items a mod granted included. #list is how many; read it once and index into it.
 ---nil and a reason for a ped that isn't the player's, a wardrobe not readable yet, or a ViceHook without it (since 0.30.0).
 ---@param ped any

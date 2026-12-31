@@ -1334,6 +1334,7 @@ void onTick() {
     asScript(audioTick);
     timecycleTick();
     asScript(bankTick);
+    asScript(takeTick);
     asScript(bonePosesTick);
     asScript(camViewTick);
     asScript(handlingTick);
@@ -3251,6 +3252,9 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "timecycleVarGet")) return found({P_TC_VARS, P_TC_MANAGER});
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
     if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
+    if (!strcmp(name, "takeItem"))
+        return knownBuild() && storyLayoutKnown() && found({P_LOCAL_INVENTORY, P_ITEM_DEFINITION, P_INVENTORY_FOR_EACH, P_INVENTORY_READY, P_NO_TRANSACTION,
+                                                            P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE});
     if (!strcmp(name, "wardrobeItems")) return knownBuild() && found({P_LOCAL_INVENTORY});
     if (!strcmp(name, "shopItems")) return found({P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR});
     if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR}) && shopCapacityKnown();

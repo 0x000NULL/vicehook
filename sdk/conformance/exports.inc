@@ -131,6 +131,7 @@ inline const ExportLine kExports[] = {
     {"giveWeapon", "0.6.0"},
     {"giveItem", "0.14.0"},
     {"itemCount", "0.19.0"},
+    {"takeItem", "next"},
     {"wardrobeItems", "0.29.2"},
     {"itemAwardGrant", "0.19.0"},
     {"shopItemAdd", "0.19.0"},

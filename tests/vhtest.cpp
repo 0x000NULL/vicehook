@@ -1539,6 +1539,10 @@ void selftestWardrobeList();
 void selftestWardrobeListAfter();
 void selftestShopList();
 void selftestShopListAfter();
+void selftestTakeItem();
+void selftestTakeItemSave();
+void selftestTakeItemAfter();
+void selftestTakeItemAll();
 void selftestPriceAdd();
 void selftestPriceAfter();
 void selftestPriceHold();
@@ -2592,6 +2596,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
+                                  {"takeitem", selftestTakeItem}, {"takeitemsave", selftestTakeItemSave}, {"takeitemafter", selftestTakeItemAfter}, {"takeitemall", selftestTakeItemAll},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"menuperf", selftestMenuPerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"addonpeds", selftestAddonPeds}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiotime", selftestRadioTime}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
@@ -4843,6 +4848,164 @@ void selftestSaveRestored() {
     const int count = itemCount(me(), kRestorePiece);
     snprintf(d, sizeof(d), "%08X count %d (the last boot saved the game with 1)", kRestorePiece, count);
     check("B69: the game loaded the saves of the copy, from before the grant", count == 0, d);
+}
+
+// ---- parts "takeitem", "takeitemsave", "takeitemafter" and "takeitemall": B105, takeItem and vh.take_item. The items the test
+// save has more than one of are known from reading a copy of it: Tactical Rifle Ammo 108, Pistol Ammo 97 and 0x2D06662E 2.
+// Each piece says its name in the log before it starts, so a crash shows which one it was.
+constexpr uint32_t kTakeAmmo = 0x7BCB8955, kTakeAmmo2 = 0x743D4F54, kTakePair = 0x2D06662E;
+constexpr int kTakeSaved = 100;  // what part takeitemsave leaves of the ammo. The save itself has 108
+void takePiece(const char* name) { logLine((std::string("selftest: takeitem: piece ") + name).c_str()); }
+// What takeItem wrote last
+std::string takeSaid() {
+    const std::string log = logSinceLoad();
+    const size_t at = log.rfind("] takeItem: ");
+    return at == std::string::npos ? "" : log.substr(at + 2, log.find_first_of("\r\n", at) - at - 2);
+}
+// Takes N of ITEM and checks the count: exactly N lower, and still so 2 s later. ANSWERLESS: the name for the log when the
+// item sits in several stacks and none has N. takeItem is FALSE then, as its docs say, so that isn't a FAIL
+void takeCheck(const char* what, uint32_t item, int n, const char* answerless) {
+    char d[300];
+    const int before = itemCount(me(), item);
+    const BOOL took = takeItem(me(), item, n);
+    const int after = itemCount(me(), item);
+    const std::string said = takeSaid();
+    pump(2000);
+    const int later = itemCount(me(), item);
+    snprintf(d, sizeof(d), "0x%08X: count %d, takeItem %d gave %d, count %d, after 2 s %d", item, before, n, took, after, later);
+    if (!took && after == before && later == before && said.find("no single stack has") != std::string::npos) return stSetup(answerless, (std::string(d) + "; " + said).c_str());
+    check(what, took && after == before - n && later == after, d);
+}
+// The first of the save's items the player has at least LEAST of, 0 when there is none
+uint32_t takeFrom(int least) {
+    for (uint32_t item : {kTakeAmmo, kTakeAmmo2, kTakePair})
+        if (itemCount(me(), item) >= least) return item;
+    return 0;
+}
+// A thrown weapon whose count goes up by the 5 that giveItem gives, 0 when none does
+uint32_t takeGiven() {
+    std::string seen;
+    for (uint32_t item : {0x82ACE2D4u, 0xC24E18BFu, 0x517AB3F0u, 0x25EAE03Cu}) {
+        const int before = itemCount(me(), item);
+        const BOOL gave = giveItem(me(), item, 5);
+        pump(500);
+        const int after = itemCount(me(), item);
+        char b[100];
+        snprintf(b, sizeof(b), "%s0x%08X: count %d, giveItem %d, count %d", seen.empty() ? "" : "; ", item, before, gave, after);
+        seen += b;
+        if (after == before + 5) return stInfo("B105: a thrown weapon given 5 of", seen.c_str()), item;
+    }
+    stInfo("B105: no thrown weapon's count went up by 5", seen.c_str());
+    return 0;
+}
+
+void selftestTakeItem() {
+    char d[600];
+    snprintf(d, sizeof(d), "0x%08X %d, 0x%08X %d, 0x%08X %d; stash items 0x961EDE90 %d, 0xED5FEE9F %d", kTakeAmmo, itemCount(me(), kTakeAmmo), kTakeAmmo2,
+             itemCount(me(), kTakeAmmo2), kTakePair, itemCount(me(), kTakePair), itemCount(me(), 0x961EDE90), itemCount(me(), 0xED5FEE9F));
+    stInfo("B105: what the player has at the start", d);
+
+    takePiece("save: 2 of an item the save has");
+    if (const uint32_t item = takeFrom(4)) takeCheck("B105: takeItem takes 2 of an item the save has, and the count is 2 lower", item, 2, "B105: an item the save has");
+    else stSetup("B105: an item the save has", "the player has 4 or more of none of the three items");
+
+    takePiece("many: more than the player has");
+    if (const uint32_t item = takeFrom(1)) {
+        const int before = itemCount(me(), item);
+        const BOOL took = takeItem(me(), item, before + 1);
+        pump(1000);
+        const int after = itemCount(me(), item);
+        snprintf(d, sizeof(d), "0x%08X: count %d, takeItem %d gave %d, count %d", item, before, before + 1, took, after);
+        check("B105: takeItem is FALSE for more than the player has, and takes none", !took && after == before, d);
+    } else stSetup("B105: more than the player has", "the player has none of the three items");
+
+    takePiece("refused: cash, an item the player hasn't, a count of 0");
+    {
+        const int64_t wallet = moneyGet(VH_MONEY_WALLET);
+        const BOOL cash = takeItem(me(), 0x7C407083, 1);
+        const BOOL none = takeItem(me(), 0x13572468, 1), zero = takeItem(me(), kTakeAmmo, 0);
+        pump(1000);
+        const int64_t now = moneyGet(VH_MONEY_WALLET);
+        snprintf(d, sizeof(d), "cash %d, an unknown item %d, a count of 0 %d; wallet $%lld -> $%lld", cash, none, zero, static_cast<long long>(wallet), static_cast<long long>(now));
+        check("B105: takeItem is FALSE for cash, an item the player hasn't and a count of 0, and the wallet stays", !cash && !none && !zero && wallet == now, d);
+    }
+
+    takePiece("gun: the Duke 1922, given first");
+    {
+        const BOOL gave = giveWeapon(me(), 0x63701876);
+        pump(1000);
+        const int before = itemCount(me(), 0x63701876);
+        const BOOL took = takeItem(me(), 0x63701876, 1);
+        const std::string said = takeSaid();
+        pump(1000);
+        const int after = itemCount(me(), 0x63701876);
+        snprintf(d, sizeof(d), "giveWeapon %d, count %d, takeItem 1 gave %d, count %d; %s", gave, before, took, after, said.c_str());
+        if (before < 1) stSetup("B105: a gun the player has", d);
+        else check("B105: takeItem is FALSE for a gun the player has, and the gun stays", !took && after == before, d);
+    }
+
+    takePiece("other: another ped's items");
+    if (const uint32_t item = takeFrom(1)) {
+        const SpawnModel* model = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        Ped other{};
+        if (model) spawnPed(model->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()), &other);
+        pump(1000);
+        const int before = itemCount(me(), item);
+        const BOOL took = takeItem(other, item, 1);
+        const std::string said = takeSaid();
+        pump(1000);
+        const int after = itemCount(me(), item);
+        snprintf(d, sizeof(d), "0x%08X: the player's count %d, takeItem from another ped gave %d, count %d; %s", item, before, took, after, said.c_str());
+        if (!other.valid()) stSetup("B105: another ped", "no other ped came in");
+        else check("B105: takeItem is FALSE for another ped, and the player's count stays", !took && after == before, d);
+        if (other.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&other));
+    } else stSetup("B105: another ped", "the player has none of the three items");
+
+    takePiece("given: 2 of 5 that giveItem gave");
+    if (const uint32_t item = takeGiven()) takeCheck("B105: takeItem takes 2 of the 5 that giveItem gave", item, 2, "B105: an item giveItem gave");
+    else stSetup("B105: an item giveItem gave", "no thrown weapon's count went up by 5, so there is nothing to take");
+
+    takePiece("lua: vh.take_item");
+    if (const uint32_t item = takeFrom(4)) {
+        const int before = itemCount(me(), item);
+        snprintf(d, sizeof(d), "{\"item\": %u}", item);
+        gearLuaCheck("vh.take_item (B105)", "vhfields.take", "vhfields.takeready", 2, d);
+        const int after = itemCount(me(), item);
+        snprintf(d, sizeof(d), "0x%08X: count %d -> %d", item, before, after);
+        if (GetModuleHandleW(L"ViceLua.asi")) check("B105: after vh.take_item took 1, the count is 1 lower from C++ too", after == before - 1, d);
+    } else stSetup("B105: vh.take_item", "the player has 4 or more of none of the three items");
+}
+
+// Boot 1 leaves 100 of the ammo and has the game save, with the W5 piece as the sign that the save was written and loaded.
+void selftestTakeItemSave() {
+    std::string line[3];
+    savesSettled(line);
+    if (!inTestHome(line[0])) return stSetup("B105: the count after a save", ("the save folder is '" + line[0] + "', not one in the larp test home").c_str());
+    const int had = itemCount(me(), kTakeAmmo);
+    takePiece("save and load: leaves 100 of the ammo, then the game saves");
+    if (had <= kTakeSaved) return stSetup("B105: the count after a save", ("the player has " + std::to_string(had) + " of the ammo, not more than 100").c_str());
+    takeCheck("B105: takeItem leaves 100 of the ammo for the save", kTakeAmmo, had - kTakeSaved, "B105: the count after a save");
+    if (itemCount(me(), kTakeAmmo) == kTakeSaved) selftestWardrobeSave();
+}
+void selftestTakeItemAfter() {
+    char d[200];
+    const int piece = itemCount(me(), kRestorePiece), count = itemCount(me(), kTakeAmmo);
+    snprintf(d, sizeof(d), "0x%08X count %d (100 when it was saved, 108 in the save the test starts from); the W5 piece %d", kTakeAmmo, count, piece);
+    if (piece < 1) return stSetup("B105: the count after a save", (std::string("the save of the last boot isn't the one the game loaded: ") + d).c_str());
+    check("B105: the ammo that takeItem took is still gone after a save and a fresh boot", count == kTakeSaved, d);
+}
+
+// The last of an item, so the stack itself goes. Runs last: nothing has been seen to do this yet.
+void selftestTakeItemAll() {
+    takePiece("all: 5 more of a thrown weapon, then every one of it");
+    const uint32_t item = takeGiven();
+    if (item) takeCheck("B105: takeItem takes all of a thrown weapon, and the count is 0", item, itemCount(me(), item), "B105: all of a thrown weapon");
+    else stSetup("B105: all of a thrown weapon", "no thrown weapon's count went up by 5");
+    takePiece("pair: both of 0x2D06662E");
+    if (itemCount(me(), kTakePair) >= 1) takeCheck("B105: takeItem takes all of an item the save has, and the count is 0", kTakePair, itemCount(me(), kTakePair), "B105: all of an item the save has");
+    else stSetup("B105: all of an item the save has", "the player has none of 0x2D06662E");
+    pump(3000);
+    takePiece("over, the game still runs");
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod

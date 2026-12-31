@@ -2108,6 +2108,9 @@ vh.notify("cycle not mine " .. tostring(vh.timecycle_var_clear("color_temperatur
         int itemCount(Entity e, uint32_t item) override {
             return did.push_back("count " + std::to_string(e.a) + " " + std::to_string(item)), !isPed(e) || item == 7 ? -1 : item == 0x28B9713Fu ? 1 : 0;
         }
+        int takeItem(Entity e, uint32_t item, int count) override {
+            return did.push_back("take " + std::to_string(e.a) + " " + std::to_string(item) + " " + std::to_string(count)), isPed(e) && item == 0x28B9713Fu && count <= 2;
+        }
         uint32_t itemAward(uint32_t award) override { return did.push_back("award " + std::to_string(award)), award == 0xA7328FCCu ? 0x55u : 0; }
     };
     CreateDirectoryW((g_root + L"\\items").c_str(), nullptr);
@@ -2119,6 +2122,9 @@ vh.notify(string.format("items %s %s %s %s %s|%s", tostring(vh.item_count(me, 0x
 vh.notify(string.format("items hash %s %s %s %s", tostring(pcall(vh.item_count, me, 65.5)), tostring(pcall(vh.item_count, me, 0x100000001)),
   tostring(pcall(vh.timecycle_var, 1.5)), tostring(pcall(vh.text_label_get, 0x100000000))))
 vh.notify("items key " .. vh.joaat("no_such_award"))
+vh.notify(string.format("items take %s %s %s %s %s %s", tostring(vh.take_item(me, 0x28B9713F)), tostring(vh.take_item(me, 0x28B9713F, 2)),
+  tostring(vh.take_item(me, 0x28B9713F, 3)), tostring(pcall(vh.take_item, me, 0x28B9713F, 0)), tostring(pcall(vh.take_item, me, 0x28B9713F, 65536)),
+  tostring(pcall(vh.take_item, me, 0x28B9713F, 1.5))))
 )");
     {
         ItemGame ig;
@@ -2130,9 +2136,12 @@ vh.notify("items key " .. vh.joaat("no_such_award"))
             if (n.rfind("items key ", 0) == 0) key = n.substr(10);
         check("items: vh.item_count gives a count (nil when unreadable), vh.item_award the game's id (nil when refused), a missing item is an error",
               ig.noted("items 1 0 nil 85 nil|false"), ig.notes.empty() ? "" : ig.notes[0]);
-        const std::vector<std::string> want = {"count 5 683241791", "count 5 3821042923", "count 5 7", "award 2805108684", "award " + key};
+        const std::vector<std::string> want = {"count 5 683241791", "count 5 3821042923", "count 5 7", "award 2805108684", "award " + key,
+                                               "take 5 683241791 1", "take 5 683241791 2", "take 5 683241791 3"};
         check("items: a fraction or a number over 32 bits is an error for an item, a time-cycle variable and a label, not a hash of its text",
               ig.noted("items hash false false false false"));
+        check("items: vh.take_item says whether they were taken, takes 1 without a count, and a count that isn't 1 to 65535 is an error",
+              ig.noted("items take true true false false false false"));
         check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
     }
 
@@ -3966,7 +3975,7 @@ vh.notify(string.format("wardrobe %s %s %s %s", w and #w or "nil", w and string.
     };
     notAPed(FakeGame{}, "fake game: a car's key makes no ped", "say(vh.spawn_ped(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0)) say(car ~= nil)", "nil true");
     notAPed(FeatureGame{}, "fake game: a car takes no weapon", "say(vh.give_weapon(car, 'weapon_pistol'))", "false");
-    notAPed(ItemGame{}, "fake game: a car holds no items", "say(vh.item_count(car, 0x28B9713F))", "nil");
+    notAPed(ItemGame{}, "fake game: a car holds no items", "say(vh.item_count(car, 0x28B9713F)) say(vh.take_item(car, 0x28B9713F))", "nil false");
     notAPed(WornGame{}, "fake game: a car wears nothing",
             "say(vh.ped_worn(car)) say(vh.ped_worn_remove(car, 0x11111111)) say(vh.ped_worn_remove_categories(car, {0xAAAA0002}))", "nil false false");
     notAPed(BodyGame{}, "fake game: a car has no body controls", "say(vh.ped_body(car)) say(vh.ped_body_set(car, 0x11111111, 1))", "nil false");

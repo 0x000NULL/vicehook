@@ -411,6 +411,14 @@ enum BankStep { BANK_WAIT, BANK_SLOW, BANK_DONE, BANK_FAILED, BANK_UNSEEN, BANK_
 // spawn.cpp: how a bank transaction stands, by the game's STATE for it, checking BEFORE it and NOW, and its age in ms.
 // KNOWN: the game had a state for it in an earlier frame
 BankStep bankStep(uint32_t state, bool known, int64_t before, int64_t amount, int64_t now, ULONGLONG age);
+// spawn.cpp, takeItem: which of N stacks COUNT comes out of (the smallest that has enough), -1 when no single one has it;
+// and how a take stands, as bankStep. LOOKS: how many frames looked at it, so one long frame alone doesn't end the wait
+int takeStackFrom(const int64_t* amounts, int n, int64_t count);
+BankStep takeStep(uint32_t state, bool known, int64_t before, int64_t count, int64_t now, ULONGLONG age, int looks);
+void takeTick();           // spawn.cpp, script thread: how the take on its way stands, each frame until it has ended
+uint32_t takeStart(uint32_t inventory, uint32_t id, uint64_t pedA, uint64_t pedB, uint32_t item, int64_t before, int64_t count);  // spawn.cpp: watched by takeTick from now on; its number
+int takeAnswer(uint32_t number);  // spawn.cpp: 0 not known yet, 1 done, -1 not done (or not in time)
+std::string takeBusy();    // spawn.cpp: why no take can start now, "" when one can
 void bankTick();           // spawn.cpp, script thread: logs how each bank transaction ended
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again

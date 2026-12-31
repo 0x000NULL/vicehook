@@ -3633,6 +3633,16 @@ int vhItemCount(lua_State* L) {
     const int n = gameOf(L).itemCount(checkEntity(L, 1), itemArg(L, 2));
     return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
 }
+// vh.take_item(ped, item, count) (B105): out of the player's inventory, 1 without a count. true only when the count is lower by that much.
+int vhTakeItem(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const uint32_t item = itemArg(L, 2);
+    const lua_Integer n = luaL_optinteger(L, 3, 1);
+    luaL_argcheck(L, n >= 1 && n <= 65535, 3, "a count from 1 to 65535");
+    const int r = gameOf(L).takeItem(e, item, static_cast<int>(n));
+    if (r == -2) return lua_pushnil(L), lua_pushstring(L, lacking(L)), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 // vh.wardrobe(ped) (B54): the keys of the items in the player's wardrobe, as vh.item_count takes them, read once per call.
 int vhWardrobe(lua_State* L) {
     std::vector<uint32_t> keys;
@@ -4419,7 +4429,7 @@ void openApi(lua_State* L, Mod& m) {
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
-        {"item_count", vhItemCount},  {"item_award", vhItemAward}, {"wardrobe", vhWardrobe},
+        {"item_count", vhItemCount},  {"take_item", vhTakeItem},   {"item_award", vhItemAward}, {"wardrobe", vhWardrobe},
         {"input_claim", vhInputClaim}, {"input_release", vhInputRelease}, {"input_claims", vhInputClaims},
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},

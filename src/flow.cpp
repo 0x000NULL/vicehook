@@ -1368,7 +1368,7 @@ uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, 
     return static_cast<uint32_t>(ret[0]);
 }
 
-// Money out of one cash stack the way the game's scripts use an item up: their preflight native, then the remove native,
+// An amount out of one stack (of cash, or of another item for takeItem) the way the game's scripts use an item up: their preflight native, then the remove native,
 // both with a request object of 48391b87:T1466: +8 the reason (0x518E5C1C, use up), +12 a context (0), +20 the item, +24
 // the stack's guid, +40 the amount. The preflight takes an array of requests (T1920). It answers 0 when the game would
 // take it and 0xAB0603BC for more than the stack has. A stack it can't find gives that code too, so HAS is asked for
@@ -1378,7 +1378,7 @@ uint32_t removeFromStack(uint32_t inventory, uint32_t item, const uint64_t guid[
     constexpr uint64_t kRequestHash = 0x5C1D1191FBC36CF7ull, kPreflight = 0xDB7F6CAE1493F80Eull, kRemove = 0x57630A15EAAA0AC4ull;
     const uint64_t context = 0;
     if (g_removeFaulted) return why = "the remove native faulted earlier, so no more are sent until the game restarts", 0;
-    if (!guid || !(guid[0] | guid[1])) return why = "the cash stack has no id", 0;
+    if (!guid || !(guid[0] | guid[1])) return why = "the stack has no id", 0;
     if (amount <= 0 || amount > has) return why = "the stack has less than that", 0;
     if (!storyLayoutKnown()) return why = "this game build's programs are not known", 0;
     if (std::string off = patternNeed({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE}); !off.empty()) return why = off, 0;
@@ -1417,8 +1417,9 @@ uint32_t removeFromStack(uint32_t inventory, uint32_t item, const uint64_t guid[
     const uint64_t arrHash = q64((q64(arr) & kHeaderMask) + kRecHash);
     uint32_t all = 0, more = 0, this_ = 0, tx = 0;
     if (!send(preflight, arr, has, &all) || !send(preflight, arr, has + 1, &more) || !send(preflight, arr, amount, &this_)) return 0;
-    vhLog("remove from stack: preflight for $%lld 0x%08X, for $%lld 0x%08X, for $%lld 0x%08X; request array %s, type hash 0x%016llX", static_cast<long long>(has), all,
-          static_cast<long long>(has + 1), more, static_cast<long long>(amount), this_, arrType.c_str(), static_cast<unsigned long long>(arrHash));
+    const char* unit = item == 0x7C407083 ? "$" : "";
+    vhLog("remove from stack: preflight for %s%lld 0x%08X, for %s%lld 0x%08X, for %s%lld 0x%08X; request array %s, type hash 0x%016llX", unit, static_cast<long long>(has), all,
+          unit, static_cast<long long>(has + 1), more, unit, static_cast<long long>(amount), this_, arrType.c_str(), static_cast<unsigned long long>(arrHash));
     if (all) {
         // The whole stack is refused, so the request was read wrong or the stack wasn't found. Two more questions for the
         // log, which move nothing. An empty id gives 0x48BDD911 or 0x5F048CF2 when the game reads the id where it is
@@ -1437,7 +1438,7 @@ uint32_t removeFromStack(uint32_t inventory, uint32_t item, const uint64_t guid[
     if (this_) return why = "the game refused it: " + hex(this_), 0;
     if (more != kTooMuch) return why = "the game's own check doesn't read this stack as ViceHook does", 0;
     if (!send(remove, req, amount, &tx)) return 0;
-    vhLog("remove from stack: $%lld of $%lld out of inventory 0x%08X: transaction 0x%08X", static_cast<long long>(amount), static_cast<long long>(has), inventory, tx);
+    vhLog("remove from stack: %s%lld of %s%lld out of inventory 0x%08X: transaction 0x%08X", unit, static_cast<long long>(amount), unit, static_cast<long long>(has), inventory, tx);
     if (!tx) why = "the game made no transaction (0)";
     return tx;
 }

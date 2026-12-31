@@ -1914,6 +1914,39 @@ int g_fakeHeld;  // the count by GUID: the bat still owned, put away outside the
 void fakeWheelHasWeapon(NativeContext* c) { c->ret[0] = 0; }  // HAS_PED_GOT_WEAPON: no
 void fakeWheelCountByGuid(NativeContext* c) { c->ret[0] = reinterpret_cast<uint64_t*>(c->args[1])[1] == 0xABC ? g_fakeHeld : 0; }
 
+// B105: a slow take gets FALSE after 2 s, and stays known until the game's state says it has ended: no second one before that
+uint32_t g_fakeTakeState;
+void fakeTakeState(NativeContext* c) { c->ret[0] = c->args[1] == 655360 ? g_fakeTakeState : 0; }
+void takeTests() {
+    g_natives[0x370F26D5ED02CF31ull] = reinterpret_cast<void*>(&fakeTakeState);
+    g_tickThread = GetCurrentThreadId();
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+    auto looks = [](int n) { while (n--) takeTick(); };
+    g_fakeTakeState = 3;
+    const uint32_t slow = takeStart(7, 655360, 0, 0, 0x7BCB8955, 108, 2);
+    looks(40);
+    expect(!takeAnswer(slow) && !takeBusy().empty(), "takeItem: no answer while the game works on it, and no second take");
+    Sleep(2100);
+    looks(1);
+    const bool late = takeAnswer(slow) == -1 && !takeBusy().empty();
+    looks(40);
+    expect(late && takeAnswer(slow) == -1 && !takeBusy().empty(), "takeItem: a slow take is FALSE after 2 s, and no second one starts while it can still land");
+    g_fakeTakeState = 5;
+    looks(1);
+    expect(takeAnswer(slow) == -1 && takeBusy().empty(), "takeItem: the next take can start once the slow one has ended");
+    const uint32_t quick = takeStart(7, 655360, 0, 0, 0x7BCB8955, 108, 2);
+    looks(1);
+    const uint32_t next = takeStart(7, 655360, 0, 0, 0x7BCB8955, 106, 2);
+    expect(quick != next && takeAnswer(quick) == 1 && !takeAnswer(next), "takeItem: a take's answer stays readable when the next one has started");
+    g_fakeTakeState = 6;
+    looks(1);
+    expect(takeAnswer(next) == -1 && takeBusy().empty(), "takeItem: one that the game failed is FALSE and over");
+    g_natives.erase(0x370F26D5ED02CF31ull);
+    g_current = nullptr;
+    g_tickThread = 0;
+}
+
 // W26: wheelItemRemove off a script fiber can't wait to see the item go, so it isn't TRUE: ViceHook's script takes it
 void wheelRemoveTests() {
     const std::pair<uint64_t, void (*)(NativeContext*)> fakes[] = {
@@ -1968,6 +2001,20 @@ void wheelRemoveTests() {
     expect(bankStep(0, true, 2300, -100, 2200, 9000) == BANK_DONE && bankStep(0, true, 2300, -100, 2300, 90) == BANK_WAIT && bankStep(0, true, 2300, -100, 2250, 2000) == BANK_OVER &&
                bankStep(4, true, 2300, -100, 2300, 9000) == BANK_SLOW && bankStep(6, true, 2300, -100, 2300, 9000) == BANK_FAILED,
            "bank: one the game knew and then forgot is over: done when the balance fits, else not called unsent");
+    // B105: the stack a take comes out of, and when it counts as done
+    {
+        const int64_t three[] = {9, 3, 5};
+        expect(takeStackFrom(three, 3, 3) == 1 && takeStackFrom(three, 3, 4) == 2 && takeStackFrom(three, 3, 9) == 0 && takeStackFrom(three, 3, 10) == -1 && takeStackFrom(three, 0, 1) == -1,
+               "takeItem: the smallest stack that has enough, and none when no single one has");
+        expect(takeStep(5, false, 5, 2, 3, 90, 2) == BANK_DONE && takeStep(5, true, 5, 2, 2, 90, 2) == BANK_DONE && takeStep(6, true, 5, 2, 5, 90, 2) == BANK_FAILED &&
+                   takeStep(0, true, 5, 2, 3, 90, 2) == BANK_DONE,
+               "takeItem: the game's state says it is done, also when a shot changed the count too");
+        expect(takeStep(0, false, 5, 2, 3, 90, 2) == BANK_WAIT && takeStep(3, true, 5, 2, 3, 90, 2) == BANK_WAIT && takeStep(0, false, 5, 2, 5, 9000, 100) == BANK_UNSEEN &&
+                   takeStep(0, true, 5, 2, 4, 9000, 100) == BANK_OVER,
+               "takeItem: a count that fits before the game knows the take isn't an answer");
+        expect(takeStep(1, true, 5, 2, 5, 9000, 2) == BANK_WAIT && takeStep(0, true, 5, 2, 5, 9000, 2) == BANK_WAIT && takeStep(4, true, 5, 2, 5, 9000, 100) == BANK_SLOW,
+               "takeItem: one long frame alone doesn't end the wait");
+    }
     // the choose event: a change of hand to a registered item, not the first look and not ViceHook's own give
     uint32_t hand = 0;
     expect(!wheelChosen(hand, 0x29E48687, true, 9000) && hand == 0x29E48687, "wheel items: the first look at the hand isn't a choice");
@@ -3052,6 +3099,8 @@ void buildTests() {
     g_build = 1;
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
+    expect(getHookFeature("takeItem") == 0 && !takeItem(Ped{1, 1}, 0x279FB9DF, 1) && !takeItem(Ped{1, 1}, 0x7C407083, 1) && !takeItem(Ped{1, 1}, 0x279FB9DF, 0) && !takeItem(Ped{}, 0x279FB9DF, 1),
+           "takeItem: off on an unknown build; FALSE for cash, a count of 0 and no ped");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
     expect(sizeof(VhPhoneCall) == 52, "VhPhoneCall is 52 bytes, the reserved fields included");
     VhPhoneCall call;
@@ -6708,6 +6757,7 @@ int wmain(int argc, wchar_t** argv) {
     saveHoldTests();
     pauseSaveTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerEntityTests();    markerSizeTests();    routeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    gravityTests();    wheelRemoveTests();
+    takeTests();
     keyIsDownTests();
     eventTests();
     memoryTests();

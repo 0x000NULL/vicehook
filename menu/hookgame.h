@@ -963,6 +963,10 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::itemCount)>("itemCount");
         return fn ? fn(ped, item) : -1;
     }
+    int takeItem(Entity ped, uint32_t item, int count) override {
+        static auto fn = hookProc<decltype(::takeItem)>("takeItem");
+        return fn ? (fn(ped, item, count) != FALSE) : -2;
+    }
     int wardrobeItems(Entity ped, std::vector<uint32_t>* out) override {
         static auto fn = hookProc<decltype(::wardrobeItems)>("wardrobeItems");
         if (!fn) return -1;

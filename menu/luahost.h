@@ -210,6 +210,7 @@ struct Game {
     virtual std::string inputClaimsText() { return ""; }
     // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
     virtual int itemCount(Entity, uint32_t) { return -1; }
+    virtual int takeItem(Entity, uint32_t, int) { return -2; }  // B105: 1 taken, 0 not, -2 a ViceHook without it
     // B54: the keys in the player's wardrobe into OUT (1), refused or not readable yet (0), not in this ViceHook (-1).
     virtual int wardrobeItems(Entity /*ped*/, std::vector<uint32_t>*) { return -1; }
     // B54: itemInfoAdd (new key, key to copy), itemInfoRemove and itemInfoHas: 1 yes, 0 no, -2 for a ViceHook without them. Script fiber only.

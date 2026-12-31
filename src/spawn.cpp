@@ -773,9 +773,10 @@ struct alignas(16) Closure {
     uint64_t tail;
 };
 static_assert(sizeof(Closure) == 0x70, "the game's closure is 0x70 bytes");
-bool cashStacksGuarded(void* ready, void* forEach, uint8_t* inventory, const void* def, CashStacks* c) {
+// Goes through the places of DEF in INVENTORY: CALL gets (PAYLOAD's address, entry, variant) for each
+bool walkGuarded(void* ready, void* forEach, uint8_t* inventory, const void* def, void* payload, uint32_t (*call)(void*, const void*, uint32_t)) {
     Closure k{};
-    k.payload = c, k.call = reinterpret_cast<void*>(&collectCash), k.copy = reinterpret_cast<void*>(&copyClosure);
+    k.payload = payload, k.call = reinterpret_cast<void*>(call), k.copy = reinterpret_cast<void*>(&copyClosure);
     k.destroy = reinterpret_cast<void*>(&destroyClosure);
     __try {
         uint32_t id;
@@ -870,7 +871,7 @@ static int64_t bucketCash(int which, uint32_t* stacks = nullptr, uint8_t** first
     uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
     const void* def = inv ? definitionGuarded(pattern(P_ITEM_DEFINITION).at, kMoneyPathset[which]) : nullptr;
     CashStacks c{pattern(P_ITEM_LOOKUP).at};
-    if (!def || !cashStacksGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c)) return -1;
+    if (!def || !walkGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c, &collectCash)) return -1;
     if (stacks) *stacks = c.count;
     if (first) *first = c.items[0];
     return stacksSumGuarded(c.items, c.count);
@@ -1980,6 +1981,182 @@ VH_API int itemCount(Ped ped, uint32_t itemKey) {
     const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
     nativeInit(kItemCountById), nativePush64(inv), nativePush64(itemKey), nativePush64(1);
     return static_cast<int32_t>(nativeCall()[0]);
+}
+
+// ---- B105: takeItem, by the game's own remove from a stack (flow.cpp removeFromStack), as B89 does it for checking.
+namespace {
+constexpr uint32_t kAnySlot = 0xA1212100;
+// Every stack of one item in the places its "Default" path set leads to. bucketCash's item_lookup gives only the first match
+// of a place, so this goes through the place's list itself (entry +0x08 the stacks, +0x10 how many). A stack: +0x18 the
+// amount, +0x20 its id (16 bytes), +0x38 the item's info, +0x40 the slot. The item's key is 8 bytes before the info (seen in
+// game for the wardrobe) or 8 bytes into it (read in the game's lookup): either one counts.
+struct ItemStacks {
+    uint32_t item, count;
+    bool more;  // there were more than fit
+    struct One {
+        const uint8_t* at;
+        uint64_t raw[2];
+        int64_t amount;
+        uint32_t slot, asked;
+    } s[16];
+};
+uint32_t collectStacks(void* payload, const void* element, uint32_t variant) {
+    ItemStacks* c = nullptr;
+    memcpy(&c, payload, sizeof(c));
+    const uint8_t* const* list = nullptr;
+    uint16_t n = 0;
+    memcpy(&list, static_cast<const uint8_t*>(element) + 8, sizeof(list));
+    memcpy(&n, static_cast<const uint8_t*>(element) + 0x10, sizeof(n));
+    for (uint16_t i = 0; list && i < n; i++) {
+        const uint8_t *it = list[i], *info = nullptr;
+        if (it) memcpy(&info, it + 0x38, sizeof(info));
+        if (!info) continue;
+        uint32_t before = 0, in = 0, slot = 0;
+        memcpy(&before, info - 8, 4), memcpy(&in, info + 8, 4), memcpy(&slot, it + 0x40, 4);
+        if (before != c->item && in != c->item) continue;
+        if (variant && variant != kAnySlot && variant != slot) continue;
+        bool have = false;
+        for (uint32_t k = 0; k < c->count; k++) have |= c->s[k].at == it;
+        if (have) continue;
+        if (c->count == std::size(c->s)) return c->more = true, 1;
+        ItemStacks::One& o = c->s[c->count++];
+        o.at = it, o.slot = slot, o.asked = variant;
+        memcpy(&o.amount, it + 0x18, 8), memcpy(o.raw, it + 0x20, 16);
+    }
+    return 1;
+}
+// The take on its way (id 0: none). takeTick follows it to its end, also when its script was stopped or stopped waiting:
+// a slow one can still land, and a second take before that would take twice as many. Script thread only
+struct TakeMove {
+    uint32_t inventory, id, number;
+    Ped ped;
+    uint32_t item;
+    int64_t before, count;
+    ULONGLONG at;
+    int looks;
+    bool known, slow;  // SLOW: its script got its answer (FALSE), and no new take starts
+};
+TakeMove g_take;
+int g_takeAnswers[8];  // by number: the script reads its own a frame later, when the next take may run already
+constexpr int kTakeLooks = 30;
+}  // namespace
+
+int takeStackFrom(const int64_t* amounts, int n, int64_t count) {
+    int best = -1;
+    for (int i = 0; i < n; i++)
+        if (amounts[i] >= count && (best < 0 || amounts[i] < amounts[best])) best = i;
+    return best;
+}
+
+BankStep takeStep(uint32_t state, bool known, int64_t before, int64_t count, int64_t now, ULONGLONG age, int looks) {
+    if (looks < kTakeLooks) age = 0;
+    // The game doesn't know it yet: a count that fits already is something else's doing (a shot)
+    if (!state && !known && age < kBankLandsIn) return BANK_WAIT;
+    return bankStep(state, known, before, -count, now, age);
+}
+
+uint32_t takeStart(uint32_t inventory, uint32_t id, uint64_t pedA, uint64_t pedB, uint32_t item, int64_t before, int64_t count) {
+    const uint32_t number = g_take.number + 1;
+    Ped ped{};
+    ped.a = pedA, ped.b = pedB;
+    g_take = {inventory, id, number, ped, item, before, count, GetTickCount64(), 0, false, false};
+    g_takeAnswers[number % std::size(g_takeAnswers)] = 0;
+    return number;
+}
+
+int takeAnswer(uint32_t number) { return g_takeAnswers[number % std::size(g_takeAnswers)]; }
+
+std::string takeBusy() {
+    if (!g_take.id) return "";
+    char b[160];
+    snprintf(b, sizeof(b), "transaction %u (%lld of 0x%08X) is still on its way: try again when it has ended", g_take.id, static_cast<long long>(g_take.count), g_take.item);
+    return b;
+}
+
+void takeTick() {
+    TakeMove& m = g_take;
+    if (!m.id) return;
+    nativeInit(0x370F26D5ED02CF31ull), nativePush64(m.inventory), nativePush64(m.id);
+    const uint32_t state = static_cast<uint32_t>(nativeCall()[0]);
+    const int now = itemCount(m.ped, m.item);
+    const ULONGLONG age = GetTickCount64() - m.at;
+    m.looks++;
+    const BankStep step = takeStep(state, m.known, m.before, m.count, now, age, m.looks);
+    m.known |= state != 0;
+    if (step == BANK_WAIT || (step == BANK_SLOW && std::exchange(m.slow, true))) return;
+    static const char* const kSay[] = {"", "still on its way. It can still land, and no new take starts until it has ended", "done", "the game failed it",
+                                       "sent, but the game never knew it: read itemCount before you take it again",
+                                       "over, but not seen how: read itemCount before you take it again"};
+    vhLog("takeItem: %lld of 0x%08X, transaction %u, state %u after %llu ms: %s; count %lld -> %d", static_cast<long long>(m.count), m.item, m.id, state, age, kSay[step],
+          static_cast<long long>(m.before), now);
+    int& answer = g_takeAnswers[m.number % std::size(g_takeAnswers)];
+    if (!answer) answer = step == BANK_DONE ? 1 : -1;
+    if (step != BANK_SLOW) m.id = 0;
+}
+
+VH_API BOOL takeItem(Ped ped, uint32_t itemKey, int count) {
+    const char* what = "takeItem";
+    if (count < 1 || count > 65535) return vhLog("%s: a count is 1 to 65535, not %d", what, count), FALSE;
+    if (!itemKey || !ped.valid()) return vhLog("%s: no item or no ped", what), FALSE;
+    if (itemKey == kCurrencyCash) return vhLog("%s: not for cash: moneyAdd with an amount below 0 takes money", what), FALSE;
+    if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
+    if (const std::string off = patternNeed({P_LOCAL_INVENTORY, P_ITEM_DEFINITION, P_INVENTORY_FOR_EACH, P_INVENTORY_READY, P_NO_TRANSACTION}); !off.empty())
+        return vhLog("%s: %s", what, off.c_str()), FALSE;
+    // One at a time: the stacks are read before it, and one still on its way would change them
+    while (g_take.id && !g_take.slow) scriptWaitHeld();
+    if (const std::string busy = takeBusy(); !busy.empty()) return vhLog("%s: %s", what, busy.c_str()), FALSE;
+    auto ask = [](uint64_t native, std::initializer_list<uint64_t> args) {
+        nativeInit(native);
+        for (uint64_t a : args) nativePush64(a);
+        return static_cast<uint32_t>(nativeCall()[0]);
+    };
+    nativeInit(kPlayerPedId);
+    const uint64_t* p = nativeCall();
+    if (p[0] != ped.a || p[1] != ped.b) return vhLog("%s: only out of the player's own inventory for now", what), FALSE;
+    if (ask(0x5F9C66A1CC80771Cull, {itemKey, 0}) & 0xFF)  // _ITEMDATABASE_IS_INTRINSIC_ITEM, which the scripts' own remove leaves alone too
+        return vhLog("%s: 0x%08X is an item the game never takes away", what, itemKey), FALSE;
+    // IS_WEAPON_VALID, _IS_WEAPON_THROWABLE. What a gun in the hand does when its item goes is not known
+    if ((ask(0xA30CCB4C6C838EE9ull, {itemKey}) & 0xFF) && !(ask(0xED257DEECF183E94ull, {itemKey}) & 0xFF))
+        return vhLog("%s: 0x%08X is a weapon that isn't thrown, and takeItem doesn't take those", what, itemKey), FALSE;
+    const uint32_t inventory = ask(kInventoryOfPed, {ped.a, ped.b});
+    if (!(ask(0x966C9177B27F5C85ull, {inventory}) & 0xFF)) return vhLog("%s: the player's inventory isn't ready now", what), FALSE;
+    const uint32_t pathset = ask(0xCEE738C70BBAD317ull, {itemKey, 0xE4DF46D5, 0});  // _ITEMDATABASE_GET_ITEM_PATHSET, "Default"
+    const int before = itemCount(ped, itemKey);
+    if (before < count) return vhLog("%s: the player has %d of 0x%08X, not %d", what, before, itemKey, count), FALSE;
+    uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
+    const void* def = inv && pathset ? definitionGuarded(pattern(P_ITEM_DEFINITION).at, pathset) : nullptr;
+    ItemStacks c{itemKey};
+    if (!def || !walkGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c, &collectStacks))
+        return vhLog("%s: the stacks of 0x%08X can't be read now (path set 0x%08X)", what, itemKey, pathset), FALSE;
+    int64_t amounts[std::size(c.s)] = {}, sum = 0;
+    std::string stacks;
+    for (uint32_t i = 0; i < c.count; i++) {
+        amounts[i] = c.s[i].amount, sum += amounts[i];
+        char b[64];
+        snprintf(b, sizeof(b), "%s%lld in slot 0x%08X (asked 0x%08X)", i ? ", " : "", static_cast<long long>(amounts[i]), c.s[i].slot, c.s[i].asked);
+        stacks += b;
+    }
+    vhLog("%s: 0x%08X: the game counts %d; path set 0x%08X, %u stacks: %s", what, itemKey, before, pathset, c.count, stacks.c_str());
+    // The game's count leaves some stacks out and takes one of a place, so a different sum means a stack here may be one it doesn't count
+    if (c.more || sum != before) return vhLog("%s: the stacks don't add up to the game's count, so nothing is taken", what), FALSE;
+    const int from = takeStackFrom(amounts, static_cast<int>(c.count), count);
+    if (from < 0) return vhLog("%s: no single stack has %d, and taking out of more than one is not done yet", what, count), FALSE;
+    // The natives take a stack's id with the two halves of each 8 bytes swapped (bankStackId). The game has to count the stack by it
+    const uint64_t* raw = c.s[from].raw;
+    const uint64_t guid[2] = {raw[0] << 32 | raw[0] >> 32, raw[1] << 32 | raw[1] >> 32};
+    uint64_t g[8] = {guid[0], guid[1]};
+    const int byId = guid[0] | guid[1] ? static_cast<int>(ask(0xFDC7DDEE3681F2DCull, {inventory, reinterpret_cast<uint64_t>(g), 1})) : -1;
+    if (byId != amounts[from]) return vhLog("%s: the game counts %d in that stack by its id, not %lld, so nothing is taken", what, byId, static_cast<long long>(amounts[from])), FALSE;
+    uint32_t none = 0;
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+    std::string why;
+    const uint32_t tx = removeFromStack(inventory, itemKey, guid, amounts[from], count, why);
+    if (!tx || tx == none) return vhLog("%s: %d of 0x%08X: %s", what, count, itemKey, tx ? "the game made no transaction" : why.c_str()), FALSE;
+    const uint32_t number = takeStart(inventory, tx, ped.a, ped.b, itemKey, before, count);
+    int answer = 0;
+    while (!(answer = takeAnswer(number))) scriptWaitHeld();  // takeTick gives one in every case, a slow take's after 2 s
+    return answer > 0;
 }
 
 // The items in the player's wardrobe (B54), by walking the container the game keeps them in: the local inventory (the function of P_LOCAL_INVENTORY) holds the wardrobe container at +0x90; its children are a

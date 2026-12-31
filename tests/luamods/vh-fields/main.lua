@@ -742,3 +742,15 @@ vh.on("vhfields.speech", function()
       f and string.format("line %08x recording %08x voice %08x play %d, %d of %d ms", f.line, f.recording, f.voice, f.play, f.position, f.length) or r.none or "none"))
   vh.emit("vhfields.speechready", "")
 end)
+
+-- B105: vh.take_item, 1 of the item that "vhfields.take" names ({item = key}), then more than there are
+vh.on("vhfields.take", function(_, what)
+  vh.after(0, function()
+    local me, item = vh.native("PLAYER::PLAYER_PED_ID"), what.item
+    local took, why = vh.take_item(me, item)
+    report("B105 lua: vh.take_item takes 1 of an item the save has", took == true, string.format("item %s: %s (%s)", tostring(item), tostring(took), tostring(why)))
+    local more, no = vh.take_item(me, item, 60000)
+    report("B105 lua: vh.take_item doesn't take more than there are", not more, string.format("%s (%s)", tostring(more), tostring(no)))
+    vh.emit("vhfields.takeready", "")
+  end)
+end)

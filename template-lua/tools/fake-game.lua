@@ -2129,6 +2129,15 @@ local function api()
     if ped ~= fake.player then return nil end
     return fake.items[itemKey(item)] or 0
   end
+  function vh.take_item(ped, item, count)
+    count = math.tointeger(count == nil and 1 or count)
+    if not count or count < 1 or count > 65535 then fail("vh.take_item: a count from 1 to 65535") end
+    local key = itemKey(item)
+    local has = fake.items[key] or 0
+    if ped ~= fake.player or has < count then return false end
+    fake.items[key] = has - count
+    return true
+  end
   function vh.item_award(award)
     award = itemKey(award)
     local gives = fake.awards[award]
