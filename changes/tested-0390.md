@@ -1,0 +1,1 @@
+- **The Tested in the game page has 0.39.0's release test,** and what of 0.39.0 isn't tried in the game yet.
