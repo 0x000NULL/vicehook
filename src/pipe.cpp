@@ -65,21 +65,21 @@ DWORD WINAPI serve(void* arg) {
             break;
         }
         if (!said) vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", name->c_str()), said = true;
-        if (ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) {
+        // ERROR_NO_DATA: the program sent its lines and closed before this call. They are still in the pipe.
+        if (ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED || GetLastError() == ERROR_NO_DATA) {
             std::string buf;
             bool tooLong = false;
             char chunk[4096];
             DWORD n;
             while (!g_stop && ReadFile(pipe, chunk, sizeof(chunk), &n, nullptr) && n) {
                 buf.append(chunk, n);
-                bool writeOk = true;
                 for (size_t nl; (nl = buf.find('\n')) != std::string::npos;) {
                     if (tooLong) {
                         buf.erase(0, nl + 1);
                         tooLong = false;
                         const std::string reply = "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}\n";
                         DWORD w;
-                        if (!WriteFile(pipe, reply.data(), static_cast<DWORD>(reply.size()), &w, nullptr)) { writeOk = false; break; }
+                        WriteFile(pipe, reply.data(), static_cast<DWORD>(reply.size()), &w, nullptr);
                         continue;
                     }
                     Request r;
@@ -112,12 +112,12 @@ DWORD WINAPI serve(void* arg) {
                             } else g_doneCv.wait(lock, [&] { return r.done; });  // running now: wait until pipeRun finishes with r
                         }
                     }
-                    if (stopped) { writeOk = false; break; }
+                    if (stopped) break;  // the loop above ends on g_stop
                     r.reply += "\n";
                     DWORD w;
-                    if (!WriteFile(pipe, r.reply.data(), static_cast<DWORD>(r.reply.size()), &w, nullptr)) { writeOk = false; break; }
+                    // It may fail: a program can send its lines and close without reading. The ones already here still run.
+                    WriteFile(pipe, r.reply.data(), static_cast<DWORD>(r.reply.size()), &w, nullptr);
                 }
-                if (!writeOk) break;
                 // Keep memory bounded while discarding the rest of an oversized line until its newline,
                 // so its tail is never executed as a new command.
                 if (tooLong) buf.clear();

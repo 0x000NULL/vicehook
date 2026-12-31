@@ -70,7 +70,7 @@ Send one console line and a line break. You get one line of JSON back:
 | `ok` | `false` when a line the command printed was an error |
 | `lines` | The lines the command printed, in order |
 
-The text is UTF-8. Send the next line on the same connection, or close it.
+The text is UTF-8. Send the next line on the same connection, or close it. Lines you sent still run if you close without reading the answers.
 
 Every command on [the console page](console.md#all-commands) works, and so do native calls. The console can be open or closed. A result you get as `$1` is there for your next line too.
 

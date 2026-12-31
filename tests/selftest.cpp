@@ -3920,13 +3920,24 @@ void pipeTests() {
     printf("  %s", got.c_str());
     expect(held && got.find("{\"ok\":true,\"lines\":[\"key: pressed for 300 ms\"]}\n{\"ok\":true,\"lines\":[\"pad: pressed for 300 ms\"]}\n{\"ok\":false") == 0,
            "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
-    // an oversized line (> 8192 bytes) is discarded through its newline rather than having its tail run as a command,
-    // and the next line on the same connection still runs normally
-    got = pipeAsk(name, std::string(12288, 'a') + "key F8 300\nkey F7 50\n", 2);
-    printf("  %s", got.c_str());
-    expect(got == "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}\n{\"ok\":true,\"lines\":[\"key: pressed for 50 ms\"]}\n" &&
-               !keyPressedNow(VK_F8),
-           "pipe: an oversized line is rejected without executing its tail, and the following line still runs");
+    // An oversized line is discarded through its newline, its tail never run as a command, and the next line on the same
+    // connection still runs. More than one length: the pipe is read 4096 bytes at a time, and where a read ends matters.
+    keyPressedPoll(VK_F8);
+    bool tooLong = true;
+    for (size_t len : {4097u, 8192u, 8193u, 12288u, 16384u, 40000u}) {
+        got = pipeAsk(name, std::string(len, 'a') + "key F8 300\nkey F7 50\n", 2);
+        const bool good = got == "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}\n{\"ok\":true,\"lines\":[\"key: pressed for 50 ms\"]}\n";
+        if (!good) printf("  %zu bytes: %s", len, got.c_str());
+        tooLong = tooLong && good;
+    }
+    expect(tooLong && !keyPressedPoll(VK_F8), "pipe: an oversized line is rejected without executing its tail, and the following line still runs");
+    // A program that sends its lines and closes without reading: the first line waits for a script until the program is
+    // gone, so its answer can't be written, and the lines behind it still run.
+    keyPressedPoll(VK_F8);
+    got = pipeAsk(name, "find PLAYER_PED_ID\nfind PLAYER_PED_ID\nkey F8 300\n", 0);
+    bool behind = false;
+    for (int i = 0; i < 300 && !behind; i++) Sleep(10), pipeRun(), behind = keyPressedPoll(VK_F8);
+    expect(got.empty() && behind, "pipe: every line of a program that closes without reading the answers still runs");
     // a line for the scripts while none runs (the pause menu) is answered unrun after 10 s, and the pipe still takes pad
     const ULONGLONG t0 = GetTickCount64();
     got = pipeAsk(name, "find PLAYER_PED_ID\npad B 100\n", 2);
