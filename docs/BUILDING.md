@@ -50,7 +50,7 @@ None of these need the game.
   `ViceHook.dll` built here gets loaded after the stand-in. It stays off and says to remove or move the older one. A
   renamed copy says to rename it as well. It also starts itself three times with a stand-in for VISE's own
   `ViceHook.dll` loaded first. The log then says which mods didn't start and where VISE loads mods from.
-- `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
+- `python tools/langcheck.py` checks that every language file has every menu text, with the same format specifiers. Titles of the spawn list and the clip groups may be missing.
 
 ## CI and releases
 

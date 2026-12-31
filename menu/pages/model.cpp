@@ -14,7 +14,7 @@ int modelPage() {
     }};
     const int addonRow = static_cast<int>(shelf.items.size());
     for (int g = 0; g < kPeds.count; g++) {
-        Page group{kPeds.groups[g].title, {}};
+        Page group{tr(kPeds.groups[g].title), {}};
         for (int i = 0; i < kPeds.groups[g].count; i++) group.items.push_back(lookItem(&kPeds.groups[g].models[i]));
         shelf.items.push_back(link(kPeds.groups[g].title, addPage(std::move(group))));
     }

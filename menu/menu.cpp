@@ -2042,9 +2042,9 @@ int addPage(Page p) {
 
 // One page per spawn group, one per shelf linking to them.
 int shelfPage(const SpawnShelf& s, int kind) {
-    Page shelf{s.title, {}};
+    Page shelf{tr(s.title), {}};
     for (int g = 0; g < s.count; g++) {
-        Page group{s.groups[g].title, {}};
+        Page group{tr(s.groups[g].title), {}};
         for (int i = 0; i < s.groups[g].count; i++) group.items.push_back(spawnItem(&s.groups[g].models[i], kind));
         shelf.items.push_back(link(s.groups[g].title, addPage(std::move(group))));
     }
@@ -7116,7 +7116,8 @@ void selftest() {
     {   // M5: a file in ViceMenu-lang adds a language without a rebuild
         const std::wstring dir = besideMe(L"ViceMenu-lang"), file = dir + L"\\xx-test.txt";
         CreateDirectoryW(dir.c_str(), nullptr);
-        if (FILE* f = _wfopen(file.c_str(), L"wb")) fputs("# language: Test\n# code: xx-test\n# machine-made: no\nPlayer\tPLAYER XX\n", f), fclose(f);
+        if (FILE* f = _wfopen(file.c_str(), L"wb")) fputs("# language: Test\n# code: xx-test\n# machine-made: no\nPlayer\tPLAYER XX\n"
+                                                              "Gangs\tGANGS XX\nDances\tDANCES XX\n", f), fclose(f);
         const int was = g_langChoice;
         stShowPage("lang-before", MAIN);
         loadLanguages(true);
@@ -7128,6 +7129,25 @@ void selftest() {
         const std::string shown = tr("Player");
         rebuildAll();  // the pages in the test language
         stShowPage("lang-test", MAIN);
+        // B106: the spawn list's and the clip groups' titles too: page, row and search. Ids and favourites don't change
+        int gangPages = 0, gangRows = 0, dancePages = 0, gangHits = 0;
+        const SpawnModel* gangster = nullptr;
+        for (int g = 0; g < kPeds.count; g++)
+            if (!strcmp(kPeds.groups[g].title, "Gangs") && kPeds.groups[g].count) gangster = &kPeds.groups[g].models[0];
+        for (const Page& pg : g_pages) {
+            gangPages += pg.title == "GANGS XX" && !pg.items.empty();
+            dancePages += pg.title == "DANCES XX" && !pg.items.empty();
+            for (const Item& it : pg.items) gangRows += it.label == "GANGS XX" && it.id == "Gangs (page)";
+        }
+        const auto favsBefore = g_favs;
+        if (gangster) g_favs = {gangster->key};
+        g_query = "peds gangs xx";  // the row on Peds only: the peds on Change model's page match its title too
+        buildDynamic();
+        for (const Item& it : g_pages[SEARCH_P].items) gangHits += it.id == "Gangs (page)";
+        bool gangFav = false;
+        for (const Item& it : g_pages[FAV_P].items) gangFav |= gangster && it.model == gangster->key;
+        g_favs = favsBefore;
+        g_query.clear();
         DeleteFileW(file.c_str());
         RemoveDirectoryW(dir.c_str());  // only when it is empty: a folder of your own stays
         loadLanguages(true);
@@ -7135,6 +7155,9 @@ void selftest() {
         rebuildAll();
         snprintf(d, sizeof(d), "%zu languages; Player shows as \"%s\"", g_langs.size(), shown.c_str());
         check("languages: a file in ViceMenu-lang adds a language without a rebuild", found >= 2 && shown == "PLAYER XX", d);
+        snprintf(d, sizeof(d), "Gangs: %d pages, %d rows, %d in the search, favourite %d; Dances: %d pages", gangPages, gangRows, gangHits, gangFav, dancePages);
+        check("languages: the spawn list's and the clip groups' titles are translated, a favourite stays",
+              gangPages == 2 && gangRows == 2 && gangHits == 1 && gangFav && dancePages == 1, d);
     }
     {   // Every page's rows to ViceMenu-items.txt (page, title, id, kind, label): the list M9's split must keep
         if (FILE* f = _wfopen(besideMe(L"ViceMenu-items.txt").c_str(), L"wb")) {

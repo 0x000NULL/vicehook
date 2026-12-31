@@ -23,6 +23,7 @@ You don't need all of it. Read the part about what you're changing.
 - Keep every `%s` and `%d`, in the same order.
 - All of them are machine-made so far. Corrections from native speakers are welcome, even for one line.
 - `python tools/langcheck.py` checks the files. `python tools/langcheck.py --missing` lists the texts a language doesn't have yet.
+- You can leave out the titles of the spawn list and of the clip groups, such as `Gangs` or `Dances`. The menu shows those in English then.
 
 ## Files made from other files
 
