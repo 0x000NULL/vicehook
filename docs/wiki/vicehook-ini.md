@@ -126,6 +126,8 @@ When the game's picture is the 10-bit one of HDR10, Direct2D can't draw on it, s
 
 A few setups give the game a 16-bit picture for HDR. `hdr_nits` works there too, and blur is drawn. See-through panels look lighter there than without HDR. Since 0.39.0. Before that, the menu was too dark on such a picture.
 
+We don't have an HDR screen, so we haven't tried either one in the game since the last fixes. The contributor who made it played with HDR10 on before those.
+
 If the game makes a 10-bit picture without HDR and your screen is in HDR, the menu gets the wrong brightness. ViceHook can't tell the two apart. Set `in_frame=0` then.
 
 Since 0.14.0.
