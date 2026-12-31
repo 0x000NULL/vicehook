@@ -113,6 +113,15 @@ runner() {
         leonida.exe) note "Found Leonida at $exe. It only loads mods with a \`mod.json\`, so nothing was installed there."; return 0 ;;
         *) return 0 ;;
     esac
+    # larp-more-better 0.9 has larp_runtime.dll beside larp.exe. It loads mods itself, so no word about putting
+    # ViceHook's loader there, and one that is there (found by the name of its log, in UTF-16) gets a warning.
+    lmb=""
+    if [ "${layer#larp}" != "$layer" ] && [ -f "$dir/larp_runtime.dll" ]; then
+        lmb=1
+        if [ -f "$dir/xinput1_4.dll" ] && LC_ALL=C tr -d '\000' < "$dir/xinput1_4.dll" | LC_ALL=C grep -q 'ViceHookLoader\.log'; then
+            note "Warning: $dir has the ViceHook loader (xinput1_4.dll). larp-more-better loads mods itself, and with the loader beside larp.exe it may not start. To take the loader off, delete that xinput1_4.dll."
+        fi
+    fi
     # The mods folder beside bin/ loads before the one beside the exe. ViceHook is updated where it already is, else
     # it goes in the first.
     above=""
@@ -139,7 +148,9 @@ runner() {
     if [ $has -eq 0 ] && [ -n "$first" ]; then printf '%s\t%s\n' "$layer" "$first"; fi
     if [ -z "$make" ]; then return 0; fi  # only Keystone's
     if [ -z "$first" ]; then
-        case "$layer" in
+        case "$layer$lmb" in
+            larp*1) if [ -n "$own" ]; then note "Found larp at $exe. It has no \`mods\` folder beside it, so larp uses its own, $own."; return 0; fi
+                note "Found larp at $exe, with no mods folder. Make a \`mods\` folder beside it and run this again." ;;
             larp*) if [ -n "$own" ]; then note "Found larp at $exe. It has no \`mods\` folder beside it, so larp uses its own, $own. If your build loads no mods (GIMZZY, the original CNF-Larp), make a \`mods\` folder beside it, run this again, and put ViceHook's \`xinput1_4.dll\` beside \`larp.exe\`. That is not tested on the original CNF-Larp."; return 0; fi
                 note "Found larp at $exe, with no mods folder. Make a \`mods\` folder beside it and run this again. If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's \`xinput1_4.dll\` beside \`larp.exe\`. That is not tested on the original CNF-Larp." ;;
             Kovak)
@@ -216,6 +227,9 @@ mods_of() {
         -o -iname kelvaroq-engine.exe -o -iname leonida.exe \) \) 2>/dev/null | while IFS= read -r found_at; do
         case "$found_at" in
             */mods/.keystone) is_keystone "${found_at%/.keystone}" || printf 'Keystone\t%s\n' "${found_at%/.keystone}" ;;
+            # larp-more-better 0.9 where AmericasLauncher puts it, with no bin folder: known to load mods
+            "$1"/drive_c/users/*/AppData/Local/larp-more-better/larp.exe | \
+            "$1"/drive_c/users/*/"Local Settings/Application Data"/larp-more-better/larp.exe) runner "$found_at" loads ;;
             *) runner "$found_at" ;;
         esac
     done
