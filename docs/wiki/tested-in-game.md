@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.39.0 | Dec 31 | 14 | On our second PC. No failed check, 12 starts on larp and 2 on VODKA. One more start on larp was only for the pause map and passed too. On VODKA the checks ran behind the loading picture again |
 | 0.38.1 | Dec 30 | 15 | On our second PC. The same as 0.38.0 below: all 15 reached the end without a crash, and only the pause map's picture check was marked as failed, by its wrong rule. On VODKA the checks ran behind the loading picture again |
 | 0.38.0 | Dec 29 | 15 | On our second PC. All 15 reached the end without a crash. The only thing marked as failed was the pause map's picture check, because its rule was wrong. The panel it looks for is in both pictures. On VODKA the checks ran while the loading picture was still up |
 | 0.37.0 | Dec 28 | 15 | No failed check |
@@ -66,7 +67,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2, 0.38.0 and 0.38.1, see [the first table](#every-release) | Dec 19 to 30 |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2, 0.38.0, 0.38.1 and 0.39.0, see [the first table](#every-release) | Dec 19 to 31 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
@@ -198,6 +199,13 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 - Change model on a slope, in water or inside a building, with the fix from 0.36.0.
 - The waypoint teleport next to other things than that one hedge, or with no room beside it.
 - The Gravity choice on a launcher other than larp, and `gravityReset` in a mod.
+- The menu in the game's own picture (`in_frame=1`) with HDR, 10-bit or 16-bit, after the last fixes in 0.39.0. We don't have an HDR screen. The contributor who made it played with HDR10 on before those fixes.
+- A mod's map marker on an object, and a route on a marker that a mod took off its person or car.
+- The line of a mod's route on the map while you're on foot.
+- Which menu gets the keys when a mod opens its menu under another mod's menu. We tested it without the game.
+- Shots with a Luau window in the middle of the screen, with larp's keyboard and mouse. We tested it without the game.
+- The save copies with `larp-znver5.exe` and `larp-alderlake.exe`. We tested them without the game.
+- darner loading a mod, from `%LOCALAPPDATA%\darner\mods` or from `DARNER_HOME\mods`.
 - Phone calls that ring or come in.
 - Playing on a Mac, with WinMac or Florida Driving Sim.
 - Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work. Of the 755 new names in 0.35.0, we called 71. 65 did what the name says. Four didn't give the answer we expected, and two gave an answer that proves nothing, so those six still say "not checked in game".
