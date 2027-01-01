@@ -4,7 +4,8 @@
 //   HOOK_ON      the exported function of the test program it hooks
 //   HOOK_ADD     what the detour adds to the function's number, so two copies can be told apart
 //   HOOK_INIT    fail: once hooked, a thread goes into the detour and the plugin's start fails
-//   HOOK_THREAD  1: a thread of its own, which its DllMain ends
+//   HOOK_THREAD  1: a thread of its own, which its DllMain ends. 2: one that nobody ends, and it comes back into this DLL.
+//                3: the same, never out of this DLL. 4: the same as 2, but it holds this DLL, as the C++ library's threads do
 #include <windows.h>
 
 #include <cstdio>
@@ -51,6 +52,25 @@ DWORD WINAPI ownThread(void*) {
     if (!found[7]) say("no target");
     return 0;
 }
+CRITICAL_SECTION g_lock;
+DWORD WINAPI leftThread(void*) {
+    // With a lock of the plugin's own and one the next copy wants too
+    InitializeCriticalSection(&g_lock), EnterCriticalSection(&g_lock);
+    const DWORD got = WaitForSingleObject(CreateMutexW(nullptr, FALSE, L"Local\\vh-hookstub"), 10000);
+    if (got != WAIT_OBJECT_0 && got != WAIT_ABANDONED) return 7;
+    inExe<void()>("stubThreadLeft")();
+    say("own thread woke");  // and so not a tail call
+    return 5;
+}
+DWORD WINAPI busyThread(void*) {
+    inExe<void()>("stubThreadBusy")();
+    for (volatile int n = 0;; n = n + 1) {}
+}
+DWORD WINAPI holdingThread(void*) {
+    inExe<void()>("stubThreadLeft")();
+    say("own thread woke");
+    FreeLibraryAndExitThread(g_self, 6);
+}
 }  // namespace
 
 // A function in this DLL for the test program to hook
@@ -91,6 +111,13 @@ BOOL WINAPI DllMain(HMODULE h, DWORD why, void* atExit) {
         g_add = atoi(Env("HOOK_ADD").v);
         if (Env("HOOK_THREAD") == "1")
             if (HANDLE t = CreateThread(nullptr, 0, ownThread, nullptr, 0, nullptr)) CloseHandle(t);
+        if (Env("HOOK_THREAD") == "2")
+            if (HANDLE t = CreateThread(nullptr, 0, leftThread, nullptr, 0, nullptr)) CloseHandle(t);
+        if (Env("HOOK_THREAD") == "3")
+            if (HANDLE t = CreateThread(nullptr, 0, busyThread, nullptr, 0, nullptr)) CloseHandle(t);
+        HMODULE held;
+        if (Env("HOOK_THREAD") == "4" && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&holdingThread), &held))
+            if (HANDLE t = CreateThread(nullptr, 0, holdingThread, nullptr, 0, nullptr)) CloseHandle(t);
     }
     if (why == DLL_PROCESS_DETACH && !atExit) {
         say("detached");
