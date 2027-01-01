@@ -144,7 +144,7 @@ loads 'Nerr' "$al/Nerr/mods"
 check 'Nerr: what turns mods on' 'echo "$out" | grep -q "LARP_LOAD_MODS=1"'
 tree "$al/CNF/bin/cnf.exe" "$al/CNF/bin/mods/"
 loads 'CNF 2.0 with a mods folder beside cnf.exe' "$al/CNF/bin/mods"
-check 'the same: says it is not tested, and names the loader' '[ "$(echo "$out" | grep -c "Found CNF at .*/cnf.exe. ViceHook isn.t tested on CNF. .*xinput1_4.dll")" = 1 ]'
+check 'the same: names the loader and the release notes' '[ "$(echo "$out" | grep -c "Found CNF at .*/cnf.exe. If there is no new .*xinput1_4.dll.* release notes say what we tried on CNF\.")" = 1 ]'
 printf 'V\000i\000c\000e\000H\000o\000o\000k\000L\000o\000a\000d\000e\000r\000.\000l\000o\000g\000' > "$H/$al/CNF/bin/xinput1_4.dll"
 loads "the same with ViceHook's loader beside cnf.exe" "$al/CNF/bin/mods"
 check 'the same: no word about the loader' '! echo "$out" | grep -q "xinput1_4"'
@@ -182,7 +182,7 @@ tree "$la/gimzzylarp/bin/larp.exe" "$la/larp/mods/"
 loads "GIMZZY with larp's own mods folder" "$la/larp/mods"
 check "the same: says larp uses its own mods folder" 'echo "$out" | grep -qF "so larp uses its own, $H/$la/larp/mods. If your build loads no mods" && ! echo "$out" | grep -q "with no mods folder"'
 tree "$al/CNF/bin/cnf.exe"
-tells 'CNF 2.0' "with no mods folder. ViceHook isn't tested on CNF. To try it, make a"
+tells 'CNF 2.0' "with no mods folder. To try ViceHook there, make a"
 tree "$al/Vesper/vesper/vesper.exe"
 tells 'Vesper' 'It has no mod loader'
 tree "$la/Kelvaroq/"

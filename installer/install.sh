@@ -160,12 +160,12 @@ runner() {
                 done
                 note "Found Kovak at $exe, with no mods folder. Its mods folder is \`%APPDATA%\\app.kovak\\mods\`: if yours loads mods, make it and run this again." ;;
             VODKA) note "Skipped VODKA at $exe (no mods folder beside it): make that folder, or name it with --mods-folder" ;;
-            CNF*) note "Found CNF at $exe, with no mods folder. ViceHook isn't tested on CNF. To try it, make a \`mods\` folder beside \`cnf.exe\`, run this again, and put ViceHook's \`xinput1_4.dll\` beside \`cnf.exe\`. That file isn't tested there either." ;;
+            CNF*) note "Found CNF at $exe, with no mods folder. To try ViceHook there, make a \`mods\` folder beside \`cnf.exe\`, run this again, and put ViceHook's \`xinput1_4.dll\` beside \`cnf.exe\`. ViceHook's release notes say what we tried on CNF." ;;
             *) note "Found $layer at $exe, with no mods folder. If yours loads mods, make a \`mods\` folder beside it and run this again." ;;
         esac
     elif [ "$layer" = CNF ]; then
         if ! { [ -f "$dir/xinput1_4.dll" ] && LC_ALL=C tr -d '\000' < "$dir/xinput1_4.dll" | LC_ALL=C grep -q 'ViceHookLoader\.log'; }; then
-            note "Found CNF at $exe. ViceHook isn't tested on CNF. If there is no new \`ViceHook.log\` in the \`mods\` folder after a start, put ViceHook's \`xinput1_4.dll\` beside \`cnf.exe\`. That file isn't tested there either."
+            note "Found CNF at $exe. If there is no new \`ViceHook.log\` in the \`mods\` folder after a start, put ViceHook's \`xinput1_4.dll\` beside \`cnf.exe\`. ViceHook's release notes say what we tried on CNF."
         fi
     elif [ "$layer" = 'larp (Nerr)' ]; then
         note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)."

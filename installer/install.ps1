@@ -1268,11 +1268,11 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
         elseif ($layer -eq 'Kovak') {
             if (-not (Test-Dir "$AppData\app.kovak\mods")) { Add-Note "Found Kovak at $exe, with no mods folder. Its mods folder is ``%APPDATA%\app.kovak\mods``: if yours loads mods, make it and run this again." }
         }
-        elseif ($layer -eq 'CNF') { Add-Note "Found CNF at $exe, with no mods folder. ViceHook isn't tested on CNF. To try it, make a ``mods`` folder beside ``cnf.exe``, run this again, and put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. That file isn't tested there either." }
+        elseif ($layer -eq 'CNF') { Add-Note "Found CNF at $exe, with no mods folder. To try ViceHook there, make a ``mods`` folder beside ``cnf.exe``, run this again, and put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. ViceHook's release notes say what we tried on CNF." }
         else { Add-Note "Found $layer at $exe, with no mods folder. If yours loads mods, make a ``mods`` folder beside it and run this again." }
     }
     elseif ($layer -eq 'CNF') {
-        if (-not (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll')))) { Add-Note "Found CNF at $exe. ViceHook isn't tested on CNF. If there is no new ``ViceHook.log`` in the ``mods`` folder after a start, put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. That file isn't tested there either." }
+        if (-not (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll')))) { Add-Note "Found CNF at $exe. If there is no new ``ViceHook.log`` in the ``mods`` folder after a start, put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. ViceHook's release notes say what we tried on CNF." }
     }
     elseif ($name -eq 'larp-nerr.exe') { Add-Note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)." }
     elseif ($layer -eq "Bogdy's VIctory" -and $files -and ($b = Read-Bytes "$($there[0])\ViceHook.dll") -and -not $official[($h = Get-Sha256 $b)] -and $h -ne $new['ViceHook.dll']) {

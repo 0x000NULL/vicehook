@@ -224,13 +224,13 @@ If ViceHook doesn't load, open the **Mods** page in the launcher and check that 
 
 ### CNF 2.0
 
-The new CNF runs as `cnf.exe`, not `larp.exe`. **We haven't tested ViceHook there.** A player told us that ViceHook 0.33.0 started, but didn't find the game, so no menu came up. `ViceHook.log` then says `the main module (cnf.exe) has 0 native handlers, so it is not the game`. Since next, ViceHook looks for the game in two more ways. We don't know yet if that's enough on CNF.
+The new CNF runs as `cnf.exe`, not `larp.exe`. A player told us that ViceHook 0.33.0 started, but didn't find the game, so no menu came up. `ViceHook.log` then says `the main module (cnf.exe) has 0 native handlers, so it is not the game`. Since next, ViceHook looks for the game in two more ways. The [release notes](https://github.com/0x000NULL/vicehook/releases) of 0.40.1 say what we tried on CNF.
 
 As far as we know, CNF comes with no `mods` folder. Since next, the installer finds `cnf.exe` and tells you what to do. If you want to try it:
 
-1. Copy your saves somewhere safe. ViceHook makes no [copies of your saves](files-and-logs.md#copies-of-your-saves) under `cnf.exe`, because we don't know where CNF keeps them.
+1. Copy your saves somewhere safe. ViceHook makes no [copies of your saves](files-and-logs.md#copies-of-your-saves) under `cnf.exe`.
 2. Make a `mods` folder next to `cnf.exe` and run `install.bat`.
-3. Put the ViceHook loader next to `cnf.exe`, with the steps for [GIMZZY's build](#gimzzys-larp-build) and your own folder. We haven't tested the loader there either. If CNF doesn't start with it, take it off again.
+3. Put the ViceHook loader next to `cnf.exe`, with the steps for [GIMZZY's build](#gimzzys-larp-build) and your own folder. If CNF doesn't start with it, take it off again.
 4. Start the game and look for `ViceHook.log` in the `mods` folder.
 
 Then [tell us how it went](report-a-bug.md#tell-us-it-works), and add that log. CNF's own post says that it uses **F10** and **F11** itself.

@@ -74,7 +74,7 @@ The older ones had a smaller test:
 | Kelvaroq 0.3.1-test.46 | A development build of 0.16.0. ViceHook started, found the game and loaded a plugin | Dec 18 |
 | GIMZZY's larp build | 0.20.0 started and found the game. Then the build ran out of memory, which it also does here without ViceHook. We haven't seen it play | Dec 19 |
 
-Plain VIctory, Larp's own build, CNF-Larp, CNF 2.0, LARPSLOP, ReVIctory and Vesper have had no run here. Nerr, darner and foxhound have none we can count. If you use one of them, [tell us how it went](report-a-bug.md#tell-us-it-works).
+Plain VIctory, Larp's own build, CNF-Larp, LARPSLOP, ReVIctory and Vesper have had no run here. Nerr, darner and foxhound have none we can count. If you use one of them, [tell us how it went](report-a-bug.md#tell-us-it-works). For CNF 2.0, the [release notes](https://github.com/0x000NULL/vicehook/releases) of 0.40.1 say what we tried.
 
 ## Each feature
 
