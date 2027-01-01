@@ -113,7 +113,7 @@ The handler runs on the script thread, so natives work in it. It can't wait: `WA
 Your DLL has to end its own threads before it goes. Since next, one that you forgot doesn't crash the game any more: ViceHook ends it at the moment it comes back into your DLL. `ViceHook.log` and a message on screen name your plugin.
 
 - **It's ended, not asked.** Nothing after that line of your thread runs, so a file it was writing can stay half done.
-- **A `std::thread` holds your DLL.** Your old copy then stays in memory with the thread in it, and `DLL_PROCESS_DETACH` never comes. Stop it in a handler you give to `unloadHandlerRegister()`.
+- **A `std::thread` holds your DLL.** Your old copy then stays in memory with the thread in it, and `DLL_PROCESS_DETACH` never comes. In a plugin built with `/MD` the log can't name it. Stop it in a handler you give to `unloadHandlerRegister()`.
 - **Only threads that started in your DLL are seen.** A timer, a thread pool's work or a window's function in your DLL can still crash the game when it's called after a reload. `ViceHook-crash.txt` then names your plugin.
 
 ## A thread in your hook
