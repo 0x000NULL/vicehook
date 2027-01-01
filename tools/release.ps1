@@ -116,9 +116,11 @@ function Get-KnownFault([string[]]$record, [string[]]$known, [string]$notes, [st
         if (-not ($listed -cmatch "(?<!\w)$([regex]::Escape($k))(?!\w)")) { return "is for a draft whose Known issues section does not name '$k'" }
     }
 }
-# The DLLs and .asi files in the draft's zips without a valid signature of ours. vicerpf_mods.dll comes from its own
-# release, pinned by SHA-256 in installer/install.ps1.
-function Get-Unsigned([string]$folder) {
+# The DLLs, .asi files and, from 0.40.0 on, the main zip's two scripts that players start (the templates' scripts stay
+# unsigned: modders change them) in the draft's zips without a valid signature of ours. vicerpf_mods.dll comes from its
+# own release, pinned by SHA-256 in installer/install.ps1.
+function Get-Unsigned([string]$folder, [string]$version) {
+    $scripts = if ([version]$version -ge [version]'0.40.0') { 'install.ps1', 'vh.ps1' }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "vicehook-signed-$PID"
     try {
         foreach ($z in Get-ChildItem $folder -Filter *.zip) {
@@ -126,6 +128,10 @@ function Get-Unsigned([string]$folder) {
         }
         $files = @(Get-ChildItem $tmp -Recurse -File | Where-Object { $_.Extension -in '.dll', '.asi' -and $_.Name -ne 'vicerpf_mods.dll' })
         if (-not $files) { return 'no DLL found' }
+        foreach ($name in $scripts) {
+            $at = "$tmp\ViceHook-$version-windows-x64\$name"
+            if (Test-Path -LiteralPath $at) { $files += Get-Item -LiteralPath $at } else { "$name (missing)" }
+        }
         foreach ($f in $files) {
             $sig = Get-AuthenticodeSignature $f.FullName
             if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=(Ethan Aldrich|Microsoft Corporation|\.NET)\b') { "$($f.Name) ($($sig.Status))" }
@@ -175,6 +181,17 @@ function Get-BinHash([string]$zipFile) {
         }
         $h
     } finally { $archive.Dispose() }
+}
+
+# Puts a script that the release workflow signed over the staged one. A signature is a block after the script's last line
+# and covers every byte before it, so the signed file has to be the staged bytes and then that block.
+function Copy-SignedScript([string]$signed, [string]$staged) {
+    $signed = (Resolve-Path -LiteralPath $signed).Path; $staged = (Resolve-Path -LiteralPath $staged).Path
+    $latin1 = [Text.Encoding]::Latin1  # a character for each byte
+    $text = $latin1.GetString([IO.File]::ReadAllBytes($signed))
+    $want = $latin1.GetString([IO.File]::ReadAllBytes($staged)) + "`r`n# SIG # Begin signature block`r`n"
+    if (-not $text.StartsWith($want, [StringComparison]::Ordinal)) { throw "$signed is not $staged with a signature after it" }
+    Copy-Item -LiteralPath $signed -Destination $staged
 }
 
 # installer/install.ps1 tells an older official ViceHook from another project's build by SHA-256, so it must know both
@@ -321,6 +338,10 @@ if (-not ($Publish -or $Finish)) {
         foreach ($f in 'ViceHook.dll', 'ViceMenu.asi') { $binHash[$f] = (Get-FileHash "stage\bin\$f" -Algorithm SHA256).Hash.ToLower() }
         # The zip's installer knows its own two files as official, as installer/install.ps1 will once -Finish adds them.
         & tools/add-official.ps1 stage/install.ps1 $Version $binHash['ViceHook.dll'] $binHash['ViceMenu.asi']
+        # The release workflow made the same two files in build\signed and signed them. Nothing may change them after this.
+        if ($Prebuilt -and (Test-Path build\signed)) {
+            foreach ($f in 'install.ps1', 'vh.ps1') { Copy-SignedScript "build\signed\$f" "stage\$f" }
+        }
         Compress-Archive -Path stage\* -DestinationPath $zip -Force
         Write-Sha256 $zip
         # What a launcher needs (docs/LAUNCHERS.md), written from the zip, then checked against it
@@ -508,7 +529,7 @@ if ($Finish) {
         $fault = Get-KnownFault $record $known $text $notRun
         if ($fault) { throw "the pass file $Pass $fault" }
     }
-    $unsigned = @(Get-Unsigned $draft)
+    $unsigned = @(Get-Unsigned $draft $Version)
     if ($unsigned) { throw "not signed in the draft's zips: $($unsigned -join ', ')" }
     $waived = if ($notRun) { " (release pass: $($notRun -join ', ') not run: $($PassWaived.Trim()))" } else { '' }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.

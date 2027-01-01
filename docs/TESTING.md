@@ -115,7 +115,7 @@ These always stop the release, named or not:
 - a run that did not reach its end, a setup with fewer than two runs, or a setup that is missing (`-PassWaived` lets only VODKA
   be left out)
 - a changed real save folder
-- a DLL or `.asi` that is not signed (`vicerpf_mods.dll` is not checked here, the installer has its SHA-256)
+- a DLL, an `.asi`, `install.ps1` or `vh.ps1` that is not signed (`vicerpf_mods.dll` is not checked here, the installer has its SHA-256)
 - a failed part that is not in `$olderParts` in `tools/release.ps1`. Those are `shop`, `shopkeep`, `shopreload`,
   `worn`, `body`, `massreload`, `pipe` and `helpers`. Every other part tests a headline feature, and a new part counts
   as one until it is added there.

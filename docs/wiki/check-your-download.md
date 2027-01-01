@@ -24,6 +24,8 @@ If there's no such tab, the file is older than 0.29.2 or it's not from us. If Wi
 
 `vicerpf.exe` and `vicerpf_mods.dll` aren't signed in 0.29.2. Since 0.30.0 they are.
 
+`install.ps1` and `vh.ps1` are signed since 0.40.0. To check them, open PowerShell in the unzipped folder and type `Get-AuthenticodeSignature install.ps1, vh.ps1`. Both have to say **Valid**.
+
 ## Check the hash
 
 A hash is a long number made from a file. If one byte differs, the number is different. Every zip on the release page has a `.sha256` file with the right one.
@@ -57,7 +59,7 @@ ViceHook does some things that bad programs do too, so a scanner can stop it eve
 - It changes code in the running game, so mods can use the game's functions.
 - It reads the keyboard and the controller, so the menu gets your keys.
 - It loads other files into the game: every `.asi` in the mods folder.
-- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`. Windows doesn't run a downloaded script without it. The script it runs, `install.ps1`, isn't signed. You can open it in Notepad and read it.
+- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`. Windows doesn't run a downloaded script without it. The script it runs, `install.ps1`, is signed since 0.40.0. You can also open it in Notepad and read it.
 
 Every program that loads mods into a game has to do the first three.
 

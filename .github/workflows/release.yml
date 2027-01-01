@@ -64,7 +64,7 @@ jobs:
       # Signing with Azure Artifact Signing, once the repo variable ARTIFACT_SIGNING_ACCOUNT is set (with the variables
       # ARTIFACT_SIGNING_ENDPOINT and ARTIFACT_SIGNING_PROFILE and the secrets AZURE_CLIENT_ID, AZURE_TENANT_ID and
       # AZURE_SUBSCRIPTION_ID); until then releases go out unsigned, as before. This builds what release.ps1 builds,
-      # with the same flags, and signs ViceHook's own files and lua.exe there; release.ps1 -Prebuilt then tests and stages
+      # with the same flags, and signs ViceHook's own files, lua.exe and the zip's two scripts there; release.ps1 -Prebuilt then tests and stages
       # those signed files without building again (a second build relinked ViceLua.asi unsigned), so the zips, their
       # .sha256 and the attestations are of signed files.
       - name: Build to sign
@@ -116,6 +116,27 @@ jobs:
             if ($sig.Status -ne 'Valid') { throw "$($f.FullName) is not signed: $($sig.Status) $($sig.StatusMessage)" }
             "$($f.Name): signed by $($sig.SignerCertificate.Subject)"
           }
+      # The zip's two scripts that players start. install.ps1 gets the signed DLLs' SHA-256 first, as release.ps1 stages it:
+      # a change after the signing breaks the signature. release.ps1 checks these against its own and packs them.
+      - name: Scripts to sign
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory build\signed | Out-Null
+          Copy-Item installer\install.ps1, tools\vh.ps1 build\signed
+          ./tools/add-official.ps1 build\signed\install.ps1 $env:VERSION (Get-FileHash build\Release\ViceHook.dll).Hash (Get-FileHash build\Release\ViceMenu.asi).Hash
+      - if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\build\signed\install.ps1
+            ${{ github.workspace }}\build\signed\vh.ps1
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       # The same build, tests and packing as a dry run on a PC: stage/, the zips and their .sha256, build/release-page.md
       - name: Build, test and pack
         shell: pwsh
@@ -127,10 +148,10 @@ jobs:
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
         run: |
-          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'lua.exe', 'ViceHook.NET.dll', 'vicerpf_mods.dll', 'vicerpf.exe'
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'lua.exe', 'ViceHook.NET.dll', 'vicerpf_mods.dll', 'vicerpf.exe', 'install.ps1', 'vh.ps1'
           $names += (Get-ChildItem build\loader\Release\*.dll).Name
           $shipped = Get-ChildItem stage, build\loader-stage, build\dotnet-stage, build\Release\ViceHookConformance.asi -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -in $names
-          if (-not ($shipped | Where-Object Name -eq 'ViceHook.dll')) { throw "no ViceHook.dll found in stage" }
+          foreach ($n in 'ViceHook.dll', 'install.ps1', 'vh.ps1') { if ($shipped.Name -notcontains $n) { throw "no $n found in stage" } }
           foreach ($f in $shipped) {
             $sig = Get-AuthenticodeSignature $f.FullName
             if ($sig.Status -ne 'Valid') { throw "$($f.FullName) is not signed: $($sig.Status) $($sig.StatusMessage)" }

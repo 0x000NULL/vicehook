@@ -59,7 +59,9 @@ request. It also builds `template/`.
 
 Releases are built by GitHub Actions too (`.github/workflows/release.yml`), from the tag `vX.Y.Z`. The workflow builds,
 signs ViceHook's own DLLs, .asi files and loaders (Azure Artifact Signing), then runs `tools/release.ps1 X.Y.Z -Prebuilt`,
-which tests and packs that signed build without building it again. Then it attests every file, and also `bin`'s two
+which tests and packs that signed build without building it again. It also signs the zip's `install.ps1` and `vh.ps1`.
+`install.ps1` gets the two SHA-256 of `bin` first, because a change after the signing breaks the signature. `release.ps1`
+packs a signed script only when it is exactly its own with a signature after it. Then it attests every file, and also `bin`'s two
 files and the loader's `xinput1_4.dll` on their own, and makes a draft release. On a PC, `pwsh tools/release.ps1 X.Y.Z`
 does the same build as a dry run, and its files are never shipped.
 
@@ -87,7 +89,7 @@ without the network, against the release tags. A tag `vX.Y.Z` that already exist
 Then it makes the tag and pushes it. It waits for the workflow, downloads the draft's files and checks each one's
 attestation and `.sha256`. Those files then get tested in game, in the release pass ([TESTING.md](TESTING.md)). After
 that, `-Finish -Pass <file>` takes that pass's record. It refuses unless the record is for the draft zip's
-ViceHook.dll, with every setup clean and no crash file, and every DLL and `.asi` in the zips is signed. A pass with
+ViceHook.dll, with every setup clean and no crash file, and every DLL and `.asi` in the zips, `install.ps1` and `vh.ps1` are signed. A pass with
 failed checks can go out with `-KnownIssues` ([TESTING.md](TESTING.md#known-issues-in-a-release)). Then it publishes
 the draft and adds the two SHA-256 to `installer/install.ps1` on main. It pushes each template to its template repo as
 one commit, "From ViceHook X.Y.Z". When a higher version is already published, the template repos stay as they are. The

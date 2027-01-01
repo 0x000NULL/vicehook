@@ -32,6 +32,9 @@ $zipped = [IO.Compression.ZipFile]::Open("$draft\ViceHook-9.9.9-windows-x64.zip"
 foreach ($f in 'ViceHook.dll', 'ViceMenu.asi') {
     $w = [IO.StreamWriter]::new($zipped.CreateEntry("bin/$f").Open()); $w.Write("the tested $f"); $w.Dispose()
 }
+foreach ($f in 'install.ps1', 'vh.ps1', 'templates/lua/tools/package.ps1') {
+    $w = [IO.StreamWriter]::new($zipped.CreateEntry($f).Open()); $w.Write("the tested $f"); $w.Dispose()
+}
 $zipped.Dispose()
 $dllHash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes('the tested ViceHook.dll'))) -Algorithm SHA256).Hash.ToLower()
 # Release pass records (layers' releasepass.ps1 writes them): a clean one, and ones -Finish must refuse
@@ -75,10 +78,11 @@ function global:git { Fake git @args }
 function global:gh { Fake gh @args }
 function global:python { Fake python @args }
 function global:Start-Sleep { }
-# The made-up zip's files are text: this says who signed them. 'bad' as SIGNED makes ViceHook.dll unsigned.
-$global:signed = 'good'
+# The made-up zip's files are text: this says who signed them. A file's name in $unsigned makes that one unsigned, and
+# the template's script never is signed.
+$global:unsigned = ''
 function global:Get-AuthenticodeSignature([string]$file) {
-    $ok = $global:signed -eq 'good' -or $file -notlike '*ViceHook.dll'
+    $ok = (Split-Path $file -Leaf) -notin $global:unsigned, 'package.ps1'
     [pscustomobject]@{ Status = $(if ($ok) { 'Valid' } else { 'NotSigned' }); SignerCertificate = [pscustomobject]@{ Subject = 'CN=Ethan Aldrich, C=US' } }
 }
 if ((Get-Command git).CommandType -ne 'Function' -or (Get-Command gh).CommandType -ne 'Function') { throw 'the stand-ins are not in place' }
@@ -210,9 +214,11 @@ Test-Release '-Finish, a pass of other files' @{ Finish = $true; Pass = (Pass 'o
 Test-Release '-Finish, parts left out' @{ Finish = $true; Pass = (Pass 'short' -swap @{ '  parts left out: none' = '  parts left out: ammo' }) } $finish 'left parts out \(ammo\)'
 Test-Release '-Finish, no parts boots' @{ Finish = $true; Pass = (Pass 'noparts' -drop 'setup parts') } $finish "no clean 'parts' setup"
 Test-Release '-Finish -Commit, the tag elsewhere' @{ Finish = $true; Pass = $good; Commit = $fix } (@('^git rev-parse refs/tags/v9\.9\.9\^\{commit\}$', $other) + $older + $finish) 'the tag v9\.9\.9 is not on c{40}'
-$global:signed = 'bad'
-Test-Release '-Finish, an unsigned DLL in the draft' @{ Finish = $true; Pass = $good } $finish 'not signed in the draft.s zips: ViceHook\.dll \(NotSigned\)'
-$global:signed = 'good'
+foreach ($f in 'ViceHook.dll', 'install.ps1', 'vh.ps1') {
+    $global:unsigned = $f
+    Test-Release "-Finish, an unsigned $f in the draft" @{ Finish = $true; Pass = $good } $finish "not signed in the draft.s zips: $([regex]::Escape($f)) \(NotSigned\)$"
+}
+$global:unsigned = ''
 # -KnownIssues: failed checks that go out named in the draft's text
 $menuBad = 'setup menu: NOT CLEAN; runs 2, finished with 0 FAIL 1, failed 0, flaky 1, crash files 0'
 $menuWas = 'setup menu: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0'
@@ -302,9 +308,41 @@ Check 'nothing failed: refused' ((Get-KnownFault (Record $partsWas @()) @('part 
 Tries 'a changed save folder' (Known 'k-home' -swap @{ $menuWas = @($menuBad, '  failed check (1 of 2 runs): homeguard: no file in a real home changed') }) 'changed real save folder' @('homeguard: no file in a real home changed')
 Tries 'a count that does not match' (Known 'k-count' -swap @{ $menuWas = $menuBad }) 'counts 1 failed checks'
 Tries 'a clean pass' $good "lacks 'result: NOT CLEAN'"
-$global:signed = 'bad'
+$global:unsigned = 'ViceHook.dll'
 Tries 'an unsigned DLL' (Known 'k-sign') 'not signed in the draft'
-$global:signed = 'good'
+$global:unsigned = ''
+
+# The two scripts' rule run alone: a fix release of a line before 0.40.0 has them unsigned, and a zip has to have both
+$def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-Unsigned' }, $false)
+. ([scriptblock]::Create($def.Extent.Text))
+$global:unsigned = 'vh.ps1'
+foreach ($v in '0.39.1', '0.40.0') {
+    $folder = "$root\scripts-$v"
+    New-Item -ItemType Directory $folder | Out-Null
+    Copy-Item "$draft\ViceHook-9.9.9-windows-x64.zip" "$folder\ViceHook-$v-windows-x64.zip"
+}
+Check 'an unsigned vh.ps1: taken in 0.39.1' (-not (Get-Unsigned "$root\scripts-0.39.1" '0.39.1'))
+Check 'an unsigned vh.ps1: refused in 0.40.0' ("$(Get-Unsigned "$root\scripts-0.40.0" '0.40.0')" -eq 'vh.ps1 (NotSigned)')
+$global:unsigned = ''
+Check 'both scripts signed: taken in 0.40.0' (-not (Get-Unsigned "$root\scripts-0.40.0" '0.40.0'))
+$zipped = [IO.Compression.ZipFile]::Open("$root\scripts-0.40.0\ViceHook-0.40.0-windows-x64.zip", 'Update')
+$zipped.GetEntry('vh.ps1').Delete(); $zipped.Dispose()
+Check 'no vh.ps1 in the zip: refused' ("$(Get-Unsigned "$root\scripts-0.40.0" '0.40.0')" -eq 'vh.ps1 (missing)')
+
+# A signed script goes over the staged one only when it is the same bytes and then a signature
+$def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Copy-SignedScript' }, $false)
+. ([scriptblock]::Create($def.Extent.Text))
+$block = "`r`n# SIG # Begin signature block`r`n# MIIG`r`n# SIG # End signature block`r`n"
+function Signed([string]$staged, [string]$signed) {
+    [IO.File]::WriteAllText("$root\staged.ps1", $staged); [IO.File]::WriteAllText("$root\signed.ps1", $signed)
+    try { Copy-SignedScript "$root\signed.ps1" "$root\staged.ps1" } catch { return $false }
+    [IO.File]::ReadAllText("$root\staged.ps1") -ceq $signed
+}
+Check 'a signed script: packed as it is, LF' (Signed "a`nexit 0`n" "a`nexit 0`n$block")
+Check 'a signed script: packed as it is, CRLF' (Signed "a`r`nexit 0`r`n" "a`r`nexit 0`r`n$block")
+Check 'a signed script with other line ends: refused' (-not (Signed "a`nexit 0`n" "a`r`nexit 0`r`n$block"))
+Check 'a signed script with another hash in it: refused' (-not (Signed "'11' = 'x'`n" "'12' = 'x'`n$block"))
+Check 'a script with no signature: refused' (-not (Signed "a`n" "a`n"))
 # The names as a caller of the script gives them, through a real pwsh -File. The file it starts has release.ps1's own
 # parameters and its own line that splits the names, and only prints them.
 $split = $ast.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$known' }, $true)
