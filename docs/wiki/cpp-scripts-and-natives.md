@@ -80,7 +80,7 @@ When a native crashes on what you gave it, ViceHook catches that. The answer is 
 
 ### Give a native a model's key
 
-A model's key has 64 bits, and a `Hash` has 32. `IS_MODEL_VALID`, `REQUEST_MODEL`, `HAS_MODEL_LOADED` and 38 more natives read all 64. Since next, `natives.h` has each of them twice: with a `Hash`, and for a 64-bit number, which goes in whole. Your compiler picks the second one when you give it a `uint64_t`:
+A model's key has 64 bits, and a `Hash` has 32. `IS_MODEL_VALID`, `REQUEST_MODEL`, `HAS_MODEL_LOADED` and 38 more natives read all 64. Since 0.40.0, `natives.h` has each of them twice: with a `Hash`, and for a 64-bit number, which goes in whole. Your compiler picks the second one when you give it a `uint64_t`:
 
 ```cpp part
 const uint64_t banshee = 0x4892BE1F9E76DE37;

@@ -267,7 +267,7 @@ extern "C" {
     pub fn giveItem(ped: Entity, itemKey: u32, count: i32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn itemCount(ped: Entity, itemKey: u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.40.0.
     pub fn takeItem(ped: Entity, itemKey: u32, count: i32) -> BOOL;
     /// Since ViceHook 0.29.2.
     pub fn wardrobeItems(ped: Entity, out: *mut u32, cap: i32) -> i32;
@@ -429,7 +429,7 @@ extern "C" {
     pub fn outfitApply(ped: Entity, outfit: u32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn outfitRelease(outfit: u32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.40.0.
     pub fn outfitLoad(outfit: u32) -> BOOL;
     /// Since ViceHook 0.23.0.
     pub fn pedsDressed(out: *mut Entity, cap: i32) -> i32;

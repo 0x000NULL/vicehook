@@ -1080,7 +1080,7 @@ function vh.item_count(ped, item) end
 ---Takes items out of the player's inventory and waits for it. true when the game says it is done. ViceHook.log says why it was false.
 ---After about 2 seconds it stops waiting and is false, but the items can still go a moment later: read vh.item_count before you take again.
 ---Tried in the game with ammo, one other item, and thrown weapons the player had one of.
----nil and a reason in a ViceHook without it (since next).
+---nil and a reason in a ViceHook without it (since 0.40.0).
 ---@param ped any
 ---@param item string|integer
 ---@param count? integer 1 to 65535, 1 without it

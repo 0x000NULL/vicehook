@@ -70,8 +70,8 @@ If the game gets an update, wait for a ViceHook release that names it.
 - The Gravity choice in ViceMenu does nothing in 0.36.0 and older.
 - The game can lose the graphics device and close. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. It has also happened in the game without ViceHook. We don't know the cause yet. The [release notes](https://github.com/0x000NULL/vicehook/releases) say more.
 - Up to 0.38.1, ViceMenu's Plugins page can stay empty, or the game can crash, when plugins add a lot of pages to the menu. We found it in the code and have no report of it. Fixed in 0.39.0.
-- Mods can miss some frames in the city, up to about one in five ([#126](https://github.com/0x000NULL/vicehook/issues/126)). Things a mod moves by hand can stutter there. We're working on a fix.
-- A mod's own alert page in the pause menu can be very hard to read, most likely light text on a light page. We haven't checked it in the game yet. We're working on a fix.
+- Up to 0.39.0, mods can miss some frames in the city, up to about one in five ([#126](https://github.com/0x000NULL/vicehook/issues/126)). Things a mod moves by hand can stutter there. Fixed in 0.40.0.
+- Up to 0.39.0, a mod's own alert page in the pause menu, and the page behind its pause menu row, can be very hard to read: in our pictures the text was white on white. Fixed in 0.40.0.
 - Up to 0.37.0, when a mod has added a tab to the game's Settings screen, pressing A on the game's own rows that open a controller page does nothing. We found it in the code and haven't seen it in the game. Fixed in 0.38.0. The fix is tested without the game, not in it yet.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
 
