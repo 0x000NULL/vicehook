@@ -142,6 +142,8 @@ Since 0.14.0.
 
 `skip_intro` never presses Y, because that opens the account picker. The log says how many times it pressed A.
 
+On CNF 2.0, a new player without a save first gets the game's own pages, such as UI Text Size and Legal Notices. `skip_intro` didn't get past Legal Notices there, because Next isn't the row A presses. Go through those pages yourself.
+
 Since 0.29.2.
 
 ## [input]
