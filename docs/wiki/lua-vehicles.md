@@ -96,7 +96,7 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.vehicle_plate_set(vehicle, text) -> bool` | Since 0.21.0 (redrawing an already-drawn plate requires this change; older builds return false once drawn). 1 to 8 letters A to Z, digits and spaces. Lower case is raised, and short text gets spaces on the right. False for any other text or no such vehicle. |
+| `vh.vehicle_plate_set(vehicle, text) -> bool` | Since 0.21.0. Works before and after the plate is drawn (older builds returned false once drawn). 1 to 8 letters A to Z, digits and spaces. Lower case is raised, and short text gets spaces on the right. False for any other text or no such vehicle. |
 | `vh.vehicle_plate(vehicle) -> text or nil, why` | Since 0.21.0. The 8 characters on it, like `"AH3  76Y"`. The two blanks in the middle sit under the logo. nil and `"no plate yet"` for a car made a moment ago. |
 
 The style of the plate can't be set.
