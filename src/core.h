@@ -421,6 +421,7 @@ uint32_t takeStart(uint32_t inventory, uint32_t id, uint64_t pedA, uint64_t pedB
 int takeAnswer(uint32_t number);  // spawn.cpp: 0 not known yet, 1 done, -1 not done (or not in time)
 std::string takeBusy();    // spawn.cpp: why no take can start now, "" when one can
 void bankTick();           // spawn.cpp, script thread: logs how each bank transaction ended
+bool platePartHasText(uint32_t part);  // plate.cpp: a part that brings a plate text of its own, a fixed text or a fleet number
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void camViewTick();        // camview.cpp, script thread: the camera component caught or checked, the view request written
@@ -496,6 +497,8 @@ int handlingWheels(const Entity& vehicle, uint8_t* out[8]);  // handling.cpp, sc
 // The pointers are good for this frame only, since a deleted car's wheels may be freed with it. Look them up again each frame.
 uint8_t* vehicleStoreOf(Entity vehicle);    // gamefields.cpp, script thread: a vehicle's own handling record store (W21), or null
 uint8_t* vehicleControlOf(Entity vehicle);  // gamefields.cpp, script thread: a vehicle's control component (its driver inputs), or null
+// plate.cpp: what vehiclePlateSet does, with getVehicleParts and removeVehiclePart as arguments for the offline test
+BOOL plateSetWith(Entity vehicle, const char* text, int (*list)(Entity, uint32_t*, int), BOOL (*remove)(Entity, uint32_t));
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result

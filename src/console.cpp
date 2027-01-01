@@ -1258,7 +1258,7 @@ void run(const std::string& line) {
         if (t.size() < 4) return print("plate set $n TEXT", kErr);
         std::string text = t[3];
         for (char& c : text) if (c == '_') c = ' ';
-        return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or no such vehicle", kOk);
+        return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or the plate can't change (ViceHook.log may say why)", kOk);
     }
     if (cmd == "UPDATES") {  // updates | updates yes | updates no | updates check   (typing yes or check is the player's ask)
         std::string sub = t.size() > 1 ? upper(t[1]) : "";

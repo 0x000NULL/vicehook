@@ -25,9 +25,9 @@
 --   fake.entities                       what vh.world and vh.nearby list, with fake.player;  fake.world_off = "why": both
 --                                       give nil and that text, as in a game build ViceHook can't read
 --   fake.own                            the player's own ped while vh.change_model made them another (else nil)
---   fake.plate_ms, fake.plate           a car vh.spawn_vehicle made gets its plate drawn fake.plate_ms (1000) after.
---                                       A plate nobody set reads fake.plate ("FAKE  01"); vh.vehicle_plate_set works
---                                       before and after the plate is drawn
+--   fake.plate_ms, fake.plate           a car vh.spawn_vehicle made gets its plate drawn fake.plate_ms (1000) after;
+--                                       until then a plate nobody set reads nil, and after it fake.plate ("FAKE  01").
+--                                       A car from fake.vehicle has its plate drawn already
 --   fake.natives[name] = function(...)  your own answer for a native (the built-in ones are listed below)
 --   fake.draws                          what vh.draw drew in the last frame: {kind = "rect", x =, y =, ...} each
 --   fake.textures[name]                 the id vh.texture gave a picture file (one in fake.files or the mod's folder)
@@ -2074,8 +2074,8 @@ local function api()
     end
     return done, refused
   end
-  -- A spawned car's plate is drawn fake.plate_ms after it is made (a car from fake.vehicle has none to wait for).
-  -- A plate nobody set reads fake.plate; vh.vehicle_plate_set works both before and after it is drawn.
+  -- A spawned car's plate is drawn fake.plate_ms after it is made (a car from fake.vehicle has none to wait for). A plate
+  -- nobody set reads fake.plate from then on. The text can be set before and after that, as in ViceHook since 0.41.0.
   local function plateDrawn(v) return fake.now - (v.made or -math.huge) >= fake.plate_ms end
   function vh.vehicle_plate(v)
     if not isEntity(v) then fail("vh.vehicle_plate takes a vehicle") end

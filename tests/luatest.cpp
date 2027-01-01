@@ -3310,7 +3310,7 @@ vh.notify(string.format("plate [%s] %s|%s %s|%s", tostring(p), tostring(why), to
         pg.results[0x6471F11FF69D8A77ull] = {5, 6};
         lh::Host ph(pg);
         ph.loadAll(g_root + L"\\plate");
-        check("plates: a plate the game has drawn is a false from vh.vehicle_plate_set, not hidden",
+        check("plates: a set that is refused is a false from vh.vehicle_plate_set, not hidden",
               pg.noted("plate [AH3  76Y] nil|false nil|false"), pg.notes.empty() ? "" : pg.notes[0]);
     }
     {

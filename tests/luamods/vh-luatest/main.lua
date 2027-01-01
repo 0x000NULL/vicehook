@@ -262,10 +262,10 @@ vh.on("vhlua.start", function()
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
         table.concat(seen, ", "), turnedNow, back, back30, backLooks))
     -- W23 from Lua, as W23's own part: a banshee made 9 m ahead gets its text before the game draws its plate (about a
-    -- second after the car is made) and reads it back; 4 s on the text is still there and a second set updates it
+    -- second after the car is made) and reads it back; 4 s on the text is still there and a second set is taken too
     local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 9, z = 0})
     local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, ahead, 0)
-    local what = "lua: vh.vehicle_plate_set gives a new car its own text, and updates it once the plate is drawn"
+    local what = "lua: vh.vehicle_plate_set gives a new car its own text, and another once the plate is drawn"
     if not car then
       report(what, false, "no car was made")
     else
@@ -277,7 +277,7 @@ vh.on("vhlua.start", function()
       local second = vh.vehicle_plate_set(car, "NEW  123")
       local after = vh.vehicle_plate(car)
       report(what, bad == false and set == true and first == "KT7  42Z" and drawn == "KT7  42Z" and second == true and after == "NEW  123",
-        string.format("a '-' %s; set %s, read '%s'; after 4 s '%s'; a second set %s, now '%s'", tostring(bad), tostring(set),
+        string.format("a '-' %s; set %s, read '%s'; after 4 s '%s'; a second set %s, then '%s'", tostring(bad), tostring(set),
           tostring(first), tostring(drawn), tostring(second), tostring(after)))
       pcall(vh.delete_entity, car)
     end

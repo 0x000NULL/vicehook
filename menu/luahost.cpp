@@ -3482,8 +3482,8 @@ int vhBones(lua_State* L) {
     return 2;
 }
 
-// vh.vehicle_plate and vh.vehicle_plate_set (W23). Works both right after vh.spawn_vehicle and on a plate that is
-// already drawn (sets the redraw flag so the game draws the new text on the next draw).
+// vh.vehicle_plate and vh.vehicle_plate_set (W23). A set works on a plate that is drawn too since 0.41.0; before
+// that it returned false and the plate stayed
 int vhVehiclePlate(lua_State* L) {
     std::string text;
     const int r = gameOf(L).plateGet(checkEntity(L, 1), &text);

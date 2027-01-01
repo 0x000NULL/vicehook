@@ -24,7 +24,7 @@ static void makeCar() {
         showNotification("No car: see ViceHook.log");
         return;
     }
-    vehiclePlateSet(car, "MY   MOD");
+    vehiclePlateSet(car, "MY   MOD");  // also later, while you drive it
     vehiclePaintNearest(car, 1, 0xFF6A00, nullptr, nullptr, nullptr);
     vehicleHandlingSet(car, VH_HANDLING_GRIP, 1.5f);
     ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&car));  // the game may clear it away again later
@@ -159,11 +159,15 @@ for (int i = 0; i < count && i < 8; i++) {
 | Export | |
 |---|---|
 | `vehiclePlateGet(vehicle, out, cap)` | Reads the 8 characters. `out` needs room for 9. FALSE when the plate isn't there yet. Script only. Since 0.21.0. |
-| `vehiclePlateSet(vehicle, text)` | Writes 1 to 8 of A to Z, 0 to 9 and space. Lower case turns into upper case, and a short text gets spaces after it. FALSE for anything else. Script only. Since 0.21.0. |
+| `vehiclePlateSet(vehicle, text)` | Writes 1 to 8 of A to Z, 0 to 9 and space. Lower case turns into upper case, and a short text gets spaces after it. FALSE for any other text, a vehicle that is gone, a part with a plate text that stays on, or a game build ViceHook doesn't know. Script only. Since 0.21.0. |
 
-You can set the plate right after `spawnVehicle` returns. Since next it also works on a plate the game has already drawn, and the new text shows on the next draw. Before that it returned FALSE. A car with a fixed plate text part (slot `0xA622A940`) or a fleet number (slot `0x0DE015EA`), like a police car, keeps drawing that part's text. The game's own plates have two blanks in the middle, under the logo, like `AH3  76Y`. You can't pick the plate's style.
+Since next you can set the plate of any car at any time. Before that it only worked right after `spawnVehicle`, before the game drew the plate. The game's own plates have two blanks in the middle, under the logo, like `AH3  76Y`.
 
-How plates work is in the [plate notes](../research/plates.md).
+Some cars have a part with a plate text of its own, like the fleet number of a police car. `vehiclePlateSet` takes that part off, so the number on the car goes too. A car you just spawned may not have that part yet, so set the text again two seconds later. The part can stay off when the game saves the car.
+
+Don't set a plate every frame. The game can miss a text that comes right after another one.
+
+The style of the plate is a part. Put another one on with `addVehiclePart`. The [plate notes](../research/plates.md) have the ids.
 
 ## Your own radio station
 

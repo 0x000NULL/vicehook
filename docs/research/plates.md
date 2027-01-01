@@ -15,7 +15,6 @@ Every entity that is drawn has a render object in one pool: 1000 slots of 0x530 
 | object + 0x08 | the engine entity that owns it (the low 4 bits are flags) |
 | object + 0x504 | a float the game's update writes each frame (a distance used for level of detail) |
 | object + 0x508 | the plate text: 8 ASCII bytes, no NUL |
-| object + 0x510 | flags byte; bit 0 (`0x01`) marks the plate dirty for redraw and is cleared by the game |
 | object + 0x514 | a 32-bit value that is the same for one model |
 
 The game's own plates are random: 3 characters, two spaces, 3 characters, for example `AH3  76Y`. The first
@@ -34,36 +33,52 @@ plate from what is there.
 So a text written into the object before the setup runs is the plate. We checked it in game: with a text written
 into a new car's object, the car wore a Leonida plate reading that text.
 
-A text written after the setup has run changes the 8 bytes and not the plate unless bit 0 of `object + 0x510` is set.
-Sending the camera far away and back doesn't draw the plate again. `vehiclePlateSet` sets bit 0 (keeping the other bits)
-when overwriting non-zero text, so the game draws the new plate on the next draw.
+A text written after the setup has run changes the 8 bytes and not the plate, until the bit below is set. Sending the camera far away and back
+doesn't draw the plate again.
 
 ## Changing a plate that is already drawn
 
-Tried in the game by kumode on build 1.0.2.1 (#134):
+Read in the game's code and data on 2026-12-27, build 1.0.2.1. `vehiclePlateSet` does it since next. We
+haven't seen it in the game ourselves yet. kumode tried the bit in the game on the same build (#134).
 
-- Next to the text, the game keeps a flags byte at `object + 0x510`. Setting bit `0` (`|= 0x01`, preserving upper bits)
-  tells the game to draw the plate again from `object + 0x508` on the next draw and clear bit `0` (`&= ~0x01`).
-- With several new texts one after another on the same car, the game drew the plate again each time and cleared
-  the bit between draws.
-- The unnamed native `0x627BE048D91DF1C7` (one argument, the vehicle, returns nothing; `game + 0x4AA4AB0` ->
-  `game + 0x3D45840`) and the render check (`game + 0x306BE55`) use the same flag.
+- Next to the text, bit 0 of the byte at object + 0x510 says "draw this plate again". When it is set, the game takes the
+  text again the next time the car is drawn, draws the plate and clears the bit. `vehiclePlateSet` writes the text and
+  then sets the bit.
+- The plate setup clears the bit too, at its end (setup + 0x22D). ViceHook checks that this code is there. On a build
+  where it isn't, a drawn plate stays as it is and the answer is FALSE.
+- The unnamed native `0x627BE048D91DF1C7` (one argument, the vehicle, returns nothing) uses it to give a car a new
+  random plate.
 - A plate text can also be a car part, in slot `0xA622A940`. The fleet numbers on police and other service cars are
-  parts in slot `0x0DE015EA`. When a car has one of these, the game draws that text and not the 8 bytes.
-- Some cars in kumode's game read `BOB  RU ` after a save was loaded. A new text shows on them too, but the save doesn't
-  keep it.
+  parts in slot `0x0DE015EA`. When a car has one of these, the game draws that text and not the 8 bytes. So
+  `vehiclePlateSet` writes the text and takes the part off, and doesn't set the bit: the game sets it when the part is
+  gone. `tools/gen_platetexts.py` makes the list of the 872 parts.
+
+What kumode saw in the game (#134):
+
+- With several new texts one after another on the same car, the game drew the plate each time and cleared the bit in
+  between.
+- Some cars read `BOB  RU ` after a save was loaded. A new text shows on them too, but the save doesn't keep it.
 
 ## The plate's style
 
-Read in the game's data on the same day, not tried in the game. The style (the state, the colours) is a car part too,
+Read in the game's data on the same day, not seen in the game yet. The style (the state, the colours) is a car part too,
 in slot `0xA239AC32`. There are 94 designs. Cars and bikes have separate lists, no model uses parts from both, and a few
-models have a small list of their own. Putting another part from the car's own list in that slot with `addVehiclePart`
-should change the style.
+models have a small list of their own. `addVehiclePart` puts another part from the car's own list in that slot.
+
+The parts most car models can have. The game's text has no names for the designs:
+
+| Part | Car models that can have it |
+|---|---|
+| `0xF6F10845` | 184 |
+| `0x65BFE5E1` | 139 |
+| `0x6FC679EE` | 105 |
+| `0x362A596F` | 72 |
+| `0x2D08D0F8` | 61 |
+| `0x51E510E0` | 36 |
 
 ## What isn't known
 
-- If a changed plate stays in a save on other cars.
-- Whether changing the plate style part in slot `0xA239AC32` works in the game.
+- If a changed plate stays in a save on other cars, and if a part that was taken off stays off there.
 - What the 32-bit value at object + 0x514 is for. It is the same for every car of one model. Changing it was not tried.
 
 ## How it was found

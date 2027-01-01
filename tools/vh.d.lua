@@ -1063,10 +1063,9 @@ function vh.vehicle_wheels(vehicle) end
 ---@return string?, string?
 function vh.vehicle_plate(vehicle) end
 ---Gives a car's plate this text: 1 to 8 of A to Z, 0 to 9 and space (lower case is made upper, short text is padded with
----spaces on the right). Works both right after vh.spawn_vehicle and on a plate that is already drawn (Since next; false
----there before that). A car with a fixed plate part or a fleet number, like a police car, keeps drawing that part's
----text. false for text that isn't valid or no such vehicle. nil and "needs a newer ViceHook"
----without it in this ViceHook.
+---spaces on the right). A plate that is drawn already changes the next time the game draws the car (before ViceHook 0.41.0 that
+---was false). A part with a plate text of its own, such as a police car's fleet number, comes off. false for text that isn't
+---valid, a car that is gone or such a part that stays on. nil and "needs a newer ViceHook" without it in this ViceHook.
 ---@param text string
 ---@return boolean?, string?
 function vh.vehicle_plate_set(vehicle, text) end

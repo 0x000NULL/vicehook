@@ -1397,6 +1397,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestPlateDrawn();
 void selftestModPlates();
 void selftestViseSkip();
 void selftestPaintNearest();
@@ -2592,7 +2593,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"phonebuffers", selftestPhoneBuffers}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"everyframe", selftestEveryFrame}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
+                                  {"shopkeep", selftestShopKeep}, {"phonebuffers", selftestPhoneBuffers}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"platedrawn", selftestPlateDrawn}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"everyframe", selftestEveryFrame}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -5392,8 +5393,7 @@ void selftestTexSwapBack() {
 
 // ---- part "plates": W23, license plates. vehiclePlateSet gives a car made now its own text before the game draws the
 // plate (about a second after the car is made); vehiclePlateGet reads it, and the game's own plates (traffic) read like
-// "AH3  76Y". After the game has drawn the plate a second set updates it and asks for a redraw (bit 0 of object + 0x510).
-// The drawn plate itself is a picture, taken by hand (docs/compat/larp-20261219-w23-plates.txt).
+// "AH3  76Y". After the game has drawn the plate a second set is taken too; part "platedrawn" has the pictures of that.
 bool plateLooksReal(const char* t) {  // 3 of A-Z 0-9, 2 spaces, 3 of A-Z 0-9
     if (strlen(t) != 8 || t[3] != ' ' || t[4] != ' ') return false;
     for (int i : {0, 1, 2, 5, 6, 7})
@@ -5497,13 +5497,99 @@ void selftestPlates() {
     WAIT(4000);  // the game makes and draws the plate in about a second
     got = vehiclePlateGet(v, t, sizeof(t));
     const BOOL second = vehiclePlateSet(v, "NEW  123");
-    WAIT(1500);  // let the game run at least one redraw cycle with the dirty flag set
     char t2[16] = {};
     vehiclePlateGet(v, t2, sizeof(t2));
-    snprintf(d, sizeof(d), "after 4 s the plate reads '%s'; a second set returned %d and after 1.5 s it reads '%s'", t, second, t2);
-    check("W23: the text is still there once the game has drawn the plate, and a second set updates it",
+    snprintf(d, sizeof(d), "after 4 s the plate reads '%s'; a second set returned %d and it reads '%s'", t, second, t2);
+    check("W23: the text is still there once the game has drawn the plate, and a second set is taken",
           got && !strcmp(t, "KT7  42Z") && second && !strcmp(t2, "NEW  123"), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "platedrawn": W23, a plate that is drawn already gets another text, another style, and a text over a part that has one
+// of its own. The text and the parts are read back here; what the plate looks like is in the pictures, all from one camera on
+// the back of a banshee that stands still: pd-before and pd-still (nothing changed between them: the control), pd-text, pd-style,
+// pd-fixed (the car's own fixed text put on), pd-over (a text set over that) and pd-twice (two texts right after each other).
+// A person looks at the pictures too.
+bool hasPart(Vehicle v, uint32_t part) {
+    uint32_t parts[1024];
+    const int n = std::min(getVehicleParts(v, parts, 1024), 1024);
+    return n > 0 && std::find(parts, parts + n, part) != parts + n;
+}
+void selftestPlateDrawn() {
+    char d[500], own[16] = {}, t[16] = {};
+    constexpr uint32_t kStyles[] = {0x2D08D0F8, 0x65BFE5E1};  // two plate styles the banshee can have
+    constexpr uint32_t kFixed = 0x0177429F;                    // its own fixed text
+    pump(5000);
+    std::string why;
+    if (!drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why)) return setupMiss("W23: a drawn plate", ("no place to stand: " + why).c_str());
+    pump(2000);
+    Vehicle v{};
+    if (!texswapBanshee(&v)) return setupMiss("W23: a drawn plate", "no banshee was made");
+    pump(1500);
+    ENTITY::FREEZE_ENTITY_POSITION(v, TRUE);
+    const int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, -4.2f, 0.6f)), vec(0, 0, 0), 28.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, -2.2f, 0.3f)));
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    const auto end = [&](const char* setup) {
+        if (setup) setupMiss("W23: a drawn plate", setup);
+        CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+        CAM::DESTROY_CAM(cam, FALSE);
+        if (ENTITY::DOES_ENTITY_EXIST(v)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    };
+    pump(10000);  // on screen all this time, so the plate is drawn
+    if (!ENTITY::DOES_ENTITY_EXIST(v)) return end("the car was gone before the first picture");
+    if (hasPart(v, kFixed)) removeVehiclePart(v, kFixed), pump(2500);
+    const BOOL read = vehiclePlateGet(v, own, sizeof(own));
+    const bool first = hasPart(v, kStyles[0]), second = hasPart(v, kStyles[1]);
+    snprintf(d, sizeof(d), "plate read %d '%s', style %08X %s, style %08X %s", read, own, kStyles[0], first ? "on" : "off", kStyles[1], second ? "on" : "off");
+    logLine((std::string("selftest: platedrawn: ") + d).c_str());
+    if (!read || !plateLooksReal(own)) return end(d);
+    shot("pd-before", "frame");
+    pump(3000);
+    shot("pd-still", "frame");
+
+    const BOOL set = vehiclePlateSet(v, "vic  e01");
+    pump(2500);
+    BOOL got = vehiclePlateGet(v, t, sizeof(t));
+    snprintf(d, sizeof(d), "it read '%s'; set %d, then read %d '%s'", own, set, got, t);
+    check("W23: a drawn plate takes a new text and reads back (picture pd-text)", set && got && !strcmp(t, "VIC  E01"), d);
+    shot("pd-text", "frame");
+
+    if (first == second) setupMiss("W23: another plate style", "the car has neither or both of the two styles");
+    else {
+        const uint32_t was = kStyles[first ? 0 : 1], other = kStyles[first ? 1 : 0];
+        const BOOL added = addVehiclePart(v, other);
+        pump(2500);
+        got = vehiclePlateGet(v, t, sizeof(t));
+        const bool on = hasPart(v, other), off = !hasPart(v, was);
+        snprintf(d, sizeof(d), "%08X for %08X: added %d, on %d, the old one off %d, the text reads '%s'", other, was, added, on, off, t);
+        check("W23: a plate style is a part: another one goes on, the old one comes off, the text stays (picture pd-style)",
+              added && on && off && got && !strcmp(t, "VIC  E01"), d);
+        shot("pd-style", "frame");
+    }
+
+    addVehiclePart(v, kFixed);
+    pump(2500);
+    if (!hasPart(v, kFixed)) setupMiss("W23: a text over a fixed one", "the fixed text didn't go on");
+    else {
+        shot("pd-fixed", "frame");
+        const BOOL over = vehiclePlateSet(v, "NEW  123");
+        pump(2500);
+        got = vehiclePlateGet(v, t, sizeof(t));
+        const bool gone = !hasPart(v, kFixed);
+        snprintf(d, sizeof(d), "set %d, the fixed text's part gone %d, it reads '%s'", over, gone, t);
+        check("W23: a text set over a part with a fixed text takes that part off (picture pd-over)", over && gone && got && !strcmp(t, "NEW  123"), d);
+        shot("pd-over", "frame");
+    }
+
+    // two texts right after each other: the second one is the plate
+    const BOOL one = vehiclePlateSet(v, "ONE  111"), two = vehiclePlateSet(v, "TWO  222");
+    pump(4000);
+    got = vehiclePlateGet(v, t, sizeof(t));
+    snprintf(d, sizeof(d), "set %d and %d, 4 s later it reads '%s'", one, two, t);
+    check("W23: of two texts set right after each other the second one stays (picture pd-twice)", one && two && got && !strcmp(t, "TWO  222"), d);
+    shot("pd-twice", "frame");
+    end(nullptr);
 }
 
 // ---- part "modplates": the plates module swapped while the game runs (src/modules.cpp). Needs the control pipe and the

@@ -7519,6 +7519,11 @@ int wmain(int argc, wchar_t** argv) {
                    !gameFieldSet(Entity{}, "police.heat_tier", 0) && !gameFieldSet(Entity{}, "police.known_look.appearance", 0),
                "police heat fields on a stand-in: unavailable with the reason, get and set FALSE");
     }
+    {   // W23: the parts vehiclePlateSet takes off, from the game's files: a fixed text, a banshee's, a fleet number; not a plate style, nor the empty fleet number
+        const bool texts = platePartHasText(0x4B5BDF84) && platePartHasText(0x0177429F) && platePartHasText(0x809D287E);
+        expect(texts && !platePartHasText(0x65BFE5E1) && !platePartHasText(0x2D08D0F8) && !platePartHasText(0x7DAF0CCB) && !platePartHasText(0) && !platePartHasText(~0u),
+               "plates: a part with a text of its own is known by its id, a plate style isn't one");
+    }
     {   // W28: paintNearest needs no game: the table is ViceHook's own
         uint32_t part = 0, colour = 0;
         float dist = -1.f;
