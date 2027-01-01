@@ -526,6 +526,10 @@ const LuaNative* findNative(const char* name) {
 // Names that Luau scripts use for natives natives.h has under another name, or only by number.
 struct OtherName { const char* name; uint64_t id; };
 constexpr OtherName kOtherNames[] = {
+    {"ANIMSCENE::_IS_CUTSCENE_PLAYING", 0x5729033625EDA6F2ull},
+    {"AUDIO::_IS_ANY_SCRIPTED_CONVERSATION_PLAYING", 0x6BB86CE0A5ECA795ull},
+    {"AUDIO::_IS_ENTITY_AUDIO_EMITTER_ENABLED", 0x74C4241B2912BA19ull},
+    {"AUDIO::_SET_ENTITY_AUDIO_EMITTER_ENABLED", 0x8A6F13E7CB1538E6ull},
     {"ENTITY::_GET_ALL_ENTITIES_WITH_TAG", 0x19ABD85B91CEBB7Dull},
     {"GRAPHICS::_SET_TIMECYCLE_MODIFIER_BY_HASH", 0xDF6B189FEBC2F881ull},
     {"HUD::_GET_MESSAGE_REQUEST_STATUS", 0x333B03B7D4BE2E66ull},
@@ -554,6 +558,8 @@ constexpr OtherName kOtherNames[] = {
     {"PATH::_IS_PENDING_ROUTE_IN_GPS_SLOT", 0x985F76BAEAD4B959ull},
     {"PATH::_SET_ROUTE_IN_GPS_SLOT_ENABLED", 0x6EE1E720B7892B16ull},
     {"PATH::_STOP_ROUTE_IN_GPS_SLOT", 0xFD65655FBAC675BEull},
+    {"PED::_GET_NUM_ACTIVE_BULLETS_FOR_PED", 0x44A2FA4AF7437839ull},
+    {"PED::_IS_PED_WEARING_ITEM_IN_CATEGORY", 0xEF6490AA6C162BBAull},
     {"PED::_SET_PRESET_OUTFIT_FOR_PED", 0x047A20AA90AD25A6ull},
     {"PLAYER::IS_PLAYER_CONTROL_ON", 0xBF3072E0CFFAE89Eull},
     {"PLAYER::_GET_HAS_INTERACTION_BEEN_COMPLETED", 0xBBCAC00C33D6CC3Cull},
@@ -563,6 +569,8 @@ constexpr OtherName kOtherNames[] = {
     {"UILOG::UILOG_HAS_DISPLAYED_CACHED_OBJECTIVE", 0xAD391AC84969651Aull},
     {"UILOG::UILOG_SET_CACHED_OBJECTIVE", 0xBB8C275AF34A2E1Eull},
     {"UILOG::_CLEAR_CACHED_OBJECTIVE", 0xD884BE07200F2BE8ull},
+    {"WEAPON::_GET_CURRENT_PED_WEAPON_GUID", 0xC498B5E24B6DE1D7ull},
+    {"WEAPON::_IS_PED_CURRENT_WEAPON_SILENCED", 0x272EFAD142263DCAull},
 };
 // A native's name without its namespace and the _ in front: scripts put some natives in another namespace
 // (MAP::REMOVE_BLIP is HUD::REMOVE_BLIP here), and no two natives in the table share what is left.
@@ -2792,7 +2800,7 @@ void interrupt(lua_State* L, int gc) {
 
 Host::~Host() { close(); }
 
-// VISE::_SET_TEXT_LABEL "u32,str->b", _CLEAR_TEXT_LABEL "u32->b", _GET_TEXT_LABEL "u32->str"
+// VISE::_SET_TEXT_LABEL "u32,str->b", _CLEAR_TEXT_LABEL "u32->b", _GET_TEXT_LABEL "u32->str" or "u32,buf,i32->b"
 void Host::builtinDefaults() {
     builtins_["VISE::_SET_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
         if (n != 2 || !c[1]) return *why = "takes a label and a text", false;
@@ -2803,9 +2811,17 @@ void Host::builtinDefaults() {
         return game_.labelClear(static_cast<uint32_t>(c[0])), r[0] = 1, true;
     };
     builtins_["VISE::_GET_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
-        if (n != 1) return *why = "takes a label", false;
-        r[0] = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_) ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0;
-        return true;
+        if (n != 1 && !(n == 3 && c[1])) return *why = "takes a label, or a label, a buffer and its size", false;
+        const bool found = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_);
+        if (n == 1) return r[0] = found ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0, true;
+        // VISE scripts' form: the text goes into their buffer, cut to its size and NUL-ended
+        if (const int size = static_cast<int32_t>(c[2]); size > 0) {
+            char* out = reinterpret_cast<char*>(c[1]);
+            const size_t len = found ? (std::min)(labelOut_.size(), static_cast<size_t>(size - 1)) : 0;
+            memcpy(out, labelOut_.data(), len);
+            out[len] = 0;
+        }
+        return r[0] = found, true;
     };
     // "i32->b": starts loading an outfit collection, which the script then puts on with the game's natives
     builtins_["VISE::_LOAD_OUTFIT_COLLECTION"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {

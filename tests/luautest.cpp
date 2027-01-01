@@ -362,6 +362,20 @@ vise.native.call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(vise.native
 vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
 local key = vise.gameui.text_key("Keyed")
 vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
+local whole, cut = buffer.create(32), buffer.create(32)
+local got = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, whole, 32)
+vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, cut, 3)
+local none = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x1, buffer.create(8), 8)
+vise.log("label into a buffer " .. tostring(got) .. " " .. string.match(buffer.tostring(whole), "^[^%z]*") .. " " ..
+    string.match(buffer.tostring(cut), "^[^%z]*") .. " " .. tostring(none))
+local names = {}
+for _, n in {"ANIMSCENE::_IS_CUTSCENE_PLAYING", "AUDIO::_IS_ANY_SCRIPTED_CONVERSATION_PLAYING",
+    "AUDIO::_IS_ENTITY_AUDIO_EMITTER_ENABLED", "AUDIO::_SET_ENTITY_AUDIO_EMITTER_ENABLED",
+    "PED::_GET_NUM_ACTIVE_BULLETS_FOR_PED", "PED::_IS_PED_WEARING_ITEM_IN_CATEGORY",
+    "WEAPON::_GET_CURRENT_PED_WEAPON_GUID", "WEAPON::_IS_PED_CURRENT_WEAPON_SILENCED"} do
+    table.insert(names, tostring(vise.native.resolve(n)))
+end
+vise.log("vise names " .. table.concat(names, " "))
 vise.log("unknown native " .. tostring(ok3))
 local nat = vise.native
 vise.log("other names " .. tostring(nat.resolve("MISC::_REQUEST_OUTFIT_COLLECTION")) .. " " ..
@@ -432,6 +446,11 @@ int wmain(int argc, wchar_t** argv) {
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
     check("exports: a script's function by name", g.logged("export 5"));
     check("text labels: VISE::_SET/_GET_TEXT_LABEL and gameui.text_key", g.logged("labels Ours true") && g.labels.size() == 2);
+    check("text labels: _GET_TEXT_LABEL into a buffer, cut to its size; a label with no text gives false",
+          g.logged("label into a buffer true Ours Ou false"));
+    check("natives: VISE's names for eight natives resolve to its ids",
+          g.logged("vise names 0x5729033625EDA6F2 0x6BB86CE0A5ECA795 0x74C4241B2912BA19 0x8A6F13E7CB1538E6 "
+                   "0x44A2FA4AF7437839 0xEF6490AA6C162BBA 0xC498B5E24B6DE1D7 0x272EFAD142263DCA"));
     check("vise.wait at load is an error; ViceHook's missing parts answer false and why",
           g.logged("wait at load false") && g.logged("save_get false not in ViceHook yet"));
     std::string wrong;  // called twice each above

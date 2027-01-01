@@ -32,7 +32,8 @@ in each other's way.
   `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out. Since 0.31.0, a `buf` reaches the
   native on a 16-byte boundary, as a copy that comes back after the call. Put vectors at offsets that divide by 16.
   Since 0.40.0, a script can also use another name for a native: one in another namespace (`MAP::REMOVE_BLIP` for
-  `HUD::REMOVE_BLIP`), one without the `_` in front, and some names that `natives.h` doesn't have.
+  `HUD::REMOVE_BLIP`), one without the `_` in front, and some names that `natives.h` doesn't have. VISE's names for the
+  silencer check, the weapon's GUID, the audio emitter switch and five more are among them.
   `MISC::_REQUEST_OUTFIT_COLLECTION` and `MISC::_COPY_PED_OUTFIT_TO_COLLECTION` worked in the game. The others aren't
   tried in it yet.
   `PLAYER::IS_PLAYER_CONTROL_ON` is one of those. It takes a prompt's id and says if that prompt still exists. It
@@ -71,6 +72,7 @@ in each other's way.
   `text_clear`, `text_key`).
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
+  `_GET_TEXT_LABEL` takes `"u32->str"`, or `"u32,buf,i32->b"` with a buffer and its size.
   Since 0.40.0, `VISE::_LOAD_OUTFIT_COLLECTION` too. It also gives false for an outfit that's already loaded. Ask for
   the outfit's appearance after this call, because it's empty before. Tested with larp, with one outfit.
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
