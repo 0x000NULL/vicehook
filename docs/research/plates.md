@@ -40,18 +40,18 @@ when overwriting non-zero text, so the game draws the new plate on the next draw
 
 ## Changing a plate that is already drawn
 
-Verified in-game on build 1.0.2.1 (timestamp `1794606036`):
+Tried in the game by kumode on build 1.0.2.1 (#134):
 
 - Next to the text, the game keeps a flags byte at `object + 0x510`. Setting bit `0` (`|= 0x01`, preserving upper bits)
   tells the game to draw the plate again from `object + 0x508` on the next draw and clear bit `0` (`&= ~0x01`).
-- In back-to-back live edits on the same vehicle, the game visibly redrew the plate each time and cleared `0x01` back to
-  `0x00` between draws; overwriting already-drawn `BOB  RU ` plates worked the same way.
+- With several new texts one after another on the same car, the game drew the plate again each time and cleared
+  the bit between draws.
 - The unnamed native `0x627BE048D91DF1C7` (one argument, the vehicle, returns nothing; `game + 0x4AA4AB0` ->
   `game + 0x3D45840`) and the render check (`game + 0x306BE55`) use the same flag.
 - A plate text can also be a car part, in slot `0xA622A940`. The fleet numbers on police and other service cars are
   parts in slot `0x0DE015EA`. When a car has one of these, the game draws that text and not the 8 bytes.
-- This updates the live rendered plate only; it does not persist across saves on vehicles affected by the `BOB  RU`
-  save overwrite.
+- Some cars in kumode's game read `BOB  RU ` after a save was loaded. A new text shows on them too, but the save doesn't
+  keep it.
 
 ## The plate's style
 
@@ -62,6 +62,7 @@ should change the style.
 
 ## What isn't known
 
+- If a changed plate stays in a save on other cars.
 - Whether changing the plate style part in slot `0xA239AC32` works in the game.
 - What the 32-bit value at object + 0x514 is for. It is the same for every car of one model. Changing it was not tried.
 
