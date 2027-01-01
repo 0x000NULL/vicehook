@@ -813,3 +813,339 @@ Mouse and pad buttons can't be used here	Fare ve kol düğmeleri burada kullanı
 %s is taken: %s	%s kullanımda: %s
 Put the console and reload keys back	Konsol ve yenileme tuşlarını sıfırla
 Delete turns it off, Esc cancels	Delete kapatır, Esc iptal eder
+Aircon	Klimalar
+Aircraft	Hava araçları
+Aircraft scrap	Uçak hurdası
+Airport	Havalimanı
+Ambient men	Sıradan erkekler
+Ambient women	Sıradan kadınlar
+Ambulance	Ambulans
+Animals: birds	Hayvanlar: kuşlar
+Animals: crabs	Hayvanlar: yengeçler
+Animals: fish	Hayvanlar: balıklar
+Animals: frogs and toads	Hayvanlar: kurbağalar
+Animals: mammals	Hayvanlar: memeliler
+Animals: reptiles	Hayvanlar: sürüngenler
+Animation	Animasyon
+Areca	Areka palmiyeleri
+Artwork	Sanat eserleri
+Artwork bespoke	Özel sanat eserleri
+Bald cypresses	Bataklık servileri
+Bank	Banka
+Bar	Bar
+Barrels	Variller
+Barriers	Bariyerler
+Beach	Plaj
+Benches	Banklar
+Bicycles-scooters-mobility	Bisiklet ve scooter
+Billboards	Reklam panoları
+Bins	Çöp kutuları
+Boats	Tekneler
+Boats fishing	Tekne: balıkçı
+Boats misc	Tekne: diğer
+Boats sail	Tekne: yelkenli
+Boats small	Tekne: küçük
+Boats speed	Tekne: sürat
+Boats sports	Tekne: spor
+Boats swamp	Tekne: bataklık
+Boats tour	Tekne: gezi
+Boats util-transport	Tekne: hizmet ve yük
+Boats yachts	Tekne: yatlar
+Bollards	Dubalar
+Bridges	Köprüler
+Building	Bina
+Bus	Otobüs
+Camping	Kamp
+Cardboard	Karton
+Cargo	Kargo
+Cars	Arabalar
+Cars classic	Araba: klasik
+Cars compact	Araba: kompakt
+Cars convertible	Araba: üstü açık
+Cars coupe	Araba: coupe
+Cars custom	Araba: modifiyeli
+Cars electric	Araba: elektrikli
+Cars hyper	Araba: hiper
+Cars luxury	Araba: lüks
+Cars muscle	Araba: muscle
+Cars off-road	Araba: arazi
+Cars pickup	Araba: pikap
+Cars sedan	Araba: sedan
+Cars sport	Araba: spor
+Cars sport-classic	Araba: klasik spor
+Cars super	Araba: süper
+Cars suv	Araba: SUV
+Casino	Kumarhane
+Chairs	Sandalyeler
+Characters (cmp)	Karakterler (cmp)
+Characters (com)	Karakterler (com)
+Characters (cti)	Karakterler (cti)
+Characters (sws)	Karakterler (sws)
+Chiller	Soğutucular
+City trees	Şehir ağaçları
+Club	Kulüp
+Clutter	Ufak eşyalar
+Coastguard	Sahil güvenlik
+Coastline	Kıyı şeridi
+Code	Kod
+Commercial	Ticari
+Construction	İnşaat
+Construction vehicles	İş makineleri
+Containers	Konteynerler
+Corn	Mısır
+Crane	Vinç
+Crates	Kasalar
+Cvar	Cvar
+Dances	Danslar
+Dead	Kurumuş
+Debris	Döküntüler
+Des ahat balcony collapse	Yıkım ahat: balkon çökmesi
+Des ahat pallet drop	Yıkım ahat: palet düşmesi
+Des bha snake tank	Yıkım bha: yılan tankı
+Des bhf lobby door	Yıkım bhf: lobi kapısı
+Des bhf tower collapse	Yıkım bhf: kule çökmesi
+Des bhf vault door	Yıkım bhf: kasa kapısı
+Des bhp safe pull	Yıkım bhp: kasa sökme
+Des bil pa swat van barrier crash	Yıkım bil pa: SWAT aracı bariyeri
+Des bil pent balconies	Yıkım bil pent: balkonlar
+Des bil pent balcony front	Yıkım bil pent: ön balkon
+Des bil pent balcony rear	Yıkım bil pent: arka balkon
+Des bil pent balcony side	Yıkım bil pent: yan balkon
+Des bil pent crane smash	Yıkım bil pent: vinç çarpması
+Des coa container explosions	Yıkım coa: konteyner patlaması
+Des csc eco frack site	Yıkım csc: çatlatma sahası
+Des ctb ceiling collapse	Yıkım ctb: tavan çökmesi
+Des ctb lobby door exp	Yıkım ctb: lobi kapısı patlaması
+Des dis bml whale exp	Yıkım dis bml: balina patlaması
+Des kth dp cargo containers	Yıkım kth dp: yük konteynerleri
+Des mkt	Yıkım mkt
+Des mph elevator cable snap	Yıkım mph: asansör halatı kopması
+Des mtl dtt haybales	Yıkım mtl dtt: saman balyaları
+Des rha table smash	Yıkım rha: masa kırılması
+Destruction	Yıkım
+Door garage	Kapı: garaj
+Door roller	Kapı: kepenk
+Door sliding	Kapı: sürgülü
+Door standard	Kapı: standart
+Doors	Kapılar
+Electricbox	Elektrik panoları
+Electronics	Elektronik
+Elevator	Asansör
+Encounter characters (ie)	Karşılaşma karakterleri (ie)
+Escalator	Yürüyen merdiven
+Excon trees	Excon ağaçları
+Ext adornments	Dış süslemeler
+Extras (ex)	Figüranlar (ex)
+Faces	Yüz ifadeleri
+Facilities	Tesisat
+Fake int	Sahte iç mekân
+Farm	Çiftlik
+Fastfood	Fast food
+Fence metal	Çit: metal
+Fence wire	Çit: tel
+Fence wood	Çit: ahşap
+Fencetech metal	Çit sistemi: metal
+Fencetech veg	Çit sistemi: bitki
+Fencetech wire	Çit sistemi: tel
+Fencetech wood	Çit sistemi: ahşap
+Ferns	Eğrelti otları
+Fire	İtfaiye
+Firs	Köknarlar
+Fixtures	Sabit donanım
+Flags	Bayraklar
+Flowers	Çiçekler
+Flyers	Uçanlar
+Fruit trees	Meyve ağaçları
+Furniture	Mobilya
+Furniture bathroom	Mobilya: banyo
+Furniture bedroom	Mobilya: yatak odası
+Furniture dining	Mobilya: yemek odası
+Furniture hall	Mobilya: antre
+Furniture kitchen	Mobilya: mutfak
+Furniture lounge	Mobilya: salon
+Gangs	Çeteler
+Gantries	Üst geçit iskeleleri
+Garage	Garaj
+Garden	Bahçe
+Gates	Büyük kapılar
+General	Genel
+Generic bushes	Genel çalılar
+Generic crops	Genel ekinler
+Generic grass	Genel otlar
+Generic palms	Genel palmiyeler
+Generic rocks	Genel kayalar
+Generic underwater	Genel su altı
+Gestures	El hareketleri
+Glass exteriors	Dış camlar
+Glass interiors	İç camlar
+Granite	Granit
+Gym	Spor salonu
+Harbour	Liman
+Hedges	Çit bitkileri
+Hotel	Otel
+Ib attachments	Ib ekleri
+Imposters	Uzak görünüm modelleri
+Industrial	Sanayi
+Instruments	Çalgılar
+Int doors	İç kapılar
+Interior plants	İç mekân bitkileri
+Ivy	Sarmaşık
+Kitchen utensils	Mutfak gereçleri
+Kudzu	Kudzu sarmaşığı
+Ld collectables	Bölüm: toplanabilirler
+Ld commodities	Bölüm: mallar
+Ld containers	Bölüm: çanta ve kutular
+Ld cutscene	Bölüm: ara sahne
+Ld discoverbles	Bölüm: keşifler
+Ld disguises	Bölüm: kılıklar
+Ld doors	Bölüm: kapılar
+Ld drugs	Bölüm: uyuşturucular
+Ld edibles	Bölüm: yiyecek içecek
+Ld icons	Bölüm: simgeler
+Ld mission	Bölüm: görev
+Ld mission frag	Bölüm: görev, kırılır
+Ld ped	Bölüm: yaya eşyaları
+Ld pickups	Bölüm: alınabilirler
+Ld robbery	Bölüm: soygun
+Ld shootingranges	Bölüm: atış poligonu
+Ld vehicle discoverables	Bölüm: araç keşifleri
+Leads	Başroller
+Level design	Bölüm tasarımı
+Lighting	Aydınlatma
+Lights emitters	Işık: kaynaklar
+Lights ext ceiling	Işık: dış tavan
+Lights ext floor	Işık: dış zemin
+Lights ext path	Işık: yol
+Lights ext wall	Işık: dış duvar
+Lights int ceiling	Işık: iç tavan
+Lights int floor	Işık: iç zemin
+Lights int furniture	Işık: mobilya
+Lights int wall	Işık: iç duvar
+Lights misc	Işık: diğer
+Lights proxy	Işık: vekil modeller
+Lights systems	Işık: sistemler
+Loan	Kredi
+Logs	Kütükler
+Luggage	Bavullar
+Machinery	Makineler
+Mangroves	Mangrovlar
+Mannequins	Cansız mankenler
+Maples	Akçaağaçlar
+Medical	Sağlık
+Memorials	Anıtlar
+Menus	Yemek menüleri
+Metro	Metro
+Military	Askeri
+Minigame	Mini oyun
+Mirrors	Aynalar
+Mission characters (m)	Görev karakterleri (m)
+Modular branding props	Modüler: marka öğeleri
+Modular doorframes	Modüler: kapı kasaları
+Modular doors	Modüler: kapılar
+Modular dressing	Modüler: süslemeler
+Modular overlays	Modüler: kaplamalar
+Modular snapprops	Modüler: takılır nesneler
+Modular structures	Modüler: yapılar
+Modular windows	Modüler: pencereler
+More characters	Diğer karakterler
+Motorbikes	Motosikletler
+Motorsport	Motor sporları
+Oaks	Meşeler
+Office	Ofis
+Old crops	Eski ekinler
+Old grass	Eski otlar
+Old palms	Eski palmiyeler
+Old trees	Eski ağaçlar
+Ornaments	Süs eşyaları
+Outdoor market	Açık pazar
+Pallets	Paletler
+Palmetto	Cüce palmiyeler
+Parasols	Güneş şemsiyeleri
+Ped hair accs	Yaya saç aksesuarları
+Pines	Çamlar
+Police	Polis
+Potted plants	Saksı bitkileri
+Produce	Sebze meyve
+Quads	ATV'ler
+Rail	Demiryolu
+Recreational	Eğlence
+Roadside	Yol kenarı
+Rooftop	Çatı
+Royal	Kral palmiyeleri
+Rubbish	Çöp ve moloz
+Rural	Kırsal
+Scenario loops	Senaryo döngüleri
+Scrap	Hurda
+Secmotion hair	Hareketli saç
+Security	Güvenlik
+Service men	Erkek çalışanlar
+Service women	Kadın çalışanlar
+Shelves	Raflar
+Shelving modular	Modüler raflar
+Shop artisan	Dükkân: el sanatları
+Shop barber	Dükkân: berber
+Shop clothing	Dükkân: giyim
+Shop electrical	Dükkân: elektrikçi
+Shop fishing	Dükkân: balıkçılık
+Shop fixings	Dükkân: donanım
+Shop food	Dükkân: gıda
+Shop grocery	Dükkân: market
+Shop gun	Dükkân: silah
+Shop jewellery	Dükkân: kuyumcu
+Shop laundry	Dükkân: çamaşırhane
+Shop liqour	Dükkân: içki
+Shop pawn	Dükkân: rehinci
+Shop tattoo	Dükkân: dövmeci
+Shop thrift	Dükkân: ikinci el
+Showroom	Galeri
+Signs	Tabelalar
+Signs commercial	Tabela: ticari
+Signs general	Tabela: genel
+Signs hanging	Tabela: asma
+Signs highway	Tabela: otoyol
+Signs roadside	Tabela: yol kenarı
+Sofas	Koltuklar
+Sport	Spor
+Statues	Heykeller
+Storage	Depolama
+Story characters	Hikaye karakterleri
+Story scene characters (csc)	Hikaye sahnesi karakterleri (csc)
+Streetlights	Sokak lambaları
+Structures	Yapılar
+Stumps	Ağaç kökleri
+Substation	Trafo merkezi
+Sugar	Şeker kamışı
+Tables	Masalar
+Tank	Depo tankları
+Td	Td
+Tl	Tl
+Towers	Kuleler
+Trafficlights	Trafik ışıkları
+Trailers	Römorklar
+Trains	Trenler
+Trolleys	El arabaları
+Trucks	Kamyonlar
+Unnamed (by key)	Adsız (anahtarla)
+Utilities	Altyapı
+Utility	Hizmet araçları
+Vans	Minivan ve panelvan
+Vegetation bushes	Bitki: çalılar
+Vegetation crops	Bitki: ekinler
+Vegetation far-away cards	Bitki: uzak görünüm
+Vegetation grass	Bitki: otlar
+Vegetation palms	Bitki: palmiyeler
+Vegetation rocks	Bitki: kayalar
+Vegetation trees	Bitki: ağaçlar
+Vegetation underwater	Bitki: su altı
+Vehicles static	Sabit araçlar
+Vendor	Satıcı
+Vfx	Görsel efektler
+Vfx damage models	Efekt: hasar modelleri
+Vfx gore meshes	Efekt: kan ve vahşet
+Vfx ip props	Efekt: ip nesneleri
+Vfx kit props	Efekt: kit nesneleri
+Vfx props	Efekt: nesneler
+Walls	Duvarlar
+Weeds	Yabani otlar
+Window dressing	Pencere süsleri
+Zoo	Hayvanat bahçesi

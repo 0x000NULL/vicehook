@@ -325,12 +325,14 @@ gerekmez. Pull request açma adımları [CONTRIBUTING.md](CONTRIBUTING.md) dosya
 
 1. Katman, oyun başlamadan önce `mods` klasöründeki `ViceHook.dll` dosyasını yükler.
 2. ViceHook, katmanın oyunu belleğe yerleştirmesini bekler. Hata ayıklama kaydında `game_scarlett_master.pdb` adı geçen
-   en büyük modülü arar. `victory-image-*`, `darner-image-*` veya `larp-image-*` adlı modüller de sayılır. Ardından o
-   modülün istisna tablosunu native işleyicileri için tarar ve her birinin kimliğini okur.
+   en büyük modülü arar. `victory-image-*`, `darner-image-*`, `larp-image-*` veya `cnf-image-*` adlı modüller de
+   sayılır. Hiçbir ad uymazsa 5 saniye sonra, içinde oyunun 1.000 veya daha fazla native işleyicisi bulunan 64 MB ya da
+   daha büyük bir imaj aramaya başlar; bu imaj Windows'un modül listesinde olmayabilir.
+   Ardından o imajın istisna tablosunu native işleyicileri için tarar ve her birinin kimliğini okur.
 3. `PLAYER_PED_ID` işleyicisine sapma (detour) koyar. Oyun script'lerinin neredeyse tamamı bu native'i her karede
    çağırır. 722 programda yaklaşık 100.000 çağrı noktası vardır. ViceHook, her oyun karesinde bir kez bu çağrının
    içinden eklenti script'lerini işletir. Böylece script'ler, etkin bir oyun script iş parçacığıyla oyunun güncelleme
-   yolunda çalışır.
+   yolunda çalışır. Bu çağrının yapılmadığı karelerde ise `IS_THREAD_EXIT_REQUESTED` içinden işletir.
 4. Yanındaki tüm `.asi` dosyalarını yükler. Hot reload çalışsın diye bunları `%TEMP%\ViceHook` içindeki kopyalardan
    yükler. Her biri script'lerini `DllMain` içinden kaydeder.
 
