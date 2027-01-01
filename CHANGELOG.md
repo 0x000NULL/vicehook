@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.40.0 (2027-01-01)
+
+- **`install.bat` and `install.sh` find larp-more-better 0.9.** It has `larp.exe` in its main folder, and they only looked in `bin`.
+- **`install.bat -Loader` doesn't put ViceHook's loader beside larp-more-better 0.9.** larp-more-better loads mods itself, and with
+  `xinput1_4.dll` beside `larp.exe` it may not start. If the loader is there already, both installers tell you how to take it off.
+  They don't take it off by themselves.
+
+- **A mod can take items out of the player's inventory.** `takeItem(ped, itemKey, count)`, in Lua `vh.take_item`. It takes them
+  the way the game's own scripts use an item up, and it is TRUE when the game says it is done. When the player has fewer than
+  `count`, nothing is taken. If the game takes longer than about 2 seconds it is FALSE, and no new take starts until that one
+  has ended. It doesn't take cash (`moneyAdd` does), a weapon that isn't thrown, or items out of another ped's inventory.
+  Tried in the game with ammo, one other item, and thrown weapons the player had one of (#122).
+
+- **The titles of the spawn list and the clip groups can be translated.** ViceMenu showed them in English on the page
+  itself, and the check for language files refused them. A language file may leave them out, then they stay in English.
+  The built-in languages don't have them yet (#123).
+
+- **Mods now run in every frame in the city (#126).** There they missed up to one frame in five, so anything a mod moves
+  by hand stood still and then jumped. ViceHook only ran them when the game's script asked for the player, and in the
+  city it doesn't ask every frame. The `script ticks` lines in the log now say how many frames were missed.
+  `every_frame=0` under `[plugins]` in `ViceHook.ini` gives the old way back. By iwannaeatgoddamit-cloud, who also found
+  the cause. Tested in the game on larp and VODKA, where we made the game miss frames ourselves. The reporter's own case
+  isn't tried, and neither is a save loaded in the middle of a game.
+
+- **95 French menu texts are corrected, and there is a French README.** Both are from louyike (#128, #129). Nobody looked at
+  the new texts in the game yet.
+
+- **The "make a friend" example in the wiki names the right character.** It spawns Lucia, and the code called her Jason.
+
+- **More Luau scripts find their natives.** A `.luau` script stopped with "no native MISC::_REQUEST_OUTFIT_COLLECTION
+  here" when it used another name for a native than ViceHook has. ViceLuau now takes 37 such names, natives named in
+  another namespace, and names without the `_` in front. `VISE::_LOAD_OUTFIT_COLLECTION` works there too, and plugins get
+  the same as `outfitLoad`. Tested with larp, with one outfit and two of the names. The others
+  aren't tried in the game yet.
+
+- **`install.ps1` and `vh.ps1` are signed.** These are the two scripts you start from the zip, through `install.bat` and
+  `vh.bat`. Windows can now show who made them and that nobody changed them. `.bat` files can't have a signature.
+
+- **`vh.native` takes a model's key in Lua and JavaScript.** Model keys have 64 bits, and `vh.native` cut them to 32. So
+  `STREAMING::IS_MODEL_VALID` said false for a real model, and `STREAMING::REQUEST_MODEL` asked for one that isn't
+  there. In JavaScript the key is a BigInt, as `vh.modelKey` gives it. 32-bit hashes and negative numbers work as
+  before. If you work out a hash yourself, cut it to 32 bits with `& 0xFFFFFFFF` first, because the bits above that go
+  to the game now too. This is tested in the game from Lua and JavaScript.
+
+- **C++ and Rust plugins can give a native a model's key.** Model keys have 64 bits, and `natives.h` cut them to 32. So
+  `STREAMING::IS_MODEL_VALID` said FALSE for a real model. Now the 41 natives that read all 64 bits take a `uint64_t`
+  whole. In Rust they are there a second time, with `_64` at the end: `STREAMING::IS_MODEL_VALID_64(key)`. Plugins that
+  build today still build and send the same, unless they give one of these natives a 64-bit number: that isn't cut any
+  more.
+
+- **The page of a mod's pause menu row, and a page from `alertOpen`, are readable now.** In our pictures of a row's page
+  the text was white on white. ViceHook opened the page without telling the game which look it has. Now it gives the same one
+  as the game's own code. Tested in the game on larp.
+
+- **The Tested in the game page has 0.39.0's release test,** and what of 0.39.0 isn't tried in the game yet.
+
+- **The installer brings vicerpf 0.19.0.** It was 0.18.0. The mod loader is still 0.2.10.
+
 ## 0.39.0 (2027-01-01)
 
 - **The control pipe never runs the end of a line that is too long.** The end of a line over 8,192 bytes could run as a command

@@ -797,7 +797,7 @@ VH_API int itemCount(Ped ped, uint32_t itemKey);
 // when no single stack has COUNT, and when the game refuses. ViceHook.log says why. One take runs at a time: a second one waits
 // for the first. It is FALSE too when the game isn't done after about 2 s, but then the items can still go a moment later:
 // read itemCount before you take again. Until that take has ended, a new one is FALSE. Tried in the game with ammo, one
-// other item, and thrown weapons the player had one of. Since next.
+// other item, and thrown weapons the player had one of. Since 0.40.0.
 VH_API BOOL takeItem(Ped ped, uint32_t itemKey, int count);
 // The items in the player's wardrobe (Since 0.29.2): the 32-bit key of each one, as itemCount takes it, written to OUT (at most CAP of them) in the order the game keeps them, and how many there are in all (more than
 // CAP when OUT is short; with CAP 0 and OUT null it only counts). It covers what the game holds there, including an item a mod granted through an award (awardAdd, itemAwardGrant). PED must be the player's
@@ -1125,7 +1125,7 @@ VH_API uint32_t outfitSave(Ped ped);
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
 VH_API void outfitRelease(uint32_t outfit);
 // Starts loading a saved outfit and doesn't wait: for a script that puts it on with the game's own natives. TRUE when the
-// game took it. It's also FALSE for one that is loaded already. outfitApply does this itself. Since next.
+// game took it. It's also FALSE for one that is loaded already. outfitApply does this itself. Since 0.40.0.
 VH_API BOOL outfitLoad(uint32_t outfit);
 // A ped's whole look: outfitSave keeps every piece the ped wears, those no catalogue names too, and outfitApply of it
 // gives the same pieces back (seen in game, 26 of 26). pedsDressed: the peds the game dressed itself during the last

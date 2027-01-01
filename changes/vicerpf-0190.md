@@ -1,1 +1,0 @@
-- **The installer brings vicerpf 0.19.0.** It was 0.18.0. The mod loader is still 0.2.10.

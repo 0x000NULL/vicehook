@@ -196,7 +196,7 @@ Leave these alone unless you're looking for a problem. Each one turns a part off
 | `[phone] tiles` | 1 | Plugins and Lua mods can't add tiles to the phone's home screen. Reading it still works | Since 0.32.0 |
 | `[phone] scroll` | 1 | The phone's home screen doesn't scroll, so the lowest rows can be cut off | Since 0.33.0 |
 | `[text] labels` | 1 | ViceHook doesn't change the game's texts. Mods can't set one. The text of rows, pages and tabs that plugins add to the pause menu and Settings, and the names of added radio stations, are missing too | Since 0.32.0 |
-| `[plugins] every_frame` | 1 | In the city, plugins and Lua mods miss some of the game's frames, as they did before | Since next |
+| `[plugins] every_frame` | 1 | In the city, plugins and Lua mods miss some of the game's frames, as they did before | Since 0.40.0 |
 
 If one of these fixes a crash, please [report it](report-a-bug.md) and say which one.
 
@@ -247,7 +247,7 @@ These are for testing ViceHook itself. Never leave one on while you play. All ar
 | `[debug] detour_drill` | Changes the first bytes of four game functions, as another mod can, and checks that ViceHook still finds them | 0.25.0 |
 | `[debug] tick_drill` | Turns ViceHook's normal way of starting plugins off, so only the spare one runs | 0.29.2 |
 | `[debug] tick_call_drill` | Puts a jump on the first bytes of `PLAYER_PED_ID`, as another mod can, and checks that plugins still run | Since 0.31.0 |
-| `[debug] tick_miss_drill` | Makes one frame in five go without the usual moment for mods, and checks that `[plugins] every_frame` fills it. Changes with a plugin reload | Since next |
+| `[debug] tick_miss_drill` | Makes one frame in five go without the usual moment for mods, and checks that `[plugins] every_frame` fills it. Changes with a plugin reload | Since 0.40.0 |
 | `[debug] pool_bulk_fail` | Makes the fast way of listing cars and people fail, also in `worldGetNear`, so the slow one runs | 0.26.0 |
 | `[debug] pause_probe` | Logs what the pause menu's list holds, for a plugin's row that doesn't show | 0.28.1 |
 | `[debug] pad_probe` | Logs when the game sees A held and no ViceHook press holds it | 0.28.1 |
