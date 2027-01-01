@@ -796,7 +796,8 @@ VH_API int itemCount(Ped ped, uint32_t itemKey);
 // fewer, and nothing is taken then. FALSE too for another ped, for cash (moneyAdd takes that), for a weapon that isn't thrown,
 // when no single stack has COUNT, and when the game refuses. ViceHook.log says why. One take runs at a time: a second one waits
 // for the first. It is FALSE too when the game isn't done after about 2 s, but then the items can still go a moment later:
-// read itemCount before you take again. Until that take has ended, a new one is FALSE. Since next.
+// read itemCount before you take again. Until that take has ended, a new one is FALSE. Tried in the game with ammo, one
+// other item, and thrown weapons the player had one of. Since next.
 VH_API BOOL takeItem(Ped ped, uint32_t itemKey, int count);
 // The items in the player's wardrobe (Since 0.29.2): the 32-bit key of each one, as itemCount takes it, written to OUT (at most CAP of them) in the order the game keeps them, and how many there are in all (more than
 // CAP when OUT is short; with CAP 0 and OUT null it only counts). It covers what the game holds there, including an item a mod granted through an award (awardAdd, itemAwardGrant). PED must be the player's
