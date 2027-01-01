@@ -29,7 +29,7 @@ Look for this line in `ViceHook.log`:
   native handlers or more. A layer's own exe can be that big too (VODKA's is). Then ViceHook logs that the main
   module is not the game and waits for the layer to map it.
 - Its native handlers. When no name fits, ViceHook starts after 5 seconds to look for an image of 64 MB or more with
-  1,000 native handlers or more. The image doesn't have to be in Windows' module list. Since next. This is made for
+  1,000 native handlers or more. The image doesn't have to be in Windows' module list. Since 0.40.1. This is made for
   CNF 2.0, and the release notes of 0.40.1 say what we tried there.
 
 Whichever rule matched, the native scan that follows is the real check. Without `PLAYER_PED_ID`, `GET_FRAME_COUNT`
