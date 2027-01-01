@@ -138,6 +138,8 @@ darner uses **F1**, **F5**, **F6** and **F8** to **F10** itself, so don't put a 
 
 ## EngineHook
 
+Since 0.40.1. The support for EngineHook is from ACDevkit ([#131](https://github.com/0x000NULL/vicehook/pull/131)), who tested it. We haven't run EngineHook ourselves.
+
 1. Start EngineHook once, so it has its `data` folder.
 2. Run `install.bat`. It looks for `enginehook.exe` on your drives and makes the `mods` folder next to it.
 3. Start the game like normal.
@@ -148,13 +150,15 @@ To do it by hand, make a `mods` folder next to `enginehook.exe`. Copy `ViceHook.
 
 EngineHook's own output can say that a mod such as `Kerosene.asi` did not load (error 126). That's normal. It tries the files in the order of the alphabet, and that one needs `ViceHook.dll`, which comes later. ViceHook loads it after that. `ViceHook.log` says which plugins run.
 
+EngineHook itself opens every file in `mods`. A plugin that you turned off in ViceHook, or that needs a newer ViceHook, is still not started, and you get the same message as on other launchers.
+
 EngineHook uses **F6 to F12** and the **[** and **]** keys itself. You can change most of them on its **Keys** page.
 
 ViceHook makes [copies of your saves](files-and-logs.md#copies-of-your-saves) there. It can't put a copy back on EngineHook, so do that by hand.
 
 Mods can't [swap textures while the game runs](cpp-game-files.md) there, because EngineHook reads the game's textures in its own way.
 
-**Tested:** EngineHook 3.5.1 on 2027-01-01, with a development build of ViceHook after 0.40.0. The short self-test passed, 13 of 13. Kerosene 0.15.6-alpha's menu opened, `ViceLua.asi` ran, both came back after a reload, and the game closed normally. We started the game with `enginehook.exe play`, not with the launcher's button. The save was still in the game's first scene, so the phone and the toast messages couldn't be tested. ViceMenu had no run there.
+**Tested by the author of the change, not by us:** EngineHook 3.5.1 on 2027-01-01, with a development build of ViceHook after 0.40.0. The short self-test passed, 13 of 13. Kerosene 0.15.6-alpha's menu opened, `ViceLua.asi` ran, both came back after a reload, and the game closed normally. The game was started with `enginehook.exe play`, not with the launcher's button. The save was still in the game's first scene, so the phone and the toast messages couldn't be tested. ViceMenu had no run there.
 
 ## Kelvaroq
 

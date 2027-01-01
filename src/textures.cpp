@@ -209,7 +209,7 @@ bool storageHooksOff() {
 }
 
 // EngineHook serves the game's reads at the game's own calls. It has no storage factory, and ends the program when
-// something calls the DStorageGetFactory import (3.5.1's thunks.rs, and seen in the game on 2027-01-01).
+// something calls the DStorageGetFactory import (3.5.1, seen in the game by this part's author on 2027-01-01).
 constexpr const char* kNoStorage = "EngineHook has no storage queue that mods can use";
 
 // The queue's EnqueueRequest hooked, once.

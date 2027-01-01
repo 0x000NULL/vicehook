@@ -9,6 +9,11 @@
   that folder by themselves.
 - **ViceHook knows CNF's own keys.** CNF uses F10 and F11 itself. When a mod takes one of them, ViceHook names CNF as the
   other one that has it. A saved game you queued to be put back also waits while `cnf.exe` runs.
+- **ViceHook works on the EngineHook launcher.** EngineHook loads the mods in its `mods` folder before the game, and ViceHook
+  takes them over, so they start and reload like on other launchers. `install.bat` and `install.sh` find `enginehook.exe`,
+  ViceHook copies your saves there, and **Keys in use** names EngineHook's keys. Two things don't work there: swapping
+  textures while the game runs, and putting a save copy back. By ACDevkit (#131). Tested by the author of the change,
+  not by us.
 
 ## 0.40.0 (2027-01-01)
 

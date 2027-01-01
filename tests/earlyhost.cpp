@@ -235,7 +235,7 @@ int engineChild(const std::wstring& dir) {
     HMODULE at[3] = {};
     const wchar_t* const names[] = {L"early.asi", L"ViceHook.dll", L"zlate.asi"};
     for (int i = 0; i < 3; i++)
-        if (!(at[i] = LoadLibraryW((mods + names[i]).c_str()))) return 11;  // as EngineHook 3.5.1's plugins.rs does
+        if (!(at[i] = LoadLibraryW((mods + names[i]).c_str()))) return 11;  // as EngineHook does
     if (!waitFor(log, "is not the game", 30000)) return 12;
     auto gameImageSet = reinterpret_cast<BOOL (*)(void*, uint64_t)>(GetProcAddress(at[1], "gameImageSet"));
     uint8_t* image = makeImage(true);

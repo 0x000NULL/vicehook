@@ -87,6 +87,7 @@ In Coroq's plain mods folder ViceHook isn't told where the game is.
 
 ### EngineHook
 
+Since 0.40.1. Tested by the author of the change, not by us.
 EngineHook loads every `.dll` and `.asi` right in `mods` beside `enginehook.exe`, in name order, before it maps the game.
 So the files go there as for any other layer, and there is no adapter. A plugin that needs `ViceHook.dll` and comes before
 it in the alphabet can't load that early. EngineHook's output says that it did not load, and then ViceHook loads it. One

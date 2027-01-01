@@ -1992,15 +1992,15 @@ DWORD asiImage(const wchar_t* path, bool* visePlugin, bool* shviPlugin) {
 
 // The path under which a file with the bytes of the .asi at PATH (IMAGE bytes in memory) runs already, loaded by VISE or
 // an ASI loader, or with OURS by this ViceHook. Empty when none does. One of ours that stayed in memory after a reload
-// doesn't count: its scripts are gone.
-std::wstring runsAs(const std::wstring& path, DWORD image, bool ours) {
+// doesn't count: its scripts are gone. Nor does BUT, the module of PATH itself when EngineHook loaded it.
+std::wstring runsAs(const std::wstring& path, DWORD image, bool ours, HMODULE but = nullptr) {
     std::vector<HMODULE> mods(4096);
     DWORD need = 0;
     if (!EnumProcessModules(GetCurrentProcess(), mods.data(), 4096 * sizeof(HMODULE), &need)) need = 0;
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 4096); i++) {
         MODULEINFO mi{};
         wchar_t at[MAX_PATH] = L"";
-        if (!GetModuleInformation(GetCurrentProcess(), mods[i], &mi, sizeof(mi)) || mi.SizeOfImage != image ||
+        if (mods[i] == but || !GetModuleInformation(GetCurrentProcess(), mods[i], &mi, sizeof(mi)) || mi.SizeOfImage != image ||
             !g_modNameW(mods[i], at, MAX_PATH))
             continue;
         const std::wstring from = unshadow(at);
@@ -2161,25 +2161,6 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
         CreateDirectoryW(copies.c_str(), nullptr);
     }
-    // A plugin that is in memory becomes one of ours: a reload unloads it, and its own start is called
-    auto take = [&](HMODULE m, const char* name, const char* how) {
-        MODULEINFO mi{};
-        GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
-        auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
-        g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
-        g_kept.erase(std::remove_if(g_kept.begin(), g_kept.end(), [&](const Kept& k) { return k.module == m; }), g_kept.end());
-        list.push_back({fd.cFileName, 0});
-        loadreport::loaded(fd.cFileName);
-        FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
-        vhLog("plugin %s %s%s", name, how, onLoad ? ", calling its ViceHookOnLoad" : "");
-        DWORD fault = onLoad ? callOnLoad(onLoad, m) : 0;
-        if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
-        // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
-        // exports both (Modmee) would otherwise run twice.
-        if (!viseLoad(m, name)) shviLoad(m, name);
-        else if (GetProcAddress(m, "shvi_plugin_load"))
-            vhLog("plugin %s has ScriptHook VI's entry too: started once, on the VISE host", name);
-    };
     do {
         if (vise && !viseModLoads(dir, fd.cFileName)) continue;
         std::wstring path = dir + L"\\" + fd.cFileName;
@@ -2187,7 +2168,14 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         // Under an ASI loader (a PC build) the loader may have loaded the .asi files already: none is loaded twice.
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
-        if (HMODULE there = GetModuleHandleW(path.c_str())) {
+        HMODULE const there = GetModuleHandleW(path.c_str());
+        // EngineHook's are taken over further down, after the same checks as any other. One that they leave out stays in
+        // memory and isn't started, and the next look at the folder checks it again.
+        const bool engines = there && g_engineHook && !vise;
+        auto leftInMemory = [&] {
+            if (engines) vhLog("plugin %s: EngineHook loaded it before the game, so it is in memory and its DllMain has run. ViceHook doesn't start it", name);
+        };
+        if (there) {
             if (const char* kept = keptWhy(there)) {  // loaded in place, and kept by a reload
                 vhLog("plugin %s needs a game restart to reload: %s, so it stays in memory", name, kept);
                 showNotification((std::string(name) + " needs a game restart to reload").c_str());
@@ -2196,15 +2184,11 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
                 loadreport::skipped(fd.cFileName, why + ".");
                 continue;
             }
-            std::string why;
-            const ModAside aside = modGuardCheck(fd.cFileName, why);
-            const bool out = aside == ModAside::aside || aside == ModAside::held;
-            if (g_engineHook && !vise && !out) {
-                take(there, name, "was loaded by EngineHook before the game: ViceHook runs it from here on");
-                continue;
-            }
+        }
+        if (there && !engines) {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
-            if (out) {
+            std::string why;
+            if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside == ModAside::aside || aside == ModAside::held) {
                 vhLog("plugin %s should stay out (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
                 showNotification((std::string(name) + " is still on: another ASI loader loaded it, so ViceHook can't leave it out. "
                                   "Move it out of that loader's folder to play without it.").c_str());
@@ -2215,9 +2199,10 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         // VISE may have started the same file from its own folder, before this ViceHook looked
         bool isVise = false, isShvi = false;
         if (const DWORD image = !vise && viseHere() ? asiImage(path.c_str(), &isVise, &isShvi) : 0) {
-            if (const std::wstring as = runsAs(path, image, false); !as.empty()) {
+            if (const std::wstring as = runsAs(path, image, false, there); !as.empty()) {
                 const std::string same = "the same file is loaded already, as " + utf8(as.c_str());
                 vhLog("plugin %s not loaded: %s", name, same.c_str());
+                leftInMemory();
                 loadreport::skipped(fd.cFileName, "is left out: " + same + ".");
                 continue;
             }
@@ -2226,6 +2211,7 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         if (const std::wstring as = vise ? std::wstring() : viseRuns(fd.cFileName); !as.empty()) {
             const std::string other = "VISE runs one with the same name already, " + utf8(as.c_str()) + ". Keep only the one you want";
             vhLog("plugin %s in the mods folder not loaded: %s", name, other.c_str());
+            leftInMemory();
             loadreport::skipped(fd.cFileName, "is left out: " + other + ".");
             continue;
         }
@@ -2233,12 +2219,14 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside != ModAside::no) {  // B66
             if (aside == ModAside::held) {  // B67
                 vhLog("plugin %s is left out of this start: %s", name, why.c_str());
+                leftInMemory();
                 list.push_back({fd.cFileName, VH_PLUGIN_HELD, -1, -1, why});
                 loadreport::skipped(fd.cFileName, "is left out: " + why + ".");
                 continue;
             }
             tellSetAside(name, why, aside);
             if (aside == ModAside::aside) {
+                leftInMemory();
                 list.push_back({fd.cFileName, VH_PLUGIN_SET_ASIDE, -1, -1, why});
                 loadreport::skipped(fd.cFileName, "is set aside: " + why + ". Turn it back on on the Mods page.");
                 continue;
@@ -2246,11 +2234,12 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         }
         if (const std::string needs = pluginNeeds(dir, fd.cFileName, kHookVersion, g_self); !needs.empty()) {
             vhLog("plugin %s not loaded: it %s", name, needs.c_str());
+            leftInMemory();
             showNotification((std::string(name) + " not loaded: it " + needs).c_str());
             list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, loadreport::refused(dir, fd.cFileName, VH_PLUGIN_NEEDS, needs)});
             continue;
         }
-        if (!copies.empty()) {
+        if (!engines && !copies.empty()) {
             std::wstring copy = copies + L"\\" + fd.cFileName;
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
         }
@@ -2259,8 +2248,8 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         // stops the game until it is closed, and a process with no window to show it in waits for good.
         DWORD mode = 0;
         SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &mode);
-        HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
-                                   LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        HMODULE m = engines ? there : LoadLibraryExW(path.c_str(), nullptr,
+                                                     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         DWORD err = GetLastError();  // at once: a later call may change it
         SetThreadErrorMode(mode, nullptr);
         if (!m) {
@@ -2279,7 +2268,22 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
             list.push_back({fd.cFileName, err, -1, -1, loadreport::refused(dir, fd.cFileName, err, known)});
             continue;
         }
-        take(m, name, "loaded");
+        MODULEINFO mi{};
+        GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
+        auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
+        g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
+        g_kept.erase(std::remove_if(g_kept.begin(), g_kept.end(), [&](const Kept& k) { return k.module == m; }), g_kept.end());
+        list.push_back({fd.cFileName, 0});
+        loadreport::loaded(fd.cFileName);
+        FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
+        vhLog("plugin %s %s%s", name, engines ? "was loaded by EngineHook before the game: ViceHook runs it from here on" : "loaded", onLoad ? ", calling its ViceHookOnLoad" : "");
+        DWORD fault = onLoad ? callOnLoad(onLoad, m) : 0;
+        if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
+        // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
+        // exports both (Modmee) would otherwise run twice.
+        if (!viseLoad(m, name)) shviLoad(m, name);
+        else if (GetProcAddress(m, "shvi_plugin_load"))
+            vhLog("plugin %s has ScriptHook VI's entry too: started once, on the VISE host", name);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();

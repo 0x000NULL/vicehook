@@ -396,7 +396,7 @@ Where findSaves(const Host& host) {
         if (const auto v = env(L"COROQ_DATA_DIR"); !v.empty()) return at(v, "COROQ_DATA_DIR");
         return inLocal(L"\\Coroq\\data", "Coroq's data folder in LOCALAPPDATA");
     }
-    if (exe == L"enginehook.exe") {  // 3.5.1's config.rs, read on 2027-01-01. The saves are in saves inside its data folder
+    if (exe == L"enginehook.exe") {  // 3.5.1. The saves are in saves inside its data folder
         const auto inData = [&](const std::wstring& data, std::string why) { return at(data + L"\\saves", std::move(why)); };
         if (const auto v = env(L"ENGINEHOOK_HOME"); !v.empty()) return inData(v, "ENGINEHOOK_HOME");
         // One that was built from source keeps its data beside the source code, or beside the code it was built from
