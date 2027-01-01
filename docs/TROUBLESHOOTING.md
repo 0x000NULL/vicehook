@@ -258,7 +258,9 @@ If there is no such line:
 3. Play once with no mods at all, not even ViceHook. If it still stutters, it isn't ViceHook.
 
 If it only stutters with ViceHook in, put `perf_log=1` under `[debug]` in `ViceHook.ini` and play for a few minutes. The
-log then gets the timings every 10 seconds. Open an issue with that log, and take the line out again after.
+log then gets the timings every 10 seconds. Open an issue with that log, and take the line out again after. The
+`script ticks` lines end with `frames missed`: how many of the game's frames went by without the mods running. While the
+game starts or loads a save, that can be nearly all of them. That's normal.
 
 ## The game crashes at boot
 

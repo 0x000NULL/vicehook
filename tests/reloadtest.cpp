@@ -459,6 +459,29 @@ constexpr uint8_t kPedBytes[0x59] = {
     0x89, 0x00, 0x48, 0x8B, 0x06, 0x48, 0xB9, 0x77, 0x8A, 0x9D, 0xF6, 0x1F, 0xF1, 0x71, 0x64, 0x48, 0x89, 0x08, 0xEB, 0xB7};
 void standLock(void*) {}
 void standFetch(uint64_t* out) { out[0] = 0x1111, out[1] = 0x2222; }
+// and IS_THREAD_EXIT_REQUESTED's tick (B107), whose handler a plugin may hook
+uint8_t* g_exitHandler;
+constexpr size_t kStandExit = 0x4460600;
+constexpr uint8_t kExitBytes[0x4D] = {
+    0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x2C, 0x48, 0x8D, 0x3D, 0xCA, 0x3E, 0x67, 0x06, 0x48,
+    0x89, 0xF9, 0xE8, 0x22, 0x45, 0xBA, 0xFB, 0xE8, 0x2D, 0x18, 0xB0, 0x00, 0x48, 0x8B, 0x4E, 0x08, 0x0F, 0xB6, 0xC0, 0x48, 0x89, 0x01, 0x48,
+    0x89, 0xF9, 0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E, 0xE9, 0x75, 0xD4, 0x93, 0x00, 0x48, 0x8B, 0x06, 0x48, 0xB9, 0xEA, 0x09, 0xB1, 0x61, 0x41,
+    0x04, 0xF8, 0x1C, 0x48, 0x89, 0x08, 0xEB, 0xC2};
+bool standNoExit() { return false; }
+bool exitIn() {  // after standIn: the second handler in place, and the tick on its lock call
+    uint8_t* at = g_pedHandler - kStandFn;
+    for (size_t page : {kStandExit, size_t(0x4F61E50)}) VirtualAlloc(at + (page & ~size_t(0xFFF)), 0x1000, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    farJump(at + 0x4F61E50, reinterpret_cast<const void*>(&standNoExit));
+    g_exitHandler = at + kStandExit;
+    memcpy(g_exitHandler, kExitBytes, sizeof(kExitBytes));
+    return !exitTickHook(g_exitHandler, kExitBytes, at, kStandSize, true);
+}
+__declspec(noinline) bool exitCall() {
+    uint64_t args[4]{}, ret[4]{0xEE};
+    NativeContext c{args, ret, 0, 1};
+    reinterpret_cast<Handler>(g_exitHandler)(&c);
+    return ret[0] == 0;
+}
 bool standIn() {  // the handler in place, and the tick on its lock call
     auto* at = static_cast<uint8_t*>(VirtualAlloc(nullptr, kStandSize, MEM_RESERVE, PAGE_NOACCESS));
     if (!at) return false;
@@ -483,9 +506,13 @@ extern "C" __declspec(dllexport) __declspec(noinline) int pedCaller(int x) {  //
     volatile int n = pedCall() ? 9 : -1000;
     return x + n;
 }
+extern "C" __declspec(dllexport) __declspec(noinline) int exitCaller(int x) {  // what the plugin hooks
+    volatile int n = exitCall() ? 9 : -1000;
+    return x + n;
+}
 namespace {
 
-const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log", L"refused", L"stale"};
+const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"exit", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log", L"refused", L"stale"};
 int parked() {  // what the parked thread's call returns once it may go on
     g_hold.letGo();
     DWORD n = 0;
@@ -617,6 +644,39 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         g_reload = true;
         expect(call(100) == 119 + kReloads && g_plugins.empty() && call(100) == 109, "the plugin's file gone: the hook is out, and the tick goes on");
         if (lockCall) expect(tickCallUndo() == 1 && memcmp(g_pedHandler, kPedBytes, sizeof(kPedBytes)) == 0 && call(100) == 109, "and the tick's own change comes out");
+    } else if (is(L"exit")) {
+        // B107: the tick from IS_THREAD_EXIT_REQUESTED inside a plugin's detour. Here a reload waits for PLAYER_PED_ID's tick,
+        // where the plugin isn't on the stack, so no old copy stays
+        set("HOOK_ON", "exitCaller");
+        static int64_t s_frame;
+        g_frameCount = [](NativeContext* c) { c->ret[0] = static_cast<uint64_t>(s_frame); };
+        g_thisThread = aThread, g_chosen = 1;
+        expect(standIn() && exitIn(), "both ticks are in");
+        loadPlugins();
+        int (*volatile call)(int) = exitCaller;
+        s_frame++;
+        expect(call(100) == 119 && g_lastFrame == s_frame, "the plugin's detour runs on its caller, and the tick inside it");
+        void* original = nullptr;
+        const int own = hookInstall(g_plugins.empty() ? nullptr : g_plugins[0].module, g_exitHandler, reinterpret_cast<void*>(&nothing), &original, kExitBytes, 64);
+        expect(own > 0 && hookRemove(own) && logged("the bytes there are not the ones it expects") == 0, "a plugin's hook on the function itself goes in, with the game's bytes expected");
+        s_frame++;
+        expect(call(100) == 119 && g_lastFrame == s_frame, "and with that hook out again the tick still comes");
+        bool right = true, waits = true;
+        constexpr int kReloads = 20;
+        for (int i = 1; i <= kReloads; i++) {
+            char add[8];
+            snprintf(add, sizeof(add), "%d", 10 + i);
+            set("HOOK_ADD", add);
+            g_reload = true, s_frame++;
+            right = call(100) == 119 + i - 1 && right;
+            waits = g_reload && g_lastFrame != s_frame && waits;
+            right = pedCall() && !g_reload && g_lastFrame == s_frame && g_plugins.size() == 1 && right;
+            s_frame++;
+            right = call(100) == 119 + i && g_lastFrame == s_frame && right;
+        }
+        expect(waits, "20 reloads asked for: none runs in that tick");
+        expect(right && g_detached == kReloads && !logged(kKept), "each runs in PLAYER_PED_ID's tick of the same frame, and no old copy stays");
+        expect(tickCallUndo(kTickExit) == 1 && tickCallUndo() == 1 && memcmp(g_exitHandler, kExitBytes, sizeof(kExitBytes)) == 0, "both come out");
     } else if (is(L"tick-slots")) {
         // A VISE plugin with a hook the tick runs inside of: each kept copy keeps its place in the host (16)
         set("HOOK_ON", "hookedTick"), set("HOOK_WAY", "vise");

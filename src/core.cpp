@@ -947,17 +947,17 @@ void pollKeyboard() {
 }  // namespace
 
 static std::atomic<unsigned> g_iniReading{1};  // counted up when the plugins reload
-bool IniSwitch::off() {
+bool IniSwitch::changed() {
     const unsigned now = g_iniReading.load();
-    if (read_.load() == now) return off_;
+    if (read_.load() == now) return changed_;
     static std::mutex lock;
     std::lock_guard<std::mutex> hold(lock);
-    if (read_.load() == now) return off_;  // another thread just read it
-    const bool off = GetPrivateProfileIntW(section_, key_, 1, hookIniPath().c_str()) == 0;
-    off_ = off;
+    if (read_.load() == now) return changed_;  // another thread just read it
+    const bool changed = (GetPrivateProfileIntW(section_, key_, usual_, hookIniPath().c_str()) != 0) != usual_;
+    changed_ = changed;
     read_ = now;
-    if (off) vhLog("%s", said_);
-    return off;
+    if (changed) vhLog("%s", said_);
+    return changed;
 }
 void iniSwitchesReload() { g_iniReading++; }
 
@@ -1083,6 +1083,11 @@ void runScripts() {
 // cleared under that script. The thread elected is the one that calls
 // PLAYER_PED_ID on the most frames; if it stops (its script ended) a new one
 // is elected. Plugin scripts wait while an election runs (~2 s).
+//
+// The elected script doesn't need the player's ped in every frame: in the city
+// up to one in five went by without a tick (B107). But the main loop the big
+// scripts share asks IS_THREAD_EXIT_REQUESTED each time it wakes, so the
+// elected thread ticks there too.
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull, kGetFrameCount = 0x030EFF3E882056A7ull,
                    kThisThread = 0x9410969FAAADA3CBull;  // GET_ID_OF_THIS_THREAD
 constexpr int64_t kElectFrames = 60, kLostFrames = 90;
@@ -1097,9 +1102,9 @@ struct Seen { int64_t id, frames, last; };
 std::vector<Seen> g_seen;
 int g_ticks, g_reports;
 ULONGLONG g_reportStart;
-enum Way { kLockCall, kFirstBytes, kGameTimer };  // the way a call came in (B82)
+enum Way { kLockCall, kFirstBytes, kGameTimer, kExitCheck };  // the way a call came in (B82, B107)
 Way g_way;               // the call that is running onTick now
-int g_tickFrom[3];           // ticks by the way they came, since g_reportStart
+int g_tickFrom[4];           // ticks by the way they came, since g_reportStart
 int64_t g_pedSeen = -1;  // the last frame PLAYER_PED_ID came in on the tick's thread, as the tick or after it
 int g_pedFrames;         // how many such frames since g_reportStart
 int64_t g_reportFrame;
@@ -1115,13 +1120,15 @@ void report(ULONGLONG now, int64_t frame) {
     if (!first && now - g_reportStart < 10000) return;
     if (!first) {
         vhLog("script ticks: %.1f per second over 10 s, in game script thread %lld; in %lld frames %d from the lock call, %d from "
-              "the first bytes, %d from GET_GAME_TIMER; PLAYER_PED_ID came by in %d", g_ticks * 1000.0 / (now - g_reportStart),
+              "the first bytes, %d from GET_GAME_TIMER; PLAYER_PED_ID came by in %d; %d ticks from IS_THREAD_EXIT_REQUESTED, "
+              "%lld frames missed", g_ticks * 1000.0 / (now - g_reportStart),
               static_cast<long long>(g_chosen), static_cast<long long>(frame - g_reportFrame), g_tickFrom[kLockCall],
-              g_tickFrom[kFirstBytes], g_tickFrom[kGameTimer], g_pedFrames);
+              g_tickFrom[kFirstBytes], g_tickFrom[kGameTimer], g_pedFrames, g_tickFrom[kExitCheck],
+              static_cast<long long>(frame - g_reportFrame - g_ticks));
         g_reports++;
     }
     g_ticks = g_pedFrames = 0;
-    g_tickFrom[0] = g_tickFrom[1] = g_tickFrom[2] = 0;
+    for (int& n : g_tickFrom) n = 0;
     g_reportStart = now;
     g_reportFrame = frame;
 }
@@ -1269,8 +1276,16 @@ void standDown(const wchar_t* ac) {
     handlingStandDown();  // its patch isn't a MinHook hook
     cursorStandDown();    // nor is the game window's procedure
     if (tickCallUndo() == 2) vhLog("the call in PLAYER_PED_ID was changed after us: that change stays, ours does nothing now");
+    if (tickCallUndo(kTickExit) == 2) vhLog("the call in IS_THREAD_EXIT_REQUESTED was changed after us: that change stays, ours does nothing now");
     vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
 }
+
+Handler g_exitAsked;  // the game's own code for IS_THREAD_EXIT_REQUESTED, with no tick in it
+bool pedWay() { return g_way == kLockCall || g_way == kFirstBytes; }
+// B107's test: in one frame of five every call but the exit check is as if it never came, so that frame has no tick without it.
+IniSwitch g_missDrill(L"debug", L"tick_miss_drill",
+                      "WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_miss_drill=1): one frame in five gets no tick from PLAYER_PED_ID or "
+                      "GET_GAME_TIMER. For ViceHook's own tests only: take that line out of ViceHook.ini", false);
 
 void onTick() {
     if (g_stoodDown) return;
@@ -1282,16 +1297,20 @@ void onTick() {
         if (static bool told; crashReportReclaim() && !std::exchange(told, true)) vhLog("crash report: another exception filter (the game's) took its place; back in front, that one runs after it");
     }
     int64_t frame = callInt(g_frameCount);
+    if (frame % 5 == 0 && g_way != kExitCheck && g_missDrill.on()) return;
     if (frame == g_lastFrame) {  // ticked already; when the fallback came first, note that PLAYER_PED_ID comes too
-        if (g_way != kGameTimer && frame != g_pedSeen && callInt(g_thisThread) == g_chosen) g_pedSeen = frame, g_pedFrames++;
+        if (pedWay() && frame != g_pedSeen && callInt(g_thisThread) == g_chosen) g_pedSeen = frame, g_pedFrames++;
         return;
     }
     int64_t thread = callInt(g_thisThread);
+    // The exit check takes no part in the election. It doesn't tick a script that was asked to end, nor while a reload
+    // waits: a plugin may have its hook on this native, and a reload under it would find the plugin on the stack.
+    if (g_way == kExitCheck && (thread != g_chosen || g_reload || callInt(g_exitAsked))) return;
     if (thread <= 0 || !elected(frame, thread)) return;
     g_lastFrame = frame;
     g_tickThread = GetCurrentThreadId();
     g_everTicked = true;
-    if (g_way != kGameTimer) g_pedSeen = frame, g_pedFrames++;
+    if (pedWay()) g_pedSeen = frame, g_pedFrames++;
     report(GetTickCount64(), frame);
     const bool perf = g_perfLog.load(std::memory_order_relaxed);
     const double t0 = perf ? perfMs() : 0;
@@ -1303,7 +1322,7 @@ void onTick() {
     asScript(entityOwnersTick);
     const double t1 = perf ? perfMs() : 0;
     runScripts();
-    reloadAsked();
+    if (g_way != kExitCheck) reloadAsked();
     viseModsTick();
     const double t2 = perf ? perfMs() : 0;
     traceTick();
@@ -1394,6 +1413,25 @@ const char* tickHook(uint8_t* handler, const uint8_t* file, const uint8_t* base,
     if (!why) return nullptr;
     *st = MH_CreateHook(handler, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (*st == MH_OK && on) *st = MH_EnableHook(handler);
+    return why;
+}
+
+// B107: the tick from the same kind of call inside IS_THREAD_EXIT_REQUESTED, for the frames without a PLAYER_PED_ID. Only
+// that call: when the function isn't the one we know, the ticks come as they did before. The return address into the game's
+// part of the stack is 0x70 up: as in PLAYER_PED_ID, with a frame of 28h and two pushes.
+constexpr uint64_t kThreadExitAsked = 0x1CF8044161B109EAull;
+constexpr size_t kExitCallFrames = 0x70;
+IniSwitch g_everyFrame(L"plugins", L"every_frame", "script ticks: only the frames with a PLAYER_PED_ID get one ([plugins] every_frame=0 in ViceHook.ini)");
+void exitEntry(NativeContext* ctx) {
+    void* start = static_cast<uint8_t*>(_AddressOfReturnAddress()) + kExitCallFrames;
+    if (!g_everyFrame.off()) tickFrom(ctx, kExitCheck, start);
+}
+// Off at the start: the game's code stays as it is, for somebody whose game crashes with the change. Off later: only no ticks.
+const char* exitTickHook(uint8_t* handler, const uint8_t* file, const uint8_t* base, size_t size, bool on) {
+    if (g_everyFrame.off()) return "[plugins] every_frame=0 at the start, and turning it on takes a game restart";
+    const char* why = tickCallStart(handler, file, base, size, &exitEntry, on, &g_exitAsked, kTickExit);
+    // PLAYER_PED_ID's tick runs already: a stand-down in it before the line above found nothing here to take out
+    if (!why && g_stoodDown) tickCallUndo(kTickExit), why = "ViceHook stood down";
     return why;
 }
 
@@ -2383,6 +2421,14 @@ DWORD WINAPI start(void*) {
     const uint8_t* file = cleanImage();
     const char* why = tickHook(handler, file ? file + (handler - g_base) : nullptr, g_base, ntOf(g_base)->OptionalHeader.SizeOfImage,
                                !tickDrill, &st);
+    if (st == MH_OK) {
+        auto exit = g_natives.find(kThreadExitAsked);
+        auto* at = exit == g_natives.end() ? nullptr : static_cast<uint8_t*>(exit->second);
+        const char* no = !at ? "it isn't bound" : exitTickHook(at, file ? file + (at - g_base) : nullptr, g_base,
+                                                             ntOf(g_base)->OptionalHeader.SizeOfImage, !tickDrill);
+        if (no) vhLog("no tick from IS_THREAD_EXIT_REQUESTED (%s): plugins run in the frames with a PLAYER_PED_ID, as in older versions", no);
+        else if (!tickDrill) vhLog("tick on IS_THREAD_EXIT_REQUESTED at game+0x%llX too, for the frames without a PLAYER_PED_ID", static_cast<unsigned long long>(at - g_base));
+    }
     cleanImageRelease();
     if (tickDrill) vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_drill=1): the PLAYER_PED_ID tick is off, so only the fallback tick runs. For ViceHook's own tests only: take that line out of ViceHook.ini");
     if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
@@ -3263,7 +3309,7 @@ VH_API int getHookBuild(char* out, int cap) {
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void* exiting) {
     // unloaded: the game must not call into a DLL that is gone. This never waits for the start thread: that would hang here,
     // under the loader lock.
-    if (reason == DLL_PROCESS_DETACH && !exiting) tickCallUndo();
+    if (reason == DLL_PROCESS_DETACH && !exiting) tickCallUndo(), tickCallUndo(kTickExit);
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = inst;
     DisableThreadLibraryCalls(inst);

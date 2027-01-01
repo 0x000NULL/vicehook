@@ -503,7 +503,7 @@ vise_status_t VISE_CALL hRegisterHook(void* ctx, const vise_hook_desc_v1* d, vis
         std::lock_guard<std::recursive_mutex> lock(g_lock);
         module = pluginOf(ctx)->module;
     }
-    if (d->expected_len && memcmp(target, d->expected, d->expected_len)) {
+    if (d->expected_len && !hookBytesSame(target, d->expected, d->expected_len)) {
         if (module) hookBytesDiffer(module, target);  // outside g_lock: it asks Windows for the names
         return VISE_ERR_NOT_FOUND;
     }

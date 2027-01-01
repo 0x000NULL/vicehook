@@ -3661,6 +3661,221 @@ void tickCallTests() {
     RemoveDirectoryW(g_dir.c_str());
     g_dir = dir, g_frameCount = frame, g_stoodDown = stood, g_acCheckedAt = ac;
 }
+// B107: the tick from the lock call inside IS_THREAD_EXIT_REQUESTED too, on the same stand-in: the elected script's thread
+// asks that in every frame, and calls PLAYER_PED_ID in three frames of four. Whole ticks run, with no plugin loaded.
+constexpr size_t kStandExit = 0x4460600;
+constexpr uint8_t kExitBytes[0x4D] = {
+    0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x2C, 0x48, 0x8D, 0x3D, 0xCA, 0x3E, 0x67, 0x06, 0x48,
+    0x89, 0xF9, 0xE8, 0x22, 0x45, 0xBA, 0xFB, 0xE8, 0x2D, 0x18, 0xB0, 0x00, 0x48, 0x8B, 0x4E, 0x08, 0x0F, 0xB6, 0xC0, 0x48, 0x89, 0x01, 0x48,
+    0x89, 0xF9, 0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E, 0xE9, 0x75, 0xD4, 0x93, 0x00, 0x48, 0x8B, 0x06, 0x48, 0xB9, 0xEA, 0x09, 0xB1, 0x61, 0x41,
+    0x04, 0xF8, 0x1C, 0x48, 0x89, 0x08, 0xEB, 0xC2};
+bool g_exitSaid;  // what the game says: this script was asked to end
+int64_t g_exitFrame, g_exitThread;
+bool standExitBody() { return g_exitSaid; }
+bool exitCall(void* fn, int argc = 0) {  // one call, and whether its answer is the handler's
+    uint64_t args[4]{}, ret[4]{0xEE};
+    NativeContext c{args, ret, argc, 1};
+    reinterpret_cast<Handler>(fn)(&c);
+    return ret[0] == static_cast<uint64_t>(g_exitSaid) && args[0] == (argc < 0 ? kThreadExitAsked : 0);
+}
+void exitTickTests() {
+    uint8_t *fn = g_stand + kStandExit, *ped = g_stand + kStandFn;
+    for (size_t at : {kStandExit, size_t(0x4F61E50)}) VirtualAlloc(g_stand + (at & ~size_t(0xFFF)), 0x1000, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    farJump(g_stand + 0x4F61E50, reinterpret_cast<const void*>(&standExitBody));
+    memcpy(fn, kExitBytes, sizeof(kExitBytes));
+    DWORD old;
+    VirtualProtect(fn, sizeof(kExitBytes), PAGE_EXECUTE_READ, &old);
+    const std::wstring dir = g_dir;
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    g_dir = std::wstring(temp) + L"vh-b107-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    const Handler frame = g_frameCount, thread = g_thisThread;
+    const int64_t chosen = g_chosen, seen = g_chosenSeen, last = g_lastFrame;
+    const bool stood = g_stoodDown, ticked = g_everTicked, loaded = g_loadedOnce;
+    const ULONGLONG ac = g_acCheckedAt;
+    void* const fiber = g_tickFiber;
+    g_frameCount = [](NativeContext* c) { c->ret[0] = static_cast<uint64_t>(g_exitFrame); };
+    g_thisThread = [](NativeContext* c) { c->ret[0] = static_cast<uint64_t>(g_exitThread); };
+    g_exitFrame = 1000, g_exitThread = g_chosen = 7, g_chosenSeen = 1000, g_stoodDown = g_loadedOnce = false;
+    auto same = [&] { return memcmp(fn, kExitBytes, sizeof(kExitBytes)) == 0; };
+    auto ini = [&](const char* text) { standIni(text), iniSwitchesReload(); };
+    bool right = true;
+    // N frames of a script that asks the exit check first and calls PLAYER_PED_ID in all but every fourth; how many got no tick
+    auto frames = [&](int n) {
+        int missed = 0;
+        for (int i = 0; i < n; i++) {
+            g_exitFrame++, g_acCheckedAt = GetTickCount64();
+            right = exitCall(fn) && right;
+            if (i % 4 != 3) right = standCall(ped) && right;
+            right = exitCall(fn) && right;
+            missed += g_lastFrame != g_exitFrame;
+        }
+        return missed;
+    };
+    ini("");
+    MH_STATUS st = MH_OK;
+    std::thread([&] {
+        bool ok = !tickHook(ped, kPedBytes, g_stand, kStandSize, true, &st) && frames(40) == 10;
+        expect(ok && right, "B107: a script that skips PLAYER_PED_ID in one frame of four misses those ticks without the second source");
+        ok = !exitTickHook(fn, kExitBytes, g_stand, kStandSize, true);
+        int diff = 0, outside = 0;
+        for (size_t i = 0; i < sizeof(kExitBytes); i++) if (fn[i] != kExitBytes[i]) diff++, outside += i < 0x1A || i > 0x1D;
+        expect(ok && diff && !outside, "B107: it goes in on the lock call inside IS_THREAD_EXIT_REQUESTED; only that call's 4 bytes differ");
+        for (int& n : g_tickFrom) n = 0;
+        g_ticks = g_pedFrames = 0, g_reportStart = GetTickCount64(), g_reportFrame = g_exitFrame, g_reports = 0;
+        const int64_t before = g_exitFrame;
+        ok = frames(40) == 0 && g_ticks == 40 && g_tickFrom[kExitCheck] == 40 && g_pedFrames == 30;
+        expect(ok && right && g_exitFrame == before + 40, "B107: with it every frame gets one tick, and PLAYER_PED_ID coming by after it is still counted");
+        ini("[plugins]\r\nevery_frame=0\r\n");
+        ok = frames(40) == 10;
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        bool line = false;
+        for (auto& l : said) line |= l.second.find("[plugins] every_frame=0") != std::string::npos;
+        g_reportStart -= 10000, frames(1);
+        said.clear(), logHistory(0, &said);
+        bool counts = false;
+        for (auto& l : said) counts |= l.second.find("in 81 frames 31 from the lock call, 0 from the first bytes, 0 from GET_GAME_TIMER; PLAYER_PED_ID came by in 61; 40 ticks from IS_THREAD_EXIT_REQUESTED, 10 frames missed") != std::string::npos;
+        expect(ok && right && line, "B107: [plugins] every_frame=0 has the old ticks back while the game runs, and the log says so");
+        expect(counts, "B107: the script ticks line counts these ticks and the frames missed");
+        ini("");
+        expect(frames(40) == 0 && right, "B107: and with the line gone every frame ticks again");
+        // frames that take too long: 30 ms each, and PLAYER_PED_ID in only one of four
+        auto slow = [&] {
+            int missed = 0;
+            for (int i = 0; i < 40; i++) {
+                g_exitFrame++, g_acCheckedAt = GetTickCount64();
+                right = exitCall(fn) && right;
+                Sleep(30);
+                if (i % 4 == 0) right = standCall(ped) && right;
+                right = exitCall(fn) && right;
+                missed += g_lastFrame != g_exitFrame;
+            }
+            return missed;
+        };
+        const int most = g_ticks;
+        ok = slow() == 0;
+        const int with = g_ticks - most;
+        ini("[plugins]\r\nevery_frame=0\r\n");
+        ok = ok && slow() == 30;
+        ini("");
+        expect(ok && right && with == 40 && g_chosen == 7, "B107: slow frames with PLAYER_PED_ID in one of four: each gets one tick, and 30 of 40 get none with every_frame=0");
+
+        // [debug] tick_miss_drill=1: 100 frames that call PLAYER_PED_ID twice and tick from GET_GAME_TIMER too, one in five has to go without
+        auto drilled = [&](const char* text) {
+            ini(text);
+            int missed = 0;
+            for (int i = 0; i < 100; i++) {
+                g_exitFrame++, g_acCheckedAt = GetTickCount64();
+                right = standCall(ped) && right;
+                uint64_t a[4]{}, r[4]{};
+                NativeContext c{a, r, 0, 1};
+                tickFrom(&c, kGameTimer, _AddressOfReturnAddress());
+                right = exitCall(fn) && standCall(ped) && right;
+                missed += g_lastFrame != g_exitFrame;
+            }
+            return missed;
+        };
+        auto drillSaid = [&] {
+            said.clear(), logHistory(0, &said);
+            int n = 0;
+            for (auto& l : said) n += l.second.find("TEST DRILL ON (ViceHook.ini [debug] tick_miss_drill=1)") != std::string::npos;
+            return n;
+        };
+        ok = drilled("") == 0 && drilled("[debug]\r\ntick_miss_drill=0\r\n") == 0 && drillSaid() == 0;
+        expect(ok && right, "B107: with tick_miss_drill out or 0 no frame is missed and the log has no word of it");
+        ok = drilled("[debug]\r\ntick_miss_drill=1\r\n[plugins]\r\nevery_frame=0\r\n") == 20 && drillSaid() == 1;
+        expect(ok && right, "B107: tick_miss_drill=1 with every_frame=0 leaves exactly 20 frames of 100 without a tick, and warns in the log");
+        g_ticks = g_pedFrames = 0, g_reportStart = GetTickCount64(), g_reportFrame = g_exitFrame, g_reports = 0;
+        for (int& n : g_tickFrom) n = 0;
+        ok = drilled("[debug]\r\ntick_miss_drill=1\r\n") == 0 && drillSaid() == 2 && g_tickFrom[kExitCheck] == 20 && g_tickFrom[kLockCall] == 80 && g_pedFrames == 80;
+        expect(ok && right, "B107: tick_miss_drill=1 alone: IS_THREAD_EXIT_REQUESTED fills those 20, one tick each");
+        expect(drilled("") == 0 && drillSaid() == 2 && right, "B107: and with the line gone nothing is missed again");
+
+        // who doesn't tick
+        g_exitFrame++, g_exitThread = 8;
+        ok = exitCall(fn) && g_lastFrame != g_exitFrame && g_chosen == 7;
+        g_exitThread = 7, g_exitSaid = true;
+        ok = ok && exitCall(fn) && g_lastFrame != g_exitFrame;
+        g_exitSaid = false;
+        ok = ok && exitCall(fn, -1) && exitCall(reinterpret_cast<void*>(g_exitAsked)) && g_lastFrame != g_exitFrame;
+        expect(ok && exitCall(fn) && g_lastFrame == g_exitFrame, "B107: no tick from another script's thread, from a script that was asked to end, for a negative argc or from the game's own code asked by us");
+        g_chosen = -1, g_electStart = -1, g_seen.clear();
+        ok = true;
+        for (int i = 0; i < 200; i++) g_exitFrame++, ok = exitCall(fn) && ok;
+        expect(ok && g_chosen == -1 && g_seen.empty(), "B107: the exit check takes no part in the election");
+        g_chosen = 7, g_chosenSeen = g_exitFrame;
+        for (int i = 0; i < 200; i++) g_exitFrame++, exitCall(fn);
+        g_exitThread = 8, g_exitFrame++;
+        ok = standCall(ped) && g_chosen == 7;
+        g_exitThread = 7;
+        expect(ok, "B107: the elected script stays elected while it only comes by there");
+        g_exitFrame++, g_reload = true;
+        ok = exitCall(fn) && g_lastFrame != g_exitFrame && g_reload && standCall(ped) && g_lastFrame == g_exitFrame;
+        g_reload = false;
+        expect(ok, "B107: while a reload waits, the tick is PLAYER_PED_ID's");
+        ConvertFiberToThread();
+    }).join();
+    DWORD64 base = 0, at = reinterpret_cast<DWORD64>(callTarget(fn + 0x19));
+    const auto* a = RtlLookupFunctionEntry(at + 0x16, &base, nullptr);
+    const auto* b = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(g_exitAsked) + 0x20, &base, nullptr);
+    expect(a && b && a != b && base == at, "B107: Windows knows how to unwind this stub and copy too");
+    expect(tickCallUndo(kTickExit) == 1 && same() && tickCallUndo(kTickExit) == 0 && callTarget(ped + 0x1A) != g_stand + 0x4B40 && tickCallUndo() == 1,
+           "B107: each of the two comes out by itself, and every byte is back");
+    int refused = 0;
+    uint8_t file[sizeof(kExitBytes)];
+    for (size_t i = 0; i < sizeof(file); i++) {
+        memcpy(file, kExitBytes, sizeof(file)), file[i] ^= 1;
+        const Handler was = g_exitAsked;
+        refused += exitTickHook(fn, file, g_stand, kStandSize, true) && g_exitAsked == was && same() ? 1 : 0;
+        tickCallUndo(kTickExit);
+    }
+    expect(refused == sizeof(file), "B107: a file that differs in any one byte is refused, and nothing is written");
+    // [plugins] every_frame=0 at the start, and a stand-down between the two hooks: the game's code stays the game's
+    {
+        const Handler was = g_exitAsked;
+        ini("[plugins]\r\nevery_frame=0\r\n");
+        const char* off = exitTickHook(fn, kExitBytes, g_stand, kStandSize, true);
+        expect(off && strstr(off, "every_frame=0") && same() && g_exitAsked == was && !tickCallUndo(kTickExit),
+               "B107: with every_frame=0 at the start nothing is changed in the game, and the reason says so");
+        ini("");
+        g_stoodDown = true;
+        const char* stoodDownNow = exitTickHook(fn, kExitBytes, g_stand, kStandSize, true);
+        g_stoodDown = false;
+        expect(stoodDownNow && same() && !tickCallUndo(kTickExit), "B107: after a stand-down it doesn't stay in");
+    }
+    // a plugin that expects the game's bytes there, our call among them
+    {
+        bool ok = !exitTickHook(fn, kExitBytes, g_stand, kStandSize, true) && !same();
+        for (size_t from = 0; from < sizeof(kExitBytes); from++)
+            for (size_t n = 1; n <= 64 && from + n <= sizeof(kExitBytes); n++) ok = hookBytesSame(fn + from, kExitBytes + from, n) && ok;
+        expect(ok, "B107: a plugin's expected bytes fit with the tick in, wherever they start and end");
+        ok = true;
+        for (size_t i = 0; i < 64; i++) {
+            memcpy(file, kExitBytes, sizeof(file)), file[i] ^= 1;
+            ok = !hookBytesSame(fn, file, 64) && ok;
+        }
+        expect(ok && tickCallUndo(kTickExit) == 1 && hookBytesSame(fn, kExitBytes, 64), "B107: and any other byte doesn't");
+    }
+    // an anti-cheat found in this tick, and ViceHook unloaded: both calls come out
+    {
+        bool ok = !tickHook(ped, kPedBytes, g_stand, kStandSize, true, &st) && !exitTickHook(fn, kExitBytes, g_stand, kStandSize, true);
+        standDown(L"(the selftest's)");
+        ok = ok && g_stoodDown && same() && memcmp(ped, kPedBytes, sizeof(kPedBytes)) == 0;
+        g_stoodDown = false;
+        ok = ok && !tickHook(ped, kPedBytes, g_stand, kStandSize, true, &st) && !exitTickHook(fn, kExitBytes, g_stand, kStandSize, true);
+        DllMain(nullptr, DLL_PROCESS_DETACH, nullptr);
+        expect(ok && same() && memcmp(ped, kPedBytes, sizeof(kPedBytes)) == 0, "B107: standing down and unloading take both out");
+    }
+    DeleteFileW(hookIniPath().c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = dir, iniSwitchesReload();
+    g_frameCount = frame, g_thisThread = thread, g_chosen = chosen, g_chosenSeen = seen, g_lastFrame = last, g_loadedOnce = loaded;
+    g_stoodDown = stood, g_everTicked = ticked, g_acCheckedAt = ac, g_tickFiber = fiber, g_electStart = -1, g_seen.clear();
+    g_reportStart = 0, g_reports = g_ticks = g_pedFrames = 0, g_reportFrame = 0, g_pedSeen = -1, g_way = kLockCall;
+    for (int& n : g_tickFrom) n = 0;
+}
 // B32: a tag stays while its entity is there. The tick asks the game about each tag once a second, and that call needs a
 // script current: without one it is refused, answers 0, and every tag goes. Whole ticks run here, on a thread of their
 // own (runScripts makes its thread a fiber), with no plugin loaded and one made-up native.
@@ -7656,6 +7871,7 @@ int wmain(int argc, wchar_t** argv) {
         expect(bad.empty(), ("a text card knows when the phone opens and closes, and whose layer its page covers" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
     tickCallTests();
+    exitTickTests();
     entityOwnerTickTests();
     {
         const std::string bad = phoneObjectsSelfTest();

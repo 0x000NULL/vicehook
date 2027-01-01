@@ -39,7 +39,9 @@
 // "radiooff" it stops when the radio is switched off (B13; the run script presses A), "luaradio" a Lua mod's own station
 // (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that doesn't wait for 20 s and the game runs on (B50),
 // "tickcall" the tick beside another mod's hook on PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also
-// with ViceHook.ini [debug] tick_call_drill=1, and with tick_entry=1 for the rates of the old hook), "playerfree" gameState
+// with ViceHook.ini [debug] tick_call_drill=1, and with tick_entry=1 for the rates of the old hook),
+// "everyframe" a tick in every frame, also while [debug] tick_miss_drill takes one in five away, with ViceHook.ini [plugins] every_frame
+// off, on, off and on (B107; without ViceMenu.asi; it needs the run script), "playerfree" gameState
 // in the load, free play, the phone, the pause menu and the map (B83; needs the run script, and the Lua mod "garage" for the
 // Lua half), "weaponlist" the weapon list and a text's height, from C++ and Lua (B93; with ViceLua.asi and
 // scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "limits" many bones and
@@ -1425,6 +1427,7 @@ void selftestPhoneObjects();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestTickCall();
+void selftestEveryFrame();
 void selftestStall();
 void selftestUpdatesReal();
 void selftestScriptCounts();
@@ -2585,7 +2588,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"phonebuffers", selftestPhoneBuffers}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
+                                  {"shopkeep", selftestShopKeep}, {"phonebuffers", selftestPhoneBuffers}, {"wheel", selftestWheel}, {"pedspeech", selftestPedSpeech}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"route", selftestRoute}, {"routekeep", selftestRouteKeep}, {"routereload", selftestRouteReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"viseskip", selftestViseSkip}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"everyframe", selftestEveryFrame}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -7692,8 +7695,8 @@ TickRate tickRate(int seconds, volatile int64_t* counter) {
 // character FROM, without the first one, whose 10 s began before the step did.
 struct TickWays {
     int windows = 0;
-    long long frames = 0, lock = 0, bytes = 0, timer = 0, seen = 0;
-    double perFrame() const { return frames ? static_cast<double>(lock + bytes + timer) / frames : 0.0; }
+    long long frames = 0, lock = 0, bytes = 0, timer = 0, seen = 0, exit = 0, missed = 0;
+    double perFrame() const { return frames ? static_cast<double>(lock + bytes + timer + exit) / frames : 0.0; }
     double seenPerFrame() const { return frames ? static_cast<double>(seen) / frames : 0.0; }
 };
 TickWays tickWays(size_t from) {
@@ -7703,21 +7706,21 @@ TickWays tickWays(size_t from) {
     for (size_t at = from; at < log.size() && (at = log.find("script ticks: ", at)) != std::string::npos; at++) {
         const std::string line = log.substr(at, log.find_first_of("\r\n", at) - at);
         const size_t in = line.find("; in ");
-        long long v[5];
-        if (in == std::string::npos || sscanf(line.c_str() + in, "; in %lld frames %lld from the lock call, %lld from the first bytes, %lld from GET_GAME_TIMER; PLAYER_PED_ID came by in %lld",
-                                              &v[0], &v[1], &v[2], &v[3], &v[4]) != 5 || !n++) continue;
-        w.windows++, w.frames += v[0], w.lock += v[1], w.bytes += v[2], w.timer += v[3], w.seen += v[4];
+        long long v[7];
+        if (in == std::string::npos || sscanf(line.c_str() + in, "; in %lld frames %lld from the lock call, %lld from the first bytes, %lld from GET_GAME_TIMER; PLAYER_PED_ID came by in %lld; %lld ticks from IS_THREAD_EXIT_REQUESTED, %lld frames missed",
+                                              &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]) != 7 || !n++) continue;
+        w.windows++, w.frames += v[0], w.lock += v[1], w.bytes += v[2], w.timer += v[3], w.seen += v[4], w.exit += v[5], w.missed += v[6];
     }
     return w;
 }
 std::string waysText(const TickWays& w) {
-    char d[260];
-    snprintf(d, sizeof(d), "ViceHook counted %lld frames: %lld ticks from the lock call, %lld from the first bytes, %lld from GET_GAME_TIMER (%.3f a frame); PLAYER_PED_ID came by in %lld (%.3f)",
-             w.frames, w.lock, w.bytes, w.timer, w.perFrame(), w.seen, w.seenPerFrame());
+    char d[340];
+    snprintf(d, sizeof(d), "ViceHook counted %lld frames: %lld ticks from the lock call, %lld from the first bytes, %lld from GET_GAME_TIMER, %lld from IS_THREAD_EXIT_REQUESTED (%.3f a frame, %lld frames missed); PLAYER_PED_ID came by in %lld (%.3f)",
+             w.frames, w.lock, w.bytes, w.timer, w.exit, w.perFrame(), w.missed, w.seen, w.seenPerFrame());
     return d;
 }
 // The lock call does its work: it came by in 9 frames of 10, the plugins got a tick in as many, none came from the
-// first bytes. GET_GAME_TIMER may have got to a frame first (after a slow start ViceHook lets both), so the ticks from
+// first bytes. IS_THREAD_EXIT_REQUESTED mostly gets to a frame first (B107), or GET_GAME_TIMER, so the ticks from
 // the lock call may be few, but the call itself has to come by.
 bool lockWorks(const TickWays& w) { return w.seenPerFrame() >= 0.9 && w.perFrame() >= 0.9 && w.bytes == 0; }
 // FN's first N bytes in the game's own file (mapped for the read only). False: the file couldn't be read.
@@ -7821,9 +7824,9 @@ void selftestTickCall() {
     stInfo("B82 rates", d);
     if (!w.windows) return noWays();
     const std::string ways = waysText(w);
-    if (!entry && w.lock == 0) stInfo("B82: GET_GAME_TIMER got to every frame first, so the lock call shows only in how often it came by", ways.c_str());
+    if (!entry && w.lock == 0) stInfo("B82: another call got to every frame first, so the lock call shows only in how often it came by", ways.c_str());
     // Under 0.9 with the old hook the save or the scene is at fault, not the new place.
-    if (entry && w.perFrame() < 0.9) return stInfo("B82: the old hook's rate", ways.c_str()), logLine("selftest SETUP: B82: the old hook itself gives under 0.9 ticks a frame here");
+    if (entry && w.seenPerFrame() < 0.9) return stInfo("B82: the old hook's rate", ways.c_str()), logLine("selftest SETUP: B82: the old hook itself gives under 0.9 ticks a frame here");
     check(entry ? "B82: the old hook gives 0.9 ticks a frame or more, none from the lock call" : "B82: the lock call comes by and the tick runs in 9 frames of 10 or more, none from the first bytes",
           entry ? w.lock == 0 : call && lockWorks(w), ways.c_str());
 }
@@ -10885,6 +10888,173 @@ void selftestLimits() {
     phoneAppRemove(kTile);
 }
 
+// ---- part "everyframe": B107, a tick in every frame of the game. No place and no load we tried made frames go without one (Dec 31), so
+// ViceHook makes them itself: with ViceHook.ini [debug] tick_miss_drill=1 one frame in five gets no tick from PLAYER_PED_ID or
+// GET_GAME_TIMER. Steps 1 to 5 have the drill on and [plugins] every_frame off, on (no key), off, on and on after one more reload, 30 s
+// and 700 frames each. This plugin's own script counts: with WAIT(0) and GET_FRAME_COUNT a step of 2 is one missed frame. Off has to miss
+// 18 to 22 frames of 100, on may miss 1 of 200. Step 6 has the drill off, as players have it: no frame may be missed. After steps 2 and
+// 4 the run script presses X ten times while each tick keeps INPUT_JUMP from the game with DISABLE_CONTROL_ACTION: no press may get
+// through. That X jumps when nothing keeps it is seen in the first step. The keys are changed by plugin reloads of the part's own, as in
+// part limits; ViceHookTest.everyframe says where it is, and both keys are taken out again on every way out.
+namespace everyframe {
+constexpr int kFramesLeast = 700, kSecondsLeast = 30, kSecondsMost = 150, kLastStep = 6;
+const Vector3 kPlace = vec(-2326.6f, -5819.9f, 3.7f);
+struct Keep {
+    int phase = 0, jumps = 0;  // JUMPS: how many of the free presses of X jumped
+};
+void setup(const std::string& what, const std::string& why) { setupMiss(("B107: " + what).c_str(), why.c_str()); }
+std::wstring markerPath() { return besideMe(L"ViceHookTest.everyframe"); }
+bool keepRead(Keep* k, bool* thisGame) {
+    bool ok = false;
+    std::istringstream in(readFileText(markerPath(), &ok));
+    unsigned long pid = 0;
+    if (!ok || !(in >> pid >> k->phase >> k->jumps)) return false;
+    *thisGame = pid == GetCurrentProcessId();
+    return true;
+}
+std::string keyText(bool drill) { return drill ? limitspart::keyText(L"debug", L"tick_miss_drill") : limitspart::keyText(L"plugins", L"every_frame"); }
+bool keysSet(const std::string& every, const std::string& drill) {
+    const bool a = limitspart::keySet(L"plugins", L"every_frame", every), b = limitspart::keySet(L"debug", L"tick_miss_drill", drill);
+    return a && b;
+}
+// The part only starts with neither key in the file, so as it was is without both
+bool putBack() {
+    const bool ok = keysSet("", "");
+    DeleteFileW(markerPath().c_str());
+    return ok;
+}
+// The keys written, then the plugins reloaded into PHASE. It only comes back when that didn't work, with the keys as they were.
+void reloadInto(Keep k, int phase, const std::string& every, const std::string& drill) {
+    k.phase = phase;
+    std::string why = "ViceHookTest.everyframe can't be written";
+    if (FILE* f = _wfopen(markerPath().c_str(), L"wb")) {
+        fprintf(f, "%lu %d %d\n", GetCurrentProcessId(), k.phase, k.jumps);
+        fclose(f);
+        why = "ViceHook.ini can't be written";
+        if (keysSet(every, drill)) {
+            logLine(("selftest: everyframe: reloading the plugins for step " + std::to_string(phase) + " ([plugins] every_frame=" + (every.empty() ? "(none)" : every) +
+                     ", [debug] tick_miss_drill=" + (drill.empty() ? "(none)" : drill) + ")").c_str());
+            carryOverReload();
+            requestPluginReload();  // this instance goes; the next one goes on in selftestEveryFrame
+            pump(60000);
+            g_stCarry = false;
+            why = "the plugins didn't reload within 60 s";
+        }
+    }
+    putBack();
+    setup("the steps", why + "; nothing further was tested");
+}
+bool jumping(float floor) { return PED::IS_PED_JUMPING(me()) || ENTITY::GET_ENTITY_COORDS(me(), FALSE).z > floor + 0.35f; }
+struct Count {
+    int frames = 0, ticks = 0, missed = 0, twice = 0, longest = 0;  // LONGEST: the most frames missed in a row
+    int thread = 0, threads = 1;                                    // the game script the ticks came in, and how many there were
+    int pressed = 0, reached = 0, jumped = 0;                       // presses of X: asked for, seen by getPadState, and that made the player jump
+    ULONGLONG ms = 0;
+    Vector3 at{};  // where the player stood when it began
+    double part() const { return frames ? static_cast<double>(missed) / frames : 0.0; }
+};
+int g_ask;  // each ask of the run script needs a name of its own
+void ask(const char* what) { logLine(("selftest: pipeask everyframe-" + std::to_string(++g_ask) + " " + what).c_str()); }
+// Ticks counted for SECONDS or more, until FRAMES have gone by; PRESSES of X in it, one every 2.5 s, with jumping kept from the game each
+// tick when HELD.
+Count count(int seconds, int frames, int presses, bool held) {
+    Count c;
+    WAIT(0);
+    c.at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const Hash jump = joaat("INPUT_JUMP");
+    const ULONGLONG t0 = GetTickCount64();
+    const int f0 = MISC::GET_FRAME_COUNT();
+    int last = f0;
+    c.thread = SCRIPT::GET_ID_OF_THIS_THREAD();
+    bool saw = false, up = false;
+    for (;;) {
+        if (held) PAD::DISABLE_CONTROL_ACTION(0, jump, TRUE);
+        VhPad pad{};
+        if (c.pressed && getPadState(&pad) && (pad.buttons & XINPUT_GAMEPAD_X) && !saw) saw = true, c.reached++;
+        if (c.pressed && !up && jumping(c.at.z)) up = true, c.jumped++;
+        const ULONGLONG at = GetTickCount64() - t0;
+        if (c.pressed < presses && at >= 2500ull * c.pressed + 1000) ask("pad X 250"), c.pressed++, saw = up = false;
+        if ((at >= 1000ull * seconds && c.frames >= frames && at >= 2500ull * presses + 1000) || at >= 1000ull * kSecondsMost) break;
+        WAIT(0);
+        const int now = MISC::GET_FRAME_COUNT(), thread = SCRIPT::GET_ID_OF_THIS_THREAD();
+        c.ticks++;
+        if (now == last) c.twice++;
+        if (now > last + 1) c.missed += now - last - 1, c.longest = (std::max)(c.longest, now - last - 1);
+        if (thread != c.thread) c.threads++, c.thread = thread;
+        last = now, c.frames = now - f0;
+    }
+    c.ms = GetTickCount64() - t0;
+    return c;
+}
+std::string text(const Count& c) {
+    char d[520];
+    snprintf(d, sizeof(d), "%d frames in %.1f s, %d ticks, %d frames without one (%.2f%%), at most %d in a row, %d with two; script thread %d, %d of them; X pressed %d times, seen %d, jumped %d; at %.1f, %.1f, %.1f",
+             c.frames, c.ms / 1000.0, c.ticks, c.missed, 100.0 * c.part(), c.longest, c.twice, c.thread, c.threads, c.pressed, c.reached, c.jumped, c.at.x, c.at.y, c.at.z);
+    return d;
+}
+// MOST: of 200 frames, how many may go without a tick
+bool everyOne(const Count& c, int most) { return c.frames >= kFramesLeast && c.missed * 200 <= most * c.frames && !c.twice && c.threads == 1; }
+bool oneInFive(long long missed, long long frames) { return missed * 100 >= frames * 18 && missed * 100 <= frames * 22; }
+struct Perf {
+    Perf() { setPerfLog(TRUE); }  // ViceHook writes its own count every 10 s
+    ~Perf() { setPerfLog(GetPrivateProfileIntW(L"debug", L"perf_log", 0, besideMe(L"ViceHook.ini").c_str()) != 0); }
+};
+}  // namespace everyframe
+
+int outdoorsAt(const Vector3& spot);
+void selftestEveryFrame() {
+    using namespace everyframe;
+    Keep k;
+    bool thisGame = false;
+    if (keepRead(&k, &thisGame) && !thisGame)
+        return setup("an earlier game ended in this part", putBack() ? "ViceHook.ini is as it was before that game; start the part again in a new one" : "ViceHook.ini can't be written");
+    if (!k.phase) {
+        if (!keyText(false).empty() || !keyText(true).empty()) return setup("the keys", "[plugins] every_frame or [debug] tick_miss_drill is in ViceHook.ini already; nothing was tested");
+        const std::string log = logSinceLoad(true);
+        const size_t at = log.find("IS_THREAD_EXIT_REQUESTED at game+0x");
+        check("B107: the tick is on IS_THREAD_EXIT_REQUESTED too", at != std::string::npos,
+              at == std::string::npos ? "ViceHook.log doesn't say so" : log.substr(at, log.find_first_of("\r\n", at) - at).c_str());
+        if (at == std::string::npos) return;
+        return reloadInto(k, 1, "0", "1");
+    }
+    const Perf perf;
+    const bool on = k.phase % 2 == 0 || k.phase == 5, drill = k.phase < kLastStep;
+    const std::string step = "step " + std::to_string(k.phase) + (!drill ? " (as players have it)" : on ? " (on)" : " (off)");
+    if (k.phase == 1) {
+        outdoorsAt(kPlace);
+        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return putBack(), setup(step, "the player sits in a vehicle");
+        const Count free = count(5, 0, 4, false);
+        k.jumps = free.jumped;
+        stInfo("B107: X with nothing keeping it", text(free).c_str());
+    }
+    pump(2000);
+    const size_t mark = logSinceLoad(true).size();
+    const Count c = count(kSecondsLeast, kFramesLeast, 0, false);
+    pump(500);
+    const TickWays w = tickWays(mark);
+    const std::string said = text(c) + "; " + waysText(w);
+    if (!w.windows) setup(step, "no whole \"script ticks\" line came into ViceHook.log during the step");
+    // the frames the drill takes PLAYER_PED_ID out of aren't in ViceHook's count of it either, whatever filled them
+    else if (drill && w.seen * 100 > w.frames * 82) setup(step, "PLAYER_PED_ID came by in more than 82 of 100 frames, so the drill wasn't on: " + said);
+    if (on) {
+        const int most = drill ? 1 : 0;
+        check(("B107: " + step + ": a tick in every frame, one each, all in one game script").c_str(), everyOne(c, most), said.c_str());
+        if (w.windows) check(("B107: " + step + ": ViceHook counts the same").c_str(), w.exit > 0 && w.missed * 200 <= most * w.frames, said.c_str());
+    } else {
+        if (w.windows) check(("B107: " + step + ": no tick from IS_THREAD_EXIT_REQUESTED").c_str(), w.exit == 0 && !c.twice, said.c_str());
+        if (c.frames < kFramesLeast || !oneInFive(c.missed, c.frames) || !oneInFive(w.missed, w.frames)) setup(step, "not 18 to 22 frames of 100 went without a tick, by the part's count and ViceHook's: " + said);
+        else stInfo(("B107: " + step + ": frames go without a tick").c_str(), said.c_str());
+    }
+    if (k.phase == 2 || k.phase == 4) {
+        const Count p = count(20, 0, 10, true);
+        if (k.jumps < 2 || p.reached < 8) setup(step + ": jumping", "X jumped " + std::to_string(k.jumps) + " times of 4 with nothing keeping it; " + text(p));
+        else check(("B107: " + step + ": a button kept from the game each tick stays kept").c_str(), p.jumped == 0, text(p).c_str());
+    }
+    if (k.phase == 1 || k.phase == 2) shot(("everyframe-" + std::to_string(k.phase)).c_str());
+    if (k.phase < kLastStep) return reloadInto(k, k.phase + 1, k.phase == 2 ? "0" : "", k.phase + 1 < kLastStep ? "1" : "");
+    putBack();
+}
+
 // ---- part "camview": B38, the on-foot camera's view mode (cameraViewMode, cameraViewModeSet). B45 first: nothing has touched the game's
 // camera call (it is the game's own E8 to the view switch) and ViceHook.log has no "camera view mode:" line, as nothing has asked. Then the
 // refusal: the call's rel32 is pointed at a stub of this part's own (a jump on to the switch, as another mod's redirect would be), and a
@@ -13829,9 +13999,8 @@ constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
 // waits for a phone task to end and then settles 6 s. In b43-6b10c30 the game reported no phone task (-1) and the 6 s
 // were what brought the HUD back; g_spritePhoneMs says how long a phone took (-1: no phone task at all).
 int g_spritePhoneMs = -1;
-int spriteOutdoors() {
+int outdoorsAt(const Vector3& spot) {
     const Ped p = me();
-    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
     int moves = 0;
     for (; moves < 5 && drive::flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; moves++) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
@@ -13855,6 +14024,7 @@ int spriteOutdoors() {
     pump(6000);  // the HUD back and the player settled
     return moves;
 }
+int spriteOutdoors() { return outdoorsAt(vec(-2328.3533f, -5819.5137f, 1.24108f)); }
 // The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press through the
 // run script ends it, as in part markers (B15). Returns whether it was on, for the check lines.
 bool spriteEndIdleCam() {

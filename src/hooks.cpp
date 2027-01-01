@@ -6,6 +6,7 @@
 #include "../sdk/inc/main.h"
 #include "core.h"
 #include "gate.h"
+#include "tickcall.h"
 
 #include <MinHook.h>
 
@@ -171,6 +172,13 @@ void hookBytesDiffer(HMODULE module, void* target) {
           placeOf(target).c_str(), jump ? ("they are " + jumpText(other)).c_str() : "another game build, or something changed them");
 }
 
+bool hookBytesSame(const void* target, const void* expected, size_t size) {
+    uint8_t have[64];
+    if (size > sizeof(have) || !memRead(target, have, size)) return false;
+    tickCallGameBytes(target, have, size);
+    return memcmp(have, expected, size) == 0;
+}
+
 // Whether MODULE ever had a hook, also one it took out itself. Asked once, as the module goes.
 bool hooksHad(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_lock);
@@ -192,11 +200,7 @@ VH_API int hookInstall(HMODULE module, void* target, void* detour, void** origin
     }
     HMODULE holder = nullptr;
     if (taken(target, &holder)) return refuseTaken(module, target, holder);  // first: its jump changed the bytes
-    if (expectedSize) {
-        uint8_t have[64];
-        if (!memRead(target, have, static_cast<size_t>(expectedSize)) || memcmp(have, expected, static_cast<size_t>(expectedSize)))
-            return hookBytesDiffer(module, target), 0;
-    }
+    if (expectedSize && !hookBytesSame(target, expected, static_cast<size_t>(expectedSize))) return hookBytesDiffer(module, target), 0;
     HMODULE other = nullptr;
     const bool jump = patched(target, &other);
     int id = 0;

@@ -129,18 +129,22 @@ std::string pauseFocusForTest(void* left, void* widget, void* list, void* rowVt,
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 bool hooksHad(HMODULE module);  // it had a hook since it was loaded; asked once, as it goes
+bool hookBytesSame(const void* target, const void* expected, size_t size);  // hooks.cpp: at most 64. A call ViceHook's tick changed counts as the game's
 void hookBytesDiffer(HMODULE module, void* target);  // hooks.cpp: logs why MODULE can't hook TARGET, whose bytes are not the expected ones
-// A switch of ViceHook.ini that turns one thing off: SECTION KEY=0. It is read at the first use, and again at the first use after
-// each plugin reload. SAID goes to the log each time it is read as off.
+// A switch of ViceHook.ini that turns one thing off: SECTION KEY=0. With USUAL false it is a test drill, and KEY=1 turns it on. It is read
+// at the first use, and again at the first use after each plugin reload. SAID goes to the log each time it is read as not the usual.
 class IniSwitch {
 public:
-    IniSwitch(const wchar_t* section, const wchar_t* key, const char* said) : section_(section), key_(key), said_(said) {}
-    bool off();  // any thread
+    IniSwitch(const wchar_t* section, const wchar_t* key, const char* said, bool usual = true) : section_(section), key_(key), said_(said), usual_(usual) {}
+    bool off() { return changed(); }  // any thread
+    bool on() { return changed(); }   // a drill's
 private:
+    bool changed();
     const wchar_t *section_, *key_;
     const char* said_;
-    std::atomic<unsigned> read_{0};  // which reading OFF_ is of
-    std::atomic<bool> off_{false};
+    const bool usual_;
+    std::atomic<unsigned> read_{0};  // which reading CHANGED_ is of
+    std::atomic<bool> changed_{false};
 };
 void iniSwitchesReload();          // the switches are read again at their next use
 // textlabel.cpp: text labels at run time. OWNER null is ViceHook itself (its labels stay through a reload). OWN: one of ViceHook's own

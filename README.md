@@ -295,7 +295,8 @@ need the game. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a pull reque
    Then it scans that module's exception table for native handlers and reads each one's id.
 3. It detours the handler of `PLAYER_PED_ID`. Nearly every game script calls that native every frame. There are
    about 100,000 call sites in 722 programs. Once per game frame it ticks the plugin scripts from inside that call.
-   So they run on the game's update path with a game script thread current.
+   So they run on the game's update path with a game script thread current. In frames without that call, it ticks from
+   inside `IS_THREAD_EXIT_REQUESTED`.
 4. It loads every `.asi` next to it. It loads them from copies in `%TEMP%\ViceHook` so hot reload works. Each one
    registers its scripts from `DllMain`.
 
