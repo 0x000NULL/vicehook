@@ -506,7 +506,18 @@ bool pedHasWeapon(Ped ped, uint32_t key) {
     nativeInit(kHasWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(key), nativePush64(0), nativePush64(0);
     return (nativeCall()[0] & 0xFF) != 0;
 }
+// The item a weapon's rounds are, 0 when the ped hasn't got the weapon or it uses none
+uint32_t ammoItem(Ped ped, uint32_t weaponKey) {
+    constexpr uint64_t kAmmoTypeFromWeapon = 0xCD94608B80152C74ull;  // GET_PED_AMMO_TYPE_FROM_WEAPON
+    nativeInit(kAmmoTypeFromWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(weaponKey);
+    return static_cast<uint32_t>(nativeCall()[0]);
+}
 }  // namespace
+
+// Did a give arrive? The ped has a weapon it hadn't had, or more of the item, or more rounds of a weapon it had before (-1: not read)
+bool giveArrived(bool had, bool has, int before, int after, int roundsBefore, int roundsAfter) {
+    return (has && !had) || after > before || (had && roundsBefore >= 0 && roundsAfter > roundsBefore);
+}
 
 // TRUE only when the ped has the weapon after the give (a weapon it had already counts), or has more of the item than
 // before: the game finishes the give task for a key it makes no item of (a catalog-only copy of a weapon, found 2026-12-20:
@@ -524,19 +535,33 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
 // The same request with mode 1 (exactly this amount) at +0x18 and the count at +0x1C. Since 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
     if (count < 1 || count > 65535) return vhLog("giveItem: a count is 1 to 65535, not %d", count), FALSE;
+    if (!ready("giveItem")) return FALSE;  // before anything that waits or asks the ped
     // The ped's own state decides: the game can make the item and still not leave it with the ped (seen 2026-12-18:
     // weapons made but never held, cash that never reached the wallet). It got the item if it now has a weapon by
-    // that key it hadn't had, or the item's count went up.
+    // that key it hadn't had, or the item's count went up. For a weapon the amount is rounds, and those are an item of their
+    // own: a second give of a thrown weapon leaves its count at 1, makes no item and pays the rounds in (read in the game's
+    // give on 1.0.2.1, not seen in the game yet).
     auto hasWeapon = [&] { return pedHasWeapon(ped, itemKey); };
     const bool had = hasWeapon();
     const int before = itemCount(ped, itemKey);
+    const uint32_t ammo = had ? ammoItem(ped, itemKey) : 0;
+    const int roundsBefore = ammo ? itemCount(ped, ammo) : -1;
     Entity item{};
-    if (!give("giveItem", ped, itemKey, 1, static_cast<uint32_t>(count), &item)) return FALSE;
+    const bool made = give("giveItem", ped, itemKey, 1, static_cast<uint32_t>(count), &item);
+    if (!made && roundsBefore < 0) return FALSE;
     const bool has = hasWeapon();
     const int after = itemCount(ped, itemKey);
+    int rounds = roundsBefore < 0 ? -1 : itemCount(ped, ammo);
+    // An item paid in or out lands a few frames later (a take took 31 ms, money 87 ms), so the rounds get half a second
+    for (const ULONGLONG until = GetTickCount64() + 500;
+         roundsBefore >= 0 && !giveArrived(had, has, before, after, roundsBefore, rounds) && GetTickCount64() < until;) {
+        scriptWaitHeld();
+        rounds = itemCount(ped, ammo);
+    }
     vhLog("giveItem: 0x%08X: has the weapon %d -> %d, count %d -> %d", itemKey, had, has, before, after);
-    if ((has && !had) || after > before) return TRUE;
-    vhLog("giveItem: the game made 0x%08X but the ped hasn't got it", itemKey);
+    if (ammo) vhLog("giveItem: its rounds are item 0x%08X: %d -> %d%s", ammo, roundsBefore, rounds, rounds > roundsBefore ? ", so they arrived" : "");
+    if (giveArrived(had, has, before, after, roundsBefore, rounds)) return TRUE;
+    if (made) vhLog("giveItem: the game made 0x%08X but the ped hasn't got it", itemKey);
     return FALSE;
 }
 

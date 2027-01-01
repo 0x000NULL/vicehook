@@ -2001,6 +2001,13 @@ void wheelRemoveTests() {
     expect(bankStep(0, true, 2300, -100, 2200, 9000) == BANK_DONE && bankStep(0, true, 2300, -100, 2300, 90) == BANK_WAIT && bankStep(0, true, 2300, -100, 2250, 2000) == BANK_OVER &&
                bankStep(4, true, 2300, -100, 2300, 9000) == BANK_SLOW && bankStep(6, true, 2300, -100, 2300, 9000) == BANK_FAILED,
            "bank: one the game knew and then forgot is over: done when the balance fits, else not called unsent");
+    // giveItem: what counts as arrived
+    expect(giveArrived(false, true, 0, 0, -1, -1) && giveArrived(false, true, 0, 1, -1, -1) && giveArrived(false, false, 2, 5, -1, -1),
+           "giveItem: a weapon the ped hadn't had, or more of an item, is TRUE");
+    expect(giveArrived(true, true, 1, 1, 5, 10) && giveArrived(true, true, 1, 1, 0, 1), "giveItem: more rounds of a weapon the ped had is TRUE");
+    expect(!giveArrived(true, true, 1, 1, 5, 5) && !giveArrived(true, true, 1, 1, 5, 4) && !giveArrived(true, true, 1, 1, -1, 5) && !giveArrived(false, false, 0, 0, -1, -1) &&
+               !giveArrived(false, false, 5, 5, 0, 5),
+           "giveItem: nothing new, or rounds that weren't read before, is FALSE");
     // B105: the stack a take comes out of, and when it counts as done
     {
         const int64_t three[] = {9, 3, 5};

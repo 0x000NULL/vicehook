@@ -783,13 +783,17 @@ VH_API void uiPictureRestore(uint64_t key);
 // ViceHook.log says why. Since ViceHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 // Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
-// script fiber. TRUE only when the ped got it: a weapon by that key it hadn't had, or more of the item than before;
+// script fiber. For a weapon COUNT is its rounds: 5 of a thrown weapon is the weapon with 5 rounds, and itemCount of the
+// weapon says 1. The rounds are an item of their own. WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(ped, weapon) gives its key, and
+// itemCount takes that. TRUE only when the ped got it: a weapon by that key it hadn't had, more of the item than before, or
+// (since next) more rounds of a weapon it had;
 // FALSE when the game turned the give down, the item didn't reach the ped, or this build is unknown (through 0.19.0 a give turned down was TRUE too); ViceHook.log says why. Since
 // ViceHook 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // How many of an inventory item a ped has, by the 32-bit joaat of its item id (not its text label's), as giveItem takes
 // it; -1 when it can't be read (a build ViceHook doesn't know). A clothing piece the player owns, one the wardrobe
-// shows, counts 1 or more. Script thread (-1 off it). Since 0.19.0.
+// shows, counts 1 or more. A thrown weapon counts 1 however many rounds the ped has, and a gun the ped has can count 0
+// (HAS_PED_GOT_WEAPON tells you that). Script thread (-1 off it). Since 0.19.0.
 VH_API int itemCount(Ped ped, uint32_t itemKey);
 // Takes COUNT (1 to 65535) of an item out of the player's inventory, by the key itemCount takes, the way the game's scripts
 // use an item up, and waits for it: only from a script fiber. TRUE when the game says it is done. FALSE when the player has

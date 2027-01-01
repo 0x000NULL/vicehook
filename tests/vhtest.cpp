@@ -753,7 +753,7 @@ void selftestHelpers() {
     }
     // Give an item (B24): one weapon the player hasn't got from each of the first groups that have one, up to three,
     // the Baseball Bat (which the game turned down in the 2026-12-18 runs), then the first one again. giveItem is TRUE exactly when the ped got a weapon it hadn't
-    // had, every time, and both answers come up. Then currency_cash, to see what a give of cash does.
+    // had, or more rounds of one it had, every time, and both answers come up. Then currency_cash, to see what a give of cash does.
     uint32_t keys[5] = {};
     int n = 0;
     for (size_t g = 0; g < std::size(kWeapons) && n < 3; g++)
@@ -768,12 +768,15 @@ void selftestHelpers() {
     std::string gives;
     for (int i = 0; i < n; i++) {
         const BOOL had = WEAPON::HAS_PED_GOT_WEAPON(me(), keys[i], 0, FALSE);
+        const uint32_t ammo = had ? WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(me(), keys[i]) : 0;
+        const int rounds = ammo ? itemCount(me(), ammo) : -1;
         const BOOL gave = giveItem(me(), keys[i], 1);
+        const bool more = rounds >= 0 && itemCount(me(), ammo) > rounds;
         const BOOL has = WEAPON::HAS_PED_GOT_WEAPON(me(), keys[i], 0, FALSE);
         (gave ? yes : no)++;
-        wrong += (gave != FALSE) != (has && !had);
-        char b[64];
-        snprintf(b, sizeof(b), "%s0x%08X: had %d, giveItem %d, has %d", i ? "; " : "", keys[i], had, gave, has);
+        wrong += (gave != FALSE) != ((has && !had) || more);
+        char b[96];
+        snprintf(b, sizeof(b), "%s0x%08X: had %d, giveItem %d, has %d%s", i ? "; " : "", keys[i], had, gave, has, more ? ", more rounds" : "");
         gives += b;
     }
     snprintf(d, sizeof(d), "%s (%d TRUE, %d FALSE, %d not what happened)", gives.c_str(), yes, no, wrong);
@@ -790,6 +793,28 @@ void selftestHelpers() {
                  w1, i1, countBefore, countAfter, w2, real, realHas);
         check("B47: giveWeapon and giveItem are FALSE for a key that can't arrive, and giveWeapon is TRUE for a weapon the ped has after it",
               !w1 && !i1 && !w2 && countAfter <= countBefore && real && realHas, d);
+    }
+    // The rounds of a thrown weapon are an item of their own, so a second give of 5 leaves the weapon's count alone. A player
+    // with more than 1 gives up all but one first. Where the ammo stops isn't known: 1 to 4 more with a TRUE is SETUP.
+    {
+        const uint32_t kThrown = 0x82ACE2D4;  // Flash Grenade
+        const BOOL first = giveItem(me(), kThrown, 1);
+        WAIT(500);
+        const uint32_t ammo = WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(me(), kThrown);
+        const int had = ammo ? itemCount(me(), ammo) : -1;
+        const BOOL took = had > 1 && takeItem(me(), ammo, had - 1);
+        const int count1 = itemCount(me(), kThrown), rounds1 = ammo ? itemCount(me(), ammo) : -1, native1 = ammo ? WEAPON::GET_PED_AMMO_BY_TYPE(me(), ammo) : -1;
+        const BOOL second = giveItem(me(), kThrown, 5);
+        const int soon = ammo ? itemCount(me(), ammo) : -1;
+        WAIT(1000);
+        const int count2 = itemCount(me(), kThrown), rounds2 = ammo ? itemCount(me(), ammo) : -1, native2 = ammo ? WEAPON::GET_PED_AMMO_BY_TYPE(me(), ammo) : -1;
+        snprintf(d, sizeof(d), "0x%08X: giveItem 1 gave %d, rounds %d, takeItem %d; count %d, rounds 0x%08X %d (the ammo native %d); giveItem 5 gave %d, count %d, rounds %d, %d a second later (the ammo native %d)",
+                 kThrown, first, had, took, count1, ammo, rounds1, native1, second, count2, soon, rounds2, native2);
+        const char* const kName = "giveItem gives 5 rounds of a thrown weapon the player has, and is TRUE";
+        if (count1 < 1 || !ammo || rounds1 < 0 || rounds1 > 1) stSetup(kName, d);
+        else if (second && count2 == count1 && rounds2 > rounds1 && rounds2 < rounds1 + 5)
+            stSetup(kName, ("the ammo stopped at " + std::to_string(rounds2) + ", so 5 more didn't fit: " + d).c_str());
+        else check(kName, second && rounds2 == rounds1 + 5 && soon > rounds1 && count2 == count1, d);
     }
     const int64_t before = moneyGet(VH_MONEY_WALLET);
     const BOOL cash = giveItem(me(), 0x7C407083, 100);

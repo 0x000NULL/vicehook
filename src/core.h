@@ -414,6 +414,8 @@ BankStep bankStep(uint32_t state, bool known, int64_t before, int64_t amount, in
 // spawn.cpp, takeItem: which of N stacks COUNT comes out of (the smallest that has enough), -1 when no single one has it;
 // and how a take stands, as bankStep. LOOKS: how many frames looked at it, so one long frame alone doesn't end the wait
 int takeStackFrom(const int64_t* amounts, int n, int64_t count);
+// Did a give arrive (spawn.cpp, giveItem)? Rounds are -1 when they weren't read
+bool giveArrived(bool had, bool has, int before, int after, int roundsBefore, int roundsAfter);
 BankStep takeStep(uint32_t state, bool known, int64_t before, int64_t count, int64_t now, ULONGLONG age, int looks);
 void takeTick();           // spawn.cpp, script thread: how the take on its way stands, each frame until it has ended
 uint32_t takeStart(uint32_t inventory, uint32_t id, uint64_t pedA, uint64_t pedB, uint32_t item, int64_t before, int64_t count);  // spawn.cpp: watched by takeTick from now on; its number
