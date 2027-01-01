@@ -106,6 +106,7 @@ runner() {
         vodka.exe) layer=VODKA ;;
         kovak.exe) layer=Kovak ;;
         minixs.exe) layer=MiniXS ;;
+        enginehook.exe) layer=EngineHook ;;
         victory-amd.exe|victory-nvidia.exe|victory-intel.exe) layer="Bogdy's VIctory" ;;
         victory.exe) case "$dir" in */VIctoryBogdy/*) layer="Bogdy's VIctory" ;; *) return 0 ;; esac ;;
         vesper.exe) note "Found Vesper at $exe. It has no mod loader, so nothing was installed there."; return 0 ;;
@@ -129,6 +130,9 @@ runner() {
     first=""
     make=""
     has=0
+    # EngineHook loads the mods folder beside it, and doesn't make one. Its settings file or data there: it is the one
+    # that is played
+    if [ "$layer" = EngineHook ] && { [ -f "$dir/enginehook.toml" ] || [ -d "$dir/data" ]; }; then set -- "$1" loads; fi
     for m in "$above" "$dir/mods"; do
         if [ -z "$m" ] || is_keystone "$m"; then continue; fi
         [ -n "$make" ] || make=$m
@@ -161,6 +165,8 @@ runner() {
             VODKA) note "Skipped VODKA at $exe (no mods folder beside it): make that folder, or name it with --mods-folder" ;;
             *) note "Found $layer at $exe, with no mods folder. If yours loads mods, make a \`mods\` folder beside it and run this again." ;;
         esac
+    elif [ "$layer" = EngineHook ]; then
+        note "EngineHook keeps all mods off after a game that crashed or was force-closed. Its Mods page turns them on again."
     elif [ "$layer" = 'larp (Nerr)' ]; then
         note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)."
     elif [ "$layer" = "Bogdy's VIctory" ] && [ -f "$first/ViceHook.dll" ] && ! cmp -s "$first/ViceHook.dll" "$bin/ViceHook.dll"; then
@@ -224,7 +230,7 @@ mods_of() {
     done
     find "$1/drive_c" -maxdepth 6 \( -type d -name .keystone -o -type f \( -iname larp.exe -o -iname larp-nerr.exe \
         -o -iname vodka.exe -o -iname kovak.exe -o -iname minixs.exe -o -iname 'victory-*.exe' -o -iname vesper.exe \
-        -o -iname kelvaroq-engine.exe -o -iname leonida.exe \) \) 2>/dev/null | while IFS= read -r found_at; do
+        -o -iname kelvaroq-engine.exe -o -iname leonida.exe -o -iname enginehook.exe \) \) 2>/dev/null | while IFS= read -r found_at; do
         case "$found_at" in
             */mods/.keystone) is_keystone "${found_at%/.keystone}" || printf 'Keystone\t%s\n' "${found_at%/.keystone}" ;;
             # larp-more-better 0.9 where AmericasLauncher puts it, with no bin folder: known to load mods

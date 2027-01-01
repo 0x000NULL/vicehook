@@ -1,11 +1,12 @@
 // Runtime textures: a texture's bytes swapped where the game reads them.
 //
-// The game reads its texture stores (data\ttdb\...\*.ttpf) through the console's DirectStorage (XCRDAPI.dll): a
-// factory from DStorageGetFactory, and queues whose EnqueueRequest the game calls through the queue's table. Every
-// runner serves that API, so a hook on EnqueueRequest is the same on each. A read whose file offset, stored size and
-// size match a swap, from the store file it names, is handed on as a read of the swap's bytes from memory. Its destination is left alone, so the
-// runner lands, detiles and uploads our bytes as it would the file's. Under larp the texture's bytes live on the card
-// only, so a texture changes only where it is read: a swap shows from the next time the game streams that texture in.
+// The game reads its texture stores (data\ttdb\...\*.ttpf) through the console's DirectStorage (XCRDAPI.dll): a factory
+// from DStorageGetFactory, and queues whose EnqueueRequest the game calls through the queue's table. The runners serve
+// that API, so a hook on EnqueueRequest is the same on each. EngineHook doesn't (kNoStorage). A read whose file offset,
+// stored size and size match a swap, from the store file it names, is handed on as a read of the swap's bytes from
+// memory. Its destination is left alone, so the runner lands, detiles and uploads our bytes as it would the file's.
+// Under larp the texture's bytes live on the card only, so a texture changes only where it is read: a swap shows from
+// the next time the game streams that texture in.
 // Checked live under larp, 1.0.2.1, 2026-12-19 (docs/research/runtime-textures.md).
 #include <windows.h>
 
@@ -207,12 +208,17 @@ bool storageHooksOff() {
     return off;
 }
 
+// EngineHook serves the game's reads at the game's own calls. It has no storage factory, and ends the program when
+// something calls the DStorageGetFactory import (3.5.1's thunks.rs, and seen in the game on 2027-01-01).
+constexpr const char* kNoStorage = "EngineHook has no storage queue that mods can use";
+
 // The queue's EnqueueRequest hooked, once.
 bool hookQueue() {
     std::lock_guard<std::mutex> lock(g_hookLock);
     if (g_hookTried) return g_enqueue != nullptr;
     g_hookTried = true;
     if (storageHooksOff()) return g_hookSays = "off ([textures] storage_hook=0 in ViceHook.ini)", false;
+    if (onEngineHook()) return g_hookSays = kNoStorage, false;
     void* get = factoryGetter();
     if (!get) return g_hookSays = "the game's DStorageGetFactory import wasn't found", false;
     void* enqueue = enqueueOf(get);
@@ -242,6 +248,7 @@ int add(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, 
 // At ViceHook's start: the factory's OpenFile hooked, so later swaps know each file object's path.
 void texturesStart() {
     if (storageHooksOff()) return vhLog("textures: the storage hooks are off ([textures] storage_hook=0): no texture swaps");
+    if (onEngineHook()) return vhLog("textures: %s: no texture swaps", kNoStorage);
     void* get = factoryGetter();
     void* factory = get ? factoryOf(get) : nullptr;
     if (!factory) return vhLog("textures: no storage factory yet: swaps will match by offset and sizes alone");

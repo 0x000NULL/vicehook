@@ -64,6 +64,7 @@ The rest of the zip is the docs, the SDK and the installers.
 | larp and Nerr's | `mods` beside `larp.exe`'s folder, then beside `larp.exe`, then `%LOCALAPPDATA%\larp\mods`. larp runs the first `ViceHook.dll` it finds in that order |
 | GIMZZY's | `mods` beside `larp.exe`. It loads no mods, so it needs the ViceHook loader beside `larp.exe` |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the launcher's extra mods folder, or `mods` beside `vodka.exe` |
+| EngineHook | `mods` beside `enginehook.exe`. Not `mods` in its data folder, which is for data mods (below) |
 | Kelvaroq | any folder the player picks, through ViceHook's adapter (below) |
 | Coroq | any folder the player picks, `ViceHook.dll` added as a script hook (below) |
 
@@ -83,6 +84,17 @@ calls, `coroq_on_title_mapped`, so there is no adapter. The player puts `ViceHoo
 Coroq's Mods tab, picks **Add a mod…** and chooses `ViceHook.dll`. `install.bat` can't add it, and doesn't look for Coroq.
 In Coroq's plain mods folder ViceHook isn't told where the game is.
 [Coroq](wiki/launchers.md#coroq) has the steps and what the refusal numbers mean.
+
+### EngineHook
+
+EngineHook loads every `.dll` and `.asi` right in `mods` beside `enginehook.exe`, in name order, before it maps the game.
+So the files go there as for any other layer, and there is no adapter. A plugin that needs `ViceHook.dll` and comes before
+it in the alphabet can't load that early. EngineHook's output says that it did not load, and then ViceHook loads it. One
+that comes after it is loaded by EngineHook, and ViceHook takes it over.
+EngineHook has no storage queue of the console's kind, and a call of the game's `DStorageGetFactory` import ends the
+program. So ViceHook leaves the storage alone there, and `textureReplace` and `textureSwapAdd` return 0.
+After a game that crashed or was force-closed, EngineHook keeps all mods off until the player turns them on again on its
+Mods page. [EngineHook](wiki/launchers.md#enginehook) has the steps.
 
 ## Rules
 

@@ -1166,6 +1166,16 @@ bool elected(int64_t frame, int64_t thread) {
     return g_chosen == thread;
 }
 
+// EngineHook loads every .dll and .asi right in the mods folder itself, in name order, before it maps the game. It needs
+// nothing of them after that, so loadPlugins takes its plugins over (the tests set this by hand).
+bool programNameStarts(const wchar_t* with) {
+    wchar_t exe[MAX_PATH] = L"";
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    const wchar_t* slash = wcsrchr(exe, L'\\');
+    return _wcsnicmp(slash ? slash + 1 : exe, with, wcslen(with)) == 0;
+}
+bool g_engineHook = programNameStarts(L"enginehook");
+
 std::atomic<bool> g_loadedOnce{false};  // the first loadPlugins() has returned: until then g_plugins is the load thread's
 std::atomic<bool> g_reload{false};
 void reloadPlugins();
@@ -1890,6 +1900,25 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
         CreateDirectoryW(copies.c_str(), nullptr);
     }
+    // A plugin that is in memory becomes one of ours: a reload unloads it, and its own start is called
+    auto take = [&](HMODULE m, const char* name, const char* how) {
+        MODULEINFO mi{};
+        GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
+        auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
+        g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
+        g_kept.erase(std::remove_if(g_kept.begin(), g_kept.end(), [&](const Kept& k) { return k.module == m; }), g_kept.end());
+        list.push_back({fd.cFileName, 0});
+        loadreport::loaded(fd.cFileName);
+        FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
+        vhLog("plugin %s %s%s", name, how, onLoad ? ", calling its ViceHookOnLoad" : "");
+        DWORD fault = onLoad ? callOnLoad(onLoad, m) : 0;
+        if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
+        // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
+        // exports both (Modmee) would otherwise run twice.
+        if (!viseLoad(m, name)) shviLoad(m, name);
+        else if (GetProcAddress(m, "shvi_plugin_load"))
+            vhLog("plugin %s has ScriptHook VI's entry too: started once, on the VISE host", name);
+    };
     do {
         if (vise && !viseModLoads(dir, fd.cFileName)) continue;
         std::wstring path = dir + L"\\" + fd.cFileName;
@@ -1906,9 +1935,15 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
                 loadreport::skipped(fd.cFileName, why + ".");
                 continue;
             }
-            vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             std::string why;
-            if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside == ModAside::aside || aside == ModAside::held) {
+            const ModAside aside = modGuardCheck(fd.cFileName, why);
+            const bool out = aside == ModAside::aside || aside == ModAside::held;
+            if (g_engineHook && !vise && !out) {
+                take(there, name, "was loaded by EngineHook before the game: ViceHook runs it from here on");
+                continue;
+            }
+            vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
+            if (out) {
                 vhLog("plugin %s should stay out (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
                 showNotification((std::string(name) + " is still on: another ASI loader loaded it, so ViceHook can't leave it out. "
                                   "Move it out of that loader's folder to play without it.").c_str());
@@ -1983,22 +2018,7 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
             list.push_back({fd.cFileName, err, -1, -1, loadreport::refused(dir, fd.cFileName, err, known)});
             continue;
         }
-        MODULEINFO mi{};
-        GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
-        auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
-        g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
-        g_kept.erase(std::remove_if(g_kept.begin(), g_kept.end(), [&](const Kept& k) { return k.module == m; }), g_kept.end());
-        list.push_back({fd.cFileName, 0});
-        loadreport::loaded(fd.cFileName);
-        FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
-        vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
-        DWORD fault = onLoad ? callOnLoad(onLoad, m) : 0;
-        if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
-        // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
-        // exports both (Modmee) would otherwise run twice.
-        if (!viseLoad(m, name)) shviLoad(m, name);
-        else if (GetProcAddress(m, "shvi_plugin_load"))
-            vhLog("plugin %s has ScriptHook VI's entry too: started once, on the VISE host", name);
+        take(m, name, "loaded");
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();
@@ -3078,6 +3098,8 @@ static int copyOutUtf8(const std::wstring& w, char* out, int cap) {
     return static_cast<int>(strlen(b));
 }
 
+bool onEngineHook() { return g_engineHook; }
+
 // The layer, from the host exe and the module the game image was found as.
 VH_API int getLayerName(char* out, int cap) {
     wchar_t exe[MAX_PATH] = L"";
@@ -3088,6 +3110,7 @@ VH_API int getLayerName(char* out, int cap) {
     if (_wcsnicmp(base, L"vodka", 5) == 0) layer = L"VODKA";
     else if (_wcsnicmp(base, L"kelvaroq", 8) == 0) layer = L"Kelvaroq";
     else if (_wcsnicmp(base, L"coroq", 5) == 0) layer = L"Coroq";
+    else if (_wcsnicmp(base, L"enginehook", 10) == 0) layer = L"EngineHook";
     else if (_wcsnicmp(base, L"larp", 4) == 0 || _wcsnicmp(g_imageName, L"larp-image-", 11) == 0) layer = L"larp";
     else if (_wcsnicmp(g_imageName, L"darner-image-", 13) == 0) layer = L"darner";
     else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";
