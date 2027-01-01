@@ -118,10 +118,18 @@ bool platesWork() {
     g_noRecord = false;
     runSetup(1);
     const bool late = vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "LATE    ") && g_record[1][0x510] == 0;
-    if (!put1 || !cleanBefore || !own || !putAgain || !flagged || !redrawn || !put2 || !late)
-        printf("     set %d (clean %d), read %d ('%s'), again %d (flag %d, redrawn %d '%s'), set early %d, read %d ('%s')\n",
-               put1, cleanBefore, own, a, putAgain, flagged, redrawn, c, put2, late, b);
-    return put1 && cleanBefore && own && putAgain && flagged && redrawn && put2 && late;
+    newCars();
+    g_noRecord = true;
+    const bool putQueued = vehiclePlateSet(car(1), "FIRST") != 0;
+    g_noRecord = false;
+    const bool putLatest = vehiclePlateSet(car(1), "LATEST") != 0;
+    runSetup(1);
+    char d[16] = {};
+    const bool keptLatest = vehiclePlateGet(car(1), d, sizeof(d)) && !strcmp(d, "LATEST  ") && g_record[1][0x510] == 0;
+    if (!put1 || !cleanBefore || !own || !putAgain || !flagged || !redrawn || !put2 || !late || !putQueued || !putLatest || !keptLatest)
+        printf("     set %d (clean %d), read %d ('%s'), again %d (flag %d, redrawn %d '%s'), set early %d, read %d ('%s'), queued %d latest %d kept %d ('%s')\n",
+               put1, cleanBefore, own, a, putAgain, flagged, redrawn, c, put2, late, b, putQueued, putLatest, keptLatest, d);
+    return put1 && cleanBefore && own && putAgain && flagged && redrawn && put2 && late && putQueued && putLatest && keptLatest;
 }
 
 // ---- Swaps ------------------------------------------------------------------------------------------------------------

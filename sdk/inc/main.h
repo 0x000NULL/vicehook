@@ -910,7 +910,8 @@ VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap);
 // Gives a vehicle's plate this text: 1 to 8 of A-Z, 0-9 and space (lower case is made upper, short text is padded with
 // spaces on the right; keep the 4th and 5th blank for a plate that reads clean). Works both right after spawnVehicle and
 // on a vehicle whose plate is already drawn (triggers a redraw; cars with a fixed plate part in slot 0xA622A940 or a
-// fleet number in 0x0DE015EA still draw that part's text). FALSE for text that isn't valid or a vehicle that doesn't
+// fleet number in 0x0DE015EA still draw that part's text). Older ViceHook builds (from 0.21.0) only accepted this
+// before the plate was drawn and returned FALSE after. FALSE too for text that isn't valid or a vehicle that doesn't
 // exist. Script thread. Since 0.21.0.
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text);
 // The update check, off unless the player says yes (ViceHook.ini [updates] check = 1). With it on, ViceHook asks GitHub's
