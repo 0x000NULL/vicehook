@@ -257,20 +257,21 @@ void named() {
     HMODULE m = LoadLibraryW(to.c_str());
     check("a module that comes late is found by its name, not by its handlers", m && foundAs(m, "larp-image-test.dll", "a layer's image name", 5));
 }
-// An exe mapped by hand the way a layer can: its sections copied, its addresses moved, nothing started
-void real() {
-    std::ifstream f(g_game, std::ios::binary);
+// PATH mapped by hand the way a layer can: its sections copied, its addresses moved, nothing started. Writable until runText.
+uint8_t* mapByHand(const std::wstring& path) {
+    std::ifstream f(path, std::ios::binary);
     std::vector<char> head(0x1000);
     f.read(head.data(), head.size());
     auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(head.data() + reinterpret_cast<IMAGE_DOS_HEADER*>(head.data())->e_lfanew);
     const auto& opt = nt->OptionalHeader;
     auto base = static_cast<uint8_t*>(VirtualAlloc(nullptr, opt.SizeOfImage, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
     check("memory for the exe", f && base);
-    if (!base) return;
+    if (!base) exit(1);
     auto sec = IMAGE_FIRST_SECTION(nt);
     for (int i = 0; i < nt->FileHeader.NumberOfSections; i++) {
         f.seekg(sec[i].PointerToRawData);
         f.read(reinterpret_cast<char*>(base + sec[i].VirtualAddress), std::min(sec[i].SizeOfRawData, sec[i].Misc.VirtualSize));
+        f.clear();
     }
     const uint64_t delta = reinterpret_cast<uintptr_t>(base) - opt.ImageBase;
     const auto& dir = opt.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
@@ -283,16 +284,102 @@ void real() {
         at += block->SizeOfBlock;
     }
     memcpy(base, head.data(), head.size());
+    return base;
+}
+void runText(uint8_t* base) {
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    auto sec = IMAGE_FIRST_SECTION(nt);
     DWORD old;
     for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
         if (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) VirtualProtect(base + sec[i].VirtualAddress, sec[i].Misc.VirtualSize, PAGE_EXECUTE_READ, &old);
+}
+void farJump(uint8_t* at) {  // jmp [rip+0] and an address: what a launcher writes over a function it has its own code for
+    const uint8_t jump[14] = {0xFF, 0x25, 0, 0, 0, 0, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11};
+    memcpy(at, jump, sizeof(jump));
+}
+void real() {
+    uint8_t* base = mapByHand(g_game);
+    farJump(base + 0x23710A0);  // 1.0.2.1's code for the weather schedule's time, whose first bytes are in our pattern
+    runText(base);
     startHook();
     check("the exe is found", foundAs(base, kNotListed, kRule, 30) && waitLog("natives bound: ", 20));
+    check("the file is the one on the command line", logHas("the game image has no file name; its file is "));
+    const std::string from = " (from the game's file: the code that names it is changed in memory)";
+    check("two places whose code is changed in memory are read in the file",
+          waitLog("pattern weather_dayoff: game+0xAB46140" + from, 20) && waitLog("pattern weather_timeoff: game+0xAB46144" + from, 5));
+    check("both ticks are on", waitLog("tick on IS_THREAD_EXIT_REQUESTED at game+0x", 20) && waitLog("tick on PLAYER_PED_ID at game+0x", 5));
+    check("every place is found", !logHas("; off: "));
 }
 
-struct Case { const wchar_t* name; void (*run)(); };
+// ---- an image in no module list, three of its handlers patched, and what the command line names ----
+constexpr char kLine[] = "the game image has no file name";
+std::wstring besides(const wchar_t* name) { return g_dir + L"\\" + name; }
+uint8_t* patched() {
+    uint8_t* base = mapByHand(g_module);
+    const uint8_t open[] = {0x83, 0x79, 0x10, 0x00, 0x78, 0x01, 0xC3, 0x48, 0xB8};
+    int n = 0;
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    for (uint8_t *p = base + nt->OptionalHeader.BaseOfCode, *end = p + nt->OptionalHeader.SizeOfCode - 32; n < 3 && p < end; p++)
+        if (!memcmp(p, open, sizeof(open))) farJump(p), n++, p += 16;
+    check("three handlers are patched", n == 3);
+    runText(base);
+    return base;
+}
+// The same file with another time stamp
+void otherStamp(const std::wstring& to) {
+    CopyFileW(g_module.c_str(), to.c_str(), FALSE);
+    std::fstream f(to, std::ios::binary | std::ios::in | std::ios::out);
+    int32_t nt = 0;
+    f.seekg(0x3C), f.read(reinterpret_cast<char*>(&nt), 4);
+    DWORD stamp = 0;
+    f.seekg(nt + 8), f.read(reinterpret_cast<char*>(&stamp), 4), stamp++;
+    f.seekp(nt + 8), f.write(reinterpret_cast<char*>(&stamp), 4);
+}
+void fromLine(uint8_t* base, const std::string& name, const std::wstring& file) {
+    startHook();
+    check("the image is found", foundAs(base, kNotListed, kRule, 15));
+    check("the log names the file", waitLog(std::string(kLine) + "; its file is " + name + " from the command line (same time stamp and size)", 5));
+    check("the patched handlers are bound too", waitLog("natives bound through another program's patch on their first bytes: 3", 40) && logHas("natives bound: 1100"));
+    const std::string log = logText();
+    check("one line on it, however often ViceHook looks", log.find(kLine) == log.rfind(kLine));
+    bool free = false;
+    for (int i = 0; !free && i < 100; i++, Sleep(50)) free = DeleteFileW(file.c_str());
+    check("the file isn't held", free);
+}
+void notFromLine(const std::string& why) {
+    uint8_t* base = patched();
+    startHook();
+    check("the image is found", foundAs(base, kNotListed, kRule, 15));
+    check("the log says why no file is taken", waitLog(std::string(kLine) + ", and the command line doesn't name its file" + why + "\n", 5));
+    check("the other handlers are bound, as before", waitLog("natives bound: 1097", 40) && !logHas("through another program's patch"));
+}
+void filepath() {
+    CreateDirectoryW(besides(L"Spiel \u00FC").c_str(), nullptr);
+    const std::wstring file = besides(L"Spiel \u00FC\\game \u00FC.EXE");
+    otherStamp(besides(L"other.exe"));
+    CopyFileW(g_module.c_str(), file.c_str(), FALSE);
+    fromLine(patched(), "game \xC3\xBC.EXE", file);
+}
+void filerel() {
+    CopyFileW(g_module.c_str(), besides(L"game file.exe").c_str(), FALSE);
+    fromLine(patched(), "game file.exe", besides(L"game file.exe"));
+}
+void fileother() {
+    otherStamp(besides(L"other.exe"));
+    CopyFileW(g_module.c_str(), besides(L"short.exe").c_str(), FALSE);
+    HANDLE h = CreateFileW(besides(L"short.exe").c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    SetFilePointer(h, 0x1200, nullptr, FILE_BEGIN), SetEndOfFile(h), CloseHandle(h);
+    notFromLine("; gone.exe: it can't be opened; other.exe: its time stamp or size differ, or it is not mapped whole; "
+                "short.exe: it is not a whole program file");
+}
+void fileno() { notFromLine(""); }
+
+// LINE: what the case has on its command line after its own arguments; its current folder is its own
+struct Case { const wchar_t* name; void (*run)(); const wchar_t* line = L""; };
 const Case kCases[] = {{L"mapped", mapped}, {L"late", late}, {L"pieces", pieces}, {L"rawview", rawview}, {L"headless", headless}, {L"unmoved", unmoved}, {L"copies", copies}, {L"alike", alike},
-                       {L"noexec", noexec}, {L"freed", freed}, {L"listed", listed}, {L"named", named}, {L"real", real}};
+                       {L"noexec", noexec}, {L"freed", freed}, {L"listed", listed}, {L"named", named}, {L"real", real},
+                       {L"filepath", filepath, L" -w \"other.exe\" \"%s\\Spiel \u00FC\\game \u00FC.EXE\" -x"}, {L"filerel", filerel, L" \"game file.exe\""},
+                       {L"fileother", fileother, L" gone.exe other.exe short.exe"}, {L"fileno", fileno, L" game.exe.txt -exe"}};
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) return printf("usage: unnamedtest <ViceHook.dll> <bigmodule.dll> [exe]\n"), 2;
@@ -304,6 +391,10 @@ int wmain(int argc, wchar_t** argv) {
         check("ViceHook ruled this program itself out", logHas("is not the game: waiting for the layer to map it"));
         fflush(stdout);
         TerminateProcess(GetCurrentProcess(), g_fail ? 1 : 0);  // ViceHook's start thread is still working on the image
+    }
+    for (std::wstring* p : {&g_dll, &g_module, &g_game}) {  // a case runs in its own folder
+        wchar_t whole[MAX_PATH];
+        if (!p->empty() && GetFullPathNameW(p->c_str(), MAX_PATH, whole, nullptr)) *p = whole;
     }
     wchar_t exe[MAX_PATH], tmp[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -321,8 +412,9 @@ int wmain(int argc, wchar_t** argv) {
         STARTUPINFOW si{sizeof(si)};
         si.dwFlags = STARTF_USESTDHANDLES, si.hStdOutput = si.hStdError = out;
         PROCESS_INFORMATION pi{};
-        std::wstring line = L"\"" + std::wstring(exe) + L"\" \"" + g_dll + L"\" \"" + g_module + L"\" \"" + (g_game.empty() ? L"-" : g_game) + L"\" " + kCases[i].name + L" \"" + dir + L"\"";
-        if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) runs[i] = pi.hProcess, CloseHandle(pi.hThread);
+        std::wstring line = L"\"" + std::wstring(exe) + L"\" \"" + g_dll + L"\" \"" + g_module + L"\" \"" + (kCases[i].run == real ? g_game : L"-") + L"\" " + kCases[i].name + L" \"" + dir + L"\"" + kCases[i].line;
+        if (const size_t at = line.find(L"%s"); at != line.npos) line.replace(at, 2, dir);
+        if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, dir.c_str(), &si, &pi)) runs[i] = pi.hProcess, CloseHandle(pi.hThread);
         CloseHandle(out);
     }
     for (size_t i = 0; i < std::size(kCases); i++) {

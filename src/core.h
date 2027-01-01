@@ -499,6 +499,7 @@ uint8_t* vehicleControlOf(Entity vehicle);  // gamefields.cpp, script thread: a 
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
+const uint8_t* unlistedGameFile();    // core.cpp, start thread: the game's file mapped as an image, when the running image is in no module list; else null
 const PatternResult& pattern(EnginePattern p);
 uint8_t* patternNamed(const char* name);  // the same by name, for modules: null when not found
 bool viseHere();  // core.cpp: VISE, another script hook, is loaded in this process

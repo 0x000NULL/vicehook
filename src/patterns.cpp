@@ -788,11 +788,18 @@ void patternsResolve(uint8_t* base) {
     uint8_t* end = base + nt->OptionalHeader.SizeOfImage;
     const char* lastBytes = nullptr;  // patterns that share their bytes (kGcCheck, kWeatherTypes) sit side by side and are
     std::vector<uint8_t*> m;          // searched once
+    uint8_t* from = base;             // the image M is in
     for (int i = 0; i < P_COUNT; i++) {
         const Pattern& p = kPatterns[i];
         PatternResult& r = g_found[i];
         r = PatternResult{p.name, nullptr, 0};
-        if (p.bytes != lastBytes) m = matches(base, p.bytes), lastBytes = p.bytes;
+        if (p.bytes != lastBytes) {
+            m = matches(base, p.bytes), lastBytes = p.bytes, from = base;
+            // A launcher that maps the game itself may have changed the code that names a global. The global is where the
+            // game's file says. A function isn't taken from there: its code in memory is another one.
+            if (m.empty() && p.disp >= 0)
+                if (auto* file = const_cast<uint8_t*>(unlistedGameFile())) m = matches(file, p.bytes), from = file;
+        }
         r.matches = static_cast<int>(m.size());
         if (m.size() == 1) {
             uint8_t* at = m[0];
@@ -801,10 +808,12 @@ void patternsResolve(uint8_t* base) {
                 memcpy(&d, at + p.disp, 4);
                 at = at + p.disp + 4 + p.tail + d;
             }
+            at = base + (at - from);
             if (at >= base && at < end) r.at = at;
         }
         if (r.at)
-            vhLog("pattern %s: game+0x%llX", p.name, static_cast<unsigned long long>(r.at - base));
+            vhLog("pattern %s: game+0x%llX%s", p.name, static_cast<unsigned long long>(r.at - base),
+                  from == base ? "" : " (from the game's file: the code that names it is changed in memory)");
         else
             vhLog("pattern %s: %s; off: %s", p.name,
                   r.matches == 1 ? "its target is outside the game image"

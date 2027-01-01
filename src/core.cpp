@@ -6,6 +6,7 @@
 #include <intrin.h>
 #include <psapi.h>
 #include <share.h>
+#include <shellapi.h>
 #include <tlhelp32.h>
 
 #include <algorithm>
@@ -399,21 +400,13 @@ void cleanImageRelease() {
     if (g_clean) UnmapViewOfFile(g_clean);
     g_clean = nullptr, g_cleanFor = nullptr;
 }
-const uint8_t* cleanImage() {
-    const uint8_t*& clean = g_clean;
-    const uint8_t*& forBase = g_cleanFor;
-    if (forBase == g_base) return clean;
-    if (clean) UnmapViewOfFile(clean), clean = nullptr;
-    forBase = g_base;
-    if (!g_fileBytes || !g_base) return nullptr;
-    std::wstring path = g_imageFile;
-    if (path.empty()) {
-        wchar_t p[MAX_PATH];
-        if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(g_base), p, MAX_PATH)) return nullptr;
-        path = p;
-    }
+constexpr char kOtherFile[] = "its time stamp or size differ, or it is not mapped whole";
+// PATH mapped as an image when it is the file of the image at g_base. Null otherwise, and WHY says it.
+const uint8_t* cleanOpen(const std::wstring& path, const char** why) {
+    *why = "it can't be opened";
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return nullptr;
+    *why = "it is not a whole program file";
     HANDLE m = CreateFileMappingW(f, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
     CloseHandle(f);
     if (!m) return nullptr;
@@ -427,11 +420,63 @@ const uint8_t* cleanImage() {
     if (nv->FileHeader.TimeDateStamp != ng->FileHeader.TimeDateStamp || nv->OptionalHeader.SizeOfImage != size ||
         !regionQuery(v + size - 1, &mb) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
         UnmapViewOfFile(v);
-        vhLog("the game file %ls is not the mapped image (time stamp or size differ, or it is not mapped whole): "
-              "natives are matched on the mapped image only", path.c_str());
+        *why = kOtherFile;
         return nullptr;
     }
-    return clean = v;
+    return v;
+}
+// The .exe files a command line names, without the program it starts
+std::vector<std::wstring> exesOnLine(const wchar_t* line) {
+    std::vector<std::wstring> out;
+    int n = 0;
+    wchar_t** args = CommandLineToArgvW(line, &n);
+    for (int i = 1; args && i < n; i++) {
+        const size_t len = wcslen(args[i]);
+        if (len > 4 && !_wcsicmp(args[i] + len - 4, L".exe")) out.push_back(args[i]);
+    }
+    LocalFree(args);
+    return out;
+}
+// The file of an image that is in no module list: Windows has no file name for it. A launcher that maps the game itself is
+// often given the game's file on its command line, and it is taken from there only when it is this image's.
+const uint8_t* g_lineFor = nullptr;  // the image the log has a line on this for
+const uint8_t* cleanFromLine() {
+    const bool say = std::exchange(g_lineFor, g_base) != g_base;
+    std::string no;
+    for (const std::wstring& path : exesOnLine(GetCommandLineW())) {
+        const char* why;
+        const std::string name = utf8(path.substr(path.find_last_of(L"\\/") + 1));
+        if (const uint8_t* v = cleanOpen(path, &why)) {
+            if (say) vhLog("the game image has no file name; its file is %s from the command line (same time stamp and size)", name.c_str());
+            return v;
+        }
+        no += "; " + name + ": " + why;
+    }
+    if (say) vhLog("the game image has no file name, and the command line doesn't name its file%s", no.c_str());
+    return nullptr;
+}
+bool imageUnlisted() {
+    wchar_t p[MAX_PATH];
+    return g_imageFile.empty() && !GetModuleFileNameW(reinterpret_cast<HMODULE>(g_base), p, MAX_PATH);
+}
+const uint8_t* cleanImage() {
+    if (g_cleanFor == g_base) return g_clean;
+    cleanImageRelease();
+    g_cleanFor = g_base;
+    if (!g_fileBytes || !g_base) return nullptr;
+    if (imageUnlisted()) return g_clean = cleanFromLine();
+    std::wstring path = g_imageFile;
+    if (path.empty()) {
+        wchar_t p[MAX_PATH];
+        if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(g_base), p, MAX_PATH)) return nullptr;
+        path = p;
+    }
+    const char* why;
+    g_clean = cleanOpen(path, &why);
+    if (!g_clean && why == kOtherFile)
+        vhLog("the game file %ls is not the mapped image (time stamp or size differ, or it is not mapped whole): "
+              "natives are matched on the mapped image only", path.c_str());
+    return g_clean;
 }
 size_t g_nativesThroughDetour;  // bound from the clean image's bytes in the last scan
 
@@ -1206,6 +1251,8 @@ void pollKeyboard() {
 // Only while no script fiber runs: a dead script's fiber is deleted where it
 // waits (its stack objects are not destroyed, as in Script Hook V).
 }  // namespace
+
+const uint8_t* unlistedGameFile() { return g_base && imageUnlisted() ? cleanImage() : nullptr; }
 
 static std::atomic<unsigned> g_iniReading{1};  // counted up when the plugins reload
 bool IniSwitch::changed() {
@@ -2705,6 +2752,7 @@ DWORD WINAPI start(void*) {
     if (g_nativesThroughDetour) vhLog("natives bound through another program's patch on their first bytes: %zu (matched on the game file's bytes)", g_nativesThroughDetour);
     if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", remapped, known->remaps);
     patternsResolve(g_base);
+    cleanImageRelease();
     indexTable();
 
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
