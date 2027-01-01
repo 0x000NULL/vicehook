@@ -35,7 +35,7 @@ BOOL get(uint64_t, uint64_t, char* out, int cap) {
     memcpy(out, "TESTMOD", 8);
     return TRUE;
 }
-BOOL set(uint64_t a, uint64_t, const char*) {
+BOOL set(uint64_t a, uint64_t, const char*, BOOL) {
     reinterpret_cast<Hold*>(a)->stay();
     return TRUE;
 }

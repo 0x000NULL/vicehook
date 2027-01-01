@@ -112,7 +112,7 @@ These ran one at a time, most of them once and in a build from before the releas
 
 | What | Seen in the game | Launcher | Date |
 |---|---|---|---|
-| [License plates](cpp-vehicles.md) | A new car got our text. Once the game has drawn the plate, it can't be changed again | larp | Dec 19 |
+| [License plates](cpp-vehicles.md) | A new car got our text. Changing a plate the game has already drawn is newer and not seen in the game yet | larp | Dec 19 |
 | Parts | A siren was added to a car's list of parts and taken off again. Parts that don't fit are named | larp | Dec 19 |
 | Handling of one car | Weight, top speed, grip, gears and shifting changed on one car. A second car of the same model kept its own | larp | Dec 18 to 20 |
 | A short press on the gas or brake | The game takes both | larp | Dec 20 |

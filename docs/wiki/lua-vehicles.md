@@ -81,7 +81,7 @@ end)
 
 ## The license plate
 
-Since 0.21.0. You can set the text of a plate right after you spawn the car. Since next it also works on a plate the game has already drawn, and the new text shows on the next draw. Before that it returned `false`. A car with a fixed plate text part (slot `0xA622A940`) or a fleet number (slot `0x0DE015EA`), like a police car, keeps drawing that part's text.
+Since 0.21.0. Since next you can set the text on any car at any time. Before that it only worked right after you spawned the car.
 
 ```lua
 vh.page("Plates"):action("A banshee with my plate", function()
@@ -96,10 +96,14 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.vehicle_plate_set(vehicle, text) -> bool` | Since 0.21.0. 1 to 8 letters A to Z, digits and spaces. Lower case is raised, and short text gets spaces on the right. False for any other text or no such vehicle. A plate that is drawn already: Since next, false before that. |
+| `vh.vehicle_plate_set(vehicle, text) -> bool` | Since 0.21.0. 1 to 8 letters A to Z, digits and spaces. Lower case is raised, and short text gets spaces on the right. False for any other text, a car that is gone, a part with a plate text that stays on, or a game build ViceHook doesn't know. |
 | `vh.vehicle_plate(vehicle) -> text or nil, why` | Since 0.21.0. The 8 characters on it, like `"AH3  76Y"`. The two blanks in the middle sit under the logo. nil and `"no plate yet"` for a car made a moment ago. |
 
-The style of the plate can't be set.
+Some cars have a part with a plate text of its own, like the fleet number of a police car. `vh.vehicle_plate_set` takes that part off, so the number on the car goes too. A car you just spawned may not have that part yet, so set the text again two seconds later. The part can stay off when the game saves the car.
+
+Don't set a plate every frame. The game can miss a text that comes right after another one.
+
+The style of the plate is a part. Put another one on with `vh.add_part`. The [plate notes](../research/plates.md) have the ids.
 
 ## Wheels and pedals
 

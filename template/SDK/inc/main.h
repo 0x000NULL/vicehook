@@ -908,10 +908,12 @@ VH_API uint32_t radioStationNow();
 // ago) or the build isn't known (getHookFeature("vehiclePlateGet")). Script thread. Since 0.21.0.
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap);
 // Gives a vehicle's plate this text: 1 to 8 of A-Z, 0-9 and space (lower case is made upper, short text is padded with
-// spaces on the right; keep the 4th and 5th blank for a plate that reads clean). Works both right after spawnVehicle and
-// on a vehicle whose plate is already drawn (Since next; FALSE there before that). The game draws it again on the next
-// draw. Cars with a fixed plate part in slot 0xA622A940 or a fleet number in 0x0DE015EA still draw that part's text.
-// FALSE for text that isn't valid or a vehicle that doesn't exist. Script thread. Since 0.21.0.
+// spaces on the right; keep the 4th and 5th blank for a plate that reads clean). A plate that is drawn already (about a
+// second after the vehicle is made) changes the next time the game draws the vehicle; before 0.41.0 that was FALSE. A part
+// that has a plate text of its own, such as the fleet number of a police car, comes off, number and all. FALSE for text
+// that isn't valid, a vehicle that doesn't exist, such a part that stays on, or a build that isn't known. Not for every
+// frame: the game can miss a text that comes right after another one. The plate's style is a part (docs/research/plates.md). Script thread.
+// Since 0.21.0.
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text);
 // The update check, off unless the player says yes (ViceHook.ini [updates] check = 1). With it on, ViceHook asks GitHub's
 // releases API for its own latest release and for each plugin whose manifest names a repo (version, github and asset under

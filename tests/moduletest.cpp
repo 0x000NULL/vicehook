@@ -33,6 +33,9 @@ uint64_t g_poolAt;
 volatile LONG g_setupRuns;
 bool g_noRecord;  // the record isn't made yet
 uint8_t* g_page;
+char g_shown[2][9];  // what is drawn on each car's plate
+Hold* g_beforeClear;  // holds the setup after it drew the text and before it clears the bit
+constexpr uint8_t kAgainOff[] = {0x80, 0xA7, 0x10, 0x05, 0x00, 0x00, 0xFE};  // and byte [rdi+0x510], 0xFE: the end of the game's setup
 
 uint8_t setupBody(void* hold, void*, void* ctx) {  // HOLD: a Hold to stay in, or null
     if (hold) static_cast<Hold*>(hold)->stay();
@@ -42,9 +45,16 @@ uint8_t setupBody(void* hold, void*, void* ctx) {  // HOLD: a Hold to stay in, o
         uint64_t now;
         memcpy(&now, g_record[i] + 0x508, 8);
         if (!now) memcpy(g_record[i] + 0x508, "AH3  76Y", 8);
-        g_record[i][0x510] &= ~0x01u;
+        memcpy(g_shown[i], g_record[i] + 0x508, 8);
+        if (g_beforeClear) g_beforeClear->stay();
+        g_record[i][0x510] &= 0xFE;
     }
     return 1;
+}
+void drawCar(int i) {  // the game's draw takes the text again only when the bit says so
+    if (!(g_record[i][0x510] & 1)) return;
+    memcpy(g_shown[i], g_record[i] + 0x508, 8);
+    g_record[i][0x510] &= 0xFE;
 }
 uint8_t* lookup(uint32_t id) { return g_noRecord || id < 1 || id > 2 ? nullptr : g_record[id - 1]; }
 void handleOf(uint64_t entity, uint64_t* out, int) { out[0] = 0x1000 + (entity - g_pool.storage) / kStride, out[1] = 0x77; }
@@ -65,6 +75,7 @@ bool makeGame() {
     const int32_t d = 0x100 - (0x8D + 5);
     memcpy(g_page + 0x8E, &d, 4);
     jumpTo(g_page + 0x100, reinterpret_cast<void*>(&lookup));
+    memcpy(g_page + 0x22D, kAgainOff, sizeof(kAgainOff));
     for (uint32_t i = 0; i < 2; i++) {
         const uint32_t id = i + 1;
         const uint64_t car = reinterpret_cast<uint64_t>(g_cars[i]);
@@ -86,50 +97,67 @@ Vehicle car(int i) {
     return v;
 }
 void newCars() {
-    for (auto& r : g_record) {
-        memset(r + 0x508, 0, 8);
-        r[0x510] = 0;
-    }
+    for (auto& r : g_record) memset(r + 0x508, 0, 9);  // the text and the byte with the draw bit
 }
 // INBODY holds the thread in the game's setup, INDETOUR in the test module's detour before its counter goes up
 void runSetup(int i, Hold* inBody = nullptr, Hold* inDetour = nullptr) {
     reinterpret_cast<uint8_t (*)(void*, void*, void*)>(g_page)(inBody, inDetour, g_ctx[i]);
 }
 
-// Plates do their whole job: a text put in before the setup stays without setting the redraw bit, one for a record not
-// made yet gets there through the hook, a car without one gets the game's own, and a text put in after setup sets bit 0
-// of +0x510 while keeping the other bits (and setup clears bit 0 again).
+// Plates do their whole job: a text put in before the setup stays, one for a record not made yet gets there through the
+// hook, a car without one gets the game's own, and none of them asks for another drawing. Of a text that waits for the record
+// and one put in after it, the later one stays.
 bool platesWork() {
     newCars();
     char a[16] = {}, b[16] = {};
-    const bool put1 = vehiclePlateSet(car(0), "kt7  42z") != 0;
-    const bool cleanBefore = g_record[0][0x510] == 0;
+    const bool put1 = vehiclePlateSet(car(0), "kt7  42z") != 0 && !g_record[0][0x510];
     runSetup(0), runSetup(1);
     const bool own = vehiclePlateGet(car(0), a, sizeof(a)) && !strcmp(a, "KT7  42Z") && vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "AH3  76Y");
-    g_record[0][0x510] = 0x04;
-    const bool putAgain = vehiclePlateSet(car(0), "NEW  123") != 0;
-    const bool flagged = g_record[0][0x510] == 0x05;
-    runSetup(0);
-    char c[16] = {};
-    const bool redrawn = vehiclePlateGet(car(0), c, sizeof(c)) && !strcmp(c, "NEW  123") && g_record[0][0x510] == 0x04;
     newCars();
     g_noRecord = true;
     const bool put2 = vehiclePlateSet(car(1), "LATE") != 0;
     g_noRecord = false;
     runSetup(1);
-    const bool late = vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "LATE    ") && g_record[1][0x510] == 0;
+    const bool late = vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "LATE    ");
     newCars();
     g_noRecord = true;
-    const bool putQueued = vehiclePlateSet(car(1), "FIRST") != 0;
+    const bool put3 = vehiclePlateSet(car(1), "FIRST") != 0;
     g_noRecord = false;
-    const bool putLatest = vehiclePlateSet(car(1), "LATEST") != 0;
+    const bool put4 = vehiclePlateSet(car(1), "LATEST") != 0 && !g_record[1][0x510];
     runSetup(1);
-    char d[16] = {};
-    const bool keptLatest = vehiclePlateGet(car(1), d, sizeof(d)) && !strcmp(d, "LATEST  ") && g_record[1][0x510] == 0;
-    if (!put1 || !cleanBefore || !own || !putAgain || !flagged || !redrawn || !put2 || !late || !putQueued || !putLatest || !keptLatest)
-        printf("     set %d (clean %d), read %d ('%s'), again %d (flag %d, redrawn %d '%s'), set early %d, read %d ('%s'), queued %d latest %d kept %d ('%s')\n",
-               put1, cleanBefore, own, a, putAgain, flagged, redrawn, c, put2, late, b, putQueued, putLatest, keptLatest, d);
-    return put1 && cleanBefore && own && putAgain && flagged && redrawn && put2 && late && putQueued && putLatest && keptLatest;
+    char c[16] = {};
+    const bool latest = vehiclePlateGet(car(1), c, sizeof(c)) && !strcmp(c, "LATEST  ") && !strcmp(g_shown[1], "LATEST  ");
+    if (!put1 || !own || !put2 || !late) printf("     set %d, read %d ('%s'), set early %d, read %d ('%s')\n", put1, own, a, put2, late, b);
+    if (!put3 || !put4 || !latest) printf("     set early %d, set again %d, read %d ('%s', drawn '%s')\n", put3, put4, latest, c, g_shown[1]);
+    return put1 && own && put2 && late && put3 && put4 && latest;
+}
+
+// A plate the game has drawn takes a new text at its next draw, the other bits beside it stay, and a text that isn't valid changes nothing
+bool drawnPlateChanges() {
+    newCars();
+    runSetup(0), runSetup(1);
+    g_record[0][0x510] = 0xA4;
+    const bool set = vehiclePlateSet(car(0), "new  123") != 0;
+    const bool before = !strcmp(g_shown[0], "AH3  76Y");
+    drawCar(0), drawCar(1);
+    char t[16] = {};
+    const bool read = vehiclePlateGet(car(0), t, sizeof(t)) && !strcmp(t, "NEW  123");
+    const bool drawn = !strcmp(g_shown[0], "NEW  123") && !strcmp(g_shown[1], "AH3  76Y") && g_record[0][0x510] == 0xA4;
+    const bool bad = !vehiclePlateSet(car(0), "AB-12") && !(g_record[0][0x510] & 1) && vehiclePlateGet(car(0), t, sizeof(t)) && !strcmp(t, "NEW  123");
+    if (!set || !before || !read || !drawn || !bad)
+        printf("     set %d, old one until the draw %d, read %d ('%s'), drawn %d ('%s', '%s', byte %02X), a bad text refused %d\n", set, before, read, t, drawn, g_shown[0], g_shown[1],
+               g_record[0][0x510], bad);
+    g_record[0][0x510] = 0;
+    return set && before && read && drawn && bad;
+}
+// A game whose setup doesn't end that way: the text of a drawn plate stays as it was, and a new car's still works
+bool otherBuildRefuses() {
+    newCars();
+    runSetup(0);
+    char t[16] = {};
+    const bool refused = !vehiclePlateSet(car(0), "NEW  123") && !(g_record[0][0x510] & 1) && vehiclePlateGet(car(0), t, sizeof(t)) && !strcmp(t, "AH3  76Y");
+    if (!refused) printf("     not refused, it reads '%s'\n", t);
+    return refused && platesWork();
 }
 
 // ---- Swaps ------------------------------------------------------------------------------------------------------------
@@ -213,6 +241,84 @@ DWORD WINAPI setupRuns(void* p) {
 bool begin(Held& h) {  // back once the thread is where it is held
     h.thread = CreateThread(nullptr, 0, setupRuns, &h, 0, nullptr);
     return h.hold.entered();
+}
+
+// A set while a setup has drawn the old text and not cleared the bit yet: it has to wait, or the setup clears its bit too
+bool drawnPlateWaits() {
+    newCars();
+    runSetup(0);
+    Hold hold;
+    g_beforeClear = &hold;
+    HANDLE setup = CreateThread(nullptr, 0, [](void*) -> DWORD { return runSetup(0), 0; }, nullptr, 0, nullptr);
+    const bool there = hold.entered();
+    g_beforeClear = nullptr;
+    HANDLE letGo = CreateThread(nullptr, 0, [](void* h) -> DWORD {  // once the new text is in
+        for (int i = 0; i < 5000 && memcmp(g_record[0] + 0x508, "WAIT    ", 8) != 0; i++) Sleep(1);
+        return static_cast<Hold*>(h)->letGo(), 0;
+    }, &hold, 0, nullptr);
+    const bool set = vehiclePlateSet(car(0), "WAIT") != 0;
+    finish(letGo), finish(setup);
+    drawCar(0);
+    const bool drawn = !strcmp(g_shown[0], "WAIT    ");
+    if (!there || !set || !drawn) printf("     held %d, set %d, drawn '%s'\n", there, set, g_shown[0]);
+    return there && set && drawn;
+}
+
+// A setup that doesn't end: the set gives up and says so, and leaves the bit alone
+bool drawnPlateGivesUp() {
+    newCars();
+    runSetup(0);
+    Hold hold;
+    g_beforeClear = &hold;
+    HANDLE setup = CreateThread(nullptr, 0, [](void*) -> DWORD { return runSetup(0), 0; }, nullptr, 0, nullptr);
+    const bool there = hold.entered();
+    g_beforeClear = nullptr;
+    const bool refused = !vehiclePlateSet(car(0), "WAIT");
+    const bool bit = g_record[0][0x510] & 1;
+    hold.letGo();
+    finish(setup);
+    if (!there || !refused || bit) printf("     held %d, refused %d, the bit %d\n", there, refused, bit);
+    return there && refused && !bit;
+}
+
+// ---- Parts with a plate text of their own, over a stand-in for the car's list of parts --------------------------------
+constexpr uint32_t kFixedText = 0x0177429F, kFleet = 0x809D287E, kStylePart = 0x65BFE5E1;
+std::vector<uint32_t> g_parts;
+bool g_partsStay, g_partsUnread;
+int g_bitAtRemove;  // the draw again bit when a part was taken off: -1 when none was
+char g_textAtRemove[9];
+int listParts(Vehicle, uint32_t* out, int cap) {
+    if (g_partsUnread) return -1;
+    for (int i = 0; i < cap && i < static_cast<int>(g_parts.size()); i++) out[i] = g_parts[i];
+    return static_cast<int>(g_parts.size());
+}
+BOOL removePartOf(Vehicle, uint32_t part) {
+    g_bitAtRemove = g_record[0][0x510] & 1;
+    memcpy(g_textAtRemove, g_record[0] + 0x508, 8);
+    if (!g_partsStay) g_parts.erase(std::remove(g_parts.begin(), g_parts.end(), part), g_parts.end());
+    return TRUE;
+}
+bool textPartCase(const char* what, std::vector<uint32_t> on, bool stay, bool unread, bool wantSet, int wantBit, size_t wantLeft, const char* text = "NEW  123") {
+    newCars();
+    runSetup(0);
+    g_parts = std::move(on), g_partsStay = stay, g_partsUnread = unread, g_bitAtRemove = -1, g_record[0][0x510] = 0;
+    memset(g_textAtRemove, 0, sizeof(g_textAtRemove));
+    const bool set = plateSetWith(car(0), text, listParts, removePartOf) != FALSE;
+    const int bit = g_record[0][0x510] & 1;
+    g_record[0][0x510] = 0;
+    const bool order = g_bitAtRemove == -1 || (g_bitAtRemove == 0 && !strcmp(g_textAtRemove, "NEW  123"));  // the text is in before the part goes
+    const bool ok = set == wantSet && bit == wantBit && g_parts.size() == wantLeft && order;
+    if (!ok) printf("     %s: set %d, bit %d, parts left %zu, at the removal the bit was %d and the text '%s'\n", what, set, bit, g_parts.size(), g_bitAtRemove, g_textAtRemove);
+    return ok;
+}
+bool textPartsComeOff() {
+    bool ok = textPartCase("no text part", {kStylePart}, false, false, true, 1, 1);
+    ok &= textPartCase("a fixed text", {kStylePart, kFixedText}, false, false, true, 0, 1);
+    ok &= textPartCase("a fixed text and a fleet number", {kFleet, kStylePart, kFixedText}, false, false, true, 0, 1);
+    ok &= textPartCase("a part that stays on", {kFleet}, true, false, false, 0, 1);
+    ok &= textPartCase("parts that can't be read", {}, false, true, true, 1, 0);
+    ok &= textPartCase("a bad text", {kFleet}, false, false, false, 0, 1, "AB-12") && g_bitAtRemove == -1;
+    return ok;
 }
 
 // The checks of a game that starts with a file in ViceHookModules already, each in a process of its own: NAME is the
@@ -307,12 +413,17 @@ int wmain(int argc, wchar_t** argv) {
     modulesStart(g_shadowRoot);
     expect(says("plates: built in") && says("hooks 0, swaps 0"), "no file: the built-in one runs, and nothing is hooked before the first call");
     expect(platesWork() && getHookFeature("vehiclePlateSet") && says("hooks 1, swaps 0") && !bytesBack(), "no file: plates work, with one hook");
+    expect(drawnPlateChanges(), "a drawn plate takes a new text at the next draw, the bits beside the flag stay, and a bad text is refused");
+    expect(drawnPlateWaits(), "a set while the car's setup runs is not lost");
+    expect(drawnPlateGivesUp(), "a set while a setup doesn't end says false");
+    expect(textPartsComeOff(), "a part with a plate text comes off after the text is in and with no draw asked for, and one that stays is a false");
 
     // Steps 2 and 3: swaps while it runs
     expect(swapTo(L"first") && saysHash("plates: ViceHookModules\\plates.asi, build first, ") && says("last: swapped to") &&
                says("0 hooks left by it, the game's own bytes are back at 1 of 1") && bytesBack(),
            "a file takes the built-in one's place: named with its build and hash, and the game's bytes were back in between");
     expect(platesWork() && says("hooks 1, swaps 1"), "plates work from the file, with one hook");
+    expect(drawnPlateChanges(), "a drawn plate takes a new text from the file too");
     expect(swapTo(L"second") && saysHash("build second, ") && platesWork() && says("hooks 1, swaps 2"), "a second build takes its place, and plates work");
     expect(!moduleSwapAsk("nosuch") && !moduleSwapAsk(""), "a name that is no module is refused");
 
@@ -432,6 +543,11 @@ int wmain(int argc, wchar_t** argv) {
         expect(right == 20, "20 swaps while the setup runs: one hook after each, and the game's own bytes back in each");
     }
     expect(swapTo(nullptr) && says("plates: built in") && says("last: swapped to built in") && bytesBack() && platesWork(), "with the file gone a swap goes back to the built-in one");
+
+    g_page[0x22D] ^= 0xFF;
+    expect(swapTo(L"first") && otherBuildRefuses(), "a game whose setup ends another way: a drawn plate is refused and keeps its text, a new car's still works");
+    g_page[0x22D] ^= 0xFF;
+    expect(swapTo(nullptr) && drawnPlateChanges(), "with the setup as it was, a drawn plate takes a new text again");
 
     // As the game starts, with the file there already
     expect(bootWith(L"first"), "started with a file: it serves");

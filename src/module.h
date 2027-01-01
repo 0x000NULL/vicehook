@@ -48,5 +48,6 @@ using ModuleEntry = const ModuleInfo* (*)();
 // plates: vehiclePlateGet and vehiclePlateSet, the vehicle's handle as its two halves
 struct PlateTable {
     BOOL (*get)(uint64_t a, uint64_t b, char* out, int cap);
-    BOOL (*set)(uint64_t a, uint64_t b, const char* text);
+    // DRAW FALSE: the caller takes off a part with a text of its own, and the game draws the plate again for that by itself
+    BOOL (*set)(uint64_t a, uint64_t b, const char* text, BOOL draw);
 };

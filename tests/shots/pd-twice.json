@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the plate has the second of two texts",
+   "box": [
+    0.36,
+    0.3,
+    0.28,
+    0.4
+   ],
+   "expect": "differs",
+   "from": "pd-over",
+   "min": 0.008
+  }
+ ]
+}
