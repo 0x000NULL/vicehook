@@ -368,6 +368,11 @@ target_link_libraries(modelkeys PRIVATE ViceHook)
 set_target_properties(modelkeys PROPERTIES SUFFIX ".asi")
 target_compile_options(modelkeys PRIVATE /W4 /utf-8)
 target_compile_definitions(modelkeys PRIVATE _CRT_SECURE_NO_WARNINGS)
+# A plugin that leaves a thread of its own running, for a run in the game (B109). Never in the zip.
+add_library(leftthread SHARED tests/leftthread.cpp)
+target_link_libraries(leftthread PRIVATE ViceHook)
+set_target_properties(leftthread PROPERTIES OUTPUT_NAME zz-left SUFFIX ".asi")
+target_compile_options(leftthread PRIVATE /W4 /utf-8)
 # ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
 # vhsim, the plugin simulator, in build/vhsim: built here against this commit's headers (sdk/sim/README.md)
 add_subdirectory(sdk/sim)
