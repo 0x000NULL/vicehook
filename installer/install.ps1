@@ -144,7 +144,7 @@ param(
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
     [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.19.1/vicerpf-v0.19.1-windows-x64.zip',
-    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.10/vicerpf_mods.dll',
+    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.11/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner', 'enginehook')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
@@ -152,7 +152,7 @@ $ErrorActionPreference = 'Stop'
 # its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (signed since 0.2.5). When the loader's pin
 # moves on, add the old one to $oldLoaders.
 $vicerpfPin = @{ Version = '0.19.1'; Sha256 = 'b9e4b0091b2127a4ec14efc3f43783f47a92c0e2df8a0cf45cf4c87e160a3025' }
-$loaderPin = @{ Version = '0.2.10'; Sha256 = 'dabc568192277fb67c71fe68d9835ce3d312624f3eeff28b7544f095da2c2b97' }
+$loaderPin = @{ Version = '0.2.11'; Sha256 = '370269e2224170ffc938f8f1208add88ef3a5d6c2191f100a62bd75782cbf560' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
 # bin\ViceHook.dll and bin\ViceMenu.asi of every official release zip, by SHA-256
@@ -368,6 +368,7 @@ $oldLoaders = @{
     '39d4168ec53962440be1646e64f3c86f225d43780ff1a9c368ae4d6e8a11580a' = '0.2.6'
     '16e38cc67bef19b324ff9493ecbf9af4e2be0d38d78164de951ebe27ca143424' = '0.2.7'
     '2058b03cee703940027b28994cbcc8c28d365dc3576b9fdfe6df20137be81024' = '0.2.8'
+    'dabc568192277fb67c71fe68d9835ce3d312624f3eeff28b7544f095da2c2b97' = '0.2.10'
 }
 # Puts the zip's vicerpf_mods.dll ($zipped) over an older one of ours in each mods folder. A build it doesn't know
 # stays, and a folder without one gets none. The layers load every .dll in the folder, so the backup goes beside it,
