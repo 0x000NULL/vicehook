@@ -71,6 +71,7 @@ $checks['crashtest'] = 'build\Release\crashtest.exe build\Release\testplugin.asi
 $checks['visetest'] = 'build\Release\visetest.exe build\Release\visestub.asi'
 $checks['shvitest'] = 'build\Release\shvitest.exe build\Release\shvistub.asi'
 $checks['coroqtest'] = 'build\Release\coroqtest.exe build\Release\ViceHook.dll'
+$checks['unnamedtest'] = 'build\Release\unnamedtest.exe build\Release\ViceHook.dll build\Release\bigmodule.dll'
 $checks['kelvaroqtest'] = 'build\Release\kelvaroqtest.exe build\Release\ViceHookKelvaroq.dll build\Release\ViceHook.dll'
 $checks['overlaytest'] = 'build\Release\overlaytest.exe assets\social-preview.png "%TEMP%\overlay.png"'
 $checks['rpfmodtest'] = 'build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe'

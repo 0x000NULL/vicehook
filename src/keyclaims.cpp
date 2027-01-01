@@ -37,6 +37,7 @@ constexpr Known kKnown[] = {
     {"larp", {VK_F5}, "force on-foot mode"},           {"larp", {VK_F6}, "mouse capture"},
     {"larp", {VK_F8}, "car camera auto-center"},   {"larp", {VK_F10}, "its menu"},
     {"larp", {VK_OEM_4}, "look sensitivity down"}, {"larp", {VK_OEM_6}, "look sensitivity up"},
+    {"CNF", {VK_F10}, "its performance overlay"},      {"CNF", {VK_F11}, "its settings"},
     {"VODKA", {VK_F5}, "force on-foot mode"},          {"VODKA", {VK_F6}, "mouse capture"},
     {"VODKA", {VK_F8}, "car camera auto-center"},  {"VODKA", {VK_F10}, "its settings menu"},
     {"darner", {VK_F1}, "its menu"},                   {"darner", {VK_F10}, "its menu"},
@@ -79,12 +80,12 @@ std::string comboText(const std::vector<int>& keys) {
     return s;
 }
 
-// The runner this is, as kKnown names them: "larp", "VODKA", "darner", "Coroq", "VIctory" (and "FoxHound" for its exe)
+// The runner this is, as kKnown names them: "larp", "CNF", "VODKA", "darner", "Coroq", "VIctory" (and "FoxHound" for its exe)
 std::vector<std::string> runnersHere() {
     char layer[512] = "";
     getLayerName(layer, sizeof(layer));
     std::vector<std::string> r;
-    for (const char* w : {"larp", "VODKA", "darner", "Coroq"})
+    for (const char* w : {"larp", "CNF", "VODKA", "darner", "Coroq"})
         if (strncmp(layer, w, strlen(w)) == 0) r.push_back(w);
     if (strncmp(layer, "VIctory", 7) == 0) {
         r.push_back("VIctory");

@@ -93,6 +93,8 @@ jobs:
         run: build\Release\moduletest.exe build\extra-modules\ViceHookModuleTest
       - name: coroqtest
         run: build\Release\coroqtest.exe build\Release\ViceHook.dll
+      - name: unnamedtest
+        run: build\Release\unnamedtest.exe build\Release\ViceHook.dll build\Release\bigmodule.dll
       - name: kelvaroqtest
         run: build\Release\kelvaroqtest.exe build\Release\ViceHookKelvaroq.dll build\Release\ViceHook.dll
       - name: visetest

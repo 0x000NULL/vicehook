@@ -1071,7 +1071,7 @@ static void waiting() {
         is({engine, watcher, {31, 30, L"kelvaroq-engine.exe"}}, 20, "kelvaroq-engine.exe");  // somebody else's child
         is({engine, {21, 20, L"larp.exe"}}, 20, "larp.exe");                                // our child, but another runner
         for (const wchar_t* n : {L"Vodka.exe", L"Vodka-Continued.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe",
-                                 L"Coroq-Engine.exe", L"larp-nerr.exe", L"Larp-Znver5.exe", L"larp-alderlake.exe",
+                                 L"Coroq-Engine.exe", L"larp-nerr.exe", L"Larp-Znver5.exe", L"larp-alderlake.exe", L"cnf.exe",
                                  L"game_scarlett_master.exe"})
             is({{20, 10, L"larp.exe"}, {30, 10, n}}, 20, narrow(n));
 
