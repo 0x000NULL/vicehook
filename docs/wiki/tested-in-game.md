@@ -2,7 +2,7 @@
 
 What we ran in GTA VI itself, on Xbox build 1.0.2.1 and in story mode. If something isn't on this page, don't count on it having been seen in the game.
 
-Most of it runs under larp, because that's the launcher our tests start by themselves. The dates are when we ran it, all in December 2026.
+Most of it runs under larp, because that's the launcher our tests start by themselves. The dates are when we ran it, in December 2026 and January 2027.
 
 ## Every release
 
@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.40.0 | Jan 1 | 10 | On our second PC. No failed check. Larp only: two starts each of the three setups above, of the set of plugin functions, and of a mod's own row in the pause menu. We haven't started these files on VODKA yet |
 | 0.39.0 | Dec 31 | 14 | On our second PC. No failed check, 12 starts on larp and 2 on VODKA. One more start on larp was only for the pause map and passed too. Two more starts on larp ended early, before any check ran, because the game [lost the graphics device](#what-failed). We ran both again, and they passed. On VODKA the checks ran behind the loading picture again |
 | 0.38.1 | Dec 30 | 15 | On our second PC. The same as 0.38.0 below: all 15 reached the end without a crash, and only the pause map's picture check was marked as failed, by its wrong rule. On VODKA the checks ran behind the loading picture again |
 | 0.38.0 | Dec 29 | 15 | On our second PC. All 15 reached the end without a crash. The only thing marked as failed was the pause map's picture check, because its rule was wrong. The panel it looks for is in both pictures. On VODKA the checks ran while the loading picture was still up |
@@ -67,7 +68,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2, 0.38.0, 0.38.1 and 0.39.0, see [the first table](#every-release) | Dec 19 to 31 |
+| VODKA 0.8.1 | Two counted starts for each release from 0.30.0 to 0.39.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2, 0.38.0, 0.38.1 and 0.39.0, see [the first table](#every-release) | Dec 19 to 31 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
@@ -136,6 +137,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | [Peds that mods add](menu-spawn.md#peds-that-mods-add) | With 0.35.0, an add-on ped spawned | larp | Dec 25 |
 | [Change model](menu-player.md#change-model) puts you on the ground | A person, a dog, an alligator and your own body, one time each on flat ground. We measured the height right after and 2 seconds later | larp | Dec 26 |
 | [Waypoint teleport](menu-teleport.md) at a big hedge | ViceMenu put the player beside the hedge, 4 of 4 times. At an open spot it didn't move the player, also 4 of 4. One hedge, one run | larp | Dec 27 |
+| [Taking items out of the inventory](cpp-world.md#weapons-and-items) | With `takeItem` and `vh.take_item`, ammo, one other item and thrown weapons the player had one of. Asked for more than the player has, it took nothing | larp | Jan 1 |
 | Wanted level | It goes up with the game's own natives, but every number we asked for gave 5 stars. At the place where larp starts, nothing happened | larp | Dec 21 |
 
 ### Game files, without changing the archives
@@ -162,7 +164,10 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 | Skipping the start screen and hiding the cursor | Both work | larp, VODKA 0.8.1 | Dec 20 |
 | [Putting a save copy back](files-and-logs.md#copies-of-your-saves) | The copy came back at the next start. One run, on copied saves | larp | Dec 22 |
 | [Pause menu rows](cpp-menu-pages.md#add-a-row-to-the-pause-menu) from two mods | A pad got to both rows, and A opened each mod's own page. One row was from a plugin and one from a Lua mod | larp | Dec 27 |
+| The page of a [pause menu row](cpp-menu-pages.md#add-a-row-to-the-pause-menu), and the page from `alertOpen` | With the fix from 0.40.0 you can read both. Before, the text was white on white. One language, one screen size | larp | Dec 31 |
+| Mods in every frame | We made the game skip frames the way it does in the city. Mods missed none of them with the fix from 0.40.0, and missed them with it turned off. We haven't seen the skipped frames in the city by ourselves | larp | Dec 31 |
 | [ViceLuau's newer functions](../luau.md) | An alert page, a pause menu row, a tab in Settings and a bone pose came from a script and went away with it. It listed an item in the gun shop and read the phone's tiles and messages. Its row in Settings was pressed once | larp | Dec 26 |
+| A model's whole 64-bit key in a native | The game knows a real model by its key, from Lua, JavaScript, C++ and Rust | larp | Dec 31 |
 | Starting when another mod has patched the same natives | 10 of 10 starts. ViceHook made the patches itself for the test | larp | Dec 19 |
 | A game version ViceHook doesn't know | It keeps the parts off that need the right version. We made it believe that, there's no other version to try | larp, VIctory-NVIDIA | Dec 16 |
 
@@ -180,6 +185,10 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 
 ## Not tried in the game yet
 
+- The finished files of 0.40.0 on VODKA.
+- Most of the 37 other names for natives that Luau scripts can use since 0.40.0. We tried two of them, and one outfit.
+- The French menu texts that changed in 0.40.0.
+- The installer on larp-more-better 0.9. We tested it without the game.
 - Add-on cars or peds with 0.35.0 on VODKA, or more than one add-on ped with it.
 - The add-on car and ped lists in ViceMenu, the message when there are too many, and the names a mod gives them. We checked those outside the game, with made-up lists.
 - FSR frame generation, and any frame generation on larp.

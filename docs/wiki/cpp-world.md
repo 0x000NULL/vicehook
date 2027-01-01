@@ -175,6 +175,8 @@ Since 0.31.0, a tag stays as long as the entity exists. In game, two tags set fr
 | `wheelItemRemove(key)` | Takes it out of the wheel. TRUE once it's gone. From a key handler or a menu callback it's FALSE, and the item goes a moment later. A plugin reload takes out every one. Script only. Since 0.29.2. |
 | `wheelItemHas(key)` | Whether the wheel has it now. Script only. Since 0.29.2. |
 
+For a thrown weapon, the count you give `giveItem` is its rounds. 5 gives the weapon with 5 rounds, and `itemCount` of the weapon says 1. To read the rounds, take the key from `GET_PED_AMMO_TYPE_FROM_WEAPON(ped, weapon)` and pass it to `itemCount`. In 0.40.0, giving more to a player who has the weapon already can answer FALSE even when the rounds arrived, so read the rounds before and after. We read this in the game's files and have not seen it in the game yet.
+
 An item the player had before `wheelItemAdd` stays theirs. Neither function takes it away. How the wheel works is in the [weapon wheel notes](../research/weapon-wheel.md).
 
 ### Ammo
