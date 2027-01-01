@@ -222,6 +222,41 @@ static void rules() {
     isNone(L"vodka.exe", "a file named data beside vodka.exe");
     fs::remove(base / L"bin\\data");
 
+    // EngineHook: its variable, its settings file, then data beside it. LOCALAPPDATA plays no part
+    reset();
+    env.erase(L"LOCALAPPDATA");
+    is(L"EngineHook.exe", b + L"\\bin\\data\\saves", "EngineHook with nothing set");
+    const fs::path engine = base / L"bin\\enginehook.toml";
+    put(engine, "[paths]\ngame_dir = 'C:\\Games\\GTA6'\n");
+    is(L"enginehook.exe", b + L"\\bin\\data\\saves", "enginehook.toml without data_dir");
+    put(engine, "# mine\r\n[shaders.savings]\r\nsun-march = true # on\r\n\r\n[paths]\r\ngame_data_dir = 'F:\\big'\r\ndata_dir = 'E:\\eh'\r\n"
+                "[diagnostics]\r\ngpu_events = false\r\n");
+    is(L"enginehook.exe", L"E:\\eh\\saves", "enginehook.toml with data_dir and its other tables");
+    put(engine, "[paths]\ndata_dir = \"mine/data\"\n");
+    is(L"enginehook.exe", b + L"\\bin\\mine\\data\\saves", "a relative data_dir starts at the file's folder");
+    put(engine, "[paths]\ndata_dir = \"\"\n");
+    is(L"enginehook.exe", b + L"\\bin\\data\\saves", "an empty data_dir is not set");
+    for (const char* bad : {"[paths]\ndata_dir = E:\\x\n", "[other]\na = true\n", "[paths]\n[paths]\n", "[diagnostics]\ngpu_events = 1\n",
+                            "data_dir = 'E:\\x'\n", "[paths]\ndata_dir = 'E:\\x'\ndata_dir = 'E:\\y'\n", "[paths"}) {
+        put(engine, bad);
+        isNone(L"enginehook.exe", (std::string("enginehook.toml: ") + bad).c_str());
+    }
+    env[L"ENGINEHOOK_HOME"] = L"D:\\eh home";
+    is(L"enginehook.exe", L"D:\\eh home\\saves", "ENGINEHOOK_HOME goes before enginehook.toml");
+    env.erase(L"ENGINEHOOK_HOME");
+    fs::remove(engine);
+    env[L"ENGINEHOOK_CONFIG"] = b + L"\\none.toml";
+    isNone(L"enginehook.exe", "ENGINEHOOK_CONFIG names no file");
+    put(base / L"cwd\\eh.toml", "[paths]\ndata_dir = 'there'\n");
+    env[L"ENGINEHOOK_CONFIG"] = L"eh.toml";
+    is(L"enginehook.exe", b + L"\\cwd\\there\\saves", "ENGINEHOOK_CONFIG");
+    env.erase(L"ENGINEHOOK_CONFIG");
+    for (const wchar_t* mark : {L".enginehook-root", L".rustc_info.json"}) {
+        put(base / mark, "");
+        isNone(L"enginehook.exe", "enginehook.exe in a build folder");
+        fs::remove(base / mark);
+    }
+
     // VIctory and foxhound
     reset();
     env[L"VICTORY_HOME"] = L"D:\\home";
@@ -1069,9 +1104,10 @@ static void waiting() {
         const Program engine{20, 10, L"kelvaroq-engine.exe"}, watcher{21, 20, L"Kelvaroq-Engine.exe"};  // --watch-shutdown
         is({engine, watcher}, 20, "");
         is({engine, watcher, {31, 30, L"kelvaroq-engine.exe"}}, 20, "kelvaroq-engine.exe");  // somebody else's child
+        is({{20, 10, L"enginehook.exe"}, {21, 20, L"enginehook.exe"}}, 21, "");  // EngineHook's launcher starts itself as the game
         is({engine, {21, 20, L"larp.exe"}}, 20, "larp.exe");                                // our child, but another runner
         for (const wchar_t* n : {L"Vodka.exe", L"Vodka-Continued.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe",
-                                 L"Coroq-Engine.exe", L"larp-nerr.exe", L"Larp-Znver5.exe", L"larp-alderlake.exe",
+                                 L"Coroq-Engine.exe", L"EngineHook.exe", L"larp-nerr.exe", L"Larp-Znver5.exe", L"larp-alderlake.exe",
                                  L"game_scarlett_master.exe"})
             is({{20, 10, L"larp.exe"}, {30, 10, n}}, 20, narrow(n));
 

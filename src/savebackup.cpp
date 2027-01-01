@@ -235,8 +235,10 @@ std::string because(DWORD error) { return " (error " + std::to_string(error) + "
 
 // The [paths] data_dir line of a victory.toml. False when the file holds anything this small reader doesn't know: then
 // nobody guesses. The runner's own file has one table, [paths], with strings and one list of strings.
+// EngineHook's enginehook.toml has one more folder, and tables of on and off switches after or before [paths].
 class TomlPaths {
     const std::string& t;
+    const bool engineHook;
     size_t p = 0;
     bool skipBlank(bool lines) {  // blanks and comments; also line ends when lines is set
         for (; p < t.size(); p++) {
@@ -274,21 +276,32 @@ class TomlPaths {
     }
 
 public:
-    explicit TomlPaths(const std::string& text) : t(text) {}
+    explicit TomlPaths(const std::string& text, bool isEngineHook = false) : t(text), engineHook(isEngineHook) {}
     bool read(std::string& dataDir, bool& found) {
         static const std::set<std::string> known{"game_dir", "physical_pages_dir", "cache_dir", "data_dir", "test_titles"};
-        std::set<std::string> seen;
+        std::set<std::string> seen;  // keys of [paths], and tables with their [
         found = false;
-        bool inPaths = false;
+        bool inPaths = false, inSwitches = false;
         while (skipBlank(true)) {
             if (t[p] == '[') {
-                if (inPaths || t.compare(p, 7, "[paths]") != 0) return false;
-                inPaths = true, p += 7;
+                const std::string table = t.substr(p, t.find(']', p) - p + 1);
+                inPaths = table == "[paths]";
+                inSwitches = engineHook && (table == "[shaders]" || table == "[shaders.savings]" || table == "[diagnostics]");
+                if ((!inPaths && !inSwitches) || !seen.insert(table).second) return false;
+                p += table.size();
+            } else if (inSwitches) {
+                while (p < t.size() && (isalnum(static_cast<unsigned char>(t[p])) || t[p] == '_' || t[p] == '-')) p++;
+                if (!skipBlank(false) || t[p] != '=') return false;
+                p++;
+                if (!skipBlank(false)) return false;
+                if (t.compare(p, 4, "true") == 0) p += 4;
+                else if (t.compare(p, 5, "false") == 0) p += 5;
+                else return false;
             } else {
                 const size_t from = p;
                 while (p < t.size() && (isalnum(static_cast<unsigned char>(t[p])) || t[p] == '_')) p++;
                 const std::string key = t.substr(from, p - from);
-                if (!inPaths || !known.count(key) || !seen.insert(key).second) return false;
+                if (!inPaths || !(known.count(key) || (engineHook && key == "game_data_dir")) || !seen.insert(key).second) return false;
                 if (!skipBlank(false) || t[p] != '=') return false;
                 p++;
                 if (!skipBlank(false)) return false;
@@ -382,6 +395,29 @@ Where findSaves(const Host& host) {
     if (exe == L"coroq-engine.exe") {  // its launcher always sets the variable, also for a folder picked in its settings
         if (const auto v = env(L"COROQ_DATA_DIR"); !v.empty()) return at(v, "COROQ_DATA_DIR");
         return inLocal(L"\\Coroq\\data", "Coroq's data folder in LOCALAPPDATA");
+    }
+    if (exe == L"enginehook.exe") {  // 3.5.1's config.rs, read on 2027-01-01. The saves are in saves inside its data folder
+        const auto inData = [&](const std::wstring& data, std::string why) { return at(data + L"\\saves", std::move(why)); };
+        if (const auto v = env(L"ENGINEHOOK_HOME"); !v.empty()) return inData(v, "ENGINEHOOK_HOME");
+        // One that was built from source keeps its data beside the source code, or beside the code it was built from
+        for (std::wstring up = beside; !up.empty(); up = parentOf(up))
+            for (const wchar_t* mark : {L"\\.enginehook-root", L"\\.rustc_info.json", L"\\.cargo-lock"})
+                if (!isMissing(up + mark)) return no("enginehook.exe runs from a build folder");
+        const std::wstring named = env(L"ENGINEHOOK_CONFIG");
+        const std::wstring config = fullPath(named.empty() ? beside + L"\\enginehook.toml" : named, host.cwd);
+        if (config.empty()) return no("can't tell where enginehook.toml is");
+        if (!named.empty() || !isMissing(config)) {
+            std::string text, dir;
+            bool found = false;
+            if (isFolder(config) || readFile(config, 1 << 20, text) != 0) return no("can't read " + utf8(config));
+            if (!TomlPaths(text, true).read(dir, found)) return no("can't make out " + utf8(config));
+            if (found && !dir.empty()) {  // an empty one is not set; a relative one starts at the file's folder
+                const std::wstring data = fullPath(wide(dir), parentOf(config));
+                if (data.empty()) return no("data_dir in " + utf8(config) + " is not a full path");
+                return inData(data, "data_dir in " + utf8(config));
+            }
+        }
+        return inData(beside + L"\\data", "data beside enginehook.exe");
     }
     if (exe == L"victory.exe") {
         if (const auto v = env(L"VICTORY_DATA_DIR"); !v.empty()) return at(v, "VICTORY_DATA_DIR");
@@ -1387,7 +1423,7 @@ std::string otherRunner(const std::vector<Program>& all, DWORD self) {
         for (const wchar_t* n : {L"larp.exe", L"larp-znver5.exe", L"larp-alderlake.exe", L"larp-nerr.exe", L"vodka.exe",
                                  L"vodka-continued.exe", L"kovak.exe", L"minixs.exe",
                                  L"victory.exe", L"victory-amd.exe", L"victory-nvidia.exe", L"victory-intel.exe", L"vesper.exe",
-                                 L"kelvaroq-engine.exe", L"coroq-engine.exe", L"leonida.exe", L"darner.exe",
+                                 L"kelvaroq-engine.exe", L"coroq-engine.exe", L"enginehook.exe", L"leonida.exe", L"darner.exe",
                                  L"game_scarlett_master.exe"})
             if (same(p.name, n)) return utf8(p.name);
     }
@@ -1668,7 +1704,8 @@ Host hostNow(const std::wstring& iniFolder) {
     h.cwd.resize(std::min<DWORD>(GetCurrentDirectoryW(static_cast<DWORD>(h.cwd.size()), h.cwd.data()), 32767));
     std::map<std::wstring, std::wstring> env;
     for (const wchar_t* n : {L"LOCALAPPDATA", L"APPDATA", L"LARP_DATA_DIR", L"DARNER_DATA_DIR", L"DARNER_HOME",
-                             L"KELVAROQ_DATA_DIR", L"COROQ_DATA_DIR", L"VICTORY_DATA_DIR", L"VICTORY_CONFIG", L"VICTORY_HOME"})
+                             L"KELVAROQ_DATA_DIR", L"COROQ_DATA_DIR", L"ENGINEHOOK_HOME", L"ENGINEHOOK_CONFIG",
+                             L"VICTORY_DATA_DIR", L"VICTORY_CONFIG", L"VICTORY_HOME"})
         env[n] = environment(n);
     h.env = [env](const wchar_t* n) {
         const auto v = env.find(n);

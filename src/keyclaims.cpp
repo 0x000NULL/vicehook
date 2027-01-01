@@ -44,6 +44,11 @@ constexpr Known kKnown[] = {
     {"darner", {VK_F9}, "mouse capture"},              {"darner", {VK_F8}, "car camera auto-center"},
     {"Coroq", {VK_F9}, "its performance panel"},       {"Coroq", {VK_F10}, "its menu"},
     {"Coroq", {VK_F12}, "its screenshot"},
+    {"EngineHook", {VK_F6}, "a log of its frame times"}, {"EngineHook", {VK_F7}, "car camera auto-center"},
+    {"EngineHook", {VK_F8}, "mouse release"},          {"EngineHook", {VK_F9}, "its performance display"},
+    {"EngineHook", {VK_F10}, "its settings menu"},     {"EngineHook", {VK_F11}, "full screen"},
+    {"EngineHook", {VK_F12}, "its screenshot"},
+    {"EngineHook", {VK_OEM_4}, "slower mouse"},        {"EngineHook", {VK_OEM_6}, "faster mouse"},
     {"FoxHound", {VK_F3}, "its panel"},                {"FoxHound", {VK_F8}, "a mark in its log"},
     {"VIctory", {VK_F1}, "its keys (F1 to F3)"},       {"VIctory", {VK_F2}, "its keys (F1 to F3)"},
     {"VIctory", {VK_F3}, "its keys (F1 to F3)"},       {"VIctory", {VK_F7}, "its keys (F7 to F9)"},
@@ -79,12 +84,12 @@ std::string comboText(const std::vector<int>& keys) {
     return s;
 }
 
-// The runner this is, as kKnown names them: "larp", "VODKA", "darner", "Coroq", "VIctory" (and "FoxHound" for its exe)
+// The runner this is, as kKnown names them: "larp", "VODKA", "darner", "Coroq", "EngineHook", "VIctory" (and "FoxHound" for its exe)
 std::vector<std::string> runnersHere() {
     char layer[512] = "";
     getLayerName(layer, sizeof(layer));
     std::vector<std::string> r;
-    for (const char* w : {"larp", "VODKA", "darner", "Coroq"})
+    for (const char* w : {"larp", "VODKA", "darner", "Coroq", "EngineHook"})
         if (strncmp(layer, w, strlen(w)) == 0) r.push_back(w);
     if (strncmp(layer, "VIctory", 7) == 0) {
         r.push_back("VIctory");

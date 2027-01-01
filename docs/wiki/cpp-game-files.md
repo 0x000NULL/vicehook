@@ -173,6 +173,7 @@ if (!swap) showNotification("The texture was not swapped. ViceHook.log says why.
 What to know:
 
 - We tested this under larp only.
+- It doesn't work on EngineHook. `textureReplace` and `textureSwapAdd` return 0 there, and `ViceHook.log` says why.
 - You see it the next time the game loads the texture. A car that is already there keeps its look until the game drops the texture. In our test that was about a minute after we went away from it.
 - Many models share a texture. The swap shows on all of them.
 - A texture inside a model's own file isn't in a store. These calls don't reach it. Use a vicerpf mod for that.
