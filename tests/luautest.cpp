@@ -362,6 +362,16 @@ vise.native.call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(vise.native
 vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
 local key = vise.gameui.text_key("Keyed")
 vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
+local whole, cut, gone, tight = buffer.create(32), buffer.create(32), buffer.create(8), buffer.create(4)
+for _, b in {whole, cut, gone, tight} do buffer.fill(b, 0, 0x7A) end  -- so a missing NUL shows
+local got = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, whole, 32)
+vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, cut, 3)
+local none = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x1, gone, 8)
+vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, tight, 257)  -- more than it holds
+vise.log("label into a buffer " .. tostring(got) .. " " .. string.match(buffer.tostring(whole), "^[^%z]*") .. " " ..
+    string.match(buffer.tostring(cut), "^[^%z]*") .. " " .. tostring(none) .. " " .. buffer.readu8(gone, 0) .. " " ..
+    string.match(buffer.tostring(tight), "^[^%z]*") .. " " ..
+    tostring((pcall(vise.native.call, "VISE::_GET_TEXT_LABEL", "u32,i32,i32->b", 0x2226FB22, 0x1000, 8))) .. " end")
 vise.log("unknown native " .. tostring(ok3))
 local nat = vise.native
 vise.log("other names " .. tostring(nat.resolve("MISC::_REQUEST_OUTFIT_COLLECTION")) .. " " ..
@@ -432,6 +442,8 @@ int wmain(int argc, wchar_t** argv) {
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
     check("exports: a script's function by name", g.logged("export 5"));
     check("text labels: VISE::_SET/_GET_TEXT_LABEL and gameui.text_key", g.logged("labels Ours true") && g.labels.size() == 2);
+    check("text labels: _GET_TEXT_LABEL into a buffer, cut to its size; a label with no text gives false; only a buffer",
+          g.logged("label into a buffer true Ours Ou false 0 Our false end"));
     check("vise.wait at load is an error; ViceHook's missing parts answer false and why",
           g.logged("wait at load false") && g.logged("save_get false not in ViceHook yet"));
     std::string wrong;  // called twice each above

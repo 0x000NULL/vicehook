@@ -670,6 +670,12 @@ int nativeCall(lua_State* L) {
             c.push_back(reinterpret_cast<uint64_t>(same->at));
         } else return LERR(L, "vise.native.call: unknown slot \"%s\"", k.c_str());
     }
+    // _GET_TEXT_LABEL writes as much as it is told and can't see the buffer's length, so the size stops there
+    if (t.builtin && c.size() == 3 && !strcmp(name, "VISE::_GET_TEXT_LABEL")) {
+        if (sbufs.size() != 1 || c[1] != reinterpret_cast<uint64_t>(sbufs[0].at))
+            return LERR(L, "vise.native.call %s: argument 2 is a buffer", name);
+        if (static_cast<int32_t>(c[2]) > 0 && static_cast<uint32_t>(c[2]) > sbufs[0].n) c[2] = sbufs[0].n;
+    }
     uint64_t r[4] = {};
     std::string why;
     const bool ok = t.builtin ? (*t.builtin)(c.data(), static_cast<int>(c.size()), r, &why)
@@ -2792,7 +2798,7 @@ void interrupt(lua_State* L, int gc) {
 
 Host::~Host() { close(); }
 
-// VISE::_SET_TEXT_LABEL "u32,str->b", _CLEAR_TEXT_LABEL "u32->b", _GET_TEXT_LABEL "u32->str"
+// VISE::_SET_TEXT_LABEL "u32,str->b", _CLEAR_TEXT_LABEL "u32->b", _GET_TEXT_LABEL "u32->str" or "u32,buf,i32->b"
 void Host::builtinDefaults() {
     builtins_["VISE::_SET_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
         if (n != 2 || !c[1]) return *why = "takes a label and a text", false;
@@ -2803,9 +2809,17 @@ void Host::builtinDefaults() {
         return game_.labelClear(static_cast<uint32_t>(c[0])), r[0] = 1, true;
     };
     builtins_["VISE::_GET_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
-        if (n != 1) return *why = "takes a label", false;
-        r[0] = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_) ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0;
-        return true;
+        if (n != 1 && !(n == 3 && c[1])) return *why = "takes a label, or a label, a buffer and its size", false;
+        const bool found = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_);
+        if (n == 1) return r[0] = found ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0, true;
+        // VISE scripts' form: the text goes into their buffer, cut to its size and NUL-ended
+        if (const int size = static_cast<int32_t>(c[2]); size > 0) {
+            char* out = reinterpret_cast<char*>(c[1]);
+            const size_t len = found ? (std::min)(labelOut_.size(), static_cast<size_t>(size - 1)) : 0;
+            memcpy(out, labelOut_.data(), len);
+            out[len] = 0;
+        }
+        return r[0] = found, true;
     };
     // "i32->b": starts loading an outfit collection, which the script then puts on with the game's natives
     builtins_["VISE::_LOAD_OUTFIT_COLLECTION"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
