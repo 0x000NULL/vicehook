@@ -1084,7 +1084,13 @@ function New-Vicerpf([string]$version, [string]$to) {
     New-Item -ItemType Directory -Force -Path $to | Out-Null
     [IO.File]::WriteAllText("$t\vicerpf.cs", "[assembly: System.Reflection.AssemblyFileVersion(`"$version`")] class P { static void Main(string[] a) {
         System.IO.File.AppendAllText(System.AppDomain.CurrentDomain.BaseDirectory + `"ran.txt`", string.Join(`" `", a)); } }")
-    & $csc /nologo "/out:$to\vicerpf.exe" "$t\vicerpf.cs" | Out-Host
+    # Windows can hold the last case's exe for a moment after it ended. An old stand-in must never take the new one's place.
+    for ($try = 1; $true; $try++) {
+        $said = & $csc /nologo "/out:$to\vicerpf.exe" "$t\vicerpf.cs"
+        if ($LASTEXITCODE -eq 0) { break }
+        if ($try -ge 20) { throw "the stand-in vicerpf.exe $version was not built: $said" }
+        Start-Sleep -Milliseconds 500
+    }
     [IO.File]::WriteAllText("$to\vicerpf_mods.dll", "the loader of $version")
 }
 $ps1 = "$t\player\install.ps1"
