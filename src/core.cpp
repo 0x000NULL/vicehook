@@ -34,6 +34,7 @@
 #include "loadreport.h"
 #include "modguard.h"
 #include "gate.h"
+#include "leftthreads.h"
 #include "stacklook.h"
 #include "../sdk/inc/main.h"
 
@@ -2391,6 +2392,37 @@ void runUnloadHandlers(HMODULE module) {
     take();  // one registered by a handler: the module is about to go, it is never run
 }
 
+// Where the last plugins were that a reload freed, for the crash report
+struct Gone { uintptr_t lo, hi; char plugin[96]; };
+Gone g_gone[64];
+size_t g_goneNext;
+std::string goneCrashNote(const void* at) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(at, &mbi, sizeof(mbi)) && mbi.Type == MEM_IMAGE) return {};
+    const auto a = reinterpret_cast<uintptr_t>(at);
+    for (const Gone& g : g_gone)
+        if (a >= g.lo && a < g.hi) return "\nThe plugin " + std::string(g.plugin) + " was at that address until a reload unloaded it. Something still called into it.\n";
+    return {};
+}
+
+// The plugin NAME was just freed, and had threads of its own (OWN): names it when one of them still runs.
+void saidLeftThreads(HMODULE module, const std::string& name, const std::vector<leftthreads::Slot*>& own) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    const bool gone = !VirtualQuery(module, &mbi, sizeof(mbi)) || mbi.Type != MEM_IMAGE;
+    std::string ids;
+    const int n = leftthreads::left(own, gone, ids);
+    if (!n) return;
+    if (!gone) {  // a thread of the C++ library's holds the DLL it started in
+        vhLog("plugin %s: its own thread still runs (%s), so its old copy stays in memory. Its DllMain wasn't told. The plugin has "
+              "to end it in an unload handler", name.c_str(), ids.c_str());
+    } else {
+        vhLog("plugin %s: its own thread (%s) was still there after the plugin was gone. ViceHook ends it when it wakes up. The plugin "
+              "has to end it itself before a reload", name.c_str(), ids.c_str());
+    }
+    showNotification((name + " left something running when it was unloaded. " + (gone ? "ViceHook stops it" : "It still runs") +
+                      ". Its author should fix this: see ViceHook.log").c_str());
+}
+
 // Frees the old plugins, but keeps one that a game thread is still in (stacklook.h): it stays until the game closes, and its
 // DllMain isn't told, because the thread may still use what that would free. Their hooks are out already. One loaded in
 // place also stays when something else has loaded it too, or it keeps itself in memory.
@@ -2403,29 +2435,36 @@ void freePlugins(uintptr_t myStart) {
     if (hooked && g_base)
         for (auto& p : g_plugins) look.mods.push_back({p.module, StackLook::codeOf(p.module)});
     look.run(myStart);
+    const std::vector<leftthreads::Thread> threads = leftthreads::all();
     for (auto& p : g_plugins) {
         const auto kept = std::find_if(look.mods.begin(), look.mods.end(), [&](const StackLook::Mod& m) { return m.module == p.module; });
         wchar_t at[MAX_PATH] = L"";
         g_modNameW(p.module, at, MAX_PATH);
-        if (kept == look.mods.end()) {
-            FreeLibrary(p.module);
-            if (unshadow(at).empty() && GetModuleHandleW(at) == p.module)
-                g_kept.push_back({p.module, at, "something still uses it"});
-            else viseFreed(p.module);
-            continue;
-        }
-        g_kept.push_back({p.module, at, "a game thread was still in its hook"});
         std::string name;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
             if (p.entry < g_pluginList.size()) name = utf8(g_pluginList[p.entry].file);
         }
+        if (kept == look.mods.end()) {
+            const auto own = leftthreads::watch(threads, p.lo, p.hi, name.c_str());
+            FreeLibrary(p.module);
+            if (!own.empty()) saidLeftThreads(p.module, name, own);
+            if (unshadow(at).empty() && GetModuleHandleW(at) == p.module)
+                g_kept.push_back({p.module, at, "something still uses it"});
+            else viseFreed(p.module);
+            Gone& g = g_gone[g_goneNext++ % std::size(g_gone)];
+            snprintf(g.plugin, sizeof(g.plugin), "%s", name.c_str()), g.lo = p.lo, g.hi = p.hi;
+            continue;
+        }
+        g_kept.push_back({p.module, at, "a game thread was still in its hook"});
         if (!look.total) continue;  // no list of the threads: the line below says every copy stays
         vhLog("plugin %s: a game thread is still in one of its hooks, so its old copy stays in memory until the game closes. "
               "Its DllMain wasn't told. (thread %lu, +0x%llx, stack %+lld)", name.c_str(), kept->thread,
               static_cast<unsigned long long>(kept->value - reinterpret_cast<uintptr_t>(p.module)),
               kept->slot ? static_cast<long long>(kept->slot - myStart) : 0LL);
     }
+    for (const auto& t : threads) CloseHandle(t.handle);
+    leftthreads::rest();
     if (!hooked || !g_base) return;
     if (!look.total) vhLog("reload: couldn't list the game's threads, so every old copy stays");
     vhLog("reload: looked at %d of %d threads (%zu plugins had hooks), %zu old copies stay. The game stood still for up to %.1f ms, "
@@ -2435,8 +2474,7 @@ void freePlugins(uintptr_t myStart) {
 
 // On the tick thread after the scripts ran, so no script of a plugin is running. A hook of one can be: on another thread,
 // or on this one, further up the stack (freePlugins).
-// A plugin's own threads, if it started any, are its business: they must end
-// in its DllMain (DLL_PROCESS_DETACH).
+// A plugin's own threads have to end in its DllMain (DLL_PROCESS_DETACH). One that doesn't: leftthreads.h.
 void reloadPlugins() {
     size_t before = g_plugins.size();
     for (auto& p : g_plugins) runUnloadHandlers(p.module);
@@ -2615,7 +2653,7 @@ DWORD WINAPI start(void*) {
     }
     savebackup::startSaveBackup(hookIniPath(), vhLog);  // on its own thread; the game does not wait for it
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
-    crashReportExtraAt([](const void* at) { return camViewCrashNote(at) + modGuardCrash(at); });
+    crashReportExtraAt([](const void* at) { return camViewCrashNote(at) + goneCrashNote(at) + modGuardCrash(at); });
     loadHookKeys();
     loadPadKeys();
     loadDebug();

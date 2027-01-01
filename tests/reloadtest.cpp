@@ -430,6 +430,14 @@ extern "C" __declspec(dllexport) void stubThread() {  // the plugin's own thread
     SetEvent(g_threadEnded);
     ExitThread(0);
 }
+extern "C" __declspec(dllexport) void stubThreadLeft() {  // the same, but it goes back into the plugin, and no DllMain waits for it
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_caller, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    g_threadHold.stay();
+}
+extern "C" __declspec(dllexport) void stubThreadBusy() {  // the same, but it goes back at once
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_caller, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    SetEvent(g_threadEnded);
+}
 extern "C" __declspec(dllexport) void stubDetached() {
     if (g_hasThread) g_threadHold.letGo(), WaitForSingleObject(g_threadEnded, 60000);
     g_detached++;
@@ -512,7 +520,7 @@ extern "C" __declspec(dllexport) __declspec(noinline) int exitCaller(int x) {  /
 }
 namespace {
 
-const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"exit", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log", L"refused", L"stale"};
+const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"exit", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"thread-left", L"thread-busy", L"thread-holds", L"again", L"slots", L"detach-log", L"refused", L"stale"};
 int parked() {  // what the parked thread's call returns once it may go on
     g_hold.letGo();
     DWORD n = 0;
@@ -569,7 +577,42 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         VirtualQuery(old, &mbi, sizeof(mbi));
         expect(g_detached == 1 && mbi.Type != MEM_IMAGE && !logged(kKept), "nobody in the hook: the DLL is gone, and its DllMain was told");
         expect(g_hookedFn(100) == 107, "the function is the game's again");
-        if (is(L"own-thread")) expect(WaitForSingleObject(g_threadEnded, 0) == WAIT_OBJECT_0, "its thread ended in its DllMain");
+        if (is(L"own-thread")) expect(WaitForSingleObject(g_threadEnded, 0) == WAIT_OBJECT_0, "its thread ended in its DllMain"), expect(!logged("its own thread") && !leftthreads::g_handler, "and the log has nothing to say about it");
+    } else if (is(L"thread-left") || is(L"thread-busy")) {
+        // A thread of the plugin's own that nobody ends. It used to take the game down when it came back into the plugin
+        const bool busy = is(L"thread-busy");
+        set("HOOK_THREAD", busy ? "3" : "2");
+        bool right = true;
+        for (int i = 1; i <= 2; i++) {
+            loadPlugins();
+            right = g_plugins.size() == 1 && (busy ? WaitForSingleObject(g_threadEnded, 60000) == WAIT_OBJECT_0 : g_threadHold.entered()) && right;
+            HMODULE old = g_plugins.empty() ? nullptr : g_plugins[0].module;
+            const HANDLE its = g_caller;
+            DeleteFileW(asi.c_str());  // switched off
+            reloadPlugins();
+            MEMORY_BASIC_INFORMATION mbi{};
+            VirtualQuery(old, &mbi, sizeof(mbi));
+            right = g_plugins.empty() && g_detached == i && mbi.State == MEM_RESERVE && mbi.Type == MEM_PRIVATE && g_hookedFn(100) == 107 && right;
+            right = goneCrashNote(old).find("The plugin hookstub.asi was at that address") != std::string::npos && right;  // the crash report's line
+            if (!busy) g_threadHold.letGo();
+            DWORD n = 1;
+            right = WaitForSingleObject(its, 60000) == WAIT_OBJECT_0 && GetExitCodeThread(its, &n) && n == 0 && right;
+            right = logged("woke up after the plugin was gone, so ViceHook ended it") == static_cast<size_t>(i) && right;
+            for (HANDLE again : {g_threadEnded, g_threadHold.in, g_threadHold.out}) ResetEvent(again);
+            right = CopyFileW(stub.c_str(), asi.c_str(), FALSE) && right;  // and on again
+        }
+        expect(right, "switched off twice: the DLL is gone, its DllMain was told, its addresses are held, and its thread is ended when it comes back, with its locks");
+        expect(logged("plugin hookstub.asi: its own thread") == 4, "the log names the plugin each time");
+    } else if (is(L"thread-holds")) {
+        set("HOOK_THREAD", "4");
+        loadPlugins();
+        expect(g_plugins.size() == 1 && g_threadHold.entered(), "the plugin's own thread runs and holds its DLL");
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        expect(g_plugins.empty() && g_detached == 0 && logged("so its old copy stays in memory") == 1, "the old copy stays, and the log names the plugin");
+        g_threadHold.letGo();
+        DWORD n = 0;
+        expect(WaitForSingleObject(g_caller, 60000) == WAIT_OBJECT_0 && GetExitCodeThread(g_caller, &n) && n == 6 && !logged("ViceHook ended it"), "the thread goes on and ends by itself");
     } else if (is(L"again") || is(L"slots")) {
         // More reloads than the VISE host has slots
         set("HOOK_WAY", is(L"slots") ? "vise" : "own");

@@ -105,8 +105,16 @@ The handler runs on the script thread, so natives work in it. It can't wait: `WA
 | Cars, people and props you spawned | Delete them in an unload handler |
 | Anything you changed with a native | Put it back in an unload handler |
 | Memory you wrote yourself | Write the old value back in an unload handler |
-| Threads you started | Stop them in `DLL_PROCESS_DETACH`. A thread that still runs when the DLL is gone crashes the game |
+| Threads you started | Stop them in `DLL_PROCESS_DETACH`, see [below](#a-thread-you-left-running) |
 | Your plugin's own variables | They start from zero. Save what you need with [`configSet`](cpp-events-and-storage.md#settings) |
+
+## A thread you left running
+
+Your DLL has to end its own threads before it goes. Since next, one that you forgot doesn't crash the game any more: ViceHook ends it at the moment it comes back into your DLL. `ViceHook.log` and a message on screen name your plugin.
+
+- **It's ended, not asked.** Nothing after that line of your thread runs, so a file it was writing can stay half done.
+- **A `std::thread` holds your DLL.** Your old copy then stays in memory with the thread in it, and `DLL_PROCESS_DETACH` never comes. Stop it in a handler you give to `unloadHandlerRegister()`.
+- **Only threads that started in your DLL are seen.** A timer, a thread pool's work or a window's function in your DLL can still crash the game when it's called after a reload. `ViceHook-crash.txt` then names your plugin.
 
 ## A thread in your hook
 
@@ -143,5 +151,5 @@ A mod manager can ask for a reload after it switched a plugin on or off.
 
 - **The old code still runs.** The new file isn't in the folder. Check its date.
 - **The plugin is gone after the reload.** It didn't load. `ViceHook.log` says [why](asi-mods.md#when-it-doesnt-load).
-- **The game crashes on the reload.** A thread of your plugin still ran, or something in the game still points into your DLL. Hooks made with `hookInstall` are taken out for you. Ones from your own hooking library are not.
+- **The game crashes on the reload.** Something still points into your DLL: a timer, a window's function, or the game. Hooks made with `hookInstall` are taken out for you. Ones from your own hooking library are not.
 - **Nothing happens on Insert.** Another program may take the key, VISE is running, or the key was moved in `ViceHook.ini`. Type `reload` in the console. ViceMenu's [Keys page](vicemenu.md#change-the-menu-keys) shows the key and changes it, since 0.38.0. The log's line `ready: console key ..., plugin reload key ...` names the key.
