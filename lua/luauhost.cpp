@@ -678,6 +678,12 @@ int nativeCall(lua_State* L) {
             c.push_back(reinterpret_cast<uint64_t>(same->at));
         } else return LERR(L, "vise.native.call: unknown slot \"%s\"", k.c_str());
     }
+    // _GET_TEXT_LABEL writes as much as it is told and can't see the buffer's length, so the size stops there
+    if (t.builtin && c.size() == 3 && !strcmp(name, "VISE::_GET_TEXT_LABEL")) {
+        if (sbufs.size() != 1 || c[1] != reinterpret_cast<uint64_t>(sbufs[0].at))
+            return LERR(L, "vise.native.call %s: argument 2 is a buffer", name);
+        if (static_cast<int32_t>(c[2]) > 0 && static_cast<uint32_t>(c[2]) > sbufs[0].n) c[2] = sbufs[0].n;
+    }
     uint64_t r[4] = {};
     std::string why;
     const bool ok = t.builtin ? (*t.builtin)(c.data(), static_cast<int>(c.size()), r, &why)

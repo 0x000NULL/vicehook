@@ -362,12 +362,16 @@ vise.native.call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(vise.native
 vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
 local key = vise.gameui.text_key("Keyed")
 vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
-local whole, cut = buffer.create(32), buffer.create(32)
+local whole, cut, gone, tight = buffer.create(32), buffer.create(32), buffer.create(8), buffer.create(4)
+for _, b in {whole, cut, gone, tight} do buffer.fill(b, 0, 0x7A) end  -- so a missing NUL shows
 local got = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, whole, 32)
 vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, cut, 3)
-local none = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x1, buffer.create(8), 8)
+local none = vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x1, gone, 8)
+vise.native.call("VISE::_GET_TEXT_LABEL", "u32,buf,i32->b", 0x2226FB22, tight, 257)  -- more than it holds
 vise.log("label into a buffer " .. tostring(got) .. " " .. string.match(buffer.tostring(whole), "^[^%z]*") .. " " ..
-    string.match(buffer.tostring(cut), "^[^%z]*") .. " " .. tostring(none))
+    string.match(buffer.tostring(cut), "^[^%z]*") .. " " .. tostring(none) .. " " .. buffer.readu8(gone, 0) .. " " ..
+    string.match(buffer.tostring(tight), "^[^%z]*") .. " " ..
+    tostring((pcall(vise.native.call, "VISE::_GET_TEXT_LABEL", "u32,i32,i32->b", 0x2226FB22, 0x1000, 8))) .. " end")
 local names = {}
 for _, n in {"ANIMSCENE::_IS_CUTSCENE_PLAYING", "AUDIO::_IS_ANY_SCRIPTED_CONVERSATION_PLAYING",
     "AUDIO::_IS_ENTITY_AUDIO_EMITTER_ENABLED", "AUDIO::_SET_ENTITY_AUDIO_EMITTER_ENABLED",
@@ -446,8 +450,8 @@ int wmain(int argc, wchar_t** argv) {
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
     check("exports: a script's function by name", g.logged("export 5"));
     check("text labels: VISE::_SET/_GET_TEXT_LABEL and gameui.text_key", g.logged("labels Ours true") && g.labels.size() == 2);
-    check("text labels: _GET_TEXT_LABEL into a buffer, cut to its size; a label with no text gives false",
-          g.logged("label into a buffer true Ours Ou false"));
+    check("text labels: _GET_TEXT_LABEL into a buffer, cut to its size; a label with no text gives false; only a buffer",
+          g.logged("label into a buffer true Ours Ou false 0 Our false end"));
     check("natives: VISE's names for eight natives resolve to its ids",
           g.logged("vise names 0x5729033625EDA6F2 0x6BB86CE0A5ECA795 0x74C4241B2912BA19 0x8A6F13E7CB1538E6 "
                    "0x44A2FA4AF7437839 0xEF6490AA6C162BBA 0xC498B5E24B6DE1D7 0x272EFAD142263DCA"));
