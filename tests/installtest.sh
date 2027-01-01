@@ -139,9 +139,20 @@ tree "$la/CNF-Larp-AMD/bin/larp.exe" "$la/CNF-Larp-AMD/bin/mods/"
 loads 'Larp-AMD' "$la/CNF-Larp-AMD/bin/mods"
 tree "$la/minixs/MiniXS.exe" "$la/minixs/mods/"
 loads 'MiniXS' "$la/minixs/mods"
+tree "$al/EngineHook/enginehook.exe" "$al/EngineHook/data/"
+loads 'EngineHook that was started before, no mods folder yet' "$al/EngineHook/mods"
+check 'EngineHook: what turns mods on again' 'echo "$out" | grep -q "EngineHook keeps all mods off after"'
 tree "$al/Nerr/bin/larp-nerr.exe" "$al/Nerr/mods/"
 loads 'Nerr' "$al/Nerr/mods"
 check 'Nerr: what turns mods on' 'echo "$out" | grep -q "LARP_LOAD_MODS=1"'
+tree "$al/CNF/bin/cnf.exe" "$al/CNF/bin/mods/"
+loads 'CNF 2.0 with a mods folder beside cnf.exe' "$al/CNF/bin/mods"
+check 'the same: names the loader and the release notes' '[ "$(echo "$out" | grep -c "Found CNF at .*/cnf.exe. If there is no new .*xinput1_4.dll.* release notes say what we tried on CNF\.")" = 1 ]'
+printf 'V\000i\000c\000e\000H\000o\000o\000k\000L\000o\000a\000d\000e\000r\000.\000l\000o\000g\000' > "$H/$al/CNF/bin/xinput1_4.dll"
+loads "the same with ViceHook's loader beside cnf.exe" "$al/CNF/bin/mods"
+check 'the same: no word about the loader' '! echo "$out" | grep -q "xinput1_4"'
+tree "$al/CNF/bin/cnf.exe" "$al/CNF/mods/"
+loads 'CNF 2.0 with a mods folder beside bin' "$al/CNF/mods"
 tree "$la/revictory/"
 loads 'ReVIctory' "$la/revictory/mods"
 check 'ReVIctory: what turns mods on' 'echo "$out" | grep -q "VICTORY_MODS=1"'
@@ -173,12 +184,16 @@ tells 'GIMZZY' "If your build loads no mods (GIMZZY, the original CNF-Larp), als
 tree "$la/gimzzylarp/bin/larp.exe" "$la/larp/mods/"
 loads "GIMZZY with larp's own mods folder" "$la/larp/mods"
 check "the same: says larp uses its own mods folder" 'echo "$out" | grep -qF "so larp uses its own, $H/$la/larp/mods. If your build loads no mods" && ! echo "$out" | grep -q "with no mods folder"'
+tree "$al/CNF/bin/cnf.exe"
+tells 'CNF 2.0' "with no mods folder. To try ViceHook there, make a"
 tree "$al/Vesper/vesper/vesper.exe"
 tells 'Vesper' 'It has no mod loader'
 tree "$la/Kelvaroq/"
 tells 'Kelvaroq' "It needs ViceHook's adapter"
 tree "$al/Kovak/kovak.exe"
 tells 'Kovak' 'if yours loads mods, make it and run this again'
+tree "$al/EngineHook/enginehook.exe"
+tells 'EngineHook that was only unzipped' 'Found EngineHook at'
 tree "$al/Leonida/leonida.exe"
 tells 'Leonida' 'Found Leonida at'
 tree "$share/PengVIn/current/pengvin"

@@ -12,6 +12,7 @@ In most of them there's nothing to turn on. [Install ViceHook](install.md), then
 | [Nerr](#nerr) | The same as larp | Yes, **Load local DLL and ASI mods** |
 | [GIMZZY's larp build](#gimzzys-larp-build) | `mods` next to `larp.exe` or its `bin` folder | Yes, the ViceHook loader |
 | [darner](#darner) | `%LOCALAPPDATA%\darner\mods` | No |
+| [EngineHook](#enginehook) | `mods` next to `enginehook.exe` | No |
 | [Kelvaroq](#kelvaroq) | Any folder you pick | Yes, add a script hook |
 | [Coroq](#coroq) | Any folder you pick | Yes, add `ViceHook.dll` as a script hook |
 | [ReVIctory](#more-launchers-that-load-mods) | `mods` in the game's folder, or `%LOCALAPPDATA%\revictory\mods` | Yes, `VICTORY_MODS=1` |
@@ -135,6 +136,30 @@ darner uses **F1**, **F5**, **F6** and **F8** to **F10** itself, so don't put a 
 
 **Tested:** nothing we can count. ViceHook didn't load from our test folder with darner 229cf1c. If you use darner, a [compatibility report](report-a-bug.md#tell-us-it-works) helps.
 
+## EngineHook
+
+Since 0.40.1. The support for EngineHook is from ACDevkit ([#131](https://github.com/0x000NULL/vicehook/pull/131)), who tested it. We haven't run EngineHook ourselves.
+
+1. Start EngineHook once, so it has its `data` folder.
+2. Run `install.bat`. It looks for `enginehook.exe` on your drives and makes the `mods` folder next to it.
+3. Start the game like normal.
+
+To do it by hand, make a `mods` folder next to `enginehook.exe`. Copy `ViceHook.dll` and the `.asi` files from the ViceHook zip's `bin` folder into it. Don't use the `mods` folder inside `data`. That one is for mods made of game files.
+
+**If mods are gone after a crash:** EngineHook keeps all mods off after a game that crashed or was force-closed. Open its **Mods** page and turn them on again.
+
+EngineHook's own output can say that a mod such as `Kerosene.asi` did not load (error 126). That's normal. It tries the files in the order of the alphabet, and that one needs `ViceHook.dll`, which comes later. ViceHook loads it after that. `ViceHook.log` says which plugins run.
+
+EngineHook itself opens every file in `mods`. A plugin that you turned off in ViceHook, or that needs a newer ViceHook, is still not started, and you get the same message as on other launchers.
+
+EngineHook uses **F6 to F12** and the **[** and **]** keys itself. You can change most of them on its **Keys** page.
+
+ViceHook makes [copies of your saves](files-and-logs.md#copies-of-your-saves) there. It can't put a copy back on EngineHook, so do that by hand.
+
+Mods can't [swap textures while the game runs](cpp-game-files.md) there, because EngineHook reads the game's textures in its own way.
+
+**Tested by the author of the change, not by us:** EngineHook 3.5.1 on 2027-01-01, with a development build of ViceHook after 0.40.0. The short self-test passed, 13 of 13. Kerosene 0.15.6-alpha's menu opened, `ViceLua.asi` ran, both came back after a reload, and the game closed normally. The game was started with `enginehook.exe play`, not with the launcher's button. The save was still in the game's first scene, so the phone and the toast messages couldn't be tested. ViceMenu had no run there.
+
 ## Kelvaroq
 
 Kelvaroq loads one file that you pick, and that file starts ViceHook. The installer can't do that for you, so you do this by hand. Since 0.31.0, it tells you so when it finds Kelvaroq.
@@ -221,6 +246,19 @@ AmericasLauncher 3.5.4 and newer also has VODKA look in `%LOCALAPPDATA%\vodka\mo
 We haven't tested ViceHook there. The installer doesn't look for this launcher. Its mods folder is `mods` next to `vodka-continued.exe`, so copy `ViceHook.dll` and the `.asi` files from the ViceHook zip's `bin` folder into it.
 
 If ViceHook doesn't load, open the **Mods** page in the launcher and check that **Native mods** is on. A new mod profile starts with everything off, so turn on `ViceHook.dll` in the list too.
+
+### CNF 2.0
+
+The new CNF runs as `cnf.exe`, not `larp.exe`. A player told us that ViceHook 0.33.0 started, but didn't find the game, so no menu came up. `ViceHook.log` then says `the main module (cnf.exe) has 0 native handlers, so it is not the game`. Since 0.40.1, ViceHook looks for the game in two more ways. The [release notes](https://github.com/0x000NULL/vicehook/releases) of 0.40.1 say what we tried on CNF.
+
+As far as we know, CNF comes with no `mods` folder. Since 0.40.1, the installer finds `cnf.exe` and tells you what to do. If you want to try it:
+
+1. Copy your saves somewhere safe. ViceHook makes no [copies of your saves](files-and-logs.md#copies-of-your-saves) under `cnf.exe`.
+2. Make a `mods` folder next to `cnf.exe` and run `install.bat`.
+3. Put the ViceHook loader next to `cnf.exe`, with the steps for [GIMZZY's build](#gimzzys-larp-build) and your own folder. If CNF doesn't start with it, take it off again.
+4. Start the game and look for `ViceHook.log` in the `mods` folder.
+
+Then [tell us how it went](report-a-bug.md#tell-us-it-works), and add that log. CNF's own post says that it uses **F10** and **F11** itself.
 
 ### Launchers we know less about
 

@@ -10,6 +10,8 @@
 //           vise_core.dll. This is the one test of the guard as the DLL itself starts it: crashtest and reloadtest call
 //           modGuardStart on their own. The image has three real handler shapes in it here, so start-up gets to the plugins
 //   vise    vise_core.dll beside the exe, loaded first, as VISE's loader does (only when it's given)
+//   engine  this exe as enginehook.exe, which loads every .dll and .asi of mods itself, in name order, before the game:
+//           one plugin before ViceHook.dll and one after it. ViceHook has to take both over, and start each once
 // An empty or vise case passes when the child is still running 5 seconds after the image was handed over, ViceHook.log has its
 // start line and the image's, there's no ViceHook-crash.txt, and ViceHook brought in none of kProxyNames.
 // Beside each case's exe is a version.dll that can't load; the support bundle, which reads file versions, must still work.
@@ -208,6 +210,52 @@ int guardChild(const std::wstring& dir, bool first) {
     return 30;
 }
 
+// EngineHook leaves the game's DStorageGetFactory import unserved: a call of it ends the program.
+HRESULT __stdcall storageTrap(const GUID*, void**) { ExitProcess(50); }
+
+// The image's import of it, as the game has it
+void importStorage(uint8_t* image) {
+    constexpr DWORD at = 0x4000, names = at + 0x100, slots = at + 0x200, dll = at + 0x300, symbol = at + 0x400;
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(image + reinterpret_cast<IMAGE_DOS_HEADER*>(image)->e_lfanew);
+    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT] = {at, 2 * sizeof(IMAGE_IMPORT_DESCRIPTOR)};
+    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT] = {slots, 16};
+    auto d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(image + at);
+    d->OriginalFirstThunk = names, d->FirstThunk = slots, d->Name = dll;
+    memcpy(image + dll, "XCRDAPI.dll", 12);
+    memcpy(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(image + symbol)->Name, "DStorageGetFactory", 19);
+    *reinterpret_cast<uint64_t*>(image + names) = symbol;
+    *reinterpret_cast<void**>(image + slots) = reinterpret_cast<void*>(&storageTrap);
+}
+
+// The engine case, in the child. 0 when both plugins were taken over and nothing called the storage import.
+int engineChild(const std::wstring& dir) {
+    g_big[0] = 1;
+    g_big[sizeof(g_big) - 1] = 1;
+    const std::wstring mods = dir + L"\\mods\\", log = mods + L"ViceHook.log";
+    HMODULE at[3] = {};
+    const wchar_t* const names[] = {L"early.asi", L"ViceHook.dll", L"zlate.asi"};
+    for (int i = 0; i < 3; i++)
+        if (!(at[i] = LoadLibraryW((mods + names[i]).c_str()))) return 11;  // as EngineHook does
+    if (!waitFor(log, "is not the game", 30000)) return 12;
+    auto gameImageSet = reinterpret_cast<BOOL (*)(void*, uint64_t)>(GetProcAddress(at[1], "gameImageSet"));
+    uint8_t* image = makeImage(true);
+    if (image) importStorage(image);
+    if (!gameImageSet || !image || !gameImageSet(image, kImageSize)) return 14;
+    if (!waitFor(log, "] ready: ", 30000)) return 40;
+    auto count = reinterpret_cast<int (*)()>(GetProcAddress(at[1], "getPluginCount"));
+    if (!count || count() != 2) return 41;
+    for (int i : {0, 2}) {
+        auto calls = reinterpret_cast<int (*)()>(GetProcAddress(at[i], "onLoadCalls"));
+        if (!calls || calls() != 1) return 42;
+    }
+    // A mod's texture swap is refused, not tried
+    auto swap = reinterpret_cast<int (*)(const char*, uint64_t, uint32_t, uint32_t, const void*)>(GetProcAddress(at[1], "textureSwapAdd"));
+    if (!swap || swap(nullptr, 0x1000, 4, 4, "abc")) return 44;
+    char layer[512] = "";
+    auto name = reinterpret_cast<int (*)(char*, int)>(GetProcAddress(at[1], "getLayerName"));
+    return name && name(layer, sizeof(layer)) && !strncmp(layer, "EngineHook (", 12) ? 0 : 43;
+}
+
 std::wstring here() {
     wchar_t p[MAX_PATH];
     GetModuleFileNameW(nullptr, p, MAX_PATH);
@@ -308,6 +356,34 @@ void runGuard(const std::wstring& hook) {
     expect(!code, "run 2: the plugin is left out, and ViceHook.log says so", code ? detail(code) : "");
 }
 
+void runEngine(const std::wstring& hook) {
+    if (readAll(hook).find("was loaded by EngineHook") == std::string::npos) return;  // an older ViceHook.dll (tests/earlyold.ps1)
+    printf("engine\n");
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring root = std::wstring(tmp) + L"vh-earlyhost", dir = root + L"\\engine", mods = dir + L"\\mods\\";
+    for (const std::wstring& d : {root, dir, dir + L"\\mods"}) CreateDirectoryW(d.c_str(), nullptr);
+    for (const wchar_t* f : {L"ViceHook.log", L"ViceHook-crash.txt", L"ViceHook-setaside.txt", L"ViceHook.ini"}) DeleteFileW((mods + f).c_str());
+    const std::wstring exe = dir + L"\\enginehook.exe", self = here(), plugin = self.substr(0, self.find_last_of(L'\\') + 1) + L"testplugin.asi";
+    const bool copied = CopyFileW(self.c_str(), exe.c_str(), FALSE) && CopyFileW(hook.c_str(), (mods + L"ViceHook.dll").c_str(), FALSE) &&
+                        CopyFileW(plugin.c_str(), (mods + L"early.asi").c_str(), FALSE) && CopyFileW(plugin.c_str(), (mods + L"zlate.asi").c_str(), FALSE);
+    expect(copied, "the case's folder is set up, with a plugin before ViceHook.dll and one after it");
+    if (!copied) return;
+    std::wstring cmd = L"\"" + exe + L"\" --child engine";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) return expect(false, "the child starts");
+    if (WaitForSingleObject(pi.hProcess, 90000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 2), WaitForSingleObject(pi.hProcess, 5000);
+    DWORD code = 0;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    const std::string text = readAll(mods + L"ViceHook.log");
+    expect(!code, "both plugins that EngineHook loaded are taken over and started once", code ? "exit code " + std::to_string(code) + lastLines(text, 12) : "");
+    for (const char* n : {"early.asi", "zlate.asi"})
+        expect(text.find(std::string("plugin ") + n + " was loaded by EngineHook before the game") != std::string::npos, "ViceHook.log says so", n);
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -315,6 +391,7 @@ int wmain(int argc, wchar_t** argv) {
         std::wstring dir = here();
         dir.resize(dir.find_last_of(L'\\'));
         if (!wcsncmp(argv[2], L"guard", 5)) return guardChild(dir, argv[2][5] == L'1');
+        if (!wcscmp(argv[2], L"engine")) return engineChild(dir);
         return child(dir, !wcscmp(argv[2], L"vise"));
     }
     if (argc < 2) {
@@ -326,7 +403,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 3) GetFullPathNameW(argv[2], MAX_PATH, vise, nullptr);
     runCase("empty", hook, L"");
     if (*vise) runCase("vise", hook, vise);
-    else runGuard(hook);
+    else runGuard(hook), runEngine(hook);
     printf("%d failed\n", g_failed);
     return g_failed;
 }

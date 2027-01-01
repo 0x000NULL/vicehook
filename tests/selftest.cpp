@@ -5678,7 +5678,8 @@ void keyClaimTests() {
     expect(f7line && _strnicmp(f7line + strlen(f7head), "user32.dll: open my menu\n", 25) == 0 &&
                strstr(text, "F7: open my menu (") && strstr(text, "), also plugin-a.asi: spawn a car\n") &&
                strstr(text, "Alt+P: duty (lua:patrol)") && strstr(text, "--\n`: the console (ViceHook)\nInsert: reload plugins (ViceHook)\n--\n") &&
-               strstr(text, "F10: its menu (larp)\n"),
+               strstr(text, "F10: its menu (larp)\n") && strstr(text, "F10: its performance overlay (CNF)\n") && strstr(text, "F11: its settings (CNF)\n") &&
+               strstr(text, "F10: its settings menu (EngineHook)\n"),
            "key claims: the page's text has each claim with who else has its keys, ViceHook's keys, then the runners'");
     consoleKeyFollow(VK_OEM_7, 0xB2);
     const int quote[] = {VK_OEM_7};

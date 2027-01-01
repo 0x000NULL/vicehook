@@ -1533,6 +1533,75 @@ int wmain(int argc, wchar_t** argv) {
     expect(byLoader && loadPlugins() == 0 && g_plugins.empty(), "an .asi already loaded by an ASI loader is not loaded twice");
     expect(byLoader && onLoads(byLoader) == 0, "ViceHookOnLoad is not called for an .asi ViceHook didn't load");
     if (byLoader) FreeLibrary(byLoader);
+    // EngineHook loads it before the game and never touches it again: it is taken over, and a reload makes it a plugin
+    // like any other.
+    g_engineHook = true;
+    HMODULE byEngine = LoadLibraryW(original.c_str());
+    expect(byEngine && loadPlugins() == 1 && g_plugins.size() == 1 && g_plugins[0].module == byEngine && onLoads(byEngine) == 1,
+           "EngineHook: an .asi it loaded is taken over, and its ViceHookOnLoad is called once");
+    reloadPlugins();
+    expect(!GetModuleHandleW(original.c_str()) && g_plugins.size() == 1 && onLoads(g_plugins[0].module) == 1,
+           "EngineHook: a reload unloads that one and loads a fresh copy");
+    for (auto& p : g_plugins) FreeLibrary(p.module);
+    g_plugins.clear();
+    byEngine = LoadLibraryW(original.c_str());
+    HMODULE again = LoadLibraryW(original.c_str());  // something else holds it too
+    loadPlugins();
+    reloadPlugins();
+    expect(byEngine && again == byEngine && g_plugins.empty() && GetModuleHandleW(original.c_str()) == byEngine,
+           "EngineHook: one that something else holds too stays in memory after a reload, and isn't started twice");
+    if (again) FreeLibrary(again);
+    g_kept.clear();
+    {   // The checks before a load count for EngineHook's too. What they leave out stays in memory, isn't started, and is
+        // started by a later look once nothing holds it back.
+        uint32_t err = 0;
+        char why[512] = "", file[64];
+        auto state = [&](HMODULE m) {  // the one entry's error, or 1 when the module's start was called all the same
+            err = 0, why[0] = 0;
+            if (getPluginCount() != 1 || getPluginInfo(0, file, sizeof(file), &err) <= 0) return 2u;
+            getPluginNeeds(0, why, sizeof(why));
+            return GetModuleHandleW(original.c_str()) == m && g_plugins.empty() && !onLoads(m) ? err : 1u;
+        };
+        auto guard = [] { modGuardStart(L"", L"", nullptr, nullptr), modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW); };  // a new start of the game
+        const std::wstring ini = original.substr(0, original.rfind(L'.')) + L".manifest.ini";
+        byEngine = LoadLibraryW(original.c_str());
+        WritePrivateProfileStringW(L"plugin", L"min_vicehook", L"99.0.0", ini.c_str());
+        for (int look = 0; look < 2; look++) {
+            look ? reloadPlugins() : static_cast<void>(loadPlugins());
+            expect(byEngine && state(byEngine) == VH_PLUGIN_NEEDS && strstr(why, "needs ViceHook 99.0.0 or newer"),
+                   look ? "EngineHook: a reload doesn't start that one either" : "EngineHook: one that needs a newer ViceHook isn't started, and the list says why");
+        }
+        DeleteFileW(ini.c_str());
+        reloadPlugins();
+        expect(g_plugins.size() == 1 && g_plugins[0].module == byEngine && onLoads(byEngine) == 1, "EngineHook: with nothing missing any more a reload starts it, once");
+
+        const std::wstring aside = g_dir + L"\\ViceHook-setaside.txt";
+        guard();
+        modGuardCrash(reinterpret_cast<const void*>(GetProcAddress(byEngine, "crashNow")));
+        for (auto& p : g_plugins) FreeLibrary(p.module);
+        g_plugins.clear();
+        byEngine = LoadLibraryW(original.c_str());  // the next start of the game
+        guard();
+        loadPlugins();
+        expect(byEngine && state(byEngine) == VH_PLUGIN_SET_ASIDE && strstr(why, "it crashed the game at "), "EngineHook: one that is set aside isn't started, and the list says why");
+        expect(turnPluginOn(file) == 1, "EngineHook: it is turned back on by its name");
+        modGuardSafeSet(true);
+        guard();
+        modGuardSafeLook(hookIniPath(), 0, [](int) { return false; });
+        loadPlugins();
+        expect(state(byEngine) == VH_PLUGIN_HELD, "EngineHook: safe mode leaves it out of the start");
+        modGuardSafeSet(false);
+        guard();
+        modGuardSafeLook(hookIniPath(), 0, [](int) { return false; });
+        loadPlugins();
+        expect(g_plugins.size() == 1 && g_plugins[0].module == byEngine && onLoads(byEngine) == 1, "EngineHook: without safe mode it is started, once");
+        for (auto& p : g_plugins) FreeLibrary(p.module);
+        g_plugins.clear();
+        modGuardStart(L"", L"", nullptr, nullptr);
+        DeleteFileW(aside.c_str());
+        WritePrivateProfileStringW(L"safe", nullptr, nullptr, hookIniPath().c_str());
+    }
+    g_engineHook = false;
     // A ViceHookOnLoad that faults (the first load's start thread has no other guard): caught, the plugin stays loaded.
     SetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", "1");
     expect(loadPlugins() == 1 && onLoads(g_plugins[0].module) == 1, "a ViceHookOnLoad that faults is caught");

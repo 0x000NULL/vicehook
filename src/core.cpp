@@ -17,6 +17,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <xinput.h>
@@ -59,7 +60,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x002800;  // 0.40.0
+constexpr uint32_t kHookVersion = 0x002801;  // 0.40.1
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -231,10 +232,11 @@ IMAGE_NT_HEADERS64* ntOf(uint8_t* base) {
 // (foxhound, ...) name them victory-image-*, darner darner-image-*, larp (CNF) larp-image-*. Layers rename
 // them, so the game is also known by content: its CodeView record names game_<platform>_master.pdb
 // (game_scarlett_master.pdb on Xbox Series; a PC build is expected to follow the same naming).
-const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-", L"larp-image-"};
+const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-", L"larp-image-", L"cnf-image-"};
 wchar_t g_imageName[MAX_PATH] = L"";  // the module the game image was found as, for the log
 const char* g_imageRule = "";         // how it was recognised, for the log
 constexpr char kMainRule[] = "the main module";
+constexpr char kHandlersRule[] = "its native handlers";  // findUnnamedGame
 bool g_mainNotGame;                   // the main module was taken and had no native handlers: a layer's own exe
 
 // "game_" + platform + "_master.pdb", the file name of a PDB path, any case.
@@ -522,11 +524,270 @@ size_t scanNatives() {
     cleanImageRelease();  // the handlers are bound at their live addresses: the clean copy isn't needed after the scan
     return g_natives.size();
 }
+
+// ---------------------------------------------------------------------------
+// A game image no name tells
+// ---------------------------------------------------------------------------
+// A layer can map the game itself, so that Windows has no module for it, or give its module a name ViceHook doesn't know
+// and leave no PDB name in it. When findGameImage has nothing, findUnnamedGame looks at every image of 64 MB or more in
+// this process, in the module list or not, and takes the one with the game's native handlers. An image can be seen while
+// it is still being written or moved to its address, and other mods keep copies of the game, so it has to
+//   have its whole size taken, its code and its function table mapped, and code that can run (ViceHook's own clean copy
+//   can't). One allocation isn't asked for: a layer can give each section its own (VirtualAlloc2)
+//   have its addresses moved to where it is (its .reloc table tells)
+//   have 1,000 native handlers or more, and as many a second later
+//   be the only one, or the only one whose functions Windows knows (RtlLookupFunctionEntry): a running game's have to be
+constexpr uint32_t kGameSize = 64u << 20;
+constexpr size_t kGameNatives = 1000;
+constexpr DWORD kRuns = PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+constexpr DWORD kReads = kRuns | PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY;
+
+struct BigImage {  // no C++ members: filled in under __try
+    uint8_t* base;
+    uint32_t size;
+    DWORD type, codeProtect;  // MEM_IMAGE, MEM_MAPPED or MEM_PRIVATE, and the protection its code has
+    bool listed, pdb, unwind;
+    size_t natives;
+    const char* why;  // why it isn't the game, null when it can be
+};
+
+bool regionIs(const MEMORY_BASIC_INFORMATION& mi, DWORD want) {
+    return mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mi.Protect & want);
+}
+// Asked before every read here: a read of a guard page takes the guard away, and no __except gives it back
+bool mappedAs(const uint8_t* p, size_t n, DWORD want) {
+    for (const uint8_t* end = p + n; p < end;) {
+        MEMORY_BASIC_INFORMATION mi{};
+        if (!regionQuery(p, &mi) || !regionIs(mi, want)) return false;
+        p = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize;
+    }
+    return true;
+}
+bool nothingFree(const uint8_t* p, uint32_t size) {
+    MEMORY_BASIC_INFORMATION mi{};
+    for (const uint8_t* end = p + size; p < end; p = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
+        if (!regionQuery(p, &mi) || mi.State == MEM_FREE) return false;
+    return true;
+}
+
+// The size in the 64-bit image header at P, 0 when there is none. P's page can be read.
+uint32_t imageSizeAt(const uint8_t* p) {
+    __try {
+        auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(p);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0x40 || dos->e_lfanew > 0xC00) return 0;
+        auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(p + dos->e_lfanew);
+        if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+            nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC || nt->FileHeader.NumberOfSections > 96)
+            return 0;
+        return nt->OptionalHeader.SizeOfImage;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+const IMAGE_SECTION_HEADER* sectionAt(uint8_t* base, uint32_t rva) {
+    auto nt = ntOf(base);
+    auto sec = IMAGE_FIRST_SECTION(nt);
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
+        if (rva >= sec[i].VirtualAddress && rva - sec[i].VirtualAddress < sec[i].Misc.VirtualSize) return &sec[i];
+    return nullptr;
+}
+
+// False when the image's own addresses still point somewhere else: it was copied and not moved yet. Looks at addresses in
+// sections the game can't write to. True too when there is no table to tell by.
+bool addressesMoved(uint8_t* base, uint32_t size) {
+    const auto& dir = ntOf(base)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+    if (!dir.VirtualAddress || uint64_t(dir.VirtualAddress) + dir.Size > size || !mappedAs(base + dir.VirtualAddress, dir.Size, kReads))
+        return true;
+    int asked = 0, here = 0;
+    for (uint32_t at = 0; at + sizeof(IMAGE_BASE_RELOCATION) <= dir.Size && asked < 256;) {
+        auto block = reinterpret_cast<const IMAGE_BASE_RELOCATION*>(base + dir.VirtualAddress + at);
+        if (block->SizeOfBlock < sizeof(*block) + 2 || block->SizeOfBlock > dir.Size - at) break;
+        at += block->SizeOfBlock;
+        const IMAGE_SECTION_HEADER* sec = sectionAt(base, block->VirtualAddress);
+        const WORD entry = *reinterpret_cast<const WORD*>(block + 1);
+        const uint8_t* p = base + block->VirtualAddress + (entry & 0xFFF);
+        if (!sec || (sec->Characteristics & IMAGE_SCN_MEM_WRITE) || entry >> 12 != IMAGE_REL_BASED_DIR64 || !mappedAs(p, 8, kReads)) continue;
+        const uint64_t to = *reinterpret_cast<const uint64_t*>(p) - reinterpret_cast<uintptr_t>(base);
+        asked++, here += to < size;
+    }
+    return asked < 16 || here * 10 >= asked * 9;
+}
+
+// Fills in what B's image is and why it isn't the game. It can be freed while this reads it: then it isn't.
+void judgeImage(BigImage* b) {
+    __try {
+        b->why = "its headers can't be read";
+        auto nt = ntOf(b->base);
+        const auto& pd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+        const auto& debug = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+        const IMAGE_SECTION_HEADER* d = debug.VirtualAddress ? sectionAt(b->base, debug.VirtualAddress) : nullptr;
+        if (d && mappedAs(b->base + d->VirtualAddress, d->Misc.VirtualSize, kReads)) b->pdb = namesGamePdb(b->base);
+        const IMAGE_SECTION_HEADER* text = textOf(b->base);
+        b->why = "it has no code or no function table yet";
+        if (!text || !pd.VirtualAddress || uint64_t(pd.VirtualAddress) + pd.Size > b->size ||
+            uint64_t(text->VirtualAddress) + text->Misc.VirtualSize > b->size)
+            return;
+        const uint32_t t0 = text->VirtualAddress, t1 = t0 + text->Misc.VirtualSize;
+        MEMORY_BASIC_INFORMATION mi{};
+        if (regionQuery(b->base + t0, &mi)) b->codeProtect = mi.State == MEM_COMMIT ? mi.Protect : 0;
+        b->why = "part of its size isn't taken";
+        if (!nothingFree(b->base, b->size)) return;
+        b->why = "its code or function table isn't all mapped";
+        if (!mappedAs(b->base + t0, t1 - t0, kReads) || !mappedAs(b->base + pd.VirtualAddress, pd.Size, kReads)) return;
+        const uint8_t* first = nullptr;
+        auto funcs = reinterpret_cast<const RUNTIME_FUNCTION*>(b->base + pd.VirtualAddress);
+        for (size_t i = 0; i < pd.Size / sizeof(RUNTIME_FUNCTION); i++) {
+            const uint32_t begin = funcs[i].BeginAddress, end = funcs[i].EndAddress;
+            if (begin < t0 || end > t1 || end < begin || end - begin < 0x10) continue;
+            if (!handlerId(b->base, b->base + begin, end - begin, t0, t1)) continue;
+            if (!b->natives++) first = b->base + begin;
+        }
+        b->why = "it has too few native handlers";
+        if (b->natives < kGameNatives) return;
+        DWORD64 owner = 0;
+        b->unwind = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(first), &owner, nullptr) && owner == reinterpret_cast<DWORD64>(b->base);
+        b->why = "its code can't run";
+        if (!mappedAs(first, 0x10, kRuns)) return;
+        b->why = "its addresses aren't moved to where it is";
+        if (!addressesMoved(b->base, b->size)) return;
+        b->why = nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        b->why = "it went away while it was read";
+    }
+}
+
+struct Listed {
+    uint8_t* base;
+    wchar_t name[MAX_PATH];
+};
+// Every image of 64 MB or more in this process, but Windows' own (a graphics driver's). BARE gets the largest piece of
+// code that is in no module and no such image, for the log: a layer that wipes the image's headers would show there.
+std::vector<BigImage> bigImages(std::vector<Listed>* listed, MEMORY_BASIC_INFORMATION* bare) {
+    std::vector<BigImage> out;
+    std::vector<HMODULE> mods(4096);
+    DWORD need = 0;
+    if (!EnumProcessModules(GetCurrentProcess(), mods.data(), static_cast<DWORD>(mods.size() * sizeof(HMODULE)), &need)) return out;
+    mods.resize(std::min<size_t>(mods.size(), need / sizeof(HMODULE)));
+    wchar_t windows[MAX_PATH] = L"";
+    const UINT w = GetWindowsDirectoryW(windows, MAX_PATH);
+    auto add = [&](uint8_t* base, uint32_t size, DWORD type, bool inList) {
+        BigImage b{base, size, type};
+        b.listed = inList;
+        judgeImage(&b);
+        out.push_back(b);
+    };
+    for (HMODULE m : mods) {
+        auto base = reinterpret_cast<uint8_t*>(m);
+        MEMORY_BASIC_INFORMATION mi{};
+        const uint32_t size = regionQuery(base, &mi) && regionIs(mi, kReads) ? imageSizeAt(base) : 0;
+        wchar_t path[MAX_PATH] = L"";
+        if (size < kGameSize || !GetModuleFileNameW(m, path, MAX_PATH) || (w && w < MAX_PATH && _wcsnicmp(path, windows, w) == 0 && path[w] == L'\\')) continue;
+        Listed l{base};
+        const wchar_t* slash = wcsrchr(path, L'\\');
+        wcscpy_s(l.name, slash ? slash + 1 : path);
+        listed->push_back(l);
+        add(base, size, mi.Type, true);
+    }
+    std::sort(mods.begin(), mods.end());
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    const uintptr_t last = reinterpret_cast<uintptr_t>(si.lpMaximumApplicationAddress), step = si.dwAllocationGranularity;
+    uintptr_t known = 0;  // the end of the last image whose code can run: the code up to there isn't BARE
+    for (uintptr_t a = reinterpret_cast<uintptr_t>(si.lpMinimumApplicationAddress); a < last;) {
+        MEMORY_BASIC_INFORMATION mi{};
+        if (!regionQuery(reinterpret_cast<void*>(a), &mi) || !mi.RegionSize) break;
+        const uintptr_t at = reinterpret_cast<uintptr_t>(mi.BaseAddress), end = at + mi.RegionSize;
+        a = end;
+        if (!regionIs(mi, kReads) || std::binary_search(mods.begin(), mods.end(), static_cast<HMODULE>(mi.AllocationBase))) continue;
+        // A header starts its region. In memory that is all one piece it can be further in: looked for where code can run
+        const uintptr_t to = mi.Protect & kRuns ? end : at + 1;
+        for (uintptr_t p = (at + step - 1) / step * step; p < to; p += step) {
+            // Never on by the size in the header: the game's file mapped as plain data is smaller, and the image can be next
+            const uint32_t size = imageSizeAt(reinterpret_cast<uint8_t*>(p));
+            if (size < kGameSize) continue;
+            add(reinterpret_cast<uint8_t*>(p), size, mi.Type, false);
+            if (out.back().codeProtect & kRuns) known = std::max(known, p + size);
+        }
+        if (at >= known && (mi.Protect & kRuns) && mi.RegionSize > bare->RegionSize) *bare = mi;
+    }
+    return out;
+}
+
+// The image Windows has the functions of the code at MI for, null when it has none: for the log, when there is no header
+const void* ownerOf(const MEMORY_BASIC_INFORMATION& mi) {
+    for (int i = 0; i < 256; i++) {
+        DWORD64 owner = 0;
+        if (RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(mi.BaseAddress) + mi.RegionSize / 256 * i + 0x10, &owner, nullptr)) return reinterpret_cast<const void*>(owner);
+    }
+    return nullptr;
+}
+
+// For start(), when findGameImage has nothing: at most once a second, and not in the first seconds. Under VODKA and larp
+// the game comes into the module list within a second, and then its name tells. SAY logs every large image.
+uint8_t* findUnnamedGame(bool say) try {
+    static uint8_t* lastBase;
+    static size_t lastNatives;
+    static ULONGLONG lastAt;
+    const ULONGLONG from = GetTickCount64();
+    std::vector<Listed> listed;
+    MEMORY_BASIC_INFORMATION bare{};
+    std::vector<BigImage> all = bigImages(&listed, &bare);
+    auto nameOf = [&](const BigImage& b) -> const wchar_t* {
+        for (const Listed& l : listed)
+            if (l.base == b.base) return l.name;
+        return L"(not in the module list)";
+    };
+    int can = 0, known = 0;
+    for (const BigImage& b : all) can += !b.why, known += !b.why && b.unwind;
+    const BigImage* one = nullptr;
+    for (BigImage& b : all) {
+        if (b.why) continue;
+        if (can == 1 || (known == 1 && b.unwind)) one = &b;
+        else b.why = known == 1 ? "another image with the same handlers is the one that runs" : "more than one image could be the game";
+    }
+    if (say) {
+        vhLog("no game image yet: looked at %zu images of 64 MB or more in %llu ms", all.size(), GetTickCount64() - from);
+        for (const BigImage& b : all)
+            vhLog("  %ls at %p, %u MB, %s, code protection 0x%lX, %s, %zu native handlers, functions %s to Windows: %s", nameOf(b), b.base, b.size >> 20,
+                  b.type == MEM_IMAGE ? "image" : b.type == MEM_MAPPED ? "mapped" : "private", b.codeProtect,
+                  b.pdb ? "the game's PDB name" : "no game PDB name", b.natives, b.unwind ? "known" : "not known", b.why ? b.why : "looked at again in a second");
+        if (bare.RegionSize >= (16u << 20))
+            vhLog("  the largest code outside all of them is %zu MB at %p, without a header ViceHook can read; Windows has functions there for an image at %p",
+                  bare.RegionSize >> 20, bare.BaseAddress, ownerOf(bare));
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (!one || one->base != lastBase || one->natives != lastNatives) {
+        lastBase = one ? one->base : nullptr, lastNatives = one ? one->natives : 0, lastAt = now;
+        return nullptr;
+    }
+    if (now - lastAt < 1000) return nullptr;
+    wcscpy_s(g_imageName, nameOf(*one));
+    g_imageRule = kHandlersRule;
+    lastBase = nullptr;
+    return one->base;
+} catch (const std::bad_alloc&) {  // start()'s thread has nothing above it: uncaught, it ends the game. Looked at again later
+    return nullptr;
+}
+
+int readFault(DWORD code) {
+    return code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH;
+}
+// scanNatives on an image nobody vouches for: 0 when it goes away meanwhile. A bad_alloc goes on to scanNativesOrOff.
+size_t scanNativesGuarded() {
+    __try {
+        return scanNatives();
+    } __except (readFault(GetExceptionCode())) {
+        cleanImageRelease();
+        return 0;
+    }
+}
+
 // The scan for start(), whose thread has nothing above it to catch a bad_alloc: that ended the game. False when there is no
 // memory for the scan's tables: nothing is bound, and the line says so.
 bool scanNativesOrOff(size_t* natives) {
     try {
-        *natives = scanNatives();
+        *natives = g_imageRule == kHandlersRule ? scanNativesGuarded() : scanNatives();
         return true;
     } catch (const std::bad_alloc&) {
         cleanImageRelease();
@@ -1166,6 +1427,16 @@ bool elected(int64_t frame, int64_t thread) {
     return g_chosen == thread;
 }
 
+// EngineHook loads every .dll and .asi right in the mods folder itself, in name order, before it maps the game. It needs
+// nothing of them after that, so loadPlugins takes its plugins over (the tests set this by hand).
+bool programNameStarts(const wchar_t* with) {
+    wchar_t exe[MAX_PATH] = L"";
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    const wchar_t* slash = wcsrchr(exe, L'\\');
+    return _wcsnicmp(slash ? slash + 1 : exe, with, wcslen(with)) == 0;
+}
+bool g_engineHook = programNameStarts(L"enginehook");
+
 std::atomic<bool> g_loadedOnce{false};  // the first loadPlugins() has returned: until then g_plugins is the load thread's
 std::atomic<bool> g_reload{false};
 void reloadPlugins();
@@ -1721,15 +1992,15 @@ DWORD asiImage(const wchar_t* path, bool* visePlugin, bool* shviPlugin) {
 
 // The path under which a file with the bytes of the .asi at PATH (IMAGE bytes in memory) runs already, loaded by VISE or
 // an ASI loader, or with OURS by this ViceHook. Empty when none does. One of ours that stayed in memory after a reload
-// doesn't count: its scripts are gone.
-std::wstring runsAs(const std::wstring& path, DWORD image, bool ours) {
+// doesn't count: its scripts are gone. Nor does BUT, the module of PATH itself when EngineHook loaded it.
+std::wstring runsAs(const std::wstring& path, DWORD image, bool ours, HMODULE but = nullptr) {
     std::vector<HMODULE> mods(4096);
     DWORD need = 0;
     if (!EnumProcessModules(GetCurrentProcess(), mods.data(), 4096 * sizeof(HMODULE), &need)) need = 0;
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 4096); i++) {
         MODULEINFO mi{};
         wchar_t at[MAX_PATH] = L"";
-        if (!GetModuleInformation(GetCurrentProcess(), mods[i], &mi, sizeof(mi)) || mi.SizeOfImage != image ||
+        if (mods[i] == but || !GetModuleInformation(GetCurrentProcess(), mods[i], &mi, sizeof(mi)) || mi.SizeOfImage != image ||
             !g_modNameW(mods[i], at, MAX_PATH))
             continue;
         const std::wstring from = unshadow(at);
@@ -1897,7 +2168,14 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         // Under an ASI loader (a PC build) the loader may have loaded the .asi files already: none is loaded twice.
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
-        if (HMODULE there = GetModuleHandleW(path.c_str())) {
+        HMODULE const there = GetModuleHandleW(path.c_str());
+        // EngineHook's are taken over further down, after the same checks as any other. One that they leave out stays in
+        // memory and isn't started, and the next look at the folder checks it again.
+        const bool engines = there && g_engineHook && !vise;
+        auto leftInMemory = [&] {
+            if (engines) vhLog("plugin %s: EngineHook loaded it before the game, so it is in memory and its DllMain has run. ViceHook doesn't start it", name);
+        };
+        if (there) {
             if (const char* kept = keptWhy(there)) {  // loaded in place, and kept by a reload
                 vhLog("plugin %s needs a game restart to reload: %s, so it stays in memory", name, kept);
                 showNotification((std::string(name) + " needs a game restart to reload").c_str());
@@ -1906,6 +2184,8 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
                 loadreport::skipped(fd.cFileName, why + ".");
                 continue;
             }
+        }
+        if (there && !engines) {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             std::string why;
             if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside == ModAside::aside || aside == ModAside::held) {
@@ -1919,9 +2199,10 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         // VISE may have started the same file from its own folder, before this ViceHook looked
         bool isVise = false, isShvi = false;
         if (const DWORD image = !vise && viseHere() ? asiImage(path.c_str(), &isVise, &isShvi) : 0) {
-            if (const std::wstring as = runsAs(path, image, false); !as.empty()) {
+            if (const std::wstring as = runsAs(path, image, false, there); !as.empty()) {
                 const std::string same = "the same file is loaded already, as " + utf8(as.c_str());
                 vhLog("plugin %s not loaded: %s", name, same.c_str());
+                leftInMemory();
                 loadreport::skipped(fd.cFileName, "is left out: " + same + ".");
                 continue;
             }
@@ -1930,6 +2211,7 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         if (const std::wstring as = vise ? std::wstring() : viseRuns(fd.cFileName); !as.empty()) {
             const std::string other = "VISE runs one with the same name already, " + utf8(as.c_str()) + ". Keep only the one you want";
             vhLog("plugin %s in the mods folder not loaded: %s", name, other.c_str());
+            leftInMemory();
             loadreport::skipped(fd.cFileName, "is left out: " + other + ".");
             continue;
         }
@@ -1937,12 +2219,14 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside != ModAside::no) {  // B66
             if (aside == ModAside::held) {  // B67
                 vhLog("plugin %s is left out of this start: %s", name, why.c_str());
+                leftInMemory();
                 list.push_back({fd.cFileName, VH_PLUGIN_HELD, -1, -1, why});
                 loadreport::skipped(fd.cFileName, "is left out: " + why + ".");
                 continue;
             }
             tellSetAside(name, why, aside);
             if (aside == ModAside::aside) {
+                leftInMemory();
                 list.push_back({fd.cFileName, VH_PLUGIN_SET_ASIDE, -1, -1, why});
                 loadreport::skipped(fd.cFileName, "is set aside: " + why + ". Turn it back on on the Mods page.");
                 continue;
@@ -1950,11 +2234,12 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         }
         if (const std::string needs = pluginNeeds(dir, fd.cFileName, kHookVersion, g_self); !needs.empty()) {
             vhLog("plugin %s not loaded: it %s", name, needs.c_str());
+            leftInMemory();
             showNotification((std::string(name) + " not loaded: it " + needs).c_str());
             list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, loadreport::refused(dir, fd.cFileName, VH_PLUGIN_NEEDS, needs)});
             continue;
         }
-        if (!copies.empty()) {
+        if (!engines && !copies.empty()) {
             std::wstring copy = copies + L"\\" + fd.cFileName;
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
         }
@@ -1963,8 +2248,8 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         // stops the game until it is closed, and a process with no window to show it in waits for good.
         DWORD mode = 0;
         SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &mode);
-        HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
-                                   LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        HMODULE m = engines ? there : LoadLibraryExW(path.c_str(), nullptr,
+                                                     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         DWORD err = GetLastError();  // at once: a later call may change it
         SetThreadErrorMode(mode, nullptr);
         if (!m) {
@@ -1991,7 +2276,7 @@ size_t loadPlugins(const std::wstring* vise = nullptr) {
         list.push_back({fd.cFileName, 0});
         loadreport::loaded(fd.cFileName);
         FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
-        vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
+        vhLog("plugin %s %s%s", name, engines ? "was loaded by EngineHook before the game: ViceHook runs it from here on" : "loaded", onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad, m) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
         // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
@@ -2348,20 +2633,38 @@ DWORD WINAPI start(void*) {
     fdsStart();
     if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(pipeNameSetting(hookIniPath()));
     size_t natives = 0;
+    const ULONGLONG waitFrom = GetTickCount64();
+    ULONGLONG lookAt = waitFrom + 5000;  // findUnnamedGame's next look
+    uint8_t* refused = nullptr;  // logged once
+    constexpr ULONGLONG kSayAt[] = {10000, 60000, 300000};  // a layer's first start can convert files for minutes first
+    size_t said = 0;
     for (int i = 0;; i++) {
-        if ((g_base = findGameImage())) {
+        g_base = findGameImage();
+        if (const ULONGLONG now = GetTickCount64(); !g_base && now >= lookAt) {
+            const bool say = said < std::size(kSayAt) && now - waitFrom >= kSayAt[said];
+            said += say;
+            g_base = findUnnamedGame(say);
+            lookAt = GetTickCount64() + (now - waitFrom < 120000 ? 1000 : 5000);
+        }
+        if (g_base) {
             if (!scanNativesOrOff(&natives)) return 0;
             // the game has about 6,800; a layer's exe at most a few chance matches of the handler shape
-            if (natives >= 1000 || g_imageRule != kMainRule) break;
-            vhLog("the main module (%ls) has %zu native handlers, so it is not the game: waiting for the layer to map it",
-                  g_imageName, natives);
-            g_mainNotGame = true;
+            if (natives >= kGameNatives || (g_imageRule != kMainRule && g_imageRule != kHandlersRule)) break;
+            if (g_imageRule == kMainRule) {
+                vhLog("the main module (%ls) has %zu native handlers, so it is not the game: waiting for the layer to map it",
+                      g_imageName, natives);
+                g_mainNotGame = true;
+                lookAt = GetTickCount64() + 5000;
+            } else if (std::exchange(refused, g_base) != g_base) {
+                vhLog("the image at %p (%ls) has only %zu native handlers now, so it is not taken: still waiting", g_base, g_imageName, natives);
+            }
             g_natives.clear();
             g_base = nullptr;
         }
         if (i == 6000) {
-            vhLog("no game image (a module naming game_*_master.pdb, a victory-image-* / darner-image-* / larp-image-* "
-                  "module, or a main module of 64 MB or more) after 10 minutes: ViceHook stays off");
+            vhLog("no game image (a module naming game_*_master.pdb, a victory-image-* / darner-image-* / larp-image-* / "
+                  "cnf-image-* module, a main module of 64 MB or more, or an image with the game's native handlers) after "
+                  "10 minutes: ViceHook stays off");
             return 0;
         }
         safeLook();
@@ -3078,6 +3381,8 @@ static int copyOutUtf8(const std::wstring& w, char* out, int cap) {
     return static_cast<int>(strlen(b));
 }
 
+bool onEngineHook() { return g_engineHook; }
+
 // The layer, from the host exe and the module the game image was found as.
 VH_API int getLayerName(char* out, int cap) {
     wchar_t exe[MAX_PATH] = L"";
@@ -3088,6 +3393,8 @@ VH_API int getLayerName(char* out, int cap) {
     if (_wcsnicmp(base, L"vodka", 5) == 0) layer = L"VODKA";
     else if (_wcsnicmp(base, L"kelvaroq", 8) == 0) layer = L"Kelvaroq";
     else if (_wcsnicmp(base, L"coroq", 5) == 0) layer = L"Coroq";
+    else if (_wcsicmp(base, L"cnf.exe") == 0 || _wcsnicmp(g_imageName, L"cnf-image-", 10) == 0) layer = L"CNF";
+    else if (_wcsnicmp(base, L"enginehook", 10) == 0) layer = L"EngineHook";
     else if (_wcsnicmp(base, L"larp", 4) == 0 || _wcsnicmp(g_imageName, L"larp-image-", 11) == 0) layer = L"larp";
     else if (_wcsnicmp(g_imageName, L"darner-image-", 13) == 0) layer = L"darner";
     else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";

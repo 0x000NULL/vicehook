@@ -58,6 +58,8 @@ larp; the last column is the newest run of a published ViceHook.
 | Larp | Not on either test PC as its own build: the larp built here is LarpCity's | none of its own. A report is welcome |
 | LarpCity | Built from its source, 3384f9f | 0.20.0's release pass, 84 PASS, 0 FAIL, two boots (2026-12-18) |
 | CNF-Larp | Not on either test PC | none. A report is welcome |
+| CNF 2.0 (`cnf.exe`) | Not built here | The [release notes](https://github.com/0x000NULL/vicehook/releases) of 0.40.1 say what we tried. A player told us that 0.33.0 started there but didn't find the game. Since 0.40.1, ViceHook looks for it in two more ways |
+| EngineHook | Not on either test PC | Tested by the author of the change, not by us: EngineHook 3.5.1 with a development build after 0.40.0 (2027-01-01). [What was tried](wiki/launchers.md#enginehook) |
 | LARPSLOP | Not on either test PC | none. A report is welcome |
 | ReVIctory | Not on either test PC | none. A report is welcome |
 | Vesper | Not on either test PC | none. A report is welcome |

@@ -11,6 +11,8 @@
 #include "../sdk/inc/main.h"
 #include "core.h"
 
+#include <intrin.h>  // _ReturnAddress
+
 #include <algorithm>
 #include <cstring>
 #include <mutex>
