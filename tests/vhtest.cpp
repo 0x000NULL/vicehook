@@ -4882,10 +4882,11 @@ uint32_t takeFrom(int least) {
         if (itemCount(me(), item) >= least) return item;
     return 0;
 }
-// A thrown weapon whose count goes up by the 5 that giveItem gives, 0 when none does
-uint32_t takeGiven() {
+// The first of these thrown weapons whose count goes up when giveItem gives 5, 0 when none does. Seen in game on 1.0.2.1: the
+// count is 1 then, not 5
+uint32_t takeGiven(std::initializer_list<uint32_t> items) {
     std::string seen;
-    for (uint32_t item : {0x82ACE2D4u, 0xC24E18BFu, 0x517AB3F0u, 0x25EAE03Cu}) {
+    for (uint32_t item : items) {
         const int before = itemCount(me(), item);
         const BOOL gave = giveItem(me(), item, 5);
         pump(500);
@@ -4893,9 +4894,9 @@ uint32_t takeGiven() {
         char b[100];
         snprintf(b, sizeof(b), "%s0x%08X: count %d, giveItem %d, count %d", seen.empty() ? "" : "; ", item, before, gave, after);
         seen += b;
-        if (after == before + 5) return stInfo("B105: a thrown weapon given 5 of", seen.c_str()), item;
+        if (before >= 0 && after > before) return stInfo("B105: giveItem raised a thrown weapon's count", seen.c_str()), item;
     }
-    stInfo("B105: no thrown weapon's count went up by 5", seen.c_str());
+    stInfo("B105: giveItem raised no thrown weapon's count", seen.c_str());
     return 0;
 }
 
@@ -4934,14 +4935,15 @@ void selftestTakeItem() {
     {
         const BOOL gave = giveWeapon(me(), 0x63701876);
         pump(1000);
-        const int before = itemCount(me(), 0x63701876);
+        const auto hasGun = [] { return WEAPON::HAS_PED_GOT_WEAPON(me(), 0x63701876, 0, FALSE) ? 1 : 0; };
+        const int had = hasGun(), before = itemCount(me(), 0x63701876);  // a gun's count was 0 in game, so the gun itself is asked for
         const BOOL took = takeItem(me(), 0x63701876, 1);
         const std::string said = takeSaid();
         pump(1000);
-        const int after = itemCount(me(), 0x63701876);
-        snprintf(d, sizeof(d), "giveWeapon %d, count %d, takeItem 1 gave %d, count %d; %s", gave, before, took, after, said.c_str());
-        if (before < 1) stSetup("B105: a gun the player has", d);
-        else check("B105: takeItem is FALSE for a gun the player has, and the gun stays", !took && after == before, d);
+        const int has = hasGun(), after = itemCount(me(), 0x63701876);
+        snprintf(d, sizeof(d), "giveWeapon %d, has it %d, count %d, takeItem 1 gave %d, has it %d, count %d; %s", gave, had, before, took, has, after, said.c_str());
+        if (!had) stSetup("B105: a gun the player has", d);
+        else check("B105: takeItem is FALSE for a gun the player has, and the gun stays", !took && has && after == before, d);
     }
 
     takePiece("other: another ped's items");
@@ -4961,9 +4963,9 @@ void selftestTakeItem() {
         if (other.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&other));
     } else stSetup("B105: another ped", "the player has none of the three items");
 
-    takePiece("given: 2 of 5 that giveItem gave");
-    if (const uint32_t item = takeGiven()) takeCheck("B105: takeItem takes 2 of the 5 that giveItem gave", item, 2, "B105: an item giveItem gave");
-    else stSetup("B105: an item giveItem gave", "no thrown weapon's count went up by 5, so there is nothing to take");
+    takePiece("given: 1 of a thrown weapon that giveItem gave");
+    if (const uint32_t item = takeGiven({0x82ACE2D4, 0xC24E18BF})) takeCheck("B105: takeItem takes 1 of a thrown weapon that giveItem gave", item, 1, "B105: an item giveItem gave");
+    else stSetup("B105: an item giveItem gave", "no thrown weapon's count went up, so there is nothing to take");
 
     takePiece("lua: vh.take_item");
     if (const uint32_t item = takeFrom(4)) {
@@ -4995,12 +4997,12 @@ void selftestTakeItemAfter() {
     check("B105: the ammo that takeItem took is still gone after a save and a fresh boot", count == kTakeSaved, d);
 }
 
-// The last of an item, so the stack itself goes. Runs last: nothing has been seen to do this yet.
+// The last of an item, so the stack itself goes. Runs last: a take of every one of a thrown weapon hasn't been seen in game yet.
 void selftestTakeItemAll() {
-    takePiece("all: 5 more of a thrown weapon, then every one of it");
-    const uint32_t item = takeGiven();
+    takePiece("all: a give of another thrown weapon, then every one of it");
+    const uint32_t item = takeGiven({0x517AB3F0, 0x25EAE03C});  // not the two of part takeitem, which leaves 0 of one
     if (item) takeCheck("B105: takeItem takes all of a thrown weapon, and the count is 0", item, itemCount(me(), item), "B105: all of a thrown weapon");
-    else stSetup("B105: all of a thrown weapon", "no thrown weapon's count went up by 5");
+    else stSetup("B105: all of a thrown weapon", "no thrown weapon's count went up, so there is nothing to take");
     takePiece("pair: both of 0x2D06662E");
     if (itemCount(me(), kTakePair) >= 1) takeCheck("B105: takeItem takes all of an item the save has, and the count is 0", kTakePair, itemCount(me(), kTakePair), "B105: all of an item the save has");
     else stSetup("B105: all of an item the save has", "the player has none of 0x2D06662E");
