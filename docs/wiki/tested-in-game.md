@@ -6,7 +6,7 @@ Most of it runs under larp, because that's the launcher our tests start by thems
 
 ## Every release
 
-Since 0.15.0, the finished files go through this under larp for each release. It's before the release, except for 0.29.2 and most of 0.27.1, which we ran right after. Most setups start the game twice:
+Since 0.15.0, the finished files go through this under larp for each release. It's before the release, except for 0.29.2, most of 0.27.1 and about half of 0.40.1, which we ran right after. Most setups start the game twice:
 
 1. ViceHook with only its own test plugin.
 2. The same, with Kerosene as the menu.
@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.40.1 | Jan 1 | 12 | On our second PC. No failed check. 10 starts were on larp: two each of the three setups above, of the set of plugin functions, and of a mod's own row in the pause menu. The plugin functions, the pause menu row and two starts on VODKA ran after the release, with the same files. On VODKA the checks ran behind the loading picture again. One more start on larp was only for the pause map and passed too. Four more starts before the release aren't counted. We closed one on larp early, before any check ran. One on larp was our own build of the same code with two test plugins, built the way VISE plugins are, and it passed. Two were on CNF 2.0, the first one with our own build too, and both ended before the story, so we don't know how it plays there |
 | 0.40.0 | Jan 1 | 12 | On our second PC. No failed check. 10 starts were on larp: two each of the three setups above, of the set of plugin functions, and of a mod's own row in the pause menu. After the release we started the same files twice on VODKA. There the checks ran behind the loading picture again. One more start on larp was only for the pause map and passed too |
 | 0.39.0 | Dec 31 | 14 | On our second PC. No failed check, 12 starts on larp and 2 on VODKA. One more start on larp was only for the pause map and passed too. Two more starts on larp ended early, before any check ran, because the game [lost the graphics device](#what-failed). We ran both again, and they passed. On VODKA the checks ran behind the loading picture again |
 | 0.38.1 | Dec 30 | 15 | On our second PC. The same as 0.38.0 below: all 15 reached the end without a crash, and only the pause map's picture check was marked as failed, by its wrong rule. On VODKA the checks ran behind the loading picture again |
@@ -68,7 +69,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release from 0.30.0 to 0.40.0, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2 and 0.38.0 to 0.40.0, see [the first table](#every-release) | Dec 19 to Jan 1 |
+| VODKA 0.8.1 | Two counted starts for each release from 0.30.0 to 0.40.1, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2 and 0.38.0 to 0.40.1, see [the first table](#every-release) | Dec 19 to Jan 1 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
