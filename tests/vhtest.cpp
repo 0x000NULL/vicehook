@@ -5497,9 +5497,10 @@ void selftestPlates() {
     WAIT(4000);  // the game makes and draws the plate in about a second
     got = vehiclePlateGet(v, t, sizeof(t));
     const BOOL second = vehiclePlateSet(v, "NEW  123");
+    WAIT(1500);  // let the game run at least one redraw cycle with the dirty flag set
     char t2[16] = {};
     vehiclePlateGet(v, t2, sizeof(t2));
-    snprintf(d, sizeof(d), "after 4 s the plate reads '%s'; a second set returned %d and it now reads '%s'", t, second, t2);
+    snprintf(d, sizeof(d), "after 4 s the plate reads '%s'; a second set returned %d and after 1.5 s it reads '%s'", t, second, t2);
     check("W23: the text is still there once the game has drawn the plate, and a second set updates it",
           got && !strcmp(t, "KT7  42Z") && second && !strcmp(t2, "NEW  123"), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));

@@ -161,7 +161,7 @@ for (int i = 0; i < count && i < 8; i++) {
 | `vehiclePlateGet(vehicle, out, cap)` | Reads the 8 characters. `out` needs room for 9. FALSE when the plate isn't there yet. Script only. Since 0.21.0. |
 | `vehiclePlateSet(vehicle, text)` | Writes 1 to 8 of A to Z, 0 to 9 and space. Lower case turns into upper case, and a short text gets spaces after it. FALSE for anything else. Script only. Since 0.21.0. |
 
-You can set the plate right after `spawnVehicle` returns or after the game has already drawn it (ViceHook asks the game to draw the plate again on the next draw). Cars with a fixed plate text part in slot `0xA622A940` or a fleet number in `0x0DE015EA` still draw that part's text. The game's own plates have two blanks in the middle, under the logo, like `AH3  76Y`. You can't pick the plate's style.
+You can set the plate right after `spawnVehicle` returns or after the game has already drawn it (ViceHook asks the game to draw the plate again on the next draw). Older ViceHook builds (from 0.21.0) only accepted this before the plate was drawn and returned FALSE after. Cars with a fixed plate text part in slot `0xA622A940` or a fleet number in `0x0DE015EA` still draw that part's text. The game's own plates have two blanks in the middle, under the logo, like `AH3  76Y`. You can't pick the plate's style.
 
 How plates work is in the [plate notes](../research/plates.md).
 
