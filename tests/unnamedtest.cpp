@@ -117,6 +117,20 @@ void protectText(uint8_t* base, DWORD protect) {
     DWORD old;
     VirtualProtect(base + kText, kTextSize, protect, &old);
 }
+// 64 MB right behind a view of the game's file as plain data, which is smaller than the size in its header
+uint8_t* behindView() {
+    constexpr uint32_t kFile = 40u << 20;
+    HANDLE m = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kFile, nullptr);
+    auto room = static_cast<uint8_t*>(VirtualAlloc(nullptr, kFile + kSize, MEM_RESERVE, PAGE_NOACCESS));
+    VirtualFree(room, 0, MEM_RELEASE);
+    auto view = static_cast<uint8_t*>(MapViewOfFileEx(m, FILE_MAP_WRITE, 0, 0, 0, room));
+    auto base = static_cast<uint8_t*>(VirtualAlloc(room + kFile, kSize, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    const bool ok = view && base == view + kFile;
+    check("memory right behind a view of the file", ok);
+    if (!ok) exit(1);
+    writeHeaders(view);
+    return base;
+}
 uint8_t* image(DWORD protect, int n = kAll) {
     uint8_t* base = reserve();
     writeHandlers(base, n), writeAddresses(base, base), protectText(base, protect), writeHeaders(base);
@@ -168,9 +182,15 @@ void pieces() {
     startHook();
     check("an image of several allocations is found", foundAs(base, kNotListed, kRule, 15));
 }
+void rawview() {
+    uint8_t* base = behindView();
+    writeHandlers(base, kAll), writeAddresses(base, base), protectText(base, PAGE_EXECUTE_READ), writeHeaders(base);
+    startHook();
+    check("the image right behind the file's view is found", foundAs(base, kNotListed, kRule, 15));
+}
 // The layer wiped the header: not found, and the log says where the code is
 void headless() {
-    uint8_t* base = reserve();
+    uint8_t* base = behindView();
     DWORD old;
     writeHandlers(base, kAll);
     VirtualProtect(base + kText, 32 << 20, PAGE_EXECUTE_READ, &old);
@@ -271,7 +291,7 @@ void real() {
 }
 
 struct Case { const wchar_t* name; void (*run)(); };
-const Case kCases[] = {{L"mapped", mapped}, {L"late", late}, {L"pieces", pieces}, {L"headless", headless}, {L"unmoved", unmoved}, {L"copies", copies}, {L"alike", alike},
+const Case kCases[] = {{L"mapped", mapped}, {L"late", late}, {L"pieces", pieces}, {L"rawview", rawview}, {L"headless", headless}, {L"unmoved", unmoved}, {L"copies", copies}, {L"alike", alike},
                        {L"noexec", noexec}, {L"freed", freed}, {L"listed", listed}, {L"named", named}, {L"real", real}};
 
 int wmain(int argc, wchar_t** argv) {

@@ -693,7 +693,7 @@ std::vector<BigImage> bigImages(std::vector<Listed>* listed, MEMORY_BASIC_INFORM
     SYSTEM_INFO si;
     GetSystemInfo(&si);
     const uintptr_t last = reinterpret_cast<uintptr_t>(si.lpMaximumApplicationAddress), step = si.dwAllocationGranularity;
-    uintptr_t skip = 0;  // the end of the image found last
+    uintptr_t known = 0;  // the end of the last image whose code can run: the code up to there isn't BARE
     for (uintptr_t a = reinterpret_cast<uintptr_t>(si.lpMinimumApplicationAddress); a < last;) {
         MEMORY_BASIC_INFORMATION mi{};
         if (!regionQuery(reinterpret_cast<void*>(a), &mi) || !mi.RegionSize) break;
@@ -703,13 +703,13 @@ std::vector<BigImage> bigImages(std::vector<Listed>* listed, MEMORY_BASIC_INFORM
         // A header starts its region. In memory that is all one piece it can be further in: looked for where code can run
         const uintptr_t to = mi.Protect & kRuns ? end : at + 1;
         for (uintptr_t p = (at + step - 1) / step * step; p < to; p += step) {
-            if (p < skip) continue;
+            // Never on by the size in the header: the game's file mapped as plain data is smaller, and the image can be next
             const uint32_t size = imageSizeAt(reinterpret_cast<uint8_t*>(p));
             if (size < kGameSize) continue;
             add(reinterpret_cast<uint8_t*>(p), size, mi.Type, false);
-            skip = p + size;
+            if (out.back().codeProtect & kRuns) known = std::max(known, p + size);
         }
-        if (at >= skip && (mi.Protect & kRuns) && mi.RegionSize > bare->RegionSize) *bare = mi;
+        if (at >= known && (mi.Protect & kRuns) && mi.RegionSize > bare->RegionSize) *bare = mi;
     }
     return out;
 }
@@ -2612,11 +2612,12 @@ DWORD WINAPI start(void*) {
     const ULONGLONG waitFrom = GetTickCount64();
     ULONGLONG lookAt = waitFrom + 5000;  // findUnnamedGame's next look
     uint8_t* refused = nullptr;  // logged once
-    int said = 0;  // after 10 s and after a minute
+    constexpr ULONGLONG kSayAt[] = {10000, 60000, 300000};  // a layer's first start can convert files for minutes first
+    size_t said = 0;
     for (int i = 0;; i++) {
         g_base = findGameImage();
         if (const ULONGLONG now = GetTickCount64(); !g_base && now >= lookAt) {
-            const bool say = now - waitFrom >= (said ? 60000u : 10000u) && said < 2;
+            const bool say = said < std::size(kSayAt) && now - waitFrom >= kSayAt[said];
             said += say;
             g_base = findUnnamedGame(say);
             lookAt = GetTickCount64() + (now - waitFrom < 120000 ? 1000 : 5000);

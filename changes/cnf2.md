@@ -3,3 +3,5 @@
   ViceHook makes no copies of your saves under `cnf.exe`.
 - **`install.bat` and `install.sh` find `cnf.exe`.** They tell you what to do when it has no `mods` folder. They don't make
   that folder by themselves. ViceHook's loader, `xinput1_4.dll`, isn't tested on CNF either.
+- **ViceHook knows CNF's own keys.** CNF uses F10 and F11 itself. When a mod takes one of them, ViceHook names CNF as the
+  other one that has it. A saved game you queued to be put back also waits while `cnf.exe` runs.
