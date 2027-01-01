@@ -3482,8 +3482,8 @@ int vhBones(lua_State* L) {
     return 2;
 }
 
-// vh.vehicle_plate and vh.vehicle_plate_set (W23). The game draws a plate once, about a second after the car is made,
-// so a set only works right after vh.spawn_vehicle: on a plate that is drawn it returns false and the plate stays
+// vh.vehicle_plate and vh.vehicle_plate_set (W23). Works both right after vh.spawn_vehicle and on a plate that is
+// already drawn (sets the redraw flag so the game draws the new text on the next draw).
 int vhVehiclePlate(lua_State* L) {
     std::string text;
     const int r = gameOf(L).plateGet(checkEntity(L, 1), &text);

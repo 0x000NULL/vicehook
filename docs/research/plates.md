@@ -15,6 +15,7 @@ Every entity that is drawn has a render object in one pool: 1000 slots of 0x530 
 | object + 0x08 | the engine entity that owns it (the low 4 bits are flags) |
 | object + 0x504 | a float the game's update writes each frame (a distance used for level of detail) |
 | object + 0x508 | the plate text: 8 ASCII bytes, no NUL |
+| object + 0x510 | flags byte; bit 0 (`0x01`) marks the plate dirty for redraw and is cleared by the game |
 | object + 0x514 | a 32-bit value that is the same for one model |
 
 The game's own plates are random: 3 characters, two spaces, 3 characters, for example `AH3  76Y`. The first
@@ -33,22 +34,24 @@ plate from what is there.
 So a text written into the object before the setup runs is the plate. We checked it in game: with a text written
 into a new car's object, the car wore a Leonida plate reading that text.
 
-A text written after the setup has run changes the 8 bytes and not the plate. Sending the camera far away and back
-doesn't draw the plate again. `vehiclePlateSet` therefore works only for a car that was made a moment ago, and says
-FALSE for one whose plate is drawn.
+A text written after the setup has run changes the 8 bytes and not the plate unless bit 0 of `object + 0x510` is set.
+Sending the camera far away and back doesn't draw the plate again. `vehiclePlateSet` sets bit 0 (keeping the other bits)
+when overwriting non-zero text, so the game draws the new plate on the next draw.
 
 ## Changing a plate that is already drawn
 
-Read in the game's code and data on 2026-12-27, build 1.0.2.1. None of this was tried in the game yet, and ViceHook
-doesn't do it.
+Verified in-game on build 1.0.2.1 (timestamp `1794606036`):
 
-- Next to the text, the game keeps a flag that says "draw this plate again". When it is set, the game takes the text
-  again the next time the car is drawn, draws the plate and clears the flag. So a new text plus that flag should change
-  a plate that is already drawn.
-- The unnamed native `0x627BE048D91DF1C7` (one argument, the vehicle, returns nothing) uses it to give a car a new
-  random plate.
+- Next to the text, the game keeps a flags byte at `object + 0x510`. Setting bit `0` (`|= 0x01`, preserving upper bits)
+  tells the game to draw the plate again from `object + 0x508` on the next draw and clear bit `0` (`&= ~0x01`).
+- In back-to-back live edits on the same vehicle, the game visibly redrew the plate each time and cleared `0x01` back to
+  `0x00` between draws; overwriting already-drawn `BOB  RU ` plates worked the same way.
+- The unnamed native `0x627BE048D91DF1C7` (one argument, the vehicle, returns nothing; `game + 0x4AA4AB0` ->
+  `game + 0x3D45840`) and the render check (`game + 0x306BE55`) use the same flag.
 - A plate text can also be a car part, in slot `0xA622A940`. The fleet numbers on police and other service cars are
   parts in slot `0x0DE015EA`. When a car has one of these, the game draws that text and not the 8 bytes.
+- This updates the live rendered plate only; it does not persist across saves on vehicles affected by the `BOB  RU`
+  save overwrite.
 
 ## The plate's style
 
@@ -59,7 +62,7 @@ should change the style.
 
 ## What isn't known
 
-- If the two things above work in the game, and if a changed plate stays in a save.
+- Whether changing the plate style part in slot `0xA239AC32` works in the game.
 - What the 32-bit value at object + 0x514 is for. It is the same for every car of one model. Changing it was not tried.
 
 ## How it was found

@@ -81,7 +81,7 @@ end)
 
 ## The license plate
 
-Since 0.21.0. You can set the text of a plate only right after you spawn the car. The game draws it about a second later, and from then on it stays.
+Since 0.21.0. You can set the text of a plate right after you spawn the car or after the game has already drawn it (ViceHook sets the redraw flag so the new text shows on the next draw). Cars with a fixed plate text part still draw that part's text.
 
 ```lua
 vh.page("Plates"):action("A banshee with my plate", function()
@@ -96,7 +96,7 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.vehicle_plate_set(vehicle, text) -> bool` | Since 0.21.0. 1 to 8 letters A to Z, digits and spaces. Lower case is raised, and short text gets spaces on the right. False for any other text, or when the plate is drawn already. |
+| `vh.vehicle_plate_set(vehicle, text) -> bool` | Since 0.21.0. 1 to 8 letters A to Z, digits and spaces. Lower case is raised, and short text gets spaces on the right. Works before and after the plate is drawn. False for any other text or no such vehicle. |
 | `vh.vehicle_plate(vehicle) -> text or nil, why` | Since 0.21.0. The 8 characters on it, like `"AH3  76Y"`. The two blanks in the middle sit under the logo. nil and `"no plate yet"` for a car made a moment ago. |
 
 The style of the plate can't be set.

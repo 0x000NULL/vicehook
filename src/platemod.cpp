@@ -2,10 +2,11 @@
 //
 // The game keeps one render object per entity in a pool (stride 0x530; P_PLATE_POOL is the pool's global). A
 // vehicle's plate text is the 8 bytes at +0x508 of its object, and the engine entity that owns the object is the
-// pointer at +8. The object comes from the pool when the vehicle is made, with the text zero; about a second later
-// the plate setup (P_PLATE_SETUP, build 1.0.2.1 game+0x1293F30: this, a, context; the context's +0x848 is the entity)
-// makes a random text ONLY when those 8 bytes are still zero, and draws what is there. So a text put in first is the
-// plate. A text put in after the setup ran changes the bytes and not the plate: the texture is built once.
+// pointer at +8. The object comes from the pool when the vehicle is made, with the text zero; about a second later the
+// plate setup (P_PLATE_SETUP, build 1.0.2.1 game+0x1293F30: this, a, context; the context's +0x848 is the entity) makes a
+// random text ONLY when those 8 bytes are still zero, and draws what is there. So a text put in first is the plate.
+// Once the plate is drawn, changing the 8 bytes and setting bit 0 of the flags byte at +0x510 asks the game to draw the
+// plate again on the next draw and clear that bit (the other bits of +0x510 are kept).
 //
 // The object of an entity is found with the game's own lookup by the id at entity+0x9C (the call at setup+0x8D), the
 // same one the setup uses.
@@ -21,7 +22,7 @@
 
 namespace {
 
-constexpr size_t kText = 0x508, kOwner = 8, kLen = 8, kEntityId = 0x9C, kCtxEntity = 0x848, kLookupCall = 0x8D;
+constexpr size_t kText = 0x508, kFlags = 0x510, kOwner = 8, kLen = 8, kEntityId = 0x9C, kCtxEntity = 0x848, kLookupCall = 0x8D;
 
 using SetupFn = uint8_t(__fastcall*)(void* self, void* a, void* ctx);
 using RecordFn = uint8_t*(__fastcall*)(uint32_t id);
@@ -67,13 +68,14 @@ bool textOf(const uint8_t* rec, char* out) {
     }
 }
 
-// Writes TEXT when the object's 8 bytes are still zero: false when they aren't (the plate was set up) or can't be written
-bool putIfEmpty(uint8_t* rec, const char* text) {
+// Writes TEXT into the object and, when a plate was already drawn (the 8 bytes weren't zero), sets bit 0 of the
+// flags byte at +0x510 so the game draws the plate again on the next draw and clears the bit.
+bool putText(uint8_t* rec, const char* text) {
     __try {
         uint64_t now;
         memcpy(&now, rec + kText, 8);
-        if (now) return false;
         memcpy(rec + kText, text, kLen);
+        if (now) rec[kFlags] |= 0x01u;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -120,7 +122,7 @@ void giveWanted(void* ctx) {
         char text[kLen];
         if (entity && takeWant(entity, text)) {
             uint8_t* rec = recordOf(reinterpret_cast<uint8_t*>(entity));
-            if (rec) putIfEmpty(rec, text);
+            if (rec) putText(rec, text);
         }
     }
 }
@@ -185,7 +187,7 @@ BOOL plateSet(uint64_t a, uint64_t b, const char* text) {
     uint8_t* e = entityOf(a, b);
     if (!e) return FALSE;
     uint8_t* rec = recordOf(e);
-    if (rec) return putIfEmpty(rec, t) ? TRUE : FALSE;
+    if (rec) return putText(rec, t) ? TRUE : FALSE;
     addWant(reinterpret_cast<uint64_t>(e), t);  // the object isn't made yet: the setup finds the entry
     return TRUE;
 }
