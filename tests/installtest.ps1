@@ -651,7 +651,7 @@ Assert-Run 'a package while the game runs: refused, nothing written' 1 '^The gam
 # The names it looks for when -GameProcess isn't given. Get-Process takes a whole name: vodka doesn't find vodka-continued
 $params = [Management.Automation.Language.Parser]::ParseFile("$repo\installer\install.ps1", [ref]$null, [ref]$null).ParamBlock.Parameters
 $names = @(($params | Where-Object { $_.Name.VariablePath.UserPath -eq 'GameProcess' }).DefaultValue.SafeGetValue())
-$missing = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner' | Where-Object { $names -notcontains $_ })
+$missing = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner', 'enginehook' | Where-Object { $names -notcontains $_ })
 Assert-Run "a package while the game runs: each program is looked for$(if ($missing) { ", missing: $missing" })" 1 '^The game is running ' (-not $missing)
 
 $r = New-Tree
@@ -2238,6 +2238,8 @@ foreach ($c in @(
     @{ what = 'a larp not in bin, with its launcher above'; tree = 'Games\L\app\larp.exe', 'Games\L\larp-launcher.exe', 'Games\L\mods\'; want = 'Games\L\mods' },
     @{ what = 'Larp-AMD'; tree = "$la\CNF-Larp-AMD\bin\larp.exe", "$la\CNF-Larp-AMD\mods\"; want = "$la\CNF-Larp-AMD\mods" },
     @{ what = 'MiniXS'; tree = "$la\minixs\MiniXS.exe", "$la\minixs\mods\"; want = "$la\minixs\mods" },
+    @{ what = 'EngineHook that was started before, no mods folder yet'; tree = 'Games\EngineHook-3.5.1\enginehook.exe', 'Games\EngineHook-3.5.1\data\'; want = 'Games\EngineHook-3.5.1\mods'; say = '^\W*EngineHook keeps all mods off after' },
+    @{ what = 'EngineHook with its settings file'; tree = 'Games\EH\enginehook.exe', 'Games\EH\enginehook.toml'; want = 'Games\EH\mods' },
     @{ what = 'Kovak and Vodka-RDNA'; tree = 'AppData\app.kovak\mods\', 'AppData\app.vglalala.vodka-rdna\mods\'; want = 'AppData\app.kovak\mods', 'AppData\app.vglalala.vodka-rdna\mods' },
     @{ what = 'CNF 2.0 with a mods folder beside cnf.exe'; tree = 'Games\CNF\bin\cnf.exe', 'Games\CNF\bin\mods\'; want = 'Games\CNF\bin\mods'; say = '^Found CNF at .*\\cnf\.exe\. If there is no new .*xinput1_4\.dll.* release notes say what we tried on CNF\.' },
     @{ what = 'CNF 2.0 with a mods folder beside bin'; tree = 'Games\CNF\bin\cnf.exe', 'Games\CNF\mods\'; want = 'Games\CNF\mods'; say = '^Found CNF at ' },
@@ -2269,6 +2271,7 @@ foreach ($c in @(
     @{ what = 'Kelvaroq'; tree = "$la\Kelvaroq\mods\", 'Games\Kelvaroq\native\kelvaroq-engine.exe'; say = '^Found Kelvaroq\. .*ViceHookKelvaroq\.dll' },
     @{ what = 'Keystone in a game folder'; tree = , 'Games\Game\mods\.keystone\boot\'; say = '^Found Keystone at .*\\Game\\mods\. It only loads mods with a `mod\.json`' },
     @{ what = 'Kovak'; tree = , 'Games\Kovak\kovak.exe'; say = '^Found Kovak at .*Its mods folder is `%APPDATA%\\app\.kovak\\mods`' },
+    @{ what = 'EngineHook that was only unzipped'; tree = , 'Games\EH\enginehook.exe'; say = '^Found EngineHook at .*, with no mods folder' },
     @{ what = 'Leonida'; tree = 'Games\Leonida\leonida.exe', 'Games\Leonida\mods\'; say = '^Found Leonida at .*mod\.json' }
 )) {
     $r = New-Runner $c.tree

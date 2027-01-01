@@ -71,6 +71,7 @@ The older ones had a smaller test:
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
+| EngineHook 3.5.1 | A development build after 0.40.0, started with `enginehook.exe play`. The short self-test passed, 13 of 13. A plugin with its own menu opened, and it and `ViceLua.asi` came back after a reload. The save was still in the game's first scene, where the phone and a toast message didn't come up | Jan 1, 2027 |
 | Kelvaroq 0.3.1-test.46 | A development build of 0.16.0. ViceHook started, found the game and loaded a plugin | Dec 18 |
 | GIMZZY's larp build | 0.20.0 started and found the game. Then the build ran out of memory, which it also does here without ViceHook. We haven't seen it play | Dec 19 |
 

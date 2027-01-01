@@ -161,6 +161,7 @@ std::string texturesText();           // the storage hook and each swap, for the
 struct TextureChunk { uint64_t offset; uint32_t stored, size; std::string file; };
 std::vector<TextureChunk> textureChunksParse(const std::string& json);  // vicerpf's chunks.json (texture encode)
 void texturesStart();                 // at the start: the storage factory's OpenFile hooked
+bool onEngineHook();                  // the program is enginehook.exe
 int textureSwapAddFor(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
 void textureFileForTest(const void* object, const char* path);  // selftest: a file object's path, as OpenFile gave it
 const void* textureSwapForTest(const void* request, void* copy);  // selftest: the request as the hook hands it on

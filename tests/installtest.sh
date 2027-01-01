@@ -139,6 +139,9 @@ tree "$la/CNF-Larp-AMD/bin/larp.exe" "$la/CNF-Larp-AMD/bin/mods/"
 loads 'Larp-AMD' "$la/CNF-Larp-AMD/bin/mods"
 tree "$la/minixs/MiniXS.exe" "$la/minixs/mods/"
 loads 'MiniXS' "$la/minixs/mods"
+tree "$al/EngineHook/enginehook.exe" "$al/EngineHook/data/"
+loads 'EngineHook that was started before, no mods folder yet' "$al/EngineHook/mods"
+check 'EngineHook: what turns mods on again' 'echo "$out" | grep -q "EngineHook keeps all mods off after"'
 tree "$al/Nerr/bin/larp-nerr.exe" "$al/Nerr/mods/"
 loads 'Nerr' "$al/Nerr/mods"
 check 'Nerr: what turns mods on' 'echo "$out" | grep -q "LARP_LOAD_MODS=1"'
@@ -189,6 +192,8 @@ tree "$la/Kelvaroq/"
 tells 'Kelvaroq' "It needs ViceHook's adapter"
 tree "$al/Kovak/kovak.exe"
 tells 'Kovak' 'if yours loads mods, make it and run this again'
+tree "$al/EngineHook/enginehook.exe"
+tells 'EngineHook that was only unzipped' 'Found EngineHook at'
 tree "$al/Leonida/leonida.exe"
 tells 'Leonida' 'Found Leonida at'
 tree "$share/PengVIn/current/pengvin"

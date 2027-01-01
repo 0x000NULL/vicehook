@@ -30,8 +30,8 @@
 #   VODKA    %LARP_MODS_DIR%, %LOCALAPPDATA%\VODKA\mods, the launcher's extra mods folder (in
 #            %APPDATA%\app.skuza.vodka\launcher-config.json), and the mods folder beside each vodka.exe it finds
 #            and beside the one AmericasLauncher builds or installs (its config.json says where)
-#   others   ReVIctory, Bogdy's VIctory, Nerr, Kovak, MiniXS, Vodka-RDNA, CNF 2.0 (cnf.exe) and the builds VILauncher
-#            makes: see Add-Runner and "The runners in AppData" below, and docs\INSTALL.md
+#   others   ReVIctory, Bogdy's VIctory, Nerr, Kovak, MiniXS, EngineHook, Vodka-RDNA, CNF 2.0 (cnf.exe) and the builds
+#            VILauncher makes: see Add-Runner and "The runners in AppData" below, and docs\INSTALL.md
 # A runner that loads no mods, or that needs a step by hand first, is named with what to do. Nothing goes in it.
 # larp and VODKA run the first ViceHook.dll in those folders, so of one larp's or VODKA's folders only those that
 # already hold ViceHook (or a ViceMenu.ini) are updated; with none, a new install goes to the first larp loads, or to
@@ -145,7 +145,7 @@ param(
     [string]$VictoryHome = $env:VICTORY_HOME,
     [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.19.1/vicerpf-v0.19.1-windows-x64.zip',
     [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.10/vicerpf_mods.dll',
-    [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner')  # a package waits for these to close
+    [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'vodka-continued', 'darner', 'enginehook')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
@@ -1218,7 +1218,7 @@ function Get-ConfigDir([string]$file, [string]$key) {
 $runners = @{
     'larp.exe' = 'larp'; 'larp-nerr.exe' = 'larp (Nerr)'; 'vodka.exe' = 'VODKA'; 'kovak.exe' = 'Kovak'; 'MiniXS.exe' = 'MiniXS'
     'victory-amd.exe' = "Bogdy's VIctory"; 'victory-nvidia.exe' = "Bogdy's VIctory"; 'victory-intel.exe' = "Bogdy's VIctory"
-    'vesper.exe' = 'Vesper'; 'kelvaroq-engine.exe' = 'Kelvaroq'; 'leonida.exe' = 'Leonida'; 'cnf.exe' = 'CNF'
+    'vesper.exe' = 'Vesper'; 'kelvaroq-engine.exe' = 'Kelvaroq'; 'leonida.exe' = 'Leonida'; 'cnf.exe' = 'CNF'; 'enginehook.exe' = 'EngineHook'
 }
 $kelvaroqNote = "Found Kelvaroq. It needs ViceHook's adapter: open its Mods page, choose Add a script hook, and pick ``ViceHookKelvaroq.dll`` from the loader zip."
 $skipped = @()
@@ -1235,6 +1235,8 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
     if ($layer -eq 'Kelvaroq') { Add-Note $kelvaroqNote; return }
     if ($layer -eq 'Leonida') { Add-Note "Found Leonida at $exe. It only loads mods with a ``mod.json``, so nothing was installed there."; return }
     if (-not (Test-Vise $dir)) { return }
+    # EngineHook loads the mods folder beside it, and doesn't make one. Its settings file or data there: it is the one that is played
+    if ($layer -eq 'EngineHook' -and ([IO.File]::Exists("$dir\enginehook.toml") -or (Test-Dir "$dir\data"))) { $kind = 'loads' }
     $isLarp = $layer -like 'larp*'
     $lmb = $isLarp -and (Test-LarpRuntime $dir)  # it loads mods, so no word about the loader
     # The mods folder beside the exe and, for a larp in bin\, the one beside bin\, which larp loads first. A larp in a
@@ -1276,6 +1278,7 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
     elseif ($layer -eq 'CNF') {
         if (-not (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll')))) { Add-Note "Found CNF at $exe. If there is no new ``ViceHook.log`` in the ``mods`` folder after a start, put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. ViceHook's release notes say what we tried on CNF." }
     }
+    elseif ($layer -eq 'EngineHook') { Add-Note "EngineHook keeps all mods off after a game that crashed or was force-closed. Its Mods page turns them on again." }
     elseif ($name -eq 'larp-nerr.exe') { Add-Note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)." }
     elseif ($layer -eq "Bogdy's VIctory" -and $files -and ($b = Read-Bytes "$($there[0])\ViceHook.dll") -and -not $official[($h = Get-Sha256 $b)] -and $h -ne $new['ViceHook.dll']) {
         Add-Note "Bogdy's VIctory comes with its own ViceHook.dll, in $($there[0]). When this install replaces it, the old one is kept in ViceHook-backup beside that mods folder."

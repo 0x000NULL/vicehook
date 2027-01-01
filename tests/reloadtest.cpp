@@ -1533,6 +1533,26 @@ int wmain(int argc, wchar_t** argv) {
     expect(byLoader && loadPlugins() == 0 && g_plugins.empty(), "an .asi already loaded by an ASI loader is not loaded twice");
     expect(byLoader && onLoads(byLoader) == 0, "ViceHookOnLoad is not called for an .asi ViceHook didn't load");
     if (byLoader) FreeLibrary(byLoader);
+    // EngineHook loads it before the game and never touches it again: it is taken over, and a reload makes it a plugin
+    // like any other.
+    g_engineHook = true;
+    HMODULE byEngine = LoadLibraryW(original.c_str());
+    expect(byEngine && loadPlugins() == 1 && g_plugins.size() == 1 && g_plugins[0].module == byEngine && onLoads(byEngine) == 1,
+           "EngineHook: an .asi it loaded is taken over, and its ViceHookOnLoad is called once");
+    reloadPlugins();
+    expect(!GetModuleHandleW(original.c_str()) && g_plugins.size() == 1 && onLoads(g_plugins[0].module) == 1,
+           "EngineHook: a reload unloads that one and loads a fresh copy");
+    for (auto& p : g_plugins) FreeLibrary(p.module);
+    g_plugins.clear();
+    byEngine = LoadLibraryW(original.c_str());
+    HMODULE again = LoadLibraryW(original.c_str());  // something else holds it too
+    loadPlugins();
+    reloadPlugins();
+    expect(byEngine && again == byEngine && g_plugins.empty() && GetModuleHandleW(original.c_str()) == byEngine,
+           "EngineHook: one that something else holds too stays in memory after a reload, and isn't started twice");
+    if (again) FreeLibrary(again);
+    g_kept.clear();
+    g_engineHook = false;
     // A ViceHookOnLoad that faults (the first load's start thread has no other guard): caught, the plugin stays loaded.
     SetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", "1");
     expect(loadPlugins() == 1 && onLoads(g_plugins[0].module) == 1, "a ViceHookOnLoad that faults is caught");
