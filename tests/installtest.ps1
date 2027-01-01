@@ -2239,6 +2239,8 @@ foreach ($c in @(
     @{ what = 'Larp-AMD'; tree = "$la\CNF-Larp-AMD\bin\larp.exe", "$la\CNF-Larp-AMD\mods\"; want = "$la\CNF-Larp-AMD\mods" },
     @{ what = 'MiniXS'; tree = "$la\minixs\MiniXS.exe", "$la\minixs\mods\"; want = "$la\minixs\mods" },
     @{ what = 'Kovak and Vodka-RDNA'; tree = 'AppData\app.kovak\mods\', 'AppData\app.vglalala.vodka-rdna\mods\'; want = 'AppData\app.kovak\mods', 'AppData\app.vglalala.vodka-rdna\mods' },
+    @{ what = 'CNF 2.0 with a mods folder beside cnf.exe'; tree = 'Games\CNF\bin\cnf.exe', 'Games\CNF\bin\mods\'; want = 'Games\CNF\bin\mods'; say = '^Found CNF at .*\\cnf\.exe\. ViceHook isn''t tested on CNF\. .*xinput1_4\.dll' },
+    @{ what = 'CNF 2.0 with a mods folder beside bin'; tree = 'Games\CNF\bin\cnf.exe', 'Games\CNF\mods\'; want = 'Games\CNF\mods'; say = '^Found CNF at ' },
     @{ what = 'Nerr'; tree = 'Games\Nerr\larp-nerr.exe', 'Games\Nerr\mods\'; want = 'Games\Nerr\mods'; say = 'LARP_LOAD_MODS=1' },
     @{ what = 'ReVIctory'; tree = , "$la\revictory\"; want = "$la\revictory\mods"; say = 'VICTORY_MODS=1' },
     @{ what = "Bogdy's VIctory, installed and one of its launcher's versions"; tree = "$la\VIctoryBogdy\victory-amd.exe", "$la\VIctoryBogdy\mods\", "$la\VIctoryBogdy\launcher\versions\v2.4.0\victory-nvidia.exe", "$la\VIctoryBogdy\launcher\versions\v2.4.0\mods\"
@@ -2262,6 +2264,7 @@ foreach ($c in @(
     @{ what = 'the original CNF-Larp, built in a folder of its own'; tree = , 'Games\CNF-Larp\target\release\larp.exe'; say = "$found.*xinput1_4\.dll" },
     @{ what = 'GIMZZY'; tree = , "$la\gimzzylarp\bin\larp.exe"; say = $found },
     @{ what = 'GIMZZY with larp''s data folder'; tree = "$la\gimzzylarp\bin\larp.exe", "$la\larp\"; say = $found },
+    @{ what = 'CNF 2.0'; tree = , 'Games\CNF\bin\cnf.exe'; say = '^Found CNF at .*\\cnf\.exe, with no mods folder\. ViceHook isn''t tested on CNF\. .*make a `mods` folder beside `cnf\.exe`.*xinput1_4\.dll' },
     @{ what = 'Vesper'; tree = 'Games\Vesper\VesperLauncher.exe', 'Games\Vesper\vesper\vesper.exe'; say = '^Found Vesper at .*\\vesper\.exe\. It has no mod loader' },
     @{ what = 'Kelvaroq'; tree = "$la\Kelvaroq\mods\", 'Games\Kelvaroq\native\kelvaroq-engine.exe'; say = '^Found Kelvaroq\. .*ViceHookKelvaroq\.dll' },
     @{ what = 'Keystone in a game folder'; tree = , 'Games\Game\mods\.keystone\boot\'; say = '^Found Keystone at .*\\Game\\mods\. It only loads mods with a `mod\.json`' },
@@ -2306,6 +2309,14 @@ Invoke-Install $r '-Doctor'
 Assert-Run 'runners: -Doctor lists ViceHook in a mods folder that became Keystone''s' $code '\\Games\\Keyed\\mods' (-not ($out -match 'Found Keystone'))
 Invoke-Install $r '-Uninstall'
 Assert-Run 'runners: -Uninstall takes ViceHook out of it' 0 '^  ViceHook\.dll +removed$' (-not (Test-Path "$r\Games\Keyed\mods\ViceHook.dll"))
+
+# CNF 2.0 with ViceHook's loader beside cnf.exe already: no word about putting it there, and -Uninstall takes ViceHook out
+$r = New-Runner 'Games\CNF\bin\cnf.exe', 'Games\CNF\bin\mods\'
+[IO.File]::WriteAllBytes("$r\Games\CNF\bin\xinput1_4.dll", [Text.Encoding]::Unicode.GetBytes('ViceHookLoader.log'))
+Invoke-Install $r
+Assert-Run 'runners: CNF 2.0 with the ViceHook loader there' 0 '\\CNF\\bin has the ViceHook loader' ((Get-Hash "$r\Games\CNF\bin\mods\ViceHook.dll") -eq $mine -and -not ($out -match 'Found CNF'))
+Invoke-Install $r '-Uninstall'
+Assert-Run 'runners: -Uninstall takes ViceHook out of CNF 2.0' 0 '^  ViceHook\.dll +removed$' (-not (Test-Path "$r\Games\CNF\bin\mods\ViceHook.dll"))
 
 # LARP_MODS_DIR is not for larp-more-better, or for a larp that its own launcher starts
 foreach ($c in @(

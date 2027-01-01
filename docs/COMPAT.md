@@ -58,6 +58,7 @@ larp; the last column is the newest run of a published ViceHook.
 | Larp | Not on either test PC as its own build: the larp built here is LarpCity's | none of its own. A report is welcome |
 | LarpCity | Built from its source, 3384f9f | 0.20.0's release pass, 84 PASS, 0 FAIL, two boots (2026-12-18) |
 | CNF-Larp | Not on either test PC | none. A report is welcome |
+| CNF 2.0 (`cnf.exe`) | Not on either test PC | none. A player told us that 0.33.0 started there but didn't find the game. Since next, ViceHook looks for it in two more ways, and we haven't seen that work on CNF yet |
 | LARPSLOP | Not on either test PC | none. A report is welcome |
 | ReVIctory | Not on either test PC | none. A report is welcome |
 | Vesper | Not on either test PC | none. A report is welcome |

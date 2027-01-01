@@ -110,6 +110,7 @@ runner() {
         victory.exe) case "$dir" in */VIctoryBogdy/*) layer="Bogdy's VIctory" ;; *) return 0 ;; esac ;;
         vesper.exe) note "Found Vesper at $exe. It has no mod loader, so nothing was installed there."; return 0 ;;
         kelvaroq-engine.exe) kelvaroq_note; return 0 ;;
+        cnf.exe) layer=CNF ;;
         leonida.exe) note "Found Leonida at $exe. It only loads mods with a \`mod.json\`, so nothing was installed there."; return 0 ;;
         *) return 0 ;;
     esac
@@ -159,8 +160,13 @@ runner() {
                 done
                 note "Found Kovak at $exe, with no mods folder. Its mods folder is \`%APPDATA%\\app.kovak\\mods\`: if yours loads mods, make it and run this again." ;;
             VODKA) note "Skipped VODKA at $exe (no mods folder beside it): make that folder, or name it with --mods-folder" ;;
+            CNF*) note "Found CNF at $exe, with no mods folder. ViceHook isn't tested on CNF. To try it, make a \`mods\` folder beside \`cnf.exe\`, run this again, and put ViceHook's \`xinput1_4.dll\` beside \`cnf.exe\`. That file isn't tested there either." ;;
             *) note "Found $layer at $exe, with no mods folder. If yours loads mods, make a \`mods\` folder beside it and run this again." ;;
         esac
+    elif [ "$layer" = CNF ]; then
+        if ! { [ -f "$dir/xinput1_4.dll" ] && LC_ALL=C tr -d '\000' < "$dir/xinput1_4.dll" | LC_ALL=C grep -q 'ViceHookLoader\.log'; }; then
+            note "Found CNF at $exe. ViceHook isn't tested on CNF. If there is no new \`ViceHook.log\` in the \`mods\` folder after a start, put ViceHook's \`xinput1_4.dll\` beside \`cnf.exe\`. That file isn't tested there either."
+        fi
     elif [ "$layer" = 'larp (Nerr)' ]; then
         note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)."
     elif [ "$layer" = "Bogdy's VIctory" ] && [ -f "$first/ViceHook.dll" ] && ! cmp -s "$first/ViceHook.dll" "$bin/ViceHook.dll"; then
@@ -224,7 +230,7 @@ mods_of() {
     done
     find "$1/drive_c" -maxdepth 6 \( -type d -name .keystone -o -type f \( -iname larp.exe -o -iname larp-nerr.exe \
         -o -iname vodka.exe -o -iname kovak.exe -o -iname minixs.exe -o -iname 'victory-*.exe' -o -iname vesper.exe \
-        -o -iname kelvaroq-engine.exe -o -iname leonida.exe \) \) 2>/dev/null | while IFS= read -r found_at; do
+        -o -iname kelvaroq-engine.exe -o -iname leonida.exe -o -iname cnf.exe \) \) 2>/dev/null | while IFS= read -r found_at; do
         case "$found_at" in
             */mods/.keystone) is_keystone "${found_at%/.keystone}" || printf 'Keystone\t%s\n' "${found_at%/.keystone}" ;;
             # larp-more-better 0.9 where AmericasLauncher puts it, with no bin folder: known to load mods

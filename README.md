@@ -291,8 +291,10 @@ need the game. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a pull reque
 
 1. The layer loads `ViceHook.dll` from its `mods` folder before the game starts.
 2. ViceHook waits for the layer to map the game. It looks for the largest module whose debug record names
-   `game_scarlett_master.pdb`. A module named `victory-image-*`, `darner-image-*` or `larp-image-*` also counts.
-   Then it scans that module's exception table for native handlers and reads each one's id.
+   `game_scarlett_master.pdb`. A module named `victory-image-*`, `darner-image-*`, `larp-image-*` or `cnf-image-*` also
+   counts. When no name fits, it starts after 5 seconds to look for an image of 64 MB or more with 1,000 or more of the
+   game's native handlers, also one that isn't in Windows' module list.
+   Then it scans that image's exception table for native handlers and reads each one's id.
 3. It detours the handler of `PLAYER_PED_ID`. Nearly every game script calls that native every frame. There are
    about 100,000 call sites in 722 programs. Once per game frame it ticks the plugin scripts from inside that call.
    So they run on the game's update path with a game script thread current. In frames without that call, it ticks from

@@ -30,8 +30,8 @@
 #   VODKA    %LARP_MODS_DIR%, %LOCALAPPDATA%\VODKA\mods, the launcher's extra mods folder (in
 #            %APPDATA%\app.skuza.vodka\launcher-config.json), and the mods folder beside each vodka.exe it finds
 #            and beside the one AmericasLauncher builds or installs (its config.json says where)
-#   others   ReVIctory, Bogdy's VIctory, Nerr, Kovak, MiniXS, Vodka-RDNA and the builds VILauncher makes: see
-#            Add-Runner and "The runners in AppData" below, and docs\INSTALL.md
+#   others   ReVIctory, Bogdy's VIctory, Nerr, Kovak, MiniXS, Vodka-RDNA, CNF 2.0 (cnf.exe) and the builds VILauncher
+#            makes: see Add-Runner and "The runners in AppData" below, and docs\INSTALL.md
 # A runner that loads no mods, or that needs a step by hand first, is named with what to do. Nothing goes in it.
 # larp and VODKA run the first ViceHook.dll in those folders, so of one larp's or VODKA's folders only those that
 # already hold ViceHook (or a ViceMenu.ini) are updated; with none, a new install goes to the first larp loads, or to
@@ -1216,7 +1216,7 @@ function Get-ConfigDir([string]$file, [string]$key) {
 $runners = @{
     'larp.exe' = 'larp'; 'larp-nerr.exe' = 'larp (Nerr)'; 'vodka.exe' = 'VODKA'; 'kovak.exe' = 'Kovak'; 'MiniXS.exe' = 'MiniXS'
     'victory-amd.exe' = "Bogdy's VIctory"; 'victory-nvidia.exe' = "Bogdy's VIctory"; 'victory-intel.exe' = "Bogdy's VIctory"
-    'vesper.exe' = 'Vesper'; 'kelvaroq-engine.exe' = 'Kelvaroq'; 'leonida.exe' = 'Leonida'
+    'vesper.exe' = 'Vesper'; 'kelvaroq-engine.exe' = 'Kelvaroq'; 'leonida.exe' = 'Leonida'; 'cnf.exe' = 'CNF'
 }
 $kelvaroqNote = "Found Kelvaroq. It needs ViceHook's adapter: open its Mods page, choose Add a script hook, and pick ``ViceHookKelvaroq.dll`` from the loader zip."
 $skipped = @()
@@ -1268,7 +1268,11 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
         elseif ($layer -eq 'Kovak') {
             if (-not (Test-Dir "$AppData\app.kovak\mods")) { Add-Note "Found Kovak at $exe, with no mods folder. Its mods folder is ``%APPDATA%\app.kovak\mods``: if yours loads mods, make it and run this again." }
         }
+        elseif ($layer -eq 'CNF') { Add-Note "Found CNF at $exe, with no mods folder. ViceHook isn't tested on CNF. To try it, make a ``mods`` folder beside ``cnf.exe``, run this again, and put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. That file isn't tested there either." }
         else { Add-Note "Found $layer at $exe, with no mods folder. If yours loads mods, make a ``mods`` folder beside it and run this again." }
+    }
+    elseif ($layer -eq 'CNF') {
+        if (-not (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll')))) { Add-Note "Found CNF at $exe. ViceHook isn't tested on CNF. If there is no new ``ViceHook.log`` in the ``mods`` folder after a start, put ViceHook's ``xinput1_4.dll`` beside ``cnf.exe``. That file isn't tested there either." }
     }
     elseif ($name -eq 'larp-nerr.exe') { Add-Note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)." }
     elseif ($layer -eq "Bogdy's VIctory" -and $files -and ($b = Read-Bytes "$($there[0])\ViceHook.dll") -and -not $official[($h = Get-Sha256 $b)] -and $h -ne $new['ViceHook.dll']) {
