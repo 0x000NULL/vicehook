@@ -56,7 +56,7 @@
 
 - **The Tested in the game page has 0.39.0's release test,** and what of 0.39.0 isn't tried in the game yet.
 
-- **The installer brings vicerpf 0.19.0.** It was 0.18.0. The mod loader is still 0.2.10.
+- **The installer brings vicerpf 0.19.1.** It was 0.18.0. The mod loader is still 0.2.10.
 
 ## 0.39.0 (2027-01-01)
 
