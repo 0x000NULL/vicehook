@@ -327,8 +327,10 @@ pas besoin du jeu. [CONTRIBUTING.md](CONTRIBUTING.md) donne les étapes pour une
 
 1. La couche charge `ViceHook.dll` depuis son dossier `mods` avant que le jeu démarre.
 2. ViceHook attend que la couche ait chargé le jeu en mémoire. Il cherche le plus gros module dont l'entrée de débogage nomme
-   `game_scarlett_master.pdb`. Un module nommé `victory-image-*`, `darner-image-*` ou `larp-image-*` compte aussi. Puis il
-   parcourt la table des exceptions de ce module pour trouver les fonctions des natives et lit l'identifiant de chacune.
+   `game_scarlett_master.pdb`. Un module nommé `victory-image-*`, `darner-image-*`, `larp-image-*` ou `cnf-image-*`
+   compte aussi. Si aucun nom ne correspond, il commence après 5 secondes à chercher une image de 64 Mo ou plus avec au moins
+   1 000 fonctions de natives du jeu, même si elle n'est pas dans la liste des modules de Windows.
+   Puis il parcourt la table des exceptions de cette image pour trouver les fonctions des natives et lit l'identifiant de chacune.
 3. Il détourne la fonction de `PLAYER_PED_ID`. Presque tous les scripts du jeu appellent cette native à chaque image. Il y a
    environ 100 000 appels dans 722 programmes. Une fois par image du jeu, il fait avancer les scripts des plugins depuis cet
    appel. Ils tournent donc dans la mise à jour du jeu, avec un thread de script du jeu actif.

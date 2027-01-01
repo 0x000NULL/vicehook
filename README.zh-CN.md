@@ -288,7 +288,8 @@ cmake --install build --config Release --prefix dist
 
 1. 游戏启动之前，层从自己的 `mods` 文件夹加载 `ViceHook.dll`。
 2. ViceHook 等待层映射游戏。它查找调试记录里写着 `game_scarlett_master.pdb` 的最大模块。名为 `victory-image-*`、
-   `darner-image-*` 或 `larp-image-*` 的模块也算。然后它扫描该模块的异常表，找出原生函数的处理函数，并读取每个的 id。
+   `darner-image-*`、`larp-image-*` 或 `cnf-image-*` 的模块也算。如果没有名字符合，它在 5 秒后开始查找 64 MB 或更大、
+   含有 1,000 个或更多游戏原生函数处理函数的映像，不在 Windows 模块列表里的也算。然后它扫描该映像的异常表，找出原生函数的处理函数，并读取每个的 id。
 3. 它挂钩 `PLAYER_PED_ID` 的处理函数。几乎每个游戏脚本每帧都会调用这个原生函数，722 个程序里大约有 100,000 个调用点。
    每个游戏帧里，它在这个调用内部运行一次插件脚本。所以插件脚本运行在游戏的更新路径上，并且当前有一个游戏脚本线程。
 4. 它加载自己旁边的每个 `.asi`。加载的是 `%TEMP%\ViceHook` 里的副本，这样热重载才能用。每个插件在 `DllMain` 里注册自己的
