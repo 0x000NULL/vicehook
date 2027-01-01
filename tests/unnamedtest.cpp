@@ -299,16 +299,30 @@ void farJump(uint8_t* at) {  // jmp [rip+0] and an address: what a launcher writ
 }
 void real() {
     uint8_t* base = mapByHand(g_game);
-    farJump(base + 0x23710A0);  // 1.0.2.1's code for the weather schedule's time, whose first bytes are in our pattern
+    // All places are 1.0.2.1's. The code for the weather schedule's time, whose first bytes are in our pattern; the function
+    // veh_unregister, whose bytes also name two globals; and the six places that name the next
+    // eight of kOff by a call. The last of the six is the start of settings_select.
+    for (uint32_t rva : {0x23710A0, 0x32E4E20, 0x13017A0, 0x100C6E0, 0x27E2304, 0x57A930D, 0x239DC44, 0x23ACCD0}) farJump(base + rva);
+    const char* const kOff[] = {"veh_unregister", "sprite_record", "ui_is_panel", "alert_manager", "alert_push", "shop_capacity",
+                                "settings_rows_count", "settings_rows_notify", "settings_row_at", "settings_select"};
     runText(base);
     startHook();
     check("the exe is found", foundAs(base, kNotListed, kRule, 30) && waitLog("natives bound: ", 20));
     check("the file is the one on the command line", logHas("the game image has no file name; its file is "));
     const std::string from = " (from the game's file: the code that names it is changed in memory)";
-    check("two places whose code is changed in memory are read in the file",
-          waitLog("pattern weather_dayoff: game+0xAB46140" + from, 20) && waitLog("pattern weather_timeoff: game+0xAB46144" + from, 5));
+    check("globals whose code is changed in memory are read in the file",
+          waitLog("pattern weather_dayoff: game+0xAB46140" + from, 20) && waitLog("pattern weather_timeoff: game+0xAB46144" + from, 5) &&
+              waitLog("pattern veh_catalog: game+0x", 5) && waitLog("pattern veh_items: game+0x", 5));
     check("both ticks are on", waitLog("tick on IS_THREAD_EXIT_REQUESTED at game+0x", 20) && waitLog("tick on PLAYER_PED_ID at game+0x", 5));
-    check("every place is found", !logHas("; off: "));
+    const std::string log = logText();
+    const auto count = [&](const std::string& s) {
+        size_t n = 0;
+        for (size_t i = log.find(s); i != log.npos; i = log.find(s, i + 1)) n++;
+        return n;
+    };
+    for (const char* name : kOff)
+        check((std::string(name) + ", a function, isn't taken from the file").c_str(), count("pattern " + std::string(name) + ": not found") == 1);
+    check("the four globals are the only ones from the file, and every other place is found", count(from) == 4 && count("; off: ") == std::size(kOff));
 }
 
 // ---- an image in no module list, three of its handlers patched, and what the command line names ----
