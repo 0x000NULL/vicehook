@@ -3,8 +3,9 @@
 // gone, and that took the game down. Here it is ended at that moment instead.
 //
 // Only a thread that started in the plugin's DLL is ever ended. Any other that comes there (the game's through a hook, a timer, a
-// window's function) crashes as before. It is ended where it comes back into the plugin's code, so it isn't inside a call of
-// Windows' or the game's that could hold a lock. A lock of the plugin's own went with the plugin, and a named mutex is let go.
+// window's function) crashes as before. It is ended where it comes back into the plugin's code. A wait or a sleep is over by then
+// and holds no lock. A call of Windows' or the game's that calls back into the plugin isn't over, and what it holds stays held.
+// A lock of the plugin's own went with the plugin, and a named mutex is let go.
 #include <windows.h>
 #include <tlhelp32.h>
 
