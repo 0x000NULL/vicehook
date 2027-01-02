@@ -115,6 +115,8 @@ $w.WriteLine("lua b64:$b64"); $w.Flush(); $r.ReadLine()
 
 For a running mod it's `lua @MOD b64:...`. The code can't be longer than what fits in one 4,096 byte line, about 3,000 characters. It waits up to 5 seconds for the code to end.
 
+One value or printed line comes back with up to 4,000 bytes, and the whole answer with about 30 KB. `ok` stays `true` when something was cut. Since next, the last line starts with `cut: ` then, as in `cut: line 2 has 5000 bytes, 4000 came back`. Return a long text as several values, and a very long one with several calls.
+
 ### Read the menu
 
 Each page a plugin made is one line. ViceMenu's own pages come last, when it answers within a second:

@@ -1,0 +1,1 @@
+- A `lua` line in the console or through the control pipe says when its answer was too long: the last line starts with `cut: ` and names what is missing. Before, a value over 4,000 bytes was cut without a word, and an answer over 32 KB, or one cut in the middle of a letter, never came at all.

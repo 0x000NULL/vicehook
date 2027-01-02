@@ -367,6 +367,8 @@ update check: not asked yet, no pass yet, 0 requests since start
 
 It needs ViceMenu with Lua mods on, or `ViceLua.asi`. It waits 5 seconds, then prints `lua: no Lua host answered within 5 s (ViceLua.asi, or ViceMenu.asi with Lua mods on)`. A program can send code with line breaks in it as `lua b64:BASE64`. Through the [control pipe](control-pipe.md) that's about 3,000 characters of code, because a pipe line is at most 4,096 bytes.
 
+Each value and each printed line comes back with up to 4,000 bytes, and a whole answer holds about 30 KB. It takes up to 200 printed lines. Since next, when something was too long, the last line starts with `cut: ` and says what is missing. Older versions cut a long value without a word, and an answer over 32 KB never came.
+
 `lua` runs with everything a Lua mod can do. Don't paste code you haven't read.
 
 ### menu
