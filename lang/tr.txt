@@ -837,7 +837,7 @@ Barrels	Variller
 Barriers	Bariyerler
 Beach	Plaj
 Benches	Banklar
-Bicycles-scooters-mobility	Bisiklet ve scooter
+Bicycles-scooters-mobility	Bisiklet, scooter, tekerlekli sandalye
 Billboards	Reklam panoları
 Bins	Çöp kutuları
 Boats	Tekneler
