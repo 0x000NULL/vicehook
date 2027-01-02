@@ -1,0 +1,1 @@
+- The Turkish title for bicycles and scooters in the spawn list names the wheelchairs in it too. From bugycugy (#138).
