@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.40.2 (2027-01-02)
+
+- **A plugin that leaves its own thread running no longer crashes the game when it's reloaded or switched off.** ViceHook
+  ends that thread when it comes back into the plugin. `ViceHook.log` and a message on screen name the plugin, so its
+  author can fix it. If something else still calls into a plugin that is gone, `ViceHook-crash.txt` names it too.
+
+- **Under a launcher like CNF 2.0, ViceHook now reads the game's own file.** The running game has no file name there, so
+  ViceHook takes the file from the launcher's command line, but only when its time stamp and size match the running game.
+  Plugins then also run in the frames where the game doesn't ask for the player. Mods can read and set the fields
+  `weather.day_offset` and `weather.time_offset` there, but the launcher has its own code at that place, so setting them may
+  do nothing. We tested this with our own test program, and nothing broke on larp. We haven't seen it work on CNF yet.
+
+- **The installer brings vicerpf's mod loader 0.2.11.** It was 0.2.10. Rebuilt archives now work when the launcher runs the
+  game's exe from another folder. New loose `.ztyp` files are loaded too. We checked the folder fix only with a test
+  program, not with VODKA Continued or Darner.
+
+- **Luau scripts can read a text label into a buffer.** `VISE::_GET_TEXT_LABEL` takes `"u32,buf,i32->b"` besides
+  `"u32->str"`. The text is cut to the buffer's size. From cvrhaz-cyber (#136).
+
+- **The spawn list's titles and the clip groups are in Turkish now.** The Turkish README also has the latest "How it
+  works" steps. Both are from bugycugy (#133).
+
 ## 0.40.1 (2027-01-01)
 
 - **ViceHook looks for the game in two more ways, for CNF 2.0.** The new CNF runs as `cnf.exe`, and a player told us that

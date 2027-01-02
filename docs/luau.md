@@ -71,7 +71,7 @@ in each other's way.
   `text_clear`, `text_key`).
 - VISE's own natives for labels (`VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL`, `_GET_TEXT_LABEL`) and, since 0.19.0,
   for the time cycle (`VISE::_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE`, `_GET_TIMECYCLE_VAR`).
-  Since next, `_GET_TEXT_LABEL` takes `"u32,buf,i32->b"` too, with a buffer and its size. The text is cut to fit, and
+  Since 0.40.2, `_GET_TEXT_LABEL` takes `"u32,buf,i32->b"` too, with a buffer and its size. The text is cut to fit, and
   it gives false when the label has no text. Tried in the game by the author of the change, not by us.
   Since 0.40.0, `VISE::_LOAD_OUTFIT_COLLECTION` too. It also gives false for an outfit that's already loaded. Ask for
   the outfit's appearance after this call, because it's empty before. Tested with larp, with one outfit.
