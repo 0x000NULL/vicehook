@@ -20,6 +20,19 @@ release has, and [STABILITY.md](STABILITY.md) says what stays the same for plugi
 - `vh`, a command that makes, tests and packages a mod, and a VS Code extension.
 - Copies of your saves that you can put back, a start with every mod off, and a search for the mod behind a problem.
 
+## Next
+
+ViceHook in launchers it doesn't know yet:
+
+- It finds your saves, the controller and a way to draw the menu by trying, not by the launcher's name.
+- When one of those doesn't work, only that part turns off and the game goes on.
+- A short list in the log says what works and what doesn't.
+- Tests with stand-in launchers that act in odd ways, on every change.
+- A short real try for each new launcher before we call it supported.
+
+Some limits stay. A launcher that loads no mods needs the ViceHook loader, and one that blocks the loader won't work. A
+new game build can still break things in every launcher.
+
 ## 1.0
 
 - The promise in STABILITY.md starts: nothing in the SDK or `vh.*` is removed or changed for all of 1.x.
