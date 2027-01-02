@@ -2,4 +2,4 @@
   ViceHook takes the file from the launcher's command line, but only when its time stamp and size match the running game.
   Plugins then also run in the frames where the game doesn't ask for the player. Mods can read and set the fields
   `weather.day_offset` and `weather.time_offset` there, but the launcher has its own code at that place, so setting them may
-  do nothing. We haven't seen the effect. We tested this with our own test program, not on CNF yet.
+  do nothing. We tested this with our own test program, and nothing broke on larp. We haven't seen it work on CNF yet.
