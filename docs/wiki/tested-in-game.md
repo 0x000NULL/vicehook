@@ -16,6 +16,7 @@ Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plug
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
+| 0.40.2 | Jan 2 | 13 | On our second PC. No failed check. 10 starts were on larp: two each of the three setups above, of the set of plugin functions, and of a mod's own row in the pause menu. One more on larp was only for the pause map. Two were on VODKA, and there the checks ran behind the loading picture again |
 | 0.40.1 | Jan 1 | 12 | On our second PC. No failed check. 10 starts were on larp: two each of the three setups above, of the set of plugin functions, and of a mod's own row in the pause menu. The plugin functions, the pause menu row and two starts on VODKA ran after the release, with the same files. On VODKA the checks ran behind the loading picture again. One more start on larp was only for the pause map and passed too. Four more starts before the release aren't counted. We closed one on larp early, before any check ran. One on larp was our own build of the same code with two test plugins, built the way VISE plugins are, and it passed. Two were on CNF 2.0, the first one with our own build too, and both ended before the story, so we don't know how it plays there |
 | 0.40.0 | Jan 1 | 12 | On our second PC. No failed check. 10 starts were on larp: two each of the three setups above, of the set of plugin functions, and of a mod's own row in the pause menu. After the release we started the same files twice on VODKA. There the checks ran behind the loading picture again. One more start on larp was only for the pause map and passed too |
 | 0.39.0 | Dec 31 | 14 | On our second PC. No failed check, 12 starts on larp and 2 on VODKA. One more start on larp was only for the pause map and passed too. Two more starts on larp ended early, before any check ran, because the game [lost the graphics device](#what-failed). We ran both again, and they passed. On VODKA the checks ran behind the loading picture again |
@@ -69,7 +70,7 @@ The older ones had a smaller test:
 | Launcher | What we ran | Date |
 |---|---|---|
 | larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release from 0.30.0 to 0.40.1, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2 and 0.38.0 to 0.40.1, see [the first table](#every-release) | Dec 19 to Jan 1 |
+| VODKA 0.8.1 | Two counted starts for each release from 0.30.0 to 0.40.2, and for 0.28.1. Without a menu. For 0.27.1, 0.29.2 and 0.38.0 to 0.40.2, see [the first table](#every-release) | Dec 19 to Jan 2 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
 | Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
@@ -167,7 +168,7 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 | Skipping the start screen and hiding the cursor | Both work | larp, VODKA 0.8.1 | Dec 20 |
 | [Putting a save copy back](files-and-logs.md#copies-of-your-saves) | The copy came back at the next start. One run, on copied saves | larp | Dec 22 |
 | [Pause menu rows](cpp-menu-pages.md#add-a-row-to-the-pause-menu) from two mods | A pad got to both rows, and A opened each mod's own page. One row was from a plugin and one from a Lua mod | larp | Dec 27 |
-| [A plugin that leaves its thread running](hot-reload.md#a-thread-you-left-running) | Our own test plugin was turned off twice on the Mods page and reloaded once while on. Each time ViceHook ended its thread and named the plugin in the log and on screen, and the game ran on. Its thread only sleeps and counts. An early build of the next version, one start | larp | Jan 1 |
+| [A plugin that leaves its thread running](hot-reload.md#a-thread-you-left-running) | Our own test plugin was turned off twice on the Mods page and reloaded once while on. Each time ViceHook ended its thread and named the plugin in the log and on screen, and the game ran on. Its thread only sleeps and counts. A build on the way to 0.40.2, one start | larp | Jan 1 |
 | The page of a [pause menu row](cpp-menu-pages.md#add-a-row-to-the-pause-menu), and the page from `alertOpen` | With the fix from 0.40.0 you can read both. Before, the text was white on white. One language, one screen size | larp | Dec 31 |
 | Mods in every frame | We made the game skip frames the way it does in the city. Mods missed none of them with the fix from 0.40.0, and missed them with it turned off. We haven't seen the skipped frames in the city by ourselves | larp | Dec 31 |
 | [ViceLuau's newer functions](../luau.md) | An alert page, a pause menu row, a tab in Settings and a bone pose came from a script and went away with it. It listed an item in the gun shop and read the phone's tiles and messages. Its row in Settings was pressed once | larp | Dec 26 |

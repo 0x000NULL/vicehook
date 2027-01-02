@@ -251,6 +251,10 @@ If ViceHook doesn't load, open the **Mods** page in the launcher and check that 
 
 The new CNF runs as `cnf.exe`, not `larp.exe`. A player told us that ViceHook 0.33.0 started, but didn't find the game, so no menu came up. `ViceHook.log` then says `the main module (cnf.exe) has 0 native handlers, so it is not the game`. Since 0.40.1, ViceHook looks for the game in two more ways. We started 0.40.1 there twice on our second PC. ViceHook found the game both times, but both starts ended before the story. So we haven't seen the menu open on CNF yet, and we don't know how it plays there.
 
+Since 0.40.2, ViceHook also reads the game's own file there, which it finds through CNF's command line. We tested that with our own test program, and haven't seen it work on CNF yet.
+
+The game can crash on CNF when the plugins are reloaded, for example when you turn a plugin off in ViceMenu. One player saw it, and we don't know why yet. Close the game before you add, remove or turn off a plugin there.
+
 As far as we know, CNF comes with no `mods` folder. Since 0.40.1, the installer finds `cnf.exe` and tells you what to do. If you want to try it:
 
 1. Copy your saves somewhere safe. ViceHook makes no [copies of your saves](files-and-logs.md#copies-of-your-saves) under `cnf.exe`.
