@@ -176,6 +176,15 @@ packager was run. Every run had 20 s of play with no fault. A key was pressed on
 
 ViceLuau took 14.1 ms once, as the four Luau scripts loaded together. Evidence: [larp](compat/larp-20261219-g9.txt).
 
+### Kerosene beside ViceMenu, 2027-01-02
+
+[Kerosene](https://github.com/ACDevkit/Kerosene) 0.15.7-alpha and ViceMenu were in the mods folder together, on the
+official ViceHook 0.40.2 under larp. It was started twice, and both starts went the same way.
+
+| Mod | Kind | What worked | Limits |
+|---|---|---|---|
+| Kerosene 0.15.7-alpha | ViceHook plugin, ACDevkit's menu | loads, and ViceHook has all 122 calls it asks for. RB + d-pad left opens its menu, and the same press closes it. ViceMenu still opens and closes with RB + d-pad right | only opening and closing the menu was tested, none of its options |
+
 ### Reported problems with other projects' mods
 
 | Mods | Report | What is known | Status |
