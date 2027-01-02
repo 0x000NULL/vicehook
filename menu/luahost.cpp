@@ -5335,17 +5335,24 @@ void Host::cancelAsk() {
 // chunk in a fresh state with the vh API and sandbox a mod gets (folder scripts\.console), as an expression first
 // ("1+2"), else as statements. What it prints and returns goes back on "vicehook.lua.result", {"id","ok","out"}.
 // W11: with "mod":"NAME" it runs in that running mod's own state instead, seeing its globals, and the answer carries
-// "mod":"NAME" too; no such mod is ok false.
+// "mod":"NAME" too; no such mod is ok false. When a line was cut, the last one starts with "cut: " and says which.
+struct ConsoleOut {
+    std::vector<std::string> lines;
+    size_t dropped = 0;  // printed after the 200th
+};
 int consolePrint(lua_State* L) {
-    auto* out = static_cast<std::vector<std::string>*>(lua_touserdata(L, lua_upvalueindex(1)));
+    auto* out = static_cast<ConsoleOut*>(lua_touserdata(L, lua_upvalueindex(1)));
     if (!out) return 0;  // kept by the mod after the console line ended
     std::string line;
     for (int i = 1, n = lua_gettop(L); i <= n; i++) {
         if (i > 1) line += '\t';
-        line += luaL_tolstring(L, i, nullptr);
+        size_t size = 0;
+        const char* s = luaL_tolstring(L, i, &size);
+        line.append(s, size);
         lua_pop(L, 1);
     }
-    if (out->size() < 200) out->push_back(line);
+    if (out->lines.size() < 200) out->lines.push_back(line);
+    else out->dropped++;
     return 0;
 }
 static int valueText(lua_State* L) { return luaL_tolstring(L, 1, nullptr), 1; }  // can run the value's __tostring: call it protected
@@ -5366,14 +5373,16 @@ static bool consoleLine(lua_State* L, const std::string& code, std::vector<std::
             lua_pushcfunction(L, valueText);
             lua_pushvalue(L, i);
             if (lua_pcall(L, 1, 1, top + 1) != LUA_OK) ok = false;
-            out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
+            size_t size = 0;
+            const char* s = lua_tolstring(L, -1, &size);
+            out->push_back(s ? std::string(s, size) : "error");
             lua_pop(L, 1);
         }
     } else out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
     return ok;
 }
 // Runs one console line on L, with print caught into out. A named mod has its own print back afterwards.
-static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::string>* out) {
+static bool consoleExec(lua_State* L, const std::string& code, ConsoleOut* out) {
     const int top = lua_gettop(L);
     bool ok = false;
     if (protect(L, 2, [&](lua_State* l) {  // the mod's print, then the console's
@@ -5384,15 +5393,53 @@ static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::
             lua_setglobal(l, "print");
             return 2;
         })) {
-        if (!protect(L, 0, [&](lua_State* l) { return ok = consoleLine(l, code, out), 0; })) ok = false, out->push_back(errorText(L));
+        if (!protect(L, 0, [&](lua_State* l) { return ok = consoleLine(l, code, &out->lines), 0; })) ok = false, out->lines.push_back(errorText(L));
         lua_pushlightuserdata(L, nullptr);
         lua_setupvalue(L, top + 2, 1);  // out ends with this line
         lua_pushcfunction(L, setPrint);
         lua_pushvalue(L, top + 1);
         lua_pcall(L, 1, 0, 0);
-    } else out->push_back(errorText(L));
+    } else out->lines.push_back(errorText(L));
     lua_settop(L, top);
     return ok;
+}
+
+// The console's lines as a JSON array of at most MOST bytes: each line up to 4,000 bytes, and a last line that says what was
+// cut. The event bus drops a payload over 32 KiB or one that isn't UTF-8, and then the console would hear nothing at all.
+static std::string consoleAnswer(const ConsoleOut& all, size_t most) {
+    const std::vector<std::string>& out = all.lines;
+    constexpr size_t kLine = 4000;
+    std::string r = "[", cut;
+    for (size_t i = 0; i < out.size(); i++) {
+        std::string line;
+        size_t at = 0;
+        while (at < out[i].size()) {
+            const unsigned char c = static_cast<unsigned char>(out[i][at]);
+            const size_t want = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
+            size_t len = want ? 1 : 0;
+            while (len && len < want && at + len < out[i].size() && (static_cast<unsigned char>(out[i][at + len]) >> 6) == 2) len++;
+            const bool letter = want && len == want;
+            if (line.size() + (letter ? len : 1) > kLine) break;  // never half a letter
+            if (letter) line.append(out[i], at, len), at += len;
+            else line += '?', at++;
+        }
+        std::string one;
+        jsonString(one, line.data(), line.size());
+        if (r.size() + one.size() + 2 > most) {
+            cut += (cut.empty() ? "" : ", ") + std::string("line ") + std::to_string(i + 1) + " and later left out, an answer holds 32 KB";
+            break;
+        }
+        if (i) r += ',';
+        r += one;
+        if (at < out[i].size() && cut.size() < 400)
+            cut += (cut.empty() ? "" : ", ") + std::string("line ") + std::to_string(i + 1) + " has " + std::to_string(out[i].size()) + " bytes, 4000 came back";
+    }
+    if (all.dropped) cut += (cut.empty() ? "" : ", ") + std::to_string(all.dropped) + " more printed lines left out, 200 is the most";
+    if (!cut.empty()) {
+        if (r.size() > 1) r += ',';
+        jsonString(r, ("cut: " + cut).data(), cut.size() + 5);
+    }
+    return r + "]";
 }
 
 void Host::consoleRun(const std::string& json) {
@@ -5400,7 +5447,7 @@ void Host::consoleRun(const std::string& json) {
     m.folder = m.name = ".console";
     m.dir = libDir_.size() > 4 ? libDir_.substr(0, libDir_.size() - 3) + L".console" : std::wstring(L".console");
     m.host = this;
-    std::vector<std::string> out;
+    ConsoleOut out;
     double id = 0;
     bool ok = false;
     m.L = lua_newstate(alloc, &m);
@@ -5427,7 +5474,7 @@ void Host::consoleRun(const std::string& json) {
         Mod* target = nullptr;
         for (auto& mp : mods_)
             if (mp->on && mp->L && (mp->folder == modName || mp->name == modName)) target = mp.get();
-        if (!target) out.push_back("no Lua mod " + modName + " is running");
+        if (!target) out.lines.push_back("no Lua mod " + modName + " is running");
         else {
             const int64_t budget = target->budget;
             target->budget = kBudget;
@@ -5442,12 +5489,7 @@ void Host::consoleRun(const std::string& json) {
     m.L = nullptr;
     char b[32];
     snprintf(b, sizeof(b), "%.0f", id);
-    std::string r = std::string("{\"id\":") + b + ",\"ok\":" + (ok ? "true" : "false") + ",\"out\":[";
-    for (size_t i = 0; i < out.size(); i++) {
-        if (i) r += ',';
-        jsonString(r, out[i].data(), std::min<size_t>(out[i].size(), 4000));
-    }
-    r += "]";
+    std::string r = std::string("{\"id\":") + b + ",\"ok\":" + (ok ? "true" : "false") + ",\"out\":" + consoleAnswer(out, kMaxPayload - 2048);  // the rest: "cut", "mod"
     if (inMod) r += ",\"mod\":", jsonString(r, modName.data(), modName.size());  // tells a new host from an old one
     r += "}";
     if (game_.emit("vicehook.lua.result", r) < 0) event("vicehook.lua.result", r);

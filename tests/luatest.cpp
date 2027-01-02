@@ -6402,6 +6402,31 @@ end)
                   r.rfind(R"x({"id":12,"ok":false,"out":["1",")x", 0) == 0 && r.find("no text") != std::string::npos &&
                       r.find(R"x(,"3"])x") != std::string::npos && ch.find("named")->on, r);
         }
+        // the event bus takes 32 KiB of UTF-8 and nothing else, so what doesn't fit is cut, and the last line says so
+        r = run(R"x({"id":13,"code":"return ('a'):rep(4000)"})x");
+        check("f3: a value of 4,000 bytes comes back whole, with no word of a cut", r == R"x({"id":13,"ok":true,"out":[")x" + std::string(4000, 'a') + "\"]}", r.substr(0, 60));
+        r = run(R"x({"id":14,"code":"return 'x', ('a'):rep(5000), 'y'"})x");
+        check("f3: a longer value is cut, the others stay, and the last line says which one",
+              r == R"x({"id":14,"ok":true,"out":["x",")x" + std::string(4000, 'a') + R"x(","y","cut: line 2 has 5000 bytes, 4000 came back"]})x", r.substr(0, 60));
+        r = run(R"x({"id":15,"code":"return 'a' .. ('\\xC3\\xA9'):rep(3000)"})x");
+        check("f3: a cut never leaves half a letter", r.find("\xC3\"") == std::string::npos && r.find("\xC3\xA9\",\"cut: line 1 has 6001 bytes") != std::string::npos, r.substr(0, 60));
+        r = run(R"x({"id":16,"code":"return 'a\\xC3b\\xFF', '\\xE2\\x82'"})x");
+        check("f3: bytes that are no UTF-8 come back as ?", r == R"x({"id":16,"ok":true,"out":["a?b?","??"]})x", r);
+        r = run(R"x({"id":17,"mod":"named","code":"for i = 1, 20 do print(i, ('a'):rep(3900)) end"})x");
+        check("f3: an answer over 32 KB still comes, with the lines that fit and a word about the rest",
+              r.size() <= 32 * 1024 && r.find("\"1\\taaa") != std::string::npos && r.find("\"8\\taaa") == std::string::npos &&
+                  r.find(R"x(,"cut: line 8 and later left out, an answer holds 32 KB"],"mod":"named"})x") != std::string::npos,
+              std::to_string(r.size()) + " " + (r.size() > 120 ? r.substr(r.size() - 120) : r));
+        r = run(R"x({"id":18,"code":"for i = 1, 200 do print(('\\1'):rep(5000)) end"})x");
+        check("f3: the longest answer there can be fits the event bus", r.size() <= 32 * 1024 && r.find("cut: ") != std::string::npos, std::to_string(r.size()));
+        r = run(R"x({"id":19,"code":"for i = 1, 300 do print(i) end return 'end'"})x");
+        check("f3: printed lines after the 200th are counted in the last line, and what the code returns still comes",
+              r.find(R"x("199","200","end","cut: 100 more printed lines left out, 200 is the most"]})x") != std::string::npos && r.find("\"201\"") == std::string::npos,
+              r.size() > 120 ? r.substr(r.size() - 120) : r);
+        r = run(R"x({"id":20,"code":"for i = 1, 200 do print(i) end"})x");
+        check("f3: 200 printed lines come back whole, with no word of a cut", r.find(R"x("199","200"]})x") != std::string::npos, r.size() > 60 ? r.substr(r.size() - 60) : r);
+        r = run(R"x({"id":21,"code":"print('a\\0b') return 'c\\0d'"})x");
+        check("f3: a value goes on after a zero byte", r == R"x({"id":21,"ok":true,"out":["a\u0000b","c\u0000d"]})x", r);
         r = run(R"x({"id":11,"mod":"nobody","code":"1"})x");
         check("w11: a mod that isn't running is said, with ok false", r == R"x({"id":11,"ok":false,"out":["no Lua mod nobody is running"]})x", r);
     }

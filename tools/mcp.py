@@ -60,7 +60,8 @@ TOOLS = [
     {"name": "lua",
      "description": "Run Lua code in the game's Lua host, in a fresh sandbox with the vh API a mod gets, or with mod "
                     "in that running mod's own Lua state (its globals and state). Returns what it printed and "
-                    "returned. Needs ViceLua.asi, or ViceMenu.asi with Lua mods on.",
+                    "returned, up to 4,000 bytes a value and about 30 KB in all: a last line that starts with 'cut: ' says "
+                    "what is missing. Needs ViceLua.asi, or ViceMenu.asi with Lua mods on.",
      "inputSchema": {"type": "object", "properties": {
          "code": {"type": "string"},
          "mod": {"type": "string", "description": "a running Lua mod's folder name (letters, digits, _ - .)"}},
