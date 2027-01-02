@@ -666,7 +666,7 @@ void help() {
              "bundle                zip the logs, crash report, settings, plugin list and versions for a bug report (nothing is sent)",
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
              "module [swap NAME]    the built-in features that can be swapped; swap loads ViceHookModules\\NAME.asi, or the built-in one when there is no file",
-             "plate get|set $n [TEXT]  a vehicle's plate text; set takes until the plate is drawn (_ stands for a space)",
+             "plate get|set $n [TEXT]  a vehicle's plate text (_ stands for a space)",
              "updates [yes|no|check]  the update check: its answer, and what it found (yes or no answers it; check starts a pass)",
              "part list|fits|add|remove $n [HEXID]  a vehicle's parts (part value HEXID FIELDHEX: a wheel step's number)",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
@@ -1258,7 +1258,7 @@ void run(const std::string& line) {
         if (t.size() < 4) return print("plate set $n TEXT", kErr);
         std::string text = t[3];
         for (char& c : text) if (c == '_') c = ' ';
-        return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or the plate is drawn already", kOk);
+        return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or no such vehicle", kOk);
     }
     if (cmd == "UPDATES") {  // updates | updates yes | updates no | updates check   (typing yes or check is the player's ask)
         std::string sub = t.size() > 1 ? upper(t[1]) : "";

@@ -225,7 +225,7 @@ It prints `the game refused it (ViceHook.log says why)` when nothing was made. N
 
 `plate get $n` reads the plate of the vehicle in `$n`. `plate set $n TEXT` sets it, and `_` stands for a space. The text is 1 to 8 letters and digits.
 
-You can only set a plate the game hasn't drawn yet, so do it right after `spawn`. Later it prints `not set: the text isn't 1 to 8 of A-Z 0-9, or the plate is drawn already`.
+Works both right after `spawn` and on a plate that is already drawn (asks the game to draw it again on the next draw; cars with a fixed plate text part in slot `0xA622A940` or a fleet number in `0x0DE015EA` still draw that part's text). Invalid text or a missing vehicle prints `not set: the text isn't 1 to 8 of A-Z 0-9, or no such vehicle`.
 
 ### part
 

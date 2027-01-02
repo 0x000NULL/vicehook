@@ -42,6 +42,7 @@ uint8_t setupBody(void* hold, void*, void* ctx) {  // HOLD: a Hold to stay in, o
         uint64_t now;
         memcpy(&now, g_record[i] + 0x508, 8);
         if (!now) memcpy(g_record[i] + 0x508, "AH3  76Y", 8);
+        g_record[i][0x510] &= ~0x01u;
     }
     return 1;
 }
@@ -85,29 +86,50 @@ Vehicle car(int i) {
     return v;
 }
 void newCars() {
-    for (auto& r : g_record) memset(r + 0x508, 0, 8);
+    for (auto& r : g_record) {
+        memset(r + 0x508, 0, 8);
+        r[0x510] = 0;
+    }
 }
 // INBODY holds the thread in the game's setup, INDETOUR in the test module's detour before its counter goes up
 void runSetup(int i, Hold* inBody = nullptr, Hold* inDetour = nullptr) {
     reinterpret_cast<uint8_t (*)(void*, void*, void*)>(g_page)(inBody, inDetour, g_ctx[i]);
 }
 
-// Plates do their whole job: a text put in before the setup stays, one for a record not made yet gets there through the
-// hook, and a car without one gets the game's own.
+// Plates do their whole job: a text put in before the setup stays without setting the redraw bit, one for a record not
+// made yet gets there through the hook, a car without one gets the game's own, and a text put in after setup sets bit 0
+// of +0x510 while keeping the other bits (and setup clears bit 0 again).
 bool platesWork() {
     newCars();
     char a[16] = {}, b[16] = {};
     const bool put1 = vehiclePlateSet(car(0), "kt7  42z") != 0;
+    const bool cleanBefore = g_record[0][0x510] == 0;
     runSetup(0), runSetup(1);
     const bool own = vehiclePlateGet(car(0), a, sizeof(a)) && !strcmp(a, "KT7  42Z") && vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "AH3  76Y");
+    g_record[0][0x510] = 0x04;
+    const bool putAgain = vehiclePlateSet(car(0), "NEW  123") != 0;
+    const bool flagged = g_record[0][0x510] == 0x05;
+    runSetup(0);
+    char c[16] = {};
+    const bool redrawn = vehiclePlateGet(car(0), c, sizeof(c)) && !strcmp(c, "NEW  123") && g_record[0][0x510] == 0x04;
     newCars();
     g_noRecord = true;
     const bool put2 = vehiclePlateSet(car(1), "LATE") != 0;
     g_noRecord = false;
     runSetup(1);
-    const bool late = vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "LATE    ");
-    if (!put1 || !own || !put2 || !late) printf("     set %d, read %d ('%s'), set early %d, read %d ('%s')\n", put1, own, a, put2, late, b);
-    return put1 && own && put2 && late;
+    const bool late = vehiclePlateGet(car(1), b, sizeof(b)) && !strcmp(b, "LATE    ") && g_record[1][0x510] == 0;
+    newCars();
+    g_noRecord = true;
+    const bool putQueued = vehiclePlateSet(car(1), "FIRST") != 0;
+    g_noRecord = false;
+    const bool putLatest = vehiclePlateSet(car(1), "LATEST") != 0;
+    runSetup(1);
+    char d[16] = {};
+    const bool keptLatest = vehiclePlateGet(car(1), d, sizeof(d)) && !strcmp(d, "LATEST  ") && g_record[1][0x510] == 0;
+    if (!put1 || !cleanBefore || !own || !putAgain || !flagged || !redrawn || !put2 || !late || !putQueued || !putLatest || !keptLatest)
+        printf("     set %d (clean %d), read %d ('%s'), again %d (flag %d, redrawn %d '%s'), set early %d, read %d ('%s'), queued %d latest %d kept %d ('%s')\n",
+               put1, cleanBefore, own, a, putAgain, flagged, redrawn, c, put2, late, b, putQueued, putLatest, keptLatest, d);
+    return put1 && cleanBefore && own && putAgain && flagged && redrawn && put2 && late && putQueued && putLatest && keptLatest;
 }
 
 // ---- Swaps ------------------------------------------------------------------------------------------------------------
